@@ -308,12 +308,7 @@ private enum AxElementUnderMouse {
 
 @concurrent
 private nonisolated func axWindowUnderMouse(_ location: CGPoint) async -> AxElementUnderMouse {
-    let systemwide = AXUIElementCreateSystemWide()
-    var element: AXUIElement?
-    AxStats.record(.read)
-    guard unsafe AXUIElementCopyElementAtPosition(systemwide, Float(location.x), Float(location.y), &element) == .success,
-          let element
-    else { return topmostWindow(at: location).map { .window(nativeWindowId: $0.id, pid: $0.pid) } ?? .unknown }
+    guard let element = AXUIElement.at(location) else { return topmostWindow(at: location).map { .window(nativeWindowId: $0.id, pid: $0.pid) } ?? .unknown }
     let window = element.get(Ax.roleAttr) == kAXWindowRole ? element : element.get(Ax.parentWindowRecursive)
     guard let window else {
         // The element has no window: a menu or a popover, or the content of System Settings (it's drawn by other

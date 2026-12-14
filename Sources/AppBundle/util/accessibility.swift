@@ -183,6 +183,9 @@ protocol WritableAttr: ReadableAttr, Sendable {
 // kAXElementBusyAttribute
 // kAXAlternateUIVisibleAttribute
 enum Ax {
+    /// `kAXPressAction` and all the others. A custom action of an app is described instead, e.g. "Name:Delete\nTarget:…"
+    static let standardActionPrefix = "AX"
+
     struct ReadableAttrImpl<T>: ReadableAttr {
         var key: String
         var getter: @Sendable (AnyObject) -> T?
@@ -407,6 +410,23 @@ extension AXUIElement: AxUiElementMock {
         var cgWindowId = CGWindowID()
         return unsafe _AXUIElementGetWindow(self, &cgWindowId) == .success && cgWindowId != kCGNullWindowID
             ? cgWindowId
+            : nil
+    }
+
+    func actionNames() -> [String] {
+        let state = signposter.beginInterval(#function, "axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken?.idForDebug)")
+        defer { signposter.endInterval(#function, state) }
+        AxStats.record(.read)
+        var names: CFArray?
+        return unsafe AXUIElementCopyActionNames(self, &names) == .success ? names as? [String] ?? [] : []
+    }
+
+    /// The element of any app at the location (top left origin)
+    static func at(_ location: CGPoint) -> AXUIElement? {
+        AxStats.record(.read)
+        var element: AXUIElement?
+        return unsafe AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(location.x), Float(location.y), &element) == .success
+            ? element
             : nil
     }
 
