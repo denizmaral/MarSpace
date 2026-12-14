@@ -93,4 +93,5 @@ private final class CountingAxElement: AxUiElementMock {
     }
 
     func containingNativeWindowId() -> CGWindowID? { nil }
+    func actionNames() -> [String] { [] }
 }

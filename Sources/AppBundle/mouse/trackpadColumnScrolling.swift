@@ -12,6 +12,11 @@ import Synchronization
 // like `focus left` and `focus right`. Moving windows along with every scroll event through the accessibility API would
 // lag behind the fingers.
 //
+// An app never sees a part of a gesture that MarSpace takes. The events are kept back until it's clear whose gesture it is,
+// then the app gets all of them, or none. It used to get the beginning and a made-up end: a list whose rows can be swiped
+// (NSTableView) follows a swipe in a loop of its own from its first event on, and the made-up end (a canceled gesture)
+// didn't end the loop. Mail froze when a mail was swiped.
+//
 // The event tap runs on a thread of its own: the scroll events of every app pass through it, and the main thread may be
 // busy. It reads what it needs (`TrackpadColumnScrolling.shared`) under a mutex, the main actor writes it after layouts.
 
@@ -27,7 +32,7 @@ struct ColumnScrollGesture: Sendable, Equatable {
 
     enum State: Sendable, Equatable {
         case idle
-        /// Too short to tell the direction: the events go to the app meanwhile
+        /// Too short to tell the direction, or it isn't known yet who uses a sideways swipe there: the events are kept back
         case undecided(dx: CGFloat, dy: CGFloat)
         /// Sideways: the gesture (and its momentum after the fingers left the trackpad) moves the columns
         case taken
@@ -51,11 +56,22 @@ struct ColumnScrollGesture: Sendable, Equatable {
     enum Verdict: Sendable, Equatable {
         /// The app gets it
         case pass
-        /// The app doesn't get it
+        /// Kept back until the gesture is decided
+        case hold
+        /// The gesture is the app's: it gets the events that were kept back, then this one
+        case release
+        /// The gesture moves the columns: the app gets neither this event nor the ones that were kept back
         case take
-        /// The gesture is taken from now on: the app gets this event as the end of a canceled gesture (without its
-        /// distance), it saw the beginning and must not wait for the rest (a scroll view, the back gesture of a browser)
-        case cancelForApp
+    }
+
+    /// Who uses a sideways swipe where the fingers are (see ``hasSwipeActions(at:)``)
+    enum SwipeUser: Sendable, Equatable {
+        /// Nothing there uses it: it moves the columns
+        case columns
+        /// A list whose rows have actions for it (e.g. "Delete" in Mail)
+        case app
+        /// The app was asked and hasn't answered yet
+        case unknown
     }
 
     private(set) var state: State = .idle
@@ -65,47 +81,60 @@ struct ColumnScrollGesture: Sendable, Equatable {
 
     /// - Parameter isWanted: a gesture that begins now may move columns: over a scrolling workspace, from a trackpad, with
     ///   the modifiers of the settings
+    /// - Parameter swipeUser: who uses a sideways swipe at the place of the gesture
     /// - Parameter dx: the scrolling sideways, as apps get it (positive: the content follows fingers that go right)
     /// - Returns: what becomes of the event, and how many columns the screen moves (negative: to the left)
-    mutating func handle(_ phase: Phase, dx: CGFloat, dy: CGFloat, isWanted: @autoclosure () -> Bool) -> (verdict: Verdict, columns: Int) {
+    mutating func handle(
+        _ phase: Phase,
+        dx: CGFloat,
+        dy: CGFloat,
+        isWanted: @autoclosure () -> Bool,
+        swipeUser: SwipeUser = .columns,
+    ) -> (verdict: Verdict, columns: Int) {
         switch phase {
             case .none: return (.pass, 0)
             case .momentum: return (state == .taken ? .take : .pass, 0) // Its momentum doesn't reach the app, nor moves columns
-            case .ended:
-                if case .undecided = state { state = .left }
-                guard state == .taken else { return (.pass, 0) }
-                // A quick flick that didn't reach the distance of a column moves one: it was meant to
-                let flick = moved == 0 && abs(distance) >= Self.flickDistance ? (distance > 0 ? -1 : 1) : 0
-                return (.take, flick)
             case .began:
-                state = isWanted() ? .undecided(dx: 0, dy: 0) : .left
+                guard isWanted() else { return (leaveToApp(), 0) }
+                // Also after "may begin": the same gesture, its events stay kept back
+                state = .undecided(dx: 0, dy: 0)
                 (distance, moved) = (0, 0)
-            case .changed:
-                if state == .idle { // The beginning was missed
-                    state = isWanted() ? .undecided(dx: 0, dy: 0) : .left
-                    (distance, moved) = (0, 0)
-                }
+            case .changed, .ended: break
         }
         switch state {
-            case .idle, .left: return (.pass, 0)
+            case .idle, .left:
+                // Idle: the beginning was missed (the tap was disabled), the app may have seen it
+                state = .left
+                return (.pass, 0)
             case .undecided(let sumX, let sumY):
                 let (sumX, sumY) = (sumX + abs(dx), sumY + abs(dy))
                 distance += dx
-                if sumX + sumY < Self.decisionDistance {
-                    state = .undecided(dx: sumX, dy: sumY)
-                    return (.pass, 0)
+                let isDirectionKnown = sumX + sumY >= Self.decisionDistance
+                let isSideways = sumX > sumY * 1.5
+                if swipeUser == .app || isDirectionKnown && !isSideways { return (leaveToApp(), 0) }
+                if isDirectionKnown && swipeUser == .columns {
+                    state = .taken
+                    return (.take, phase == .ended ? flick() : step())
                 }
-                state = sumX > sumY * 1.5 ? .taken : .left
-                return state == .taken ? (.cancelForApp, step()) : (.pass, 0)
+                if phase == .ended { return (leaveToApp(), 0) } // The fingers barely moved, or the app hasn't answered
+                state = .undecided(dx: sumX, dy: sumY)
+                return (.hold, 0)
             case .taken:
                 distance += dx
-                return (.take, step())
+                return (.take, phase == .ended ? flick() : step())
         }
     }
 
-    /// The gesture is left to the app without a decision (see ``TrackpadColumnScrolling/Shared/leaveToApp()``)
-    mutating func leaveToApp() {
-        state = .left
+    /// The gesture is left to the app, with the events that were kept back
+    mutating func leaveToApp() -> Verdict {
+        defer { state = .left }
+        return if case .undecided = state { .release } else { .pass }
+    }
+
+    /// The fingers left the trackpad. A quick flick that didn't reach the distance of a column moves one: it was meant to
+    private mutating func flick() -> Int {
+        let columns = step()
+        return moved == 0 && abs(distance) >= Self.flickDistance ? (distance > 0 ? -1 : 1) : columns
     }
 
     /// The fingers going right move the strip right: the columns on the left come in
@@ -137,14 +166,16 @@ enum TrackpadColumnScrolling {
         var modifiers: CGEventFlags = []
         /// The columns move the other way around than macOS scrolls
         var isReversed = false
-        var gesture = ColumnScrollGesture()
+        private(set) var gesture = ColumnScrollGesture()
+        /// Of the latest gesture that may move columns
+        private(set) var question: SwipeUserQuestion? = nil
 
-        /// A scroll event of the gesture, at `location` with exactly `modifiers` held (see ``ColumnScrollGesture/handle(_:dx:dy:isWanted:)``)
+        /// A scroll event of the gesture, at `location` with exactly `modifiers` held (see ``ColumnScrollGesture/handle(_:dx:dy:isWanted:swipeUser:)``)
         /// - Parameter isContinuous: from a trackpad (or a Magic Mouse), not from the steps of a mouse wheel
         /// - Parameter isOwnWindowInFront: the answer of the window server about ``ownWindowsToAsk(_:at:)`` of
         ///   `generation`: one of them is in front at the location
-        /// - Returns: nil if the event can begin a gesture and the windows of MarSpace changed since they were asked about:
-        ///   ask again
+        /// - Returns: nil if the event begins a gesture and the windows of MarSpace changed since they were asked about: ask
+        ///   again
         mutating func handle(
             _ phase: ColumnScrollGesture.Phase,
             dx: CGFloat,
@@ -154,31 +185,66 @@ enum TrackpadColumnScrolling {
             isContinuous: Bool,
             ownWindowsGeneration generation: UInt,
             isOwnWindowInFront: Bool,
-        ) -> (verdict: ColumnScrollGesture.Verdict, columns: Int)? {
-            if generation != ownWindowsGeneration && canBegin(phase) { return nil }
+        ) -> Outcome? {
+            if generation != ownWindowsGeneration && phase == .began { return nil }
             let own = ownWindows
-            return gesture.handle(phase, dx: isReversed ? -dx : dx, dy: dy, isWanted: isContinuous && modifiers == self.modifiers &&
+            let isWanted = isContinuous && modifiers == self.modifiers &&
                 screens.contains { $0.contains(location) } && !excluded.contains { $0.contains(location) } &&
-                !(own.contains { $0.rect.contains(location) } && isOwnWindowInFront))
+                !(own.contains { $0.rect.contains(location) } && isOwnWindowInFront)
+            let asks = phase == .began && isWanted && !isAskedAlready(at: location)
+            if asks { question = SwipeUserQuestion(id: (question?.id ?? 0) &+ 1, location: location) }
+            let (verdict, columns) = gesture.handle(
+                phase, dx: isReversed ? -dx : dx, dy: dy, isWanted: isWanted, swipeUser: question?.answer ?? .unknown,
+            )
+            let isUnanswered = phase == .ended && verdict == .release && question?.answer == .unknown
+            return Outcome(verdict: verdict, columns: columns, asks: asks ? question : nil, isUnanswered: isUnanswered)
+        }
+
+        /// The fingers that rest on the trackpad ("may begin") begin a gesture twice: one question
+        private func isAskedAlready(at location: CGPoint) -> Bool {
+            if case .undecided = gesture.state { question?.location == location } else { false }
+        }
+
+        /// The app answered who uses a sideways swipe. An answer about an earlier gesture is too late
+        mutating func answer(_ asked: SwipeUserQuestion, _ user: ColumnScrollGesture.SwipeUser) {
+            if question?.id == asked.id { question?.answer = user }
+        }
+
+        /// The tap starts or goes on after events passed by it: it doesn't know what the apps saw of the gesture under way
+        mutating func forgetGesture() {
+            gesture = ColumnScrollGesture()
         }
 
         /// The windows of MarSpace to ask the window server about for an event at `location`: the ones there, when the
         /// event can begin a gesture. Usually none: nothing to ask
         func ownWindowsToAsk(_ phase: ColumnScrollGesture.Phase, at location: CGPoint) -> (windows: [OwnWindow], generation: UInt) {
-            (canBegin(phase) ? ownWindows.filter { $0.rect.contains(location) } : [], ownWindowsGeneration)
+            (phase == .began ? ownWindows.filter { $0.rect.contains(location) } : [], ownWindowsGeneration)
         }
 
         /// The windows of MarSpace kept changing while the window server was asked: the gesture and its momentum go to the
         /// app, no state of an earlier gesture moves columns
-        mutating func leaveToApp() -> (verdict: ColumnScrollGesture.Verdict, columns: Int) {
-            gesture.leaveToApp()
-            return (.pass, 0)
+        mutating func leaveToApp() -> Outcome {
+            Outcome(verdict: gesture.leaveToApp(), columns: 0)
         }
+    }
 
-        /// The event decides whether the gesture is wanted (see ``ColumnScrollGesture/handle(_:dx:dy:isWanted:)``)
-        private func canBegin(_ phase: ColumnScrollGesture.Phase) -> Bool {
-            phase == .began || phase == .changed && gesture.state == .idle
-        }
+    /// What becomes of a scroll event, and what to do about it
+    struct Outcome: Sendable, Equatable {
+        let verdict: ColumnScrollGesture.Verdict
+        /// The screen moves by as many columns (negative: to the left)
+        let columns: Int
+        /// The app is asked (see ``Shared/answer(_:_:)``)
+        var asks: SwipeUserQuestion? = nil
+        /// The gesture was over before the app answered: it stays with the app
+        var isUnanswered = false
+    }
+
+    /// Who uses a sideways swipe at the place of a gesture
+    struct SwipeUserQuestion: Sendable, Equatable {
+        let id: UInt
+        /// Top left origin
+        let location: CGPoint
+        var answer = ColumnScrollGesture.SwipeUser.unknown
     }
 
     struct OwnWindow: Sendable, Equatable {
@@ -193,8 +259,47 @@ enum TrackpadColumnScrolling {
     /// `CFMachPort` isn't `Sendable`: it's used only under the lock
     private static let tap = Mutex<CFMachPort?>(nil)
 
+    /// The events of the gesture that isn't decided yet
+    private static let heldBack = Mutex<[HeldBackEvent]>([])
+
+    /// `CGEvent` isn't `Sendable`: a copy that only ``heldBack`` has, used only under its lock
+    private struct HeldBackEvent: @unchecked Sendable {
+        let event: CGEvent
+    }
+
     fileprivate static func enableTap(_ enable: Bool) {
+        shared.withLock { $0.forgetGesture() }
+        heldBack.withLock { $0 = [] }
         tap.withLock { tap in if let tap { CGEvent.tapEnable(tap: tap, enable: enable) } }
+    }
+
+    /// On the thread of the tap. The app gets the events that were kept back at this point of the event stream, before the
+    /// event that the tap returns
+    /// - Returns: the app gets the event too
+    fileprivate static func carryOut(_ verdict: ColumnScrollGesture.Verdict, of event: CGEvent, _ proxy: CGEventTapProxy) -> Bool {
+        switch verdict {
+            case .pass: return true
+            case .hold:
+                if let copy = event.copy().map(HeldBackEvent.init) { heldBack.withLock { $0.append(copy) } }
+                return false
+            case .release:
+                heldBack.withLock { held in
+                    for copy in held { unsafe copy.event.tapPostEvent(proxy) }
+                    held = []
+                }
+                return true
+            case .take:
+                heldBack.withLock { $0 = [] }
+                return false
+        }
+    }
+
+    /// Asks the app under the mouse, not on the thread of the tap: the app may be busy
+    fileprivate static func ask(_ question: SwipeUserQuestion) {
+        Task.startUnstructured {
+            let user: ColumnScrollGesture.SwipeUser = await hasSwipeActions(at: question.location) ? .app : .columns
+            shared.withLock { $0.answer(question, user) }
+        }
     }
 
     /// Starts the event tap, disabled until a monitor shows a scrolling workspace (see ``update()``)
@@ -269,9 +374,8 @@ enum TrackpadColumnScrolling {
         if changed { enableTap(!screens.isEmpty) }
     }
 
-
     /// On the thread of the tap
-    fileprivate static func handle(_ event: CGEvent) -> (verdict: ColumnScrollGesture.Verdict, columns: Int) {
+    fileprivate static func handle(_ event: CGEvent) -> Outcome {
         let scrollPhase = event.getIntegerValueField(.scrollWheelEventScrollPhase)
         let momentumPhase = event.getIntegerValueField(.scrollWheelEventMomentumPhase)
         let phase: ColumnScrollGesture.Phase = switch (scrollPhase, momentumPhase) {
@@ -317,33 +421,21 @@ enum TrackpadColumnScrolling {
 }
 
 private func scrollEventTapCallback(
-    _: CGEventTapProxy,
+    proxy: CGEventTapProxy,
     type: CGEventType,
     event: CGEvent,
     _: UnsafeMutableRawPointer?,
 ) -> Unmanaged<CGEvent>? {
     switch type {
         case .scrollWheel:
-            let (verdict, columns) = TrackpadColumnScrolling.handle(event)
-            if columns != 0 {
+            let outcome = TrackpadColumnScrolling.handle(event)
+            if let question = outcome.asks { TrackpadColumnScrolling.ask(question) }
+            if outcome.isUnanswered { perfLogger.error("a gesture was over before the app told who uses its swipes: the app got it") }
+            if outcome.columns != 0 {
                 let location = event.location
-                Task.startUnstructured { @MainActor in await TrackpadColumnScrolling.moveColumns(columns, at: location) }
+                Task.startUnstructured { @MainActor in await TrackpadColumnScrolling.moveColumns(outcome.columns, at: location) }
             }
-            switch verdict {
-                case .pass: return unsafe Unmanaged.passUnretained(event)
-                case .take: return nil
-                case .cancelForApp:
-                    event.setIntegerValueField(.scrollWheelEventScrollPhase, value: 8) // kCGScrollPhaseCancelled
-                    for field: CGEventField in [
-                        .scrollWheelEventPointDeltaAxis1, .scrollWheelEventPointDeltaAxis2,
-                        .scrollWheelEventFixedPtDeltaAxis1, .scrollWheelEventFixedPtDeltaAxis2,
-                    ] {
-                        event.setDoubleValueField(field, value: 0)
-                    }
-                    event.setIntegerValueField(.scrollWheelEventDeltaAxis1, value: 0)
-                    event.setIntegerValueField(.scrollWheelEventDeltaAxis2, value: 0)
-                    return unsafe Unmanaged.passUnretained(event)
-            }
+            return unsafe TrackpadColumnScrolling.carryOut(outcome.verdict, of: event, proxy) ? Unmanaged.passUnretained(event) : nil
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             // macOS disables a tap that was too slow. It's enabled again if a monitor still shows a scrolling workspace
             let isWanted = TrackpadColumnScrolling.shared.withLock { !$0.screens.isEmpty }

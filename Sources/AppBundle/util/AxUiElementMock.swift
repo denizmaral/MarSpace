@@ -8,6 +8,8 @@ protocol AxUiElementMock {
     /// the element doesn't have it, as with `get(_:)`
     func getAll<First: ReadableAttr, each Rest: ReadableAttr>(_ first: First, _ rest: repeat each Rest) -> (First.T?, repeat (each Rest).T?)
     func containingNativeWindowId() -> CGWindowID?
+    /// The actions that the element offers: the ones of the accessibility API (see `Ax.standardActionPrefix`), and custom ones
+    func actionNames() -> [String]
 }
 
 extension AxUiElementMock {
