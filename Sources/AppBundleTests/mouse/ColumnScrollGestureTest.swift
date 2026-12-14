@@ -281,6 +281,14 @@ struct ColumnScrollGestureTest {
         let end = try handle(.ended, at: list)
         assertEquals(end.verdict, .release)
         assertEquals(end.isUnanswered, true)
+
+        // The answer comes between the last move and the end: it's the app's gesture, and the app answered
+        let last = try #require(try handle(.began, at: list).asks)
+        _ = try handle(.changed, dx: -20, at: list)
+        shared.answer(last, .app)
+        let answered = try handle(.ended, at: list)
+        assertEquals(answered.verdict, .release)
+        assertEquals(answered.isUnanswered, false)
     }
 
     @Test func testNotWanted() {

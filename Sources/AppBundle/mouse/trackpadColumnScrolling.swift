@@ -231,16 +231,16 @@ enum TrackpadColumnScrolling {
         ) -> Outcome? {
             if generation != ownWindowsGeneration && phase == .began { return nil }
             let own = ownWindows
-            let isWanted = isContinuous && modifiers == self.modifiers &&
+            // Only a beginning needs it: the other events of every gesture pass by the scans
+            let isWanted = phase == .began && isContinuous && modifiers == self.modifiers &&
                 screens.contains { $0.contains(location) } && !excluded.contains { $0.contains(location) } &&
                 !(own.contains { $0.rect.contains(location) } && isOwnWindowInFront)
-            let asks = phase == .began && isWanted && !isAskedAlready(at: location)
+            let asks = isWanted && !isAskedAlready(at: location)
             if asks { question = SwipeUserQuestion(id: (question?.id ?? 0) &+ 1, location: location) }
-            let wasWaiting = gesture.isWaitingForSwipeUser
+            let isUnanswered = phase == .ended && gesture.isWaitingForSwipeUser && question?.answer == .unknown
             let (verdict, columns) = gesture.handle(
                 phase, dx: isReversed ? -dx : dx, dy: dy, isWanted: isWanted, swipeUser: question?.answer ?? .unknown,
             )
-            let isUnanswered = wasWaiting && phase == .ended && verdict == .release
             return Outcome(
                 verdict: verdict, before: heldBack.carryOut(verdict, of: copy()), columns: columns,
                 asks: asks ? question : nil, isUnanswered: isUnanswered, needsTap: needsTap,
