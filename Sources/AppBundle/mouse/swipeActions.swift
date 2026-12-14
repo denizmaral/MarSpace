@@ -4,7 +4,9 @@ import Common
 /// The element at `location` (top left origin) is in a list row with actions for a sideways swipe, e.g. "Delete" in Mail. The
 /// list uses the swipes over it.
 ///
-/// Asks the app under the mouse: not on the main thread, and not where events wait for the answer
+/// Asks the app under the mouse: not on the main thread, and not where events wait for the answer.
+/// - Returns: false also if the app doesn't tell (there is no element, a read fails): only a list that says that it uses the
+///   swipes keeps them, everywhere else they move the columns
 @concurrent
 nonisolated func hasSwipeActions(at location: CGPoint) async -> Bool {
     let start = ContinuousClock.now
