@@ -296,6 +296,14 @@ enum TrackpadColumnScrolling {
         var isUnanswered = false
         /// See ``Shared/needsTap``
         let needsTap: Bool
+
+        /// The app gets the events that were kept back, then this one, or none of them
+        /// - Parameter post: gives the app an event, at the point of the event stream where this one is
+        /// - Returns: whether the app gets this event too
+        func deliver(_ post: (EventCopy) -> Void) -> Bool {
+            for event in before { post(event) }
+            return verdict.isForApp
+        }
     }
 
     /// `CGEvent` isn't `Sendable`: a copy that nobody else has, used by one owner at a time (the state under the lock,
@@ -491,10 +499,9 @@ private func scrollEventTapCallback(
                 let location = event.location
                 Task.startUnstructured { @MainActor in await TrackpadColumnScrolling.moveColumns(outcome.columns, at: location) }
             }
-            // At this point of the event stream, before the event that is returned
-            for copy in outcome.before { unsafe copy.event.tapPostEvent(proxy) }
+            let isForApp = outcome.deliver { unsafe $0.event.tapPostEvent(proxy) }
             if !outcome.needsTap { TrackpadColumnScrolling.updateTap() } // The gesture that it waited for is over
-            return unsafe outcome.verdict.isForApp ? Unmanaged.passUnretained(event) : nil
+            return unsafe isForApp ? Unmanaged.passUnretained(event) : nil
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             // macOS disables a tap that was too slow. It's enabled again if a monitor still shows a scrolling workspace
             TrackpadColumnScrolling.tapWasDisabled()

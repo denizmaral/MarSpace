@@ -314,8 +314,7 @@ extension TrackpadColumnScrolling.Shared {
                 ownWindowsGeneration: 0, isOwnWindowInFront: false, copy: TrackpadColumnScrolling.EventCopy(event),
             )
             let unwrapped = try #require(outcome)
-            seen += unwrapped.before.map { Int($0.event.getIntegerValueField(.eventSourceUserData)) }
-            if unwrapped.verdict.isForApp { seen.append(index) }
+            if unwrapped.deliver({ seen.append(Int($0.event.getIntegerValueField(.eventSourceUserData))) }) { seen.append(index) }
             asked = unwrapped.asks ?? asked
             if index == answerAfter, let asked { answer(asked, user) }
             after(&self, index)

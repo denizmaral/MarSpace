@@ -131,7 +131,11 @@ A tiling window dragged with the mouse (`mouse/moveWithMouse.swift`, `WindowDrag
 - A new option: a field in `Settings`, the compiler, a control in the settings window, and `docs/guide.md` if users need to know about it.
 - Hotkeys (`HotkeyBinding.swift`) use the HotKey library (Carbon `RegisterEventHotKey`). It consumes the key event and can't tell left from right modifiers. Binding modes enable and disable groups of hotkeys.
 - `layout/ScrollAnimation.swift` slides the columns when the scroll offset changes, by sending positions without sizes. Any frame write that is not its own (`Window.setAxFrame`) ends a window's slide.
-- The only event tap (`mouse/trackpadColumnScrolling.swift`) takes two-finger sideways scroll gestures over scrolling workspaces. It runs on its own thread and reads its state under a `Mutex`, and it's disabled while no monitor shows a scrolling workspace. Keep its callback trivial: every scroll event of every app passes through it.
+- The only event tap (`mouse/trackpadColumnScrolling.swift`) takes two-finger sideways scroll gestures over scrolling workspaces. It runs on its own thread and keeps its state under one `Mutex` (`TrackpadColumnScrolling.Shared`).
+  - An app gets all events of a gesture, in their order, or none: a list whose rows can be swiped waits forever for the end of a gesture that it got only the beginning of (Mail froze). The events are kept back (`HeldBackEvents`) until it's clear whose gesture it is, then they are posted or dropped.
+  - A sideways swipe over a row with actions of its own is the app's: the app is asked through the accessibility API (`hasSwipeActions(at:)`), never on the thread of the tap.
+  - The tap is enabled while a monitor shows a scrolling workspace, and until a gesture that is under way is over (`needsTap`).
+  - Keep the callback trivial: every scroll event of every app passes through it.
 
 ## Tests
 
@@ -142,6 +146,12 @@ The tests use Swift Testing. Patterns to follow:
 - Run commands with `await parseCommand("…").cmdOrDie.run(.defaultEnv, .emptyStdin)`.
 - Assert tree shape with `root.layoutDescription`, e.g. `.h_tiles([.window(1), .v_tiles([...])])`.
 - Test settings by compiling them: `settings.compile()` gives the engine `Config` and the problems.
+
+## Rules by area
+
+Read the file of the area before working in it:
+- `docs/rules/testing.md`: `Sources/AppBundleTests`.
+- `docs/rules/performance.md`: new code paths in `Sources/AppBundle`.
 
 ## Contributing conventions
 
