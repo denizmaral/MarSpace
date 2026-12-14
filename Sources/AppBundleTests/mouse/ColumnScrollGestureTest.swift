@@ -6,28 +6,30 @@ import Testing
 /// A column per 110 points of the fingers
 @Suite
 struct ColumnScrollGestureTest {
+    private static let screen = Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080)
+
     @Test func testSidewaysMovesColumns() {
         var gesture = ColumnScrollGesture()
-        assertEquals(gesture.handle(.began, dx: 0, dy: 0, isWanted: true).verdict, .hold)
+        assertEquals(gesture.handle(.began, dx: 0, dy: 0, isWanted: true, swipeUser: .columns).verdict, .hold)
         // Too short to tell the direction: kept back
-        assertEquals(gesture.handle(.changed, dx: -3, dy: 0, isWanted: true).verdict, .hold)
+        assertEquals(gesture.handle(.changed, dx: -3, dy: 0, isWanted: true, swipeUser: .columns).verdict, .hold)
         // Sideways: the app saw nothing of it, and sees nothing
-        assertEquals(gesture.handle(.changed, dx: -4, dy: 1, isWanted: true).verdict, .take)
+        assertEquals(gesture.handle(.changed, dx: -4, dy: 1, isWanted: true, swipeUser: .columns).verdict, .take)
         // The fingers go left: the columns on the right come in
-        assertEquals(gesture.handle(.changed, dx: -60, dy: 0, isWanted: true).columns, 0)
-        assertEquals(gesture.handle(.changed, dx: -60, dy: 0, isWanted: true).columns, 1)
-        assertEquals(gesture.handle(.changed, dx: -230, dy: 0, isWanted: true).columns, 2)
+        assertEquals(gesture.handle(.changed, dx: -60, dy: 0, isWanted: true, swipeUser: .columns).columns, 0)
+        assertEquals(gesture.handle(.changed, dx: -60, dy: 0, isWanted: true, swipeUser: .columns).columns, 1)
+        assertEquals(gesture.handle(.changed, dx: -230, dy: 0, isWanted: true, swipeUser: .columns).columns, 2)
         // It moved columns: the rest isn't a flick
-        assertEquals(gesture.handle(.ended, dx: 0, dy: 0, isWanted: true).verdict, .take)
+        assertEquals(gesture.handle(.ended, dx: 0, dy: 0, isWanted: true, swipeUser: .columns).verdict, .take)
         // Its momentum doesn't reach the app either, and doesn't move columns
-        assertEquals(gesture.handle(.momentum, dx: -80, dy: 0, isWanted: true).verdict, .take)
-        assertEquals(gesture.handle(.momentum, dx: -80, dy: 0, isWanted: true).columns, 0)
+        assertEquals(gesture.handle(.momentum, dx: -80, dy: 0, isWanted: true, swipeUser: .columns).verdict, .take)
+        assertEquals(gesture.handle(.momentum, dx: -80, dy: 0, isWanted: true, swipeUser: .columns).columns, 0)
     }
 
     @Test func testTheFingersGoingRightBringTheColumnsOnTheLeft() {
         var gesture = ColumnScrollGesture()
-        _ = gesture.handle(.began, dx: 0, dy: 0, isWanted: true)
-        assertEquals(gesture.handle(.changed, dx: 120, dy: 2, isWanted: true).columns, -1)
+        _ = gesture.handle(.began, dx: 0, dy: 0, isWanted: true, swipeUser: .columns)
+        assertEquals(gesture.handle(.changed, dx: 120, dy: 2, isWanted: true, swipeUser: .columns).columns, -1)
     }
 
     /// Settings › General › Reverse direction: the fingers going left bring the columns on the left
@@ -37,7 +39,7 @@ struct ColumnScrollGestureTest {
         for (isReversed, columns) in [(false, 1), (true, -1)] {
             var shared = TrackpadColumnScrolling.Shared(screens: [screen], isReversed: isReversed)
             _ = shared.beginWhereNothingUsesSwipes(at: center, modifiers: [], isContinuous: true, ownWindowsGeneration: 0, isOwnWindowInFront: false)
-            assertEquals(shared.handle(.changed, dx: -120, dy: 2, at: center, modifiers: [], isContinuous: true, ownWindowsGeneration: 0, isOwnWindowInFront: false)?.columns, columns)
+            assertEquals(shared.handle(.changed, dx: -120, dy: 2, at: center, modifiers: [], isContinuous: true, ownWindowsGeneration: 0, isOwnWindowInFront: false, copy: nil)?.columns, columns)
         }
     }
 
@@ -48,7 +50,7 @@ struct ColumnScrollGestureTest {
         func columns(at location: CGPoint, modifiers: CGEventFlags = .maskAlternate, isContinuous: Bool = true) -> Int {
             var shared = TrackpadColumnScrolling.Shared(screens: [screen], excluded: [floating], modifiers: .maskAlternate)
             _ = shared.beginWhereNothingUsesSwipes(at: location, modifiers: modifiers, isContinuous: isContinuous, ownWindowsGeneration: 0, isOwnWindowInFront: false)
-            return shared.handle(.changed, dx: -120, dy: 0, at: location, modifiers: modifiers, isContinuous: isContinuous, ownWindowsGeneration: 0, isOwnWindowInFront: false)?.columns ?? 0
+            return shared.handle(.changed, dx: -120, dy: 0, at: location, modifiers: modifiers, isContinuous: isContinuous, ownWindowsGeneration: 0, isOwnWindowInFront: false, copy: nil)?.columns ?? 0
         }
         assertEquals(columns(at: CGPoint(x: 960, y: 540)), 1)
         assertEquals(columns(at: CGPoint(x: 960, y: 540), modifiers: []), 0)
@@ -69,7 +71,7 @@ struct ColumnScrollGestureTest {
             let (asked, generation) = shared.ownWindowsToAsk(.began, at: location)
             _ = shared.beginWhereNothingUsesSwipes(at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: generation, isOwnWindowInFront: inFront)
             assertEquals(shared.ownWindowsToAsk(.changed, at: location).windows, []) // Decided at the beginning
-            let columns = shared.handle(.changed, dx: -120, dy: 0, at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: generation, isOwnWindowInFront: inFront)?.columns
+            let columns = shared.handle(.changed, dx: -120, dy: 0, at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: generation, isOwnWindowInFront: inFront, copy: nil)?.columns
             return (columns, asked)
         }
         // A part of the settings window that is in front: its own
@@ -97,10 +99,10 @@ struct ColumnScrollGestureTest {
         let again = shared.ownWindowsToAsk(.began, at: location)
         assertEquals(again.windows.map(\.number), [7])
         _ = shared.beginWhereNothingUsesSwipes(at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: again.generation, isOwnWindowInFront: true)
-        assertEquals(shared.handle(.changed, dx: -120, dy: 0, at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: again.generation, isOwnWindowInFront: true)?.columns, 0)
+        assertEquals(shared.handle(.changed, dx: -120, dy: 0, at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: again.generation, isOwnWindowInFront: true, copy: nil)?.columns, 0)
         // Later events don't decide anything: a change of the windows doesn't matter to them
         shared.ownWindows = []
-        assertEquals(shared.handle(.changed, dx: -120, dy: 0, at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: again.generation, isOwnWindowInFront: true)?.columns, 0)
+        assertEquals(shared.handle(.changed, dx: -120, dy: 0, at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: again.generation, isOwnWindowInFront: true, copy: nil)?.columns, 0)
     }
 
     /// The windows of MarSpace keep changing while the window server is asked: the gesture goes to the app, also its later
@@ -110,12 +112,12 @@ struct ColumnScrollGestureTest {
         let location = CGPoint(x: 400, y: 300)
         var shared = TrackpadColumnScrolling.Shared(screens: [screen])
         _ = shared.beginWhereNothingUsesSwipes(at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: 0, isOwnWindowInFront: false)
-        assertEquals(shared.handle(.changed, dx: -120, dy: 0, at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: 0, isOwnWindowInFront: false)?.columns, 1)
-        _ = shared.handle(.ended, dx: 0, dy: 0, at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: 0, isOwnWindowInFront: false)
+        assertEquals(shared.handle(.changed, dx: -120, dy: 0, at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: 0, isOwnWindowInFront: false, copy: nil)?.columns, 1)
+        _ = shared.handle(.ended, dx: 0, dy: 0, at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: 0, isOwnWindowInFront: false, copy: nil)
         // The next gesture begins while the windows of MarSpace change three times in a row
         assertEquals(shared.leaveToApp().verdict, .pass)
-        assertEquals(shared.handle(.changed, dx: -120, dy: 0, at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: 0, isOwnWindowInFront: false)?.verdict, .pass)
-        assertEquals(shared.handle(.momentum, dx: -120, dy: 0, at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: 0, isOwnWindowInFront: false)?.verdict, .pass)
+        assertEquals(shared.handle(.changed, dx: -120, dy: 0, at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: 0, isOwnWindowInFront: false, copy: nil)?.verdict, .pass)
+        assertEquals(shared.handle(.momentum, dx: -120, dy: 0, at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: 0, isOwnWindowInFront: false, copy: nil)?.verdict, .pass)
     }
 
     /// AppKit gives some windows of MarSpace a number that isn't one of the window server: the button of the menu bar has a
@@ -145,60 +147,84 @@ struct ColumnScrollGestureTest {
     /// A quick flick is shorter than a column: it moves one anyway
     @Test func testAFlickMovesAColumn() {
         var gesture = ColumnScrollGesture()
-        _ = gesture.handle(.began, dx: 0, dy: 0, isWanted: true)
-        assertEquals(gesture.handle(.changed, dx: -25, dy: 0, isWanted: true), (.take, 0))
-        assertEquals(gesture.handle(.changed, dx: -30, dy: 0, isWanted: true), (.take, 0))
-        assertEquals(gesture.handle(.ended, dx: 0, dy: 0, isWanted: true), (.take, 1))
+        _ = gesture.handle(.began, dx: 0, dy: 0, isWanted: true, swipeUser: .columns)
+        assertEquals(gesture.handle(.changed, dx: -25, dy: 0, isWanted: true, swipeUser: .columns), (.take, 0))
+        assertEquals(gesture.handle(.changed, dx: -30, dy: 0, isWanted: true, swipeUser: .columns), (.take, 0))
+        assertEquals(gesture.handle(.ended, dx: 0, dy: 0, isWanted: true, swipeUser: .columns), (.take, 1))
 
-        _ = gesture.handle(.began, dx: 0, dy: 0, isWanted: true)
-        _ = gesture.handle(.changed, dx: 40, dy: 0, isWanted: true)
-        assertEquals(gesture.handle(.ended, dx: 0, dy: 0, isWanted: true), (.take, -1))
+        _ = gesture.handle(.began, dx: 0, dy: 0, isWanted: true, swipeUser: .columns)
+        _ = gesture.handle(.changed, dx: 40, dy: 0, isWanted: true, swipeUser: .columns)
+        assertEquals(gesture.handle(.ended, dx: 0, dy: 0, isWanted: true, swipeUser: .columns), (.take, -1))
 
         // The fingers only brushed the trackpad
-        _ = gesture.handle(.began, dx: 0, dy: 0, isWanted: true)
-        _ = gesture.handle(.changed, dx: 12, dy: 0, isWanted: true)
-        assertEquals(gesture.handle(.ended, dx: 0, dy: 0, isWanted: true), (.take, 0))
+        _ = gesture.handle(.began, dx: 0, dy: 0, isWanted: true, swipeUser: .columns)
+        _ = gesture.handle(.changed, dx: 12, dy: 0, isWanted: true, swipeUser: .columns)
+        assertEquals(gesture.handle(.ended, dx: 0, dy: 0, isWanted: true, swipeUser: .columns), (.take, 0))
     }
 
     @Test func testUpAndDownStaysWithTheApp() {
         var gesture = ColumnScrollGesture()
-        _ = gesture.handle(.began, dx: 0, dy: 0, isWanted: true)
+        _ = gesture.handle(.began, dx: 0, dy: 0, isWanted: true, swipeUser: .columns)
         // With the beginning that was kept back
-        assertEquals(gesture.handle(.changed, dx: 3, dy: -12, isWanted: true).verdict, .release)
+        assertEquals(gesture.handle(.changed, dx: 3, dy: -12, isWanted: true, swipeUser: .columns).verdict, .release)
         // Later sideways in the same gesture: still the app's
-        assertEquals(gesture.handle(.changed, dx: 300, dy: 0, isWanted: true).verdict, .pass)
-        assertEquals(gesture.handle(.ended, dx: 0, dy: 0, isWanted: true), (.pass, 0))
-        assertEquals(gesture.handle(.momentum, dx: 50, dy: 0, isWanted: true).verdict, .pass)
+        assertEquals(gesture.handle(.changed, dx: 300, dy: 0, isWanted: true, swipeUser: .columns).verdict, .pass)
+        assertEquals(gesture.handle(.ended, dx: 0, dy: 0, isWanted: true, swipeUser: .columns), (.pass, 0))
+        assertEquals(gesture.handle(.momentum, dx: 50, dy: 0, isWanted: true, swipeUser: .columns).verdict, .pass)
         // A new gesture decides again
-        _ = gesture.handle(.began, dx: 0, dy: 0, isWanted: true)
-        assertEquals(gesture.handle(.changed, dx: 20, dy: 0, isWanted: true).verdict, .take)
+        _ = gesture.handle(.began, dx: 0, dy: 0, isWanted: true, swipeUser: .columns)
+        assertEquals(gesture.handle(.changed, dx: 20, dy: 0, isWanted: true, swipeUser: .columns).verdict, .take)
     }
 
     /// Mail froze: a list follows a swipe in a loop of its own from its first event on, and MarSpace took the rest. Whatever
     /// becomes of a gesture, the app gets all of its events in their order, or none
-    @Test func testTheAppGetsAWholeGestureOrNothing() {
-        typealias Event = (phase: ColumnScrollGesture.Phase, dx: CGFloat, dy: CGFloat)
-        let sideways: [Event] = [(.began, 0, 0), (.began, -1, 0), (.changed, -3, 0), (.changed, -40, 1), (.changed, -90, 0), (.ended, 0, 0), (.momentum, -9, 0)]
-        let down: [Event] = [(.began, 0, 0), (.began, 0, -1), (.changed, 0, -3), (.changed, 1, -40), (.ended, 0, 0), (.momentum, 0, -9)]
-        let brush: [Event] = [(.began, 0, 0), (.changed, -1, 0), (.ended, 0, 0)]
-        for (events, user, isTheApps) in [
+    @Test func testTheAppGetsAWholeGestureOrNothing() throws {
+        let sideways: [ScrollStep] = [(.began, 0, 0), (.began, -1, 0), (.changed, -3, 0), (.changed, -40, 1), (.changed, -90, 0), (.ended, 0, 0), (.momentum, -9, 0)]
+        let down: [ScrollStep] = [(.began, 0, 0), (.began, 0, -1), (.changed, 0, -3), (.changed, 1, -40), (.ended, 0, 0), (.momentum, 0, -9)]
+        let brush: [ScrollStep] = [(.began, 0, 0), (.changed, -1, 0), (.ended, 0, 0)]
+        for (steps, user, isTheApps) in [
             (sideways, .columns, false), (sideways, .app, true), (sideways, .unknown, true),
             (down, .columns, true), (down, .app, true), (down, .unknown, true),
             (brush, .columns, true), (brush, .app, true), (brush, .unknown, true),
-        ] as [([Event], ColumnScrollGesture.SwipeUser, Bool)] {
-            var gesture = ColumnScrollGesture()
-            var (seen, held): ([Int], [Int]) = ([], [])
-            for (index, event) in events.enumerated() {
-                switch gesture.handle(event.phase, dx: event.dx, dy: event.dy, isWanted: true, swipeUser: user).verdict {
-                    case .pass: seen.append(index)
-                    case .hold: held.append(index)
-                    case .release: (seen, held) = (seen + held + [index], [])
-                    case .take: held = []
+        ] as [([ScrollStep], ColumnScrollGesture.SwipeUser, Bool)] {
+            // The answer comes before any event of the gesture: after the first one, after the second one…
+            for answerAfter in steps.indices {
+                var shared = TrackpadColumnScrolling.Shared(screens: [Self.screen])
+                let seen = try shared.eventsThatTheAppGets(steps, user, answerAfter: answerAfter)
+                if user == .columns, isTheApps == false, answerAfter >= 5 {
+                    #expect(seen == Array(steps.indices), "The answer came after the end") // Still whole
+                } else {
+                    #expect(seen == (isTheApps ? Array(steps.indices) : []), "\(steps) \(user) \(answerAfter)")
                 }
             }
-            #expect(seen == (isTheApps ? Array(events.indices) : []), "\(events) \(user)")
-            #expect(held.isEmpty)
         }
+    }
+
+    /// The workspace is switched while the fingers are on the trackpad, and no monitor shows a scrolling one anymore. The
+    /// tap stays until the gesture is over: the app gets all of it or nothing
+    @Test func testTheTapStaysUntilTheGestureIsOver() throws {
+        let sideways: [ScrollStep] = [(.began, -1, 0), (.changed, -40, 0), (.changed, -40, 0), (.ended, 0, 0)]
+        let down: [ScrollStep] = [(.began, 0, -1), (.changed, 0, -40), (.changed, 0, -40), (.ended, 0, 0)]
+        for (steps, expected) in [(sideways, []), (down, [0, 1, 2, 3])] {
+            var shared = TrackpadColumnScrolling.Shared(screens: [Self.screen])
+            var needsTap: [Bool] = []
+            let seen = try shared.eventsThatTheAppGets(steps, .columns, answerAfter: 0) { shared, index in
+                if index == 0 { shared.screens = [] }
+                needsTap.append(shared.needsTap)
+            }
+            assertEquals(seen, expected)
+            // The app's gesture doesn't need it once that is known
+            assertEquals(needsTap, expected.isEmpty ? [true, true, true, false] : [true, false, false, false])
+        }
+    }
+
+    /// macOS disabled the tap in the middle of a gesture, its events passed by. The app gets the rest, without the events
+    /// that were kept back: they would be a beginning whose end may have passed already
+    @Test func testTheRestOfAGestureThatTheTapLost() throws {
+        var shared = TrackpadColumnScrolling.Shared(screens: [Self.screen])
+        assertEquals(try shared.eventsThatTheAppGets([(.began, 0, 0), (.changed, -1, 0)], .columns, answerAfter: 0), [])
+        shared.forgetGesture()
+        assertEquals(try shared.eventsThatTheAppGets([(.changed, -40, 0), (.ended, 0, 0)], .columns, answerAfter: 0), [0, 1])
     }
 
     /// The app is asked at the beginning, its answer comes while the fingers move
@@ -218,8 +244,8 @@ struct ColumnScrollGestureTest {
     /// The tap was enabled in the middle of a gesture: the app saw its beginning, it gets the rest
     @Test func testAGestureWithoutItsBeginningIsTheApps() {
         var gesture = ColumnScrollGesture()
-        assertEquals(gesture.handle(.changed, dx: -120, dy: 0, isWanted: true), (.pass, 0))
-        assertEquals(gesture.handle(.ended, dx: 0, dy: 0, isWanted: true), (.pass, 0))
+        assertEquals(gesture.handle(.changed, dx: -120, dy: 0, isWanted: true, swipeUser: .columns), (.pass, 0))
+        assertEquals(gesture.handle(.ended, dx: 0, dy: 0, isWanted: true, swipeUser: .columns), (.pass, 0))
     }
 
     /// One question per gesture, and an answer about an earlier gesture doesn't count for the next one
@@ -228,7 +254,7 @@ struct ColumnScrollGestureTest {
         let list = CGPoint(x: 400, y: 300)
         var shared = TrackpadColumnScrolling.Shared(screens: [screen])
         func handle(_ phase: ColumnScrollGesture.Phase, dx: CGFloat = 0, at location: CGPoint) throws -> TrackpadColumnScrolling.Outcome {
-            let outcome = shared.handle(phase, dx: dx, dy: 0, at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: 0, isOwnWindowInFront: false)
+            let outcome = shared.handle(phase, dx: dx, dy: 0, at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: 0, isOwnWindowInFront: false, copy: nil)
             return try #require(outcome)
         }
         let first = try #require(try handle(.began, at: list).asks) // The fingers rest on the trackpad ("may begin")
@@ -247,20 +273,51 @@ struct ColumnScrollGestureTest {
         // The app doesn't answer while the gesture lasts
         _ = try handle(.began, at: list)
         _ = try handle(.changed, dx: -20, at: list)
-        assertEquals(try handle(.ended, at: list), TrackpadColumnScrolling.Outcome(verdict: .release, columns: 0, isUnanswered: true))
+        let end = try handle(.ended, at: list)
+        assertEquals(end.verdict, .release)
+        assertEquals(end.isUnanswered, true)
     }
 
     @Test func testNotWanted() {
         // Over a tiling workspace or a floating window, without the key of the settings, or a mouse wheel
         var gesture = ColumnScrollGesture()
-        _ = gesture.handle(.began, dx: 0, dy: 0, isWanted: false)
-        assertEquals(gesture.handle(.changed, dx: 300, dy: 0, isWanted: true).verdict, .pass)
-        assertEquals(gesture.handle(.ended, dx: 0, dy: 0, isWanted: true), (.pass, 0))
-        assertEquals(gesture.handle(.none, dx: 300, dy: 0, isWanted: true).verdict, .pass)
+        _ = gesture.handle(.began, dx: 0, dy: 0, isWanted: false, swipeUser: .columns)
+        assertEquals(gesture.handle(.changed, dx: 300, dy: 0, isWanted: true, swipeUser: .columns).verdict, .pass)
+        assertEquals(gesture.handle(.ended, dx: 0, dy: 0, isWanted: true, swipeUser: .columns), (.pass, 0))
+        assertEquals(gesture.handle(.none, dx: 300, dy: 0, isWanted: true, swipeUser: .columns).verdict, .pass)
     }
 }
 
+private typealias ScrollStep = (phase: ColumnScrollGesture.Phase, dx: CGFloat, dy: CGFloat)
+
 extension TrackpadColumnScrolling.Shared {
+    /// The events that reach the app, as the callback of the tap passes them on: their indices in `steps`
+    /// - Parameter answerAfter: the app answers after this event
+    fileprivate mutating func eventsThatTheAppGets(
+        _ steps: [ScrollStep],
+        _ user: ColumnScrollGesture.SwipeUser,
+        answerAfter: Int,
+        after: (inout Self, Int) -> Void = { _, _ in },
+    ) throws -> [Int] {
+        var seen: [Int] = []
+        var asked: TrackpadColumnScrolling.SwipeUserQuestion? = nil
+        for (index, step) in steps.enumerated() {
+            let event = try #require(CGEvent(source: nil))
+            event.setIntegerValueField(.eventSourceUserData, value: Int64(index))
+            let outcome = handle(
+                step.phase, dx: step.dx, dy: step.dy, at: CGPoint(x: 400, y: 300), modifiers: [], isContinuous: true,
+                ownWindowsGeneration: 0, isOwnWindowInFront: false, copy: TrackpadColumnScrolling.EventCopy(event),
+            )
+            let unwrapped = try #require(outcome)
+            seen += unwrapped.before.map { Int($0.event.getIntegerValueField(.eventSourceUserData)) }
+            if unwrapped.verdict.isForApp { seen.append(index) }
+            asked = unwrapped.asks ?? asked
+            if index == answerAfter, let asked { answer(asked, user) }
+            after(&self, index)
+        }
+        return seen
+    }
+
     /// A gesture begins, and the app answers that nothing there uses a sideways swipe
     fileprivate mutating func beginWhereNothingUsesSwipes(
         at location: CGPoint,
@@ -271,7 +328,7 @@ extension TrackpadColumnScrolling.Shared {
     ) -> TrackpadColumnScrolling.Outcome? {
         let outcome = handle(
             .began, dx: 0, dy: 0, at: location, modifiers: modifiers, isContinuous: isContinuous,
-            ownWindowsGeneration: ownWindowsGeneration, isOwnWindowInFront: isOwnWindowInFront,
+            ownWindowsGeneration: ownWindowsGeneration, isOwnWindowInFront: isOwnWindowInFront, copy: nil,
         )
         if let question = outcome?.asks { answer(question, .columns) }
         return outcome
