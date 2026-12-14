@@ -14,9 +14,11 @@ nonisolated func hasSwipeActions(at location: CGPoint) async -> Bool {
 }
 
 extension AxUiElementMock {
-    /// AppKit offers the swipe actions of a row (`NSTableView`, and the lists of SwiftUI, which are made of it) as custom
-    /// actions of its accessibility element: VoiceOver can't swipe. Every app with such a list has them. An app that gives
-    /// its rows other custom actions keeps its swipes too
+    /// AppKit offers the swipe actions of a row (`NSTableView`) as custom actions of its accessibility element: VoiceOver
+    /// can't swipe. Seen on macOS 27.2: the rows of the mails in Mail offer "Name:Löschen\nTarget:0x0\nSelector:(null)", like
+    /// the rows of a plain table with `tableView(_:rowActionsForRow:edge:)`. The sidebar of Mail has no swipe actions, its
+    /// rows offer only "AXShowDefaultUI" and "AXShowAlternateUI". There is no attribute for swipe actions: a row with
+    /// custom actions of another kind keeps its swipes too
     var isInRowWithSwipeActions: Bool {
         var element: any AxUiElementMock = self
         for _ in 0 ..< 100 { // Web pages nest deep, the walk ends at the window. Not forever, whatever the app reports
