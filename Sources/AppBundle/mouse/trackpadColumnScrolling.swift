@@ -84,7 +84,9 @@ struct ColumnScrollGesture: Sendable, Equatable {
     private var moved = 0
 
     /// Not the app's, and not over yet: the app must not get the rest of it. The momentum doesn't count: it has no end if
-    /// the fingers stopped before they left, and without the gesture before it a list doesn't follow it
+    /// the fingers stopped before they left. Seen on macOS 27.2: an `NSTableView` with row actions that gets only the
+    /// momentum, or only the rest of a gesture, ignores it (one that gets only the beginning never leaves its event
+    /// tracking loop)
     var isUnderWay: Bool { isOnTrackpad && state != .left }
 
     /// It goes sideways, only the answer who uses that is missing (see ``SwipeUser/unknown``)
@@ -261,7 +263,7 @@ enum TrackpadColumnScrolling {
 
         /// The tap starts, or goes on after macOS disabled it: events passed by it, the rest of the gesture under way is the
         /// app's. Not with the events that were kept back: its end may have passed already, and a list that gets a
-        /// beginning waits for the end. A list doesn't follow a gesture without its beginning
+        /// beginning waits for the end. It ignores a gesture without its beginning (see ``ColumnScrollGesture/isUnderWay``)
         mutating func forgetGesture() {
             gesture = ColumnScrollGesture()
             heldBack = HeldBackEvents()
