@@ -188,15 +188,20 @@ struct ColumnScrollGestureTest {
             (brush, .columns, true), (brush, .app, true), (brush, .unknown, true),
         ] as [([ScrollStep], ColumnScrollGesture.SwipeUser, Bool)] {
             // The answer comes before any event of the gesture: after the first one, after the second one…
-            for answerAfter in steps.indices {
+            for answerAfter in steps.indices where steps[answerAfter...].contains(where: { $0.phase == .ended }) && steps[answerAfter].phase != .ended {
                 var shared = TrackpadColumnScrolling.Shared(screens: [Self.screen])
                 let seen = try shared.eventsThatTheAppGets(steps, user, answerAfter: answerAfter)
-                if user == .columns, isTheApps == false, answerAfter >= 5 {
-                    #expect(seen == Array(steps.indices), "The answer came after the end") // Still whole
-                } else {
-                    #expect(seen == (isTheApps ? Array(steps.indices) : []), "\(steps) \(user) \(answerAfter)")
-                }
+                #expect(seen == (isTheApps ? Array(steps.indices) : []), "\(steps) \(user) \(answerAfter)")
             }
+        }
+    }
+
+    /// The app answers after the end of the gesture: it's the app's, whoever uses the swipe
+    @Test func testAnAnswerAfterTheEndLeavesTheGestureToTheApp() throws {
+        let steps: [ScrollStep] = [(.began, -1, 0), (.changed, -40, 0), (.ended, 0, 0), (.momentum, -9, 0)]
+        for user in [ColumnScrollGesture.SwipeUser.columns, .app] {
+            var shared = TrackpadColumnScrolling.Shared(screens: [Self.screen])
+            assertEquals(try shared.eventsThatTheAppGets(steps, user, answerAfter: 2), [0, 1, 2, 3])
         }
     }
 
