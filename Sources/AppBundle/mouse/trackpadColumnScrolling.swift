@@ -31,12 +31,13 @@ struct ColumnScrollGesture: Sendable, Equatable {
     static let flickDistance: CGFloat = 30
 
     enum State: Sendable, Equatable {
+        /// No gesture is under way
         case idle
         /// Too short to tell the direction, or it isn't known yet who uses a sideways swipe there: the events are kept back
         case undecided(dx: CGFloat, dy: CGFloat)
         /// Sideways: the gesture (and its momentum after the fingers left the trackpad) moves the columns
         case taken
-        /// Left to the app, with its momentum
+        /// Left to the app until the fingers leave the trackpad, it got the beginning
         case left
     }
 
@@ -106,11 +107,14 @@ struct ColumnScrollGesture: Sendable, Equatable {
         isWanted: @autoclosure () -> Bool,
         swipeUser: SwipeUser,
     ) -> (verdict: Verdict, columns: Int) {
+        defer { if phase == .ended, state == .left { state = .idle } }
         switch phase {
             case .none: return (.pass, 0)
             case .momentum: return (state == .taken ? .take : .pass, 0) // Its momentum doesn't reach the app, nor moves columns
             case .began:
                 isOnTrackpad = true
+                // Also after "may begin": what the app got the beginning of is its own, whatever changed meanwhile
+                if state == .left { return (.pass, 0) }
                 guard isWanted() else { return (leaveToApp(), 0) }
                 // Also after "may begin": the same gesture, its events stay kept back
                 state = .undecided(dx: 0, dy: 0)
@@ -235,7 +239,7 @@ enum TrackpadColumnScrolling {
             let isWanted = phase == .began && isContinuous && modifiers == self.modifiers &&
                 screens.contains { $0.contains(location) } && !excluded.contains { $0.contains(location) } &&
                 !(own.contains { $0.rect.contains(location) } && isOwnWindowInFront)
-            let asks = isWanted && !isAskedAlready(at: location)
+            let asks = isWanted && gesture.state != .left && !isAskedAlready(at: location)
             if asks { question = SwipeUserQuestion(id: (question?.id ?? 0) &+ 1, location: location) }
             let isUnanswered = phase == .ended && gesture.isWaitingForSwipeUser && question?.answer == .unknown
             let (verdict, columns) = gesture.handle(

@@ -196,6 +196,27 @@ struct ColumnScrollGestureTest {
         }
     }
 
+    /// The fingers rest on the trackpad ("may begin"), then they begin to move: whether the columns may move can change in
+    /// between (a key is pressed, a window of MarSpace moves). What the app got the beginning of stays the app's until the
+    /// fingers leave the trackpad
+    @Test func testTheTwoBeginningsOfAGesture() throws {
+        let steps: [ScrollStep] = [(.began, 0, 0), (.began, -1, 0), (.changed, -40, 0), (.changed, -60, 0), (.ended, 0, 0), (.momentum, -9, 0)]
+        for first in Beginning.allCases {
+            for second in Beginning.allCases {
+                for user in [ColumnScrollGesture.SwipeUser.columns, .app, .unknown] {
+                    for answerAfter in 0 ... 3 {
+                        var shared = TrackpadColumnScrolling.Shared(screens: [Self.screen])
+                        let seen = try shared.eventsThatTheAppGets(steps, user, answerAfter: answerAfter, beginnings: [first, second])
+                        let isTaken = first == .wanted && second == .wanted && user == .columns
+                        #expect(seen == (isTaken ? [] : Array(steps.indices)), "\(first) \(second) \(user) \(answerAfter)")
+                        // The next gesture is decided anew
+                        assertEquals(try shared.eventsThatTheAppGets(steps, .columns, answerAfter: 0), [])
+                    }
+                }
+            }
+        }
+    }
+
     /// The app answers after the end of the gesture: it's the app's, whoever uses the swipe
     @Test func testAnAnswerAfterTheEndLeavesTheGestureToTheApp() throws {
         let steps: [ScrollStep] = [(.began, -1, 0), (.changed, -40, 0), (.ended, 0, 0), (.momentum, -9, 0)]
@@ -301,15 +322,26 @@ struct ColumnScrollGestureTest {
     }
 }
 
+/// What a beginning of a gesture finds
+private enum Beginning: CaseIterable {
+    case wanted
+    /// Another modifier is held than the one of the settings
+    case notWanted
+    /// The windows of MarSpace keep changing while the window server is asked about them
+    case ownWindowsChange
+}
+
 private typealias ScrollStep = (phase: ColumnScrollGesture.Phase, dx: CGFloat, dy: CGFloat)
 
 extension TrackpadColumnScrolling.Shared {
     /// The events that reach the app, as the callback of the tap passes them on: their indices in `steps`
     /// - Parameter answerAfter: the app answers after this event
+    /// - Parameter beginnings: what the first events find
     fileprivate mutating func eventsThatTheAppGets(
         _ steps: [ScrollStep],
         _ user: ColumnScrollGesture.SwipeUser,
         answerAfter: Int,
+        beginnings: [Beginning] = [],
         after: (inout Self, Int) -> Void = { _, _ in },
     ) throws -> [Int] {
         var seen: [Int] = []
@@ -317,8 +349,10 @@ extension TrackpadColumnScrolling.Shared {
         for (index, step) in steps.enumerated() {
             let event = try #require(CGEvent(source: nil))
             event.setIntegerValueField(.eventSourceUserData, value: Int64(index))
-            let outcome = handle(
-                step.phase, dx: step.dx, dy: step.dy, at: CGPoint(x: 400, y: 300), modifiers: [], isContinuous: true,
+            let beginning = beginnings.indices.contains(index) ? beginnings[index] : .wanted
+            let outcome = beginning == .ownWindowsChange ? leaveToApp() : handle(
+                step.phase, dx: step.dx, dy: step.dy, at: CGPoint(x: 400, y: 300),
+                modifiers: beginning == .notWanted ? .maskShift : [], isContinuous: true,
                 ownWindowsGeneration: 0, isOwnWindowInFront: false, copy: TrackpadColumnScrolling.EventCopy(event),
             )
             let unwrapped = try #require(outcome)
