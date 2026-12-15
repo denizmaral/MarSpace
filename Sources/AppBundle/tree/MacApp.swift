@@ -533,7 +533,8 @@ final class MacApp: AbstractApp {
     @MainActor private static var lateRegistrations: Set<pid_t> = []
 
     /// What a session asks the app for, through ``AppAnswers``: every request that a session waits for goes through
-    /// here. `fallback`: what MarSpace knows without asking, the answer while the app doesn't answer in time
+    /// here. A new one that every complete refresh session asks is asked by the probe too, see `questionsOfASession`.
+    /// `fallback`: what MarSpace knows without asking, the answer while the app doesn't answer in time
     @MainActor
     private func answer<T: Sendable>(
         _ cm: CancellationMode,
