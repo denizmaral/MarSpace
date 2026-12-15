@@ -126,6 +126,10 @@ open class Window: TreeNode, Hashable {
 
     var isHiddenInCorner: Bool { die("Not implemented") }
 
+    /// Where the floating window is on the screen, or where it's going to be when its workspace is shown: what the floating
+    /// layout is about to give it, or where it was before it was hidden in a corner. nil: MarSpace doesn't know it yet
+    @MainActor var floatingFrameWhenShown: Rect? { floatingFrameToApply ?? observedFrame }
+
     /// Where the top left corner of the window goes to hide it in `corner` of `visibleRect` (see `MacWindow.hideInCorner`)
     /// - Parameter width: of the window, for the bottom left corner: its right edge is at the left edge of the screen
     func topLeftHidden(in corner: OptimalHideCorner, width: CGFloat, of visibleRect: Rect) -> CGPoint {

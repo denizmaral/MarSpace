@@ -222,17 +222,8 @@ final class MacWindow: Window {
             case .floatingWindow where floatingFrameToApply != nil:
                 break // The layout gives it the frame of the floating workspace
             case .floatingWindow:
-                let workspaceRect = nodeWorkspace.workspaceMonitorInfo.rect
-                var newX = workspaceRect.topLeftX + workspaceRect.width * prevUnhiddenProportionalPositionInsideWorkspaceRect.x
-                var newY = workspaceRect.topLeftY + workspaceRect.height * prevUnhiddenProportionalPositionInsideWorkspaceRect.y
-                // todo we probably should replace lastFloatingSize with proper floating window sizing
-                // AeroSpace issue #1519
-                let windowWidth = lastFloatingSize?.width ?? 0
-                let windowHeight = lastFloatingSize?.height ?? 0
-                newX = newX.coerce(in: workspaceRect.minX ... max(workspaceRect.minX, workspaceRect.maxX - windowWidth))
-                newY = newY.coerce(in: workspaceRect.minY ... max(workspaceRect.minY, workspaceRect.maxY - windowHeight))
-
-                setAxFrame(CGPoint(x: newX, y: newY), nil)
+                let rect = unhiddenFrame(prevUnhiddenProportionalPositionInsideWorkspaceRect, size: lastFloatingSize, in: nodeWorkspace.workspaceMonitorInfo.rect)
+                setAxFrame(rect.topLeftCorner, nil)
             case .macosNativeFullscreenWindow, .macosNativeHiddenAppWindow, .macosNativeMinimizedWindow,
                  .macosPopupWindow, .tiling, .rootTilingContainer, .shimContainerRelation: break
         }
@@ -242,6 +233,13 @@ final class MacWindow: Window {
 
     override var isHiddenInCorner: Bool {
         prevUnhiddenProportionalPositionInsideWorkspaceRect != nil
+    }
+
+    @MainActor override var floatingFrameWhenShown: Rect? {
+        guard floatingFrameToApply == nil, let nodeWorkspace, let position = prevUnhiddenProportionalPositionInsideWorkspaceRect else {
+            return super.floatingFrameWhenShown
+        }
+        return unhiddenFrame(position, size: lastFloatingSize, in: nodeWorkspace.workspaceMonitorInfo.rect)
     }
 
     @MainActor override func getAxSize(_ cm: CancellationMode) async throws -> CGSize? {
@@ -255,6 +253,22 @@ final class MacWindow: Window {
     @MainActor override func getAxRect(_ cm: CancellationMode) async throws -> Rect? {
         try await macApp.getAxRect(windowId, cm)
     }
+}
+
+/// Where a floating window goes back to when its workspace is shown again: where it was on the monitor, kept on it
+/// - Parameter position: its top left corner, in parts of the width and the height of the monitor
+func unhiddenFrame(_ position: CGPoint, size: CGSize?, in monitor: Rect) -> Rect {
+    // todo we probably should replace lastFloatingSize with proper floating window sizing
+    // AeroSpace issue #1519
+    let size = size ?? .zero
+    let x = monitor.topLeftX + monitor.width * position.x
+    let y = monitor.topLeftY + monitor.height * position.y
+    return Rect(
+        topLeftX: x.coerce(in: monitor.minX ... max(monitor.minX, monitor.maxX - size.width)),
+        topLeftY: y.coerce(in: monitor.minY ... max(monitor.minY, monitor.maxY - size.height)),
+        width: size.width,
+        height: size.height,
+    )
 }
 
 extension Window {

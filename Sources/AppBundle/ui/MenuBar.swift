@@ -12,20 +12,16 @@ struct MenuBarPanel: View {
     @EnvironmentObject var viewModel: TrayMenuModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion: Bool
     @Namespace private var focusNamespace
-    @State private var isStylePickerShown: Bool
-    @State private var isEditingStrip: Bool
+    @State private var page: MenuBarPanelPage
     @State private var isScrolled = false
 
-    /// - Parameter isStylePickerShown: the panel opens with the styles (the tests measure it)
-    /// - Parameter isEditingStrip: the panel opens with the strip being edited
-    init(maxHeight: CGFloat, isStylePickerShown: Bool = false, isEditingStrip: Bool = false) {
+    /// - Parameter page: what the panel opens with (the tests measure every page)
+    init(maxHeight: CGFloat, page: MenuBarPanelPage = .workspaces) {
         self.maxHeight = maxHeight
-        _isStylePickerShown = State(initialValue: isStylePickerShown)
-        _isEditingStrip = State(initialValue: isEditingStrip)
+        _page = State(initialValue: page)
     }
 
     private static let spacing: CGFloat = 12
-    private static let stylePickerId = "stylePicker"
 
     /// As high as its content, at most `maxHeight`: then the header stays, and what is under it scrolls
     var body: some View {
@@ -35,70 +31,61 @@ struct MenuBarPanel: View {
                     .padding([.top, .horizontal], MenuBarPanelWindow.padding)
                     .padding(.bottom, Self.spacing)
                     .overlay(alignment: .bottom) { Divider().opacity(isScrolled ? 1 : 0) }
-                ScrollViewReader { scrollView in
-                    ScrollView(.vertical) {
-                        content
-                            .padding([.horizontal, .bottom], MenuBarPanelWindow.padding)
-                    }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 0.5 } action: { _, isScrolled in
-                        self.isScrolled = isScrolled
-                    }
-                    // The styles open at the bottom: under the edge of a panel that scrolls
-                    .onChange(of: isStylePickerShown) {
-                        if isStylePickerShown { scrollView.scrollTo(Self.stylePickerId, anchor: .top) }
-                    }
+                ScrollView(.vertical) {
+                    content
+                        .padding([.horizontal, .bottom], MenuBarPanelWindow.padding)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 0.5 } action: { _, isScrolled in
+                    self.isScrolled = isScrolled
                 }
             }
         }
         .frame(width: Self.width)
     }
 
+    /// The workspaces, or what is about the menu bar in their place. Nothing to show while MarSpace is off
+    private var hasContent: Bool { viewModel.axPermissionStatus == .granted && viewModel.isEnabled }
+
     private var content: some View {
         VStack(alignment: .leading, spacing: Self.spacing) {
             if viewModel.axPermissionStatus != .granted {
                 permissionCallout
-            } else {
-                if viewModel.settingsHaveProblems {
-                    configWarnings
-                }
-                if viewModel.isEnabled {
-                    StripWellView(isEditing: $isEditingStrip)
-                    // The strip is edited like a toolbar: what can be in it takes the place of the tiles
-                    if isEditingStrip {
-                        StripEditorView().transition(.opacity)
-                    } else {
-                        workspaces.transition(.opacity)
-                    }
+            } else if viewModel.settingsHaveProblems {
+                configWarnings
+            }
+            if hasContent {
+                switch page {
+                    case .workspaces: workspaces.transition(.opacity)
+                    case .menuBar, .strip: menuBar.transition(.opacity)
                 }
             }
-            Divider()
             actions
-            footer
+        }
+    }
+
+    /// Everything about the menu bar item: what it shows now, its workspaces, its style
+    private var menuBar: some View {
+        VStack(alignment: .leading, spacing: Self.spacing) {
+            StripWellView(isEditing: Binding(get: { page == .strip }, set: { page = $0 ? .strip : .menuBar }))
+            // The strip is edited like a toolbar: what can be in it takes the place of the styles
+            if page == .strip {
+                StripEditorView().transition(.opacity)
+            } else {
+                MenuBarStylePicker().transition(.opacity)
+            }
         }
     }
 
     private var header: some View {
         HStack(spacing: 10) {
-            Image(systemName: "square.grid.2x2.fill")
-                .font(.title2)
-                .foregroundStyle(.tint)
-                .symbolEffect(.bounce, value: viewModel.isEnabled)
-                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(aeroSpaceAppName).font(.headline)
-                Button {
-                    "\(aeroSpaceAppName) v\(aeroSpaceAppVersion) \(gitHash)".copyToClipboard()
-                } label: {
-                    HStack(spacing: 4) {
-                        Text("v\(aeroSpaceAppVersion) · \(gitShortHash)")
-                        Image(systemName: "doc.on.doc")
-                    }
+                if !viewModel.isEnabled {
+                    Text("Off. The windows stay where they are")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .help("Copy the version")
             }
             Spacer()
             Toggle("Enabled", isOn: Binding(get: { viewModel.isEnabled }, set: { _ in toggleEnabled() }))
@@ -135,24 +122,27 @@ struct MenuBarPanel: View {
     @ViewBuilder
     private var workspaces: some View {
         let workspaces = viewModel.workspaces.filter(\.isListed)
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Workspaces")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-            TileGlassContainer {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
-                    ForEach(workspaces, id: \.name) { WorkspaceTile(workspace: $0, focusNamespace: focusNamespace) }
-                }
+        TileGlassContainer {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                ForEach(workspaces, id: \.name) { WorkspaceTile(workspace: $0, focusNamespace: focusNamespace) }
             }
-            // The focus slides to the workspace that a click (or a shortcut) focused
-            .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: workspaces.first(where: \.isFocused)?.name)
         }
+        // The focus slides to the workspace that a click (or a shortcut) focused
+        .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: workspaces.first(where: \.isFocused)?.name)
     }
 
     private var actions: some View {
         HStack(spacing: 8) {
             Button { SettingsWindowController.shared.show() } label: { Label("Settings…", systemImage: "gearshape") }
                 .help("Shortcuts, window rules, gaps, the focus border, …")
+            Toggle(isOn: Binding(get: { page != .workspaces }, set: { isShown in
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { page = isShown ? .menuBar : .workspaces }
+            })) {
+                Label("Menu Bar", systemImage: "menubar.rectangle")
+            }
+            .toggleStyle(.button)
+            .disabled(!hasContent)
+            .help("What the menu bar shows of the workspaces")
             Spacer()
             Button {
                 Task.startUnstructured {
@@ -160,45 +150,12 @@ struct MenuBarPanel: View {
                     terminateApp()
                 }
             } label: {
-                Label("Quit", systemImage: "power")
+                Label("Quit \(aeroSpaceAppName)", systemImage: "power").labelStyle(.iconOnly)
             }
             .keyboardShortcut("Q", modifiers: .command)
+            .help("Quit \(aeroSpaceAppName)")
         }
         .controlSize(.small)
-    }
-
-    private var footer: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Button {
-                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { isStylePickerShown.toggle() }
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "paintbrush")
-                        Text("Menu bar style")
-                        Image(systemName: "chevron.right")
-                            .font(.caption2.weight(.semibold))
-                            .rotationEffect(.degrees(isStylePickerShown ? 90 : 0))
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .font(.callout)
-                .foregroundStyle(isStylePickerShown ? .primary : .secondary)
-                .help("How the menu bar shows the workspaces (experimental: no stability guarantees)")
-                .accessibilityValue(isStylePickerShown ? "expanded" : "collapsed")
-                Spacer(minLength: 8)
-                Link("Based on AeroSpace (MIT)", destination: URL(string: "https://github.com/nikitabobko/AeroSpace").orDie())
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-                    .fixedSize()
-            }
-            .id(Self.stylePickerId)
-            if isStylePickerShown {
-                MenuBarStylePicker()
-                    .transition(reduceMotion ? AnyTransition(OpacityTransition()) : AnyTransition(OpacityTransition().combined(with: MoveTransition(edge: .top))))
-            }
-        }
     }
 
     private func toggleEnabled() {
@@ -230,52 +187,40 @@ private struct WorkspaceTile: View {
             }
         } label: {
             VStack(spacing: 5) {
-                Text(workspace.name)
-                    .font(.system(.title3, design: .rounded).weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .foregroundStyle(workspace.isEffectivelyEmpty && !workspace.isFocused ? .secondary : .primary)
-                if workspace.windows.isEmpty {
-                    Image(systemName: "circle.dashed")
-                        .font(.system(size: 10))
-                        .foregroundStyle(.tertiary)
-                        .frame(height: PaneMapView.size.height)
-                } else {
-                    PaneMapView(windows: workspace.windows)
+                HStack(spacing: 3) {
+                    Text(workspace.name)
+                        .font(.system(.body, design: .rounded).weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .foregroundStyle(workspace.isEffectivelyEmpty && !workspace.isFocused ? .secondary : .primary)
+                    Spacer(minLength: 0)
+                    if let miniature {
+                        WindowsBeyondTheScreen(miniature: miniature)
+                    }
+                    Group {
+                        if workspace.monitorName != nil {
+                            Image(systemName: "display")
+                        }
+                        if workspace.hasFullscreenWindows {
+                            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        }
+                    }
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(.secondary)
+                    if isHovered || isFavorite {
+                        FavoriteStar(name: workspace.name, isFavorite: isFavorite) { viewModel.toggleFavorite(workspace.name) }
+                    }
+                }
+                .frame(height: 16)
+                if let miniature {
+                    WorkspaceMiniatureView(miniature: miniature)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 64)
+            .padding(7)
+            .frame(maxWidth: .infinity)
             .background { shape.fill(background) }
             .overlay { shape.strokeBorder(Color.accentColor, lineWidth: 1.5).opacity(isTargeted ? 1 : 0) }
             .modifier(FocusHighlight(isFocused: workspace.isFocused, shape: shape, namespace: focusNamespace))
-            .overlay(alignment: .bottomTrailing) {
-                if isHovered || isFavorite {
-                    FavoriteStar(name: workspace.name, isFavorite: isFavorite) { viewModel.toggleFavorite(workspace.name) }
-                        .padding(3)
-                }
-            }
-            .overlay(alignment: .topLeading) {
-                if workspace.windowCount > 1 {
-                    Text("\(workspace.windowCount)")
-                        .font(.system(size: 9, weight: .semibold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 4)
-                }
-            }
-            .overlay(alignment: .topTrailing) {
-                HStack(spacing: 2) {
-                    if workspace.monitorName != nil {
-                        Image(systemName: "display")
-                    }
-                    if workspace.hasFullscreenWindows {
-                        Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    }
-                }
-                .font(.system(size: 8, weight: .bold))
-                .foregroundStyle(.secondary)
-                .padding(5)
-            }
             .contentShape(shape)
         }
         .buttonStyle(TileButtonStyle())
@@ -297,12 +242,14 @@ private struct WorkspaceTile: View {
         // A window dragged from another workspace moves here
         .dropDestination(for: String.self) { items, _ in
             guard case .window(let windowId)? = items.first.flatMap(PanelDrag.init),
-                  !workspace.windows.contains(where: { $0.windowId == windowId })
+                  Window.get(byId: windowId)?.nodeWorkspace?.name != workspace.name
             else { return false }
             moveWindowFromPanel(windowId, to: workspace.name)
             return true
         } isTargeted: { isTargeted = $0 }
     }
+
+    private var miniature: WorkspaceMiniature? { viewModel.miniatures?[workspace.name] }
 
     private var windowsText: String? {
         switch workspace.windowCount {
@@ -321,6 +268,7 @@ private struct WorkspaceTile: View {
     private func accessibilityValue(isFavorite: Bool) -> String {
         [
             windowsText ?? "empty",
+            workspace.isEffectivelyEmpty ? nil : miniature?.spokenText,
             workspace.monitorName.map { "on \($0)" },
             workspace.hasFullscreenWindows ? "fullscreen" : nil,
             isFavorite ? "kept in the menu bar" : nil,

@@ -111,6 +111,7 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
 
     private func openPanel(below button: NSStatusBarButton) {
         let (anchor, maxHeight) = Self.panelAnchor(below: button)
+        TrayMenuModel.shared.panelWillOpen()
         let panel = MenuBarPanelWindow(maxHeight: maxHeight)
         panel.delegate = self
         // The window follows the size of the content (the style picker opens and closes)
@@ -128,6 +129,7 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
     private func closePanel() {
         guard let panel else { return }
         self.panel = nil // Released: nothing of it is kept while it's closed
+        TrayMenuModel.shared.panelDidClose()
         TrayMenuModel.shared.previewMenuBarStyle(nil) // The mouse may still be over a style, it doesn't leave it
         panelClosedAt = .now
         panel.delegate = nil
@@ -199,10 +201,9 @@ final class MenuBarPanelWindow: NSPanel {
     override var canBecomeKey: Bool { true }
 
     /// What the window shows: the panel on the material of the menus, at its own size whatever the size of the window
-    /// - Parameter isStylePickerShown: see ``MenuBarPanel/init(maxHeight:isStylePickerShown:isEditingStrip:)``
     @MainActor
-    static func content(maxHeight: CGFloat, isStylePickerShown: Bool = false, isEditingStrip: Bool = false) -> some View {
-        MenuBarPanel(maxHeight: maxHeight, isStylePickerShown: isStylePickerShown, isEditingStrip: isEditingStrip)
+    static func content(maxHeight: CGFloat, page: MenuBarPanelPage = .workspaces) -> some View {
+        MenuBarPanel(maxHeight: maxHeight, page: page)
             .environmentObject(TrayMenuModel.shared)
             .background(PanelBackground())
             .clipShape(shape)
