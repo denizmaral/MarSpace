@@ -16,10 +16,12 @@ struct DialogFacts: Sendable, Equatable {
 }
 
 /// What MarSpace asks a new window for, in one job of its app
-struct NewWindowFacts: Sendable, Equatable {
+struct NewWindowFacts: Sendable {
     let type: AxUiElementWindowType
     /// Only of a dialog: the other windows aren't asked
     let dialog: DialogFacts?
+    /// How long `dialog` took
+    let dialogDuration: Duration
 }
 
 extension AxUiElementMock {
@@ -30,10 +32,18 @@ extension AxUiElementMock {
         _ windowLevel: MacOsWindowLevel?,
     ) -> NewWindowFacts {
         let type = getWindowType(axApp: axApp, id, activationPolicy, windowLevel)
-        let dialog = type == .dialog
-            ? DialogFacts(isModal: get(Ax.modalAttr) == true, mainWindow: axApp.get(Ax.mainWindowAttr)?.windowId)
-            : nil
-        return NewWindowFacts(type: type, dialog: dialog)
+        guard type == .dialog else { return NewWindowFacts(type: type, dialog: nil, dialogDuration: .zero) }
+        let start = ContinuousClock.now
+        let dialog = DialogFacts(isModal: get(Ax.modalAttr) == true, mainWindow: axApp.get(Ax.mainWindowAttr)?.windowId)
+        return NewWindowFacts(type: type, dialog: dialog, dialogDuration: ContinuousClock.now - start)
+    }
+}
+
+extension DialogFacts {
+    /// - Parameter opaqueId: the id that MarSpace has for a native window id, also for a window that isn't registered yet
+    /// - Parameter lastFocused: the window that had the focus in the app before the dialog
+    func link(of dialog: OpaqueWindowId, lastFocused: OpaqueWindowId?, opaqueId: (UInt32) -> OpaqueWindowId) -> DialogLink? {
+        DialogLink(of: dialog, isModal: isModal, mainWindow: mainWindow.map(opaqueId), lastFocused: lastFocused)
     }
 }
 
