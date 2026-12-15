@@ -20,6 +20,16 @@ final class MruStack<T: AnyObject>: Sequence {
         nodes[ObjectIdentifier(value)] = node
     }
 
+    /// For a value that isn't in the stack. Not in constant time: goes through all elements
+    func pushAsLeastRecent(_ value: T) {
+        guard var last = top else { return pushOrRaise(value) }
+        while let next = last.next { last = next }
+        let node = MruNode(value)
+        last.next = node
+        node.previous = last
+        nodes[ObjectIdentifier(value)] = node
+    }
+
     @discardableResult
     func remove(_ value: T) -> Bool {
         guard unlink(value) != nil else { return false }

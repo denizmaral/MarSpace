@@ -9,6 +9,19 @@ struct MruStackTest {
         init(_ name: String) { self.name = name }
     }
 
+    @Test func testTheLeastRecentIsUnderTheOthers() {
+        let (a, b, c) = (Item("a"), Item("b"), Item("c"))
+        let stack = MruStack<Item>()
+        stack.pushAsLeastRecent(a)
+        stack.pushAsLeastRecent(b)
+        stack.pushOrRaise(c)
+        #expect(stack.map(\.name) == ["c", "a", "b"])
+        stack.pushOrRaise(b)
+        #expect(stack.map(\.name) == ["b", "c", "a"])
+        #expect(stack.remove(c))
+        #expect(stack.map(\.name) == ["b", "a"])
+    }
+
     @Test func testPushRaiseRemoveAndReplaceKeepTheOrderOfUse() {
         let (a, b, c, d) = (Item("a"), Item("b"), Item("c"), Item("d"))
         let stack = MruStack<Item>()
