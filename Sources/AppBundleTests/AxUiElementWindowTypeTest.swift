@@ -19,22 +19,36 @@ func checkAxDumpsRecursive(_ dir: URL) throws {
         }
         if file.pathExtension == "md" { continue }
 
-        let rawJson = try JSONSerialization.jsonObject(with: Data.init(contentsOf: file), options: [.json5Allowed]) as! [String: Any]
-        let json = Json.newOrDieRecursive(rawJson).asDictOrDie
-        let app = json["Aero.AXApp"]!.asDictOrDie
-        let appBundleId = (rawJson["Aero.App.appBundleId"] as? String).flatMap { KnownBundleId.init(rawValue: $0) }
-        let windowLevel = json["Aero.windowLevel"].map { MacOsWindowLevel.fromJson($0) ?? dieT() }
-        let activationPolicy: NSApplication.ActivationPolicy = .from(string: rawJson["Aero.App.nsApp.activationPolicy"] as! String)
+        let dump = try AxDump(file)
         assertEquals(
-            json.getWindowType(axApp: app, appBundleId, activationPolicy, windowLevel),
-            AxUiElementWindowType(rawValue: rawJson["Aero.AxUiElementWindowType"] as? String ?? dieT()),
+            dump.window.getWindowType(axApp: dump.app, dump.appBundleId, dump.activationPolicy, dump.windowLevel),
+            AxUiElementWindowType(rawValue: dump.raw["Aero.AxUiElementWindowType"] as? String ?? dieT()),
             additionalMsg: "\(file.path()):0:0: AxUiElementWindowType doesn't match",
         )
         assertEquals(
-            json.isDialogHeuristic(appBundleId, windowLevel),
-            rawJson["Aero.AxUiElementWindowType_isDialogHeuristic"] as? Bool ?? dieT(),
+            dump.window.isDialogHeuristic(dump.appBundleId, dump.windowLevel),
+            dump.raw["Aero.AxUiElementWindowType_isDialogHeuristic"] as? Bool ?? dieT(),
             additionalMsg: "\(file.path()):0:0: AxUiElementWindowType_isDialogHeuristic doesn't match",
         )
+    }
+}
+
+/// A window and its app as `debug-windows` recorded them (./axDumps in the repo root)
+struct AxDump {
+    let raw: [String: Any]
+    let window: [String: Json]
+    let app: [String: Json]
+    let appBundleId: KnownBundleId?
+    let windowLevel: MacOsWindowLevel?
+    let activationPolicy: NSApplication.ActivationPolicy
+
+    init(_ file: URL) throws {
+        raw = try JSONSerialization.jsonObject(with: Data.init(contentsOf: file), options: [.json5Allowed]) as! [String: Any]
+        window = Json.newOrDieRecursive(raw).asDictOrDie
+        app = window["Aero.AXApp"]!.asDictOrDie
+        appBundleId = (raw["Aero.App.appBundleId"] as? String).flatMap { KnownBundleId.init(rawValue: $0) }
+        windowLevel = window["Aero.windowLevel"].map { MacOsWindowLevel.fromJson($0) ?? dieT() }
+        activationPolicy = .from(string: raw["Aero.App.nsApp.activationPolicy"] as! String)
     }
 }
 
