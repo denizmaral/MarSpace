@@ -117,8 +117,8 @@ struct ListWindowsTest {
         let workspace = Workspace.get(byName: "a")
         TestWindow.new(id: 1, parent: workspace.rootTilingContainer)
         TestWindow.new(id: 2, parent: workspace.rootTilingContainer).lifeStatus = .dead
-        TestWindow.new(id: 3, parent: workspace.rootTilingContainer).lifeStatus = .invisible
-        TestWindow.new(id: 4, parent: Workspace.get(byName: "b").rootTilingContainer).lifeStatus = .invisible
+        TestWindow.new(id: 3, parent: workspace.rootTilingContainer).lifeStatus = .onHiddenSpace
+        TestWindow.new(id: 4, parent: Workspace.get(byName: "b").rootTilingContainer).lifeStatus = .onHiddenSpace
 
         let list = await parseCommand("list-windows --all --format '%{window-id}'").cmdOrDie.run(.defaultEnv, .emptyStdin)
         assertEquals(list.exitCode.rawValue, 0)

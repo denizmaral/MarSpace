@@ -118,6 +118,7 @@ enum AxPermissionStatus: Equatable {
     let isMultiMonitor = sortedMonitors.count > 1
     var workspaces = Workspace.all.map {
         let windows = $0.allLeafWindowsRecursive
+        let shown = $0.windowsOfThePanel
         let monitor = $0.workspaceMonitorInfo
         let apps = windows.map { $0.app.name?.takeIf { !$0.isEmpty } }.filterNotNil().toSet()
         let dash = " - "
@@ -135,15 +136,13 @@ enum AxPermissionStatus: Equatable {
             name: $0.name,
             suffix: suffix,
             appBundleUrls: appBundleUrls,
-            windowCount: windows.count { $0.lifeStatus.isInhabited },
+            windowCount: shown.count,
             monitorName: isMultiMonitor && $0.isVisible ? $0.workspaceMonitorInfo.name : nil,
             isFocused: focus.workspace == $0,
             isEffectivelyEmpty: $0.isEffectivelyEmpty,
             isVisible: $0.isVisible,
             hasFullscreenWindows: windows.contains { $0.isFullscreen },
-            windows: ($0.rootTilingContainer.allLeafWindowsRecursive + $0.floatingWindowsContainer.children.filterIsInstance(of: Window.self))
-                .filter(\.lifeStatus.isInhabited)
-                .map { WindowSummary(windowId: $0.windowId, appBundleUrl: ($0.app as? MacApp)?.bundleUrl) },
+            windows: shown.map { WindowSummary(windowId: $0.windowId, appBundleUrl: ($0.app as? MacApp)?.bundleUrl) },
             monitorIndex: sortedMonitors.firstIndex { $0.rect == monitor.rect } ?? 0,
         )
     }
@@ -210,7 +209,7 @@ struct WorkspaceViewModel: Hashable {
     let isVisible: Bool
     let hasFullscreenWindows: Bool
     /// Its windows in the order of the layout, the tiling ones first (the panel shows them as panes, and a window can be
-    /// dragged to another workspace)
+    /// dragged to another workspace). Also the ones on a macOS Space that isn't shown
     var windows: [WindowSummary] = []
     /// Its monitor (the one that shows it, or would show it), in the order of the monitors
     var monitorIndex: Int = 0

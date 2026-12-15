@@ -72,7 +72,7 @@ struct TreeNodeTest {
     @Test func testBindWeightAuto_skipsTombstones() {
         let root = Workspace.get(byName: name).rootTilingContainer
         TestWindow.new(id: 1, parent: root, adaptiveWeight: 2)
-        TestWindow.new(id: 2, parent: root, adaptiveWeight: 10).lifeStatus = .invisible
+        TestWindow.new(id: 2, parent: root, adaptiveWeight: 10).lifeStatus = .onHiddenSpace
         TestWindow.new(id: 3, parent: root, adaptiveWeight: 4)
         TilingContainer.newVTiles(parent: root, adaptiveWeight: 20).lifeStatus = .deadOrInvisible
 

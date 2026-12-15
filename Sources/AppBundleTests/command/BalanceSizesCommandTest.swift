@@ -59,7 +59,7 @@ struct BalanceSizesCommandTest {
                 TestWindow.new(id: 1, parent: $0).setWeight(orientation, 1)
                 invisibleWindow = TestWindow.new(id: 2, parent: $0).apply {
                     $0.setWeight(orientation, 10)
-                    $0.lifeStatus = .invisible
+                    $0.lifeStatus = .onHiddenSpace
                 }
                 TestWindow.new(id: 3, parent: $0).setWeight(orientation, 3)
                 invisibleContainer = TilingContainer.newVTiles(parent: $0, adaptiveWeight: 20).apply {

@@ -78,7 +78,7 @@ struct MoveCommandTest {
             assertEquals(TestWindow.new(id: 1, parent: $0).focusWindow(), true)
             TilingContainer.newVTiles(parent: $0, adaptiveWeight: 1).apply {
                 TestWindow.new(id: 2, parent: $0).lifeStatus = .dead
-                TestWindow.new(id: 3, parent: $0).lifeStatus = .invisible
+                TestWindow.new(id: 3, parent: $0).lifeStatus = .onHiddenSpace
                 $0.lifeStatus = .deadOrInvisible
             }
             TilingContainer.newVTiles(parent: $0, adaptiveWeight: 1).apply {

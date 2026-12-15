@@ -35,7 +35,7 @@ struct SmartGapsTest {
         assertEquals(frame(window2), Rect(topLeftX: 965, topLeftY: 20, width: 935, height: 1039))
 
         // A window on another macOS Space isn't there, a floating window doesn't tile
-        window2.lifeStatus = .invisible
+        window2.lifeStatus = .onHiddenSpace
         TestWindow.new(id: 3, parent: workspace.floatingWindowsContainer)
         try await workspace.layoutWorkspace()
         assertEquals(frame(window1), whole)

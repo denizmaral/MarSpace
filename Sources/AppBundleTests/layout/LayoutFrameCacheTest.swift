@@ -201,7 +201,7 @@ struct LayoutFrameCacheTest {
         let floating = TestWindow.new(id: 2, parent: workspace.floatingWindowsContainer)
         let ofHiddenApp = TestWindow.new(id: 3, parent: workspace.macOsNativeHiddenAppsWindowsContainer)
         TestWindow.new(id: 4, parent: workspace.macOsNativeFullscreenWindowsContainer)
-        TestWindow.new(id: 5, parent: workspace.rootTilingContainer).lifeStatus = .invisible // On another macOS Space
+        TestWindow.new(id: 5, parent: workspace.rootTilingContainer).lifeStatus = .onHiddenSpace // On another macOS Space
         TestWindow.new(id: 6, parent: workspace.rootTilingContainer).lifeStatus = .dead
 
         assertEquals(workspace.windowsToHideInCorner.map(\.windowId), [tiling, floating, ofHiddenApp].map(\.windowId))

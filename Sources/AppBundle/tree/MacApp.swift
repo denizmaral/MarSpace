@@ -2,7 +2,7 @@ import AppKit
 import Common
 import os
 
-private let windowsLogger = Logger(subsystem: aeroSpaceAppId, category: "windows")
+let windowsLogger = Logger(subsystem: aeroSpaceAppId, category: "windows")
 
 // Potential alternative implementation
 // https://github.com/swiftlang/swift-evolution/blob/main/proposals/0392-custom-actor-executors.md
@@ -420,8 +420,8 @@ final class MacApp: AbstractApp {
             return [:]
         }
         guard let thread else { return [:] }
-        var aliveOrInvisible = try await thread
-            .runInLoop(.cancellable) { [pid, windows, axApp, bgTabsScheduledForPrune] (job) -> [UInt32: WindowLifeStatus] in
+        let (ids, listedIds) = try await thread
+            .runInLoop(.cancellable) { [pid, windows, axApp, bgTabsScheduledForPrune] (job) -> (Set<UInt32>, Set<UInt32>) in
                 var aliveOrInvisible: [UInt32: AxWindow] = windows.threadGuarded.filter { !bgTabsScheduledForPrune.contains($0.key) }
                 var aliveWindowIds: Set<UInt32> = []
                 // Second line of defence against lock screen. See the first line of defence: closedWindowsCache
@@ -437,12 +437,20 @@ final class MacApp: AbstractApp {
                 }
 
                 windows.threadGuarded = aliveOrInvisible
-                return aliveOrInvisible.keys.associate(with: { it in aliveWindowIds.contains(it) ? .alive : .invisible })
+                return (Set(aliveOrInvisible.keys), aliveWindowIds)
             }
+        let (aliveOrInvisible, tabSwap) = lifeStatuses.refresh(
+            existing: ids,
+            listed: listedIds,
+            isManaged: { id in windowIdMapping.backward[id].flatMap { Window.get(byId: $0) }.map { !($0.parent is MacosPopupWindowsContainer) } ?? false },
+            frames: Self.framesOfWindowServer,
+        )
+        windowsCount = ids.count
         bgTabsScheduledForPrune = []
-        windowsCount = aliveOrInvisible.count
-
-        nonidempotentNativeTabSwapHeuristic(&aliveOrInvisible)
+        if let tabSwap {
+            windowIdMapping.put(getOrRegisterOpaqueWindowId(tabSwap.gone), tabSwap.appeared)
+            bgTabsScheduledForPrune.insert(tabSwap.gone)
+        }
 
         var aliveOrInvisibleMap: [OpaqueWindowId: WindowLifeStatus] = [:]
         for (id, lifeStatus) in aliveOrInvisible {
@@ -457,50 +465,30 @@ final class MacApp: AbstractApp {
     }
 
     private var bgTabsScheduledForPrune: Set<UInt32> = []
-    private var lifeStatusesOfLastRefresh: [UInt32: WindowLifeStatus] = [:]
-    @MainActor private func nonidempotentNativeTabSwapHeuristic(_ aliveOrInvisible: inout [UInt32: WindowLifeStatus]) {
-        let noLongerAlive = lifeStatusesOfLastRefresh.filter { (id, lifeStatus) in lifeStatus == .alive && aliveOrInvisible[id] != .alive }
-        let becameAlive = aliveOrInvisible.filter { (id, lifeStatus) in lifeStatus == .alive && lifeStatusesOfLastRefresh[id] != .alive }
-        lifeStatusesOfLastRefresh = aliveOrInvisible
-        if let backgroundTabId = noLongerAlive.singleOrNil()?.key,
-           let frontmostTabId = becameAlive.singleOrNil()?.key
-        {
-            // A tab swap hands the place of the window that went away over to the one that appeared. A window that isn't
-            // managed as a window has no place: e.g. the window that an app shows only while its window goes fullscreen (a
-            // popup, gone before the frames can be compared) took the id of the window in fullscreen, which was registered
-            // again as a new window
-            guard let backgroundWindow = windowIdMapping.backward[backgroundTabId].flatMap({ Window.get(byId: $0) }),
-                  !(backgroundWindow.parent is MacosPopupWindowsContainer)
-            else {
-                windowsLogger.info("not a native tab swap (not a managed window): \(backgroundTabId) -> \(frontmostTabId)")
-                return
-            }
-            guard mayBeTabsOfOneGroup(backgroundTabId, frontmostTabId) else {
-                windowsLogger.info("not a native tab swap (different frames): \(backgroundTabId) -> \(frontmostTabId)")
-                return
-            }
-            windowsLogger.info("native tab swap: \(backgroundTabId) -> \(frontmostTabId)")
-            let tabGroupWindowId = getOrRegisterOpaqueWindowId(backgroundTabId)
-            windowIdMapping.put(tabGroupWindowId, frontmostTabId)
-            aliveOrInvisible[backgroundTabId] = nil
-            bgTabsScheduledForPrune.insert(backgroundTabId)
+    private var lifeStatuses = WindowLifeStatuses()
+
+    /// The frames of all windows, also of the ones that aren't on the screen, by native id. The apps aren't asked
+    private static func framesOfWindowServer() -> [UInt32: CGRect] {
+        let start = ContinuousClock.now
+        let infos = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
+        var frames: [UInt32: CGRect] = [:]
+        for info in infos {
+            guard let id = info[kCGWindowNumber as String] as? UInt32, let bounds = info[kCGWindowBounds as String] as? NSDictionary else { continue }
+            frames[id] = CGRect(dictionaryRepresentation: bounds)
         }
+        let duration = ContinuousClock.now - start
+        let message = "frames of the window server: ms=\(duration.milliseconds) windows=\(frames.count)"
+        if duration > framesOfWindowServerBudget {
+            perfLogger.error("slow: \(message, privacy: .public)")
+        } else {
+            perfLogger.debug("\(message, privacy: .public)")
+        }
+        return frames
     }
 
-    /// The tabs of a native tab group share the frame. A window that goes native fullscreen (to its own Space) and the
-    /// other window of the app (on the previous Space) swap their visibility the same way, but their frames differ: they
-    /// must not be merged into one window (the fullscreen window was registered again as a new window when it came back)
-    private func mayBeTabsOfOneGroup(_ first: UInt32, _ second: UInt32) -> Bool {
-        let infos = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
-        func bounds(_ id: UInt32) -> CGRect? {
-            guard let info = infos.first(where: { ($0[kCGWindowNumber as String] as? Int) == Int(id) }),
-                  let bounds = info[kCGWindowBounds as String] as? NSDictionary
-            else { return nil }
-            return CGRect(dictionaryRepresentation: bounds)
-        }
-        guard let a = bounds(first), let b = bounds(second) else { return true } // Unknown: a tab swap, as before
-        return abs(a.minX - b.minX) <= 2 && abs(a.minY - b.minY) <= 2 && abs(a.width - b.width) <= 2 && abs(a.height - b.height) <= 2
-    }
+    /// On the main thread: a frame of a display with 60 Hz. Measured with 140 windows: 1.5 ms, 33 ms for the first call of a
+    /// process
+    private static let framesOfWindowServerBudget: Duration = .milliseconds(16)
 
     private func destroy() async {
         _ = await Task.startUnstructured { @MainActor [pid] in _ = MacApp.allAppsMap.removeValue(forKey: pid) }.result
