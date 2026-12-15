@@ -113,14 +113,14 @@ final class AppAnswers {
     }
 }
 
-/// How long it takes to ask all `questions`, one after the other. It stops once that took longer than `deadline`: it's too
-/// late then, the app isn't kept busy with the rest
-func timeToAnswer(_ questions: [() -> Void], deadline: Duration, now: () -> ContinuousClock.Instant = { .now }) -> Duration {
+/// How long `ask` takes to ask an app. It gets a function that tells whether the deadline hasn't passed yet, for before every
+/// question
+func timeToAnswer(
+    deadline: Duration,
+    now: @escaping () -> ContinuousClock.Instant = { .now },
+    _ ask: (_ isInTime: () -> Bool) -> Void,
+) -> Duration {
     let start = now()
-    for question in questions {
-        question()
-        let duration = now() - start
-        if duration > deadline { return duration }
-    }
+    ask { now() - start <= deadline }
     return now() - start
 }

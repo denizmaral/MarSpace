@@ -160,20 +160,17 @@ struct AppAnswersTest {
     }
 
     /// Every question is answered quickly, all of them aren't
-    @Test func testTheProbeTakesAsLongAsAllQuestions() {
+    @Test func testTheProbeTakesAsLongAsAllQuestionsUntilItsTooLate() {
         var now = ContinuousClock.now
         var asked = 0
-        let questions = Array(repeating: { asked += 1; now += .milliseconds(300) }, count: 10)
-        #expect(timeToAnswer(questions, deadline: .seconds(1), now: { now }) == .milliseconds(1200))
-        #expect(asked == 4) // Too late: the app isn't kept busy with the rest
-    }
-
-    @Test func testTheProbeAsksAllQuestionsWithinTheDeadline() {
-        var now = ContinuousClock.now
-        var asked = 0
-        let questions = Array(repeating: { asked += 1; now += .milliseconds(100) }, count: 10)
-        #expect(timeToAnswer(questions, deadline: .seconds(1), now: { now }) == .seconds(1))
-        #expect(asked == 10)
+        let duration = timeToAnswer(deadline: .seconds(1), now: { now }) { isInTime in
+            while asked < 10, isInTime() {
+                asked += 1
+                now += .milliseconds(300)
+            }
+        }
+        #expect(duration == .milliseconds(1200))
+        #expect(asked == 4)
     }
 
     /// The numbers of the log of 2026-12-14: an app that misses the deadline of every session, each one right after a recovery,
