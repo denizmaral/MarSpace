@@ -17,6 +17,36 @@ public final class TrayMenuModel: ObservableObject {
     /// See ``previewMenuBarStyle(_:)``. Never saved
     @Published private(set) var previewStyle: MenuBarStyle? = nil
 
+    /// The workspaces as pictures, for the panel, by name. nil while the panel is closed: they are made only for it. Not a
+    /// part of ``workspaces``: the menu bar item would be drawn again for a window that is resized
+    @Published private(set) var miniatures: [String: WorkspaceMiniature]? = nil
+    /// It's made on the main thread, before the panel is drawn: a quarter of a frame of a display with 120 Hz (8.3 ms)
+    private static let miniaturesBudget: Duration = .milliseconds(2)
+
+    /// Before the content of the panel is made: its first picture is right
+    @MainActor func panelWillOpen() {
+        miniatures = [:]
+        updateMiniatures()
+    }
+
+    @MainActor func panelDidClose() {
+        miniatures = nil
+    }
+
+    @MainActor fileprivate func updateMiniatures() {
+        if miniatures == nil { return }
+        let start = ContinuousClock.now
+        let made = Dictionary(Workspace.all.map { ($0.name, WorkspaceMiniature($0)) }, uniquingKeysWith: { _, last in last })
+        let duration = ContinuousClock.now - start
+        update(\.miniatures, made)
+        let message = "miniatures of the panel: us=\(Int(duration / .microseconds(1))) workspaces=\(made.count) panes=\(made.values.map(\.panes.count).reduce(0, +)) bytes=\(made.values.map(\.bytes).reduce(0, +))"
+        if duration > Self.miniaturesBudget {
+            perfLogger.error("slow: \(message, privacy: .public)")
+        } else {
+            perfLogger.debug("\(message, privacy: .public)")
+        }
+    }
+
     /// What the menu bar item shows
     @MainActor var menuBarState: MenuBarState {
         MenuBarState(
@@ -141,9 +171,6 @@ enum AxPermissionStatus: Equatable {
             isEffectivelyEmpty: $0.isEffectivelyEmpty,
             isVisible: $0.isVisible,
             hasFullscreenWindows: windows.contains { $0.isFullscreen },
-            windows: ($0.rootTilingContainer.allLeafWindowsRecursive + $0.floatingWindowsContainer.children.filterIsInstance(of: Window.self))
-                .filter(\.lifeStatus.isInhabited)
-                .map { WindowSummary(windowId: $0.windowId, appBundleUrl: ($0.app as? MacApp)?.bundleUrl) },
             monitorIndex: sortedMonitors.firstIndex { $0.rect == monitor.rect } ?? 0,
         )
     }
@@ -184,6 +211,7 @@ enum AxPermissionStatus: Equatable {
         items.insert(mode, at: 0)
     }
     model.update(\.trayItems, items)
+    model.updateMiniatures()
     MenuBarAnimator.shared.stateDidChange(from: before, to: model.menuBarState)
 }
 
@@ -209,21 +237,12 @@ struct WorkspaceViewModel: Hashable {
     let isEffectivelyEmpty: Bool
     let isVisible: Bool
     let hasFullscreenWindows: Bool
-    /// Its windows in the order of the layout, the tiling ones first (the panel shows them as panes, and a window can be
-    /// dragged to another workspace)
-    var windows: [WindowSummary] = []
     /// Its monitor (the one that shows it, or would show it), in the order of the monitors
     var monitorIndex: Int = 0
 
     /// The menu bar panel and the strips of the menu bar item (pills, dots) leave out the workspaces that are empty and
     /// not shown: the persistent ones are just noise there
     var isListed: Bool { !isEffectivelyEmpty || isVisible || isFocused }
-}
-
-/// A window in the menu bar panel
-struct WindowSummary: Hashable {
-    let windowId: OpaqueWindowId
-    let appBundleUrl: URL?
 }
 
 enum TrayItemType: String, Hashable {

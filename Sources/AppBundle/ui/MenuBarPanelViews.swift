@@ -305,67 +305,6 @@ private struct LiveMenuBarItem: View, Equatable {
 
 // MARK: - The windows of a tile
 
-/// The windows of a workspace as panes of a small screen, each one with the icon of its app. In the panel, a window is
-/// dragged by its icon to another workspace
-@MainActor
-struct PaneMapView: View {
-    let windows: [WindowSummary]
-
-    static let size = CGSize(width: 40, height: 24)
-    private static let gap: CGFloat = 2
-
-    var body: some View {
-        let (panes, hidden) = PaneMap.panes(count: windows.count, in: Self.size, gap: Self.gap)
-        ZStack(alignment: .topLeading) {
-            ForEach(Array(zip(panes.indices, panes)), id: \.0) { index, pane in
-                let window = windows[index]
-                let isLastOfMore = hidden > 0 && index == panes.count - 1
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(Color.primary.opacity(0.10))
-                    .overlay {
-                        if isLastOfMore {
-                            Text("+\(hidden + 1)")
-                                .font(.system(size: 8, weight: .semibold, design: .rounded))
-                                .foregroundStyle(.secondary)
-                        } else if let url = window.appBundleUrl {
-                            let side = max(6, min(pane.width, pane.height) - 3)
-                            Image(nsImage: AppIconCache.icon(url))
-                                .resizable()
-                                .frame(width: min(side, 14), height: min(side, 14))
-                        }
-                    }
-                    .frame(width: pane.width, height: pane.height)
-                    .offset(x: pane.minX, y: pane.minY)
-                    .modifier(DraggableWindow(windowId: window.windowId, isEnabled: !isLastOfMore, appBundleUrl: window.appBundleUrl))
-            }
-        }
-        .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)
-    }
-}
-
-private struct DraggableWindow: ViewModifier {
-    let windowId: OpaqueWindowId
-    let isEnabled: Bool
-    let appBundleUrl: URL?
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if isEnabled {
-            content.draggable(PanelDrag.window(windowId).string) {
-                Group {
-                    if let appBundleUrl {
-                        Image(nsImage: AppIconCache.icon(appBundleUrl)).resizable().frame(width: 28, height: 28)
-                    } else {
-                        Image(systemName: "macwindow").font(.system(size: 20))
-                    }
-                }
-            }
-        } else {
-            content
-        }
-    }
-}
-
 /// Moves a window that was dragged onto a workspace in the panel. Nothing happens for a window that was closed
 /// meanwhile, or that is on that workspace already
 @MainActor

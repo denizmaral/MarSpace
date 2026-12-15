@@ -150,6 +150,9 @@ struct SettingsIconTile: View {
 
 // MARK: - General
 
+/// What a bug report needs: the name, the version and the whole commit
+let versionForReports = "\(aeroSpaceAppName) v\(aeroSpaceAppVersion) \(gitHash)"
+
 private struct GeneralPane: View {
     @Binding var general: Settings.General
     @State private var showsNormalization = false
@@ -240,6 +243,20 @@ private struct GeneralPane: View {
                 } label: {
                     Text("Hold to rearrange")
                     Text("A quick drag swaps two windows. Hold the mouse still this long while dragging to put the window next to another one, or along an edge of the screen")
+                }
+            }
+
+            Section("About") {
+                LabeledContent("Version") {
+                    HStack(spacing: 8) {
+                        Text("\(aeroSpaceAppVersion) (\(gitShortHash))").textSelection(.enabled)
+                        Button("Copy") { versionForReports.copyToClipboard() }
+                            .controlSize(.small)
+                            .help("Copy the version for a bug report")
+                    }
+                }
+                LabeledContent("Based on") {
+                    Link("AeroSpace, MIT license", destination: URL(string: "https://github.com/nikitabobko/AeroSpace").orDie())
                 }
             }
         }

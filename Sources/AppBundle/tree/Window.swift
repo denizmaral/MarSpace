@@ -57,6 +57,9 @@ open class Window: TreeNode, Hashable {
     weak var tiledOnFloatingWorkspace: Workspace? = nil
     /// The frame that the floating layout gives the window when its workspace is shown, see ``floatByWorkspaceLayout(on:)``
     var floatingFrameToApply: Rect? = nil
+    /// Where the top left corner was before the window was hidden in a corner of the screen, in parts of the width and the
+    /// height of the monitor (see `MacWindow.hideInCorner`). nil: it isn't hidden
+    var placeBeforeCorner: CGPoint? = nil
     /// Where the window was when its workspace stopped floating: it goes back there when the workspace floats again
     var floatingFrameOfWorkspaceLayout: Rect? = nil
     /// The window is popped out (`pop-out`): what it was before
@@ -124,7 +127,41 @@ open class Window: TreeNode, Hashable {
         return .normal
     }
 
-    var isHiddenInCorner: Bool { die("Not implemented") }
+    var isHiddenInCorner: Bool { placeBeforeCorner != nil }
+
+    /// Where the floating window is on the screen, or where it's going to be when its workspace is shown: what the floating
+    /// layout is about to give it, or where it was before it was hidden in a corner. nil: MarSpace doesn't know it yet
+    @MainActor var floatingFrameWhenShown: Rect? {
+        if let floatingFrameToApply { return floatingFrameToApply }
+        guard let placeBeforeCorner, let nodeWorkspace else { return observedFrame }
+        return (lastFloatingSize ?? observedFrame?.size).map {
+            unhiddenFrame(placeBeforeCorner, size: $0, in: nodeWorkspace.workspaceMonitorInfo.rect)
+        }
+    }
+
+    /// The workspace of the window is shown again
+    @MainActor
+    func unhideFromCorner() {
+        guard let placeBeforeCorner else { return }
+        guard let nodeWorkspace else { return } // hiding only makes sense for workspace windows
+        guard let parent else { return }
+
+        switch getChildParentRelation(child: self, parent: parent) {
+            // Just a small optimization to avoid unnecessary AX calls for non floating windows
+            // Tiling windows should be unhidden with layoutRecursive anyway
+            case .floatingWindow where floatingFrameToApply != nil:
+                break // The layout gives it the frame of the floating workspace
+            case .floatingWindow:
+                // todo we probably should replace lastFloatingSize with proper floating window sizing
+                // AeroSpace issue #1519
+                let rect = unhiddenFrame(placeBeforeCorner, size: lastFloatingSize ?? .zero, in: nodeWorkspace.workspaceMonitorInfo.rect)
+                setAxFrame(rect.topLeftCorner, nil)
+            case .macosNativeFullscreenWindow, .macosNativeHiddenAppWindow, .macosNativeMinimizedWindow,
+                 .macosPopupWindow, .tiling, .rootTilingContainer, .shimContainerRelation: break
+        }
+
+        self.placeBeforeCorner = nil
+    }
 
     /// Where the top left corner of the window goes to hide it in `corner` of `visibleRect` (see `MacWindow.hideInCorner`)
     /// - Parameter width: of the window, for the bottom left corner: its right edge is at the left edge of the screen
@@ -433,4 +470,15 @@ extension Window {
         dwindleSplitAnchor = state.dwindleSplitAnchor
         tilingSlot = state.tilingSlot
     }
+}
+
+/// Where a floating window goes back to when its workspace is shown again: where it was on the monitor, kept on it
+/// - Parameter place: see ``Window/placeBeforeCorner``
+func unhiddenFrame(_ place: CGPoint, size: CGSize, in monitor: Rect) -> Rect {
+    Rect(
+        topLeftX: (monitor.topLeftX + monitor.width * place.x).coerce(in: monitor.minX ... max(monitor.minX, monitor.maxX - size.width)),
+        topLeftY: (monitor.topLeftY + monitor.height * place.y).coerce(in: monitor.minY ... max(monitor.minY, monitor.maxY - size.height)),
+        width: size.width,
+        height: size.height,
+    )
 }

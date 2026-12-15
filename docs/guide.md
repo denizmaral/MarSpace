@@ -188,7 +188,7 @@ macOS Spaces are slow to switch, limited in number, and can't be controlled by a
 instead: the windows of a workspace that isn't shown are moved to a corner of the screen, and come back when you switch
 to it. The menu bar shows the current workspace.
 
-Choose how in the menu bar panel, under "Menu bar style", which shows each style as it would look now:
+Choose how in the menu bar panel: "Menu Bar" at the bottom shows each style as it would look now:
 - **Monospaced font**, **System font**: the workspace that each monitor shows, as text.
 - **Pills**: all workspaces with windows, the focused one filled, one shown on another monitor outlined.
 - **Dots**: a dot for each workspace with windows, the focused one with its name: the narrowest style that shows them all.
@@ -208,11 +208,13 @@ shows of the workspaces (names, windows, apps, monitors) and how wide it is in t
 When the focus goes to another workspace, the menu bar follows it: the fill of the pills slides over, the focused dot
 moves, the name is pushed up. With "Reduce motion" (System Settings › Accessibility › Display), it fades instead.
 
-The panel shows the menu bar item at the top, half again as big, and a tile for every workspace with its windows as
-panes, each one with the icon of its app (a display when a monitor shows the workspace). It is never higher than the
-screen has under the menu bar: what doesn't fit scrolls under its header. In the panel:
+The panel has a tile for every workspace, with a small picture of it: its windows where they are on the screen, with the
+icons of their apps. Floating windows lie over each other, and on a scrolling workspace the numbers with an arrow are
+the windows to the left and to the right of what the screen shows. With more than one monitor, a display marks the
+workspaces that the other monitors show. The panel is never higher than the screen has under the menu bar: what doesn't
+fit scrolls under its header. In the panel:
 - Click a tile, or type the workspace's key, to go there.
-- Drag a window by its icon onto another tile to move it there.
+- Drag a window out of a picture onto another tile to move it there.
 - Click the star of a tile (shown while the mouse is over it), right click the tile, or type Option and the workspace's
   key, to keep the workspace in the menu bar, or not any more.
 
@@ -220,8 +222,8 @@ All the styles but the text ones, "Workspace and apps" and "Square images" show 
 the workspace buttons of a bar: click a workspace to go there. A right click, or a click on the workspace that you're
 on, opens the panel.
 
-"Edit" next to the menu bar item in the panel is for everything about the row, like customizing a toolbar: the row is
-at the top, and all the workspaces are under it, in place of the tiles, also the empty ones:
+"Menu Bar" in the panel shows the menu bar item, half again as big. "Edit" next to it is for everything about the row,
+like customizing a toolbar: the row is at the top, and all the workspaces are under it, also the empty ones:
 - Click a workspace to keep it in the row, or not any more. Drag it into the row to put it at its place.
 - Drag a workspace within the row to reorder, and out of it (or ×) to remove it.
 - The workspaces that you keep stay in the row also when they're empty, together with the workspace that you're on.

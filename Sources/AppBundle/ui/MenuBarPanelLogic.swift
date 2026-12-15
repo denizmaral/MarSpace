@@ -110,25 +110,13 @@ enum PanelKeyAction: Equatable {
     }
 }
 
-/// The windows of a workspace as panes of a small screen, in the tiles of the panel: one, two or three side by side, four
-/// and more in a grid of four (the fourth pane counts the others)
-enum PaneMap {
-    /// - Returns: the panes from the top left corner of the screen, and how many windows the last pane stands for more
-    static func panes(count: Int, in size: CGSize, gap: CGFloat) -> (rects: [CGRect], hidden: Int) {
-        switch count {
-            case ...0: return ([], 0)
-            case 1 ... 3:
-                let width = (size.width - gap * CGFloat(count - 1)) / CGFloat(count)
-                return ((0 ..< count).map { CGRect(x: CGFloat($0) * (width + gap), y: 0, width: width, height: size.height) }, 0)
-            default:
-                let (width, height) = ((size.width - gap) / 2, (size.height - gap) / 2)
-                let rects = [
-                    CGRect(x: 0, y: 0, width: width, height: height), CGRect(x: width + gap, y: 0, width: width, height: height),
-                    CGRect(x: 0, y: height + gap, width: width, height: height), CGRect(x: width + gap, y: height + gap, width: width, height: height),
-                ]
-                return (rects, count - 4)
-        }
-    }
+/// What the panel shows between its header and its buttons
+enum MenuBarPanelPage {
+    case workspaces
+    /// The menu bar item: what it shows now, and its styles
+    case menuBar
+    /// The same, while the workspaces of its row are picked: they take the place of the styles
+    case strip
 }
 
 /// What a style of the menu bar item tells about the workspaces, for the details of the style in the panel

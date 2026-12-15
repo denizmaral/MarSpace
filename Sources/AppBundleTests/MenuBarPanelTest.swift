@@ -5,7 +5,7 @@ import SwiftUI
 import Testing
 
 /// The panel of the menu bar item: its height on the screen, the strip customized like a toolbar, the keys of the
-/// workspaces, the windows of a workspace as panes, what the styles show
+/// workspaces, what the styles show. The pictures of the workspaces: ``WorkspaceMiniatureTest``
 @MainActor
 @Suite(.serializedGlobally)
 struct MenuBarPanelTest {
@@ -77,20 +77,26 @@ struct MenuBarPanelTest {
                 isEffectivelyEmpty: count == 0,
                 isVisible: name == "T",
                 hasFullscreenWindows: false,
-                windows: (0 ..< count).map { WindowSummary(windowId: OpaqueWindowId(UInt64(name.unicodeScalars.first.orDie().value) * 10 + UInt64($0)), appBundleUrl: nil) },
             )
         }
         model.trayText = "T"
         model.trayItems = [TrayItem(type: .workspace, name: "T", isActive: true, hasFullscreenWindows: false)]
         model.isEnabled = true
         model.axPermissionStatus = .granted
+        for (name, count) in windows where Workspace.get(byName: name).isEffectivelyEmpty {
+            for i in 0 ..< count {
+                TestWindow.new(id: OpaqueWindowId(UInt64(name.unicodeScalars.first.orDie().value) * 10 + UInt64(i)), parent: Workspace.get(byName: name).rootTilingContainer)
+            }
+        }
+        model.panelWillOpen() // The tiles have their pictures
+        defer { model.panelDidClose() }
         return body()
     }
 
     /// The height that the window of the panel gets: what its content asks for, once it's laid out (a switch is higher
     /// before)
-    private func panelHeight(maxHeight: CGFloat, isStylePickerShown: Bool = false, isEditingStrip: Bool = false) -> CGFloat {
-        let content = MenuBarPanelWindow.content(maxHeight: maxHeight, isStylePickerShown: isStylePickerShown, isEditingStrip: isEditingStrip)
+    private func panelHeight(maxHeight: CGFloat, page: MenuBarPanelPage = .workspaces) -> CGFloat {
+        let content = MenuBarPanelWindow.content(maxHeight: maxHeight, page: page)
         let host = NSHostingView(rootView: content)
         host.frame = CGRect(origin: .zero, size: host.fittingSize)
         host.layoutSubtreeIfNeeded()
@@ -98,18 +104,16 @@ struct MenuBarPanelTest {
     }
 
     /// "The view is now too tall": with the styles open, the panel was 1235 points high, on a display that has 1029
-    /// under the item. Every state fits it now without scrolling, with room for more workspaces (a row of tiles is 72
-    /// points), and the panel as it opens isn't higher than it was (423)
+    /// under the item. Every page fits it now without scrolling, and the panel as it opens isn't higher than it was (423),
+    /// with nine workspaces in three rows
     @Test func testThePanelFitsTheBuiltInDisplay() {
         withWorkspaces {
             let closed = panelHeight(maxHeight: .infinity)
-            let editing = panelHeight(maxHeight: .infinity, isEditingStrip: true)
-            let styles = panelHeight(maxHeight: .infinity, isStylePickerShown: true)
-            let both = panelHeight(maxHeight: .infinity, isStylePickerShown: true, isEditingStrip: true)
+            let editing = panelHeight(maxHeight: .infinity, page: .strip)
+            let styles = panelHeight(maxHeight: .infinity, page: .menuBar)
             #expect(closed <= 424, "\(closed)")
             #expect(editing <= 520, "\(editing)") // 500, with the note that the chosen style shows no row
             #expect(styles <= 900, "\(styles)") // 855
-            #expect(both <= 950, "\(both)") // 931
         }
     }
 
@@ -117,7 +121,7 @@ struct MenuBarPanelTest {
     /// window doesn't move under the mouse
     @Test func testThePanelIsAsHighForEveryStyle() {
         let heights = MenuBarStyle.allCases.map { style in
-            withWorkspaces(style: style) { panelHeight(maxHeight: .infinity, isStylePickerShown: true) }
+            withWorkspaces(style: style) { panelHeight(maxHeight: .infinity, page: .menuBar) }
         }
         #expect(Set(heights).count == 1, "\(heights)")
     }
@@ -126,8 +130,8 @@ struct MenuBarPanelTest {
     /// the strip (two lines) by itself and the one you're on (one line). The palette didn't stay under the mouse, the
     /// second click hit the workspace above (seen in the real panel)
     @Test func testThePaletteStaysWhereItIsWhileItsWorkspacesArePicked() {
-        let automatic = withWorkspaces(style: .pills) { panelHeight(maxHeight: .infinity, isEditingStrip: true) }
-        let picked = withWorkspaces(style: .pills, favorites: ["B"]) { panelHeight(maxHeight: .infinity, isEditingStrip: true) }
+        let automatic = withWorkspaces(style: .pills) { panelHeight(maxHeight: .infinity, page: .strip) }
+        let picked = withWorkspaces(style: .pills, favorites: ["B"]) { panelHeight(maxHeight: .infinity, page: .strip) }
         assertEquals(picked, automatic)
     }
 
@@ -135,13 +139,12 @@ struct MenuBarPanelTest {
     /// every state
     @Test func testThePanelIsNeverHigherThanItsMaxHeight() {
         withWorkspaces {
-            #expect(panelHeight(maxHeight: 400) == 400)
-            #expect(panelHeight(maxHeight: 400, isEditingStrip: true) == 400)
-            #expect(panelHeight(maxHeight: 400, isStylePickerShown: true) == 400)
-            #expect(panelHeight(maxHeight: 400, isStylePickerShown: true, isEditingStrip: true) == 400)
+            #expect(panelHeight(maxHeight: 300) == 300)
+            #expect(panelHeight(maxHeight: 300, page: .strip) == 300)
+            #expect(panelHeight(maxHeight: 300, page: .menuBar) == 300)
             // And not higher than its content on a screen that has more
             #expect(panelHeight(maxHeight: 3000) == panelHeight(maxHeight: .infinity))
-            #expect(panelHeight(maxHeight: 3000, isStylePickerShown: true) == panelHeight(maxHeight: .infinity, isStylePickerShown: true))
+            #expect(panelHeight(maxHeight: 3000, page: .menuBar) == panelHeight(maxHeight: .infinity, page: .menuBar))
         }
     }
 
@@ -209,24 +212,6 @@ struct MenuBarPanelTest {
         #expect(PanelKeyAction.of(try keyDown("q", ignoringModifiers: "q", .command, keyCode: 12), workspaces: ["Q"]) == nil)
         #expect(PanelKeyAction.of(try keyDown("t", ignoringModifiers: "t", .control, keyCode: 17), workspaces: workspaces) == nil)
         #expect(PanelKeyAction.of(try keyDown("t", ignoringModifiers: "t", [.control, .option], keyCode: 17), workspaces: workspaces) == nil)
-    }
-
-    // MARK: - The windows of a tile
-
-    @Test func testTheWindowsAreSplitLikeTheTiles() {
-        let size = CGSize(width: 40, height: 24)
-        let layouts = (0 ... 6).map { PaneMap.panes(count: $0, in: size, gap: 2) }
-        #expect(layouts.map(\.rects.count) == [0, 1, 2, 3, 4, 4, 4])
-        #expect(layouts.map(\.hidden) == [0, 0, 0, 0, 0, 1, 2])
-        #expect(layouts[1].rects == [CGRect(x: 0, y: 0, width: 40, height: 24)])
-        #expect(layouts[2].rects.map(\.width) == [19, 19])
-        #expect(layouts[4].rects.last == CGRect(x: 21, y: 13, width: 19, height: 11))
-        for (rects, _) in layouts {
-            #expect(rects.allSatisfy { CGRect(origin: .zero, size: size).contains($0) })
-            for (i, a) in rects.enumerated() {
-                for b in rects[(i + 1)...] { #expect(!a.intersects(b)) }
-            }
-        }
     }
 
     // MARK: - The styles
