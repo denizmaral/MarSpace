@@ -69,6 +69,10 @@ struct DialogLink: Equatable {
     }
 }
 
+/// The dialogs that were registered before their window, and the workspace where they opened instead. Almost always empty.
+/// See ``Window/registerDialogLink(_:isPlaceKnown:)``
+@MainActor var dialogsWithoutTheirWindow: [OpaqueWindowId: String] = [:]
+
 /// Where a new window goes. A dialog goes to its window: the user may be on another workspace when the app opens it
 @MainActor
 func workspaceOfNewWindow(previous: String?, link: DialogLink?, otherwise: @MainActor () -> Workspace) -> Workspace {
@@ -135,14 +139,26 @@ extension Window {
     @MainActor
     func registerDialogLink(_ link: DialogLink?, isPlaceKnown: Bool) {
         dialogLink = link
-        if let link, !isPlaceKnown, link.livingWindow == nil { openedWithoutItsWindowOn = nodeWorkspace }
+        if let link, !isPlaceKnown, link.livingWindow == nil { dialogsWithoutTheirWindow[windowId] = nodeWorkspace?.name }
         guard lifeStatus.isInhabited, let workspace = nodeWorkspace else { return }
-        for dialog in Workspace.all.flatMap(\.allLeafWindowsRecursive) where dialog.dialogLink?.window == windowId {
-            guard let source = dialog.openedWithoutItsWindowOn else { continue }
-            dialog.openedWithoutItsWindowOn = nil
-            guard dialog.nodeWorkspace === source, source !== workspace else { continue }
+        for (id, openedOn) in dialogsWithoutTheirWindow {
+            let dialog = Window.get(byId: id)
+            if let dialog, dialog.dialogLink?.window != windowId { continue }
+            dialogsWithoutTheirWindow[id] = nil // It comes to its window now, or it was closed
+            guard let dialog, let source = dialog.nodeWorkspace, source.name == openedOn, source !== workspace else { continue }
             dialog.goAlong(to: workspace)
             dialog.takeAlong(from: source)
         }
+    }
+
+    /// A window rule is about to move the window to `target`. The rule of an app is for its windows: a dialog stays with the
+    /// window that it belongs to, or goes back to it. One whose window isn't registered yet is moved, and still comes to its
+    /// window later: the user didn't choose the place
+    /// - Returns: the window that the dialog stays with. nil: the rule moves the window
+    @MainActor
+    func followWindowRule(to target: Workspace) -> Window? {
+        if let dialogWindow, nodeWorkspace !== target, dialogWindow.nodeWorkspace !== target { return dialogWindow }
+        if dialogsWithoutTheirWindow[windowId] != nil { dialogsWithoutTheirWindow[windowId] = target.name }
+        return nil
     }
 }
