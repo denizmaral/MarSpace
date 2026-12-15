@@ -61,6 +61,8 @@ open class Window: TreeNode, Hashable {
     var floatingFrameOfWorkspaceLayout: Rect? = nil
     /// The window that the dialog belongs to. See ``takeAlong(from:)``
     var dialogLink: DialogLink? = nil
+    /// The dialog was registered before its window: where it opened instead. See ``registerDialogLink(_:isPlaceKnown:)``
+    weak var openedWithoutItsWindowOn: Workspace? = nil
     /// The window is popped out (`pop-out`): what it was before
     var poppedOut: PoppedOutOrigin? = nil
     /// Where the window was the last time it was popped out: it pops out there again

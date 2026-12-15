@@ -114,14 +114,35 @@ extension Window {
             top = window
         }
         let companions = source.allLeafWindowsRecursive.filter { $0 !== self && ($0 === top || $0.dialogChain.contains(top)) }
-        for window in companions {
-            switch window.windowParentCases {
-                case .tilingContainer: window.bindAsNewTilingWindow(to: target)
-                case .floatingWindowsContainer: window.bindAsFloatingWindow(to: target)
-                case .macosFullscreenWindowsContainer, .macosHiddenAppsWindowsContainer, .macosMinimizedWindowsContainer,
-                     .macosPopupWindowsContainer, nil: break // macOS has it somewhere else than on the workspace
-            }
-        }
+        for window in companions { window.goAlong(to: target) }
         if !companions.isEmpty { markAsMostRecentChild() }
+    }
+
+    @MainActor
+    private func goAlong(to target: Workspace) {
+        switch windowParentCases {
+            case .tilingContainer: bindAsNewTilingWindow(to: target)
+            case .floatingWindowsContainer: bindAsFloatingWindow(to: target)
+            case .macosFullscreenWindowsContainer, .macosHiddenAppsWindowsContainer, .macosMinimizedWindowsContainer,
+                 .macosPopupWindowsContainer, nil: break // macOS has it somewhere else than on the workspace
+        }
+    }
+
+    /// The window was registered and has its place. The windows of an app are registered in any order: a dialog whose window
+    /// isn't there yet opens like a window that stands alone, and comes to its window when that one is registered. Not if
+    /// the user moved it meanwhile
+    /// - Parameter isPlaceKnown: the window is where it was in the previous run of MarSpace
+    @MainActor
+    func registerDialogLink(_ link: DialogLink?, isPlaceKnown: Bool) {
+        dialogLink = link
+        if let link, !isPlaceKnown, link.livingWindow == nil { openedWithoutItsWindowOn = nodeWorkspace }
+        guard lifeStatus.isInhabited, let workspace = nodeWorkspace else { return }
+        for dialog in Workspace.all.flatMap(\.allLeafWindowsRecursive) where dialog.dialogLink?.window == windowId {
+            guard let source = dialog.openedWithoutItsWindowOn else { continue }
+            dialog.openedWithoutItsWindowOn = nil
+            guard dialog.nodeWorkspace === source, source !== workspace else { continue }
+            dialog.goAlong(to: workspace)
+            dialog.takeAlong(from: source)
+        }
     }
 }
