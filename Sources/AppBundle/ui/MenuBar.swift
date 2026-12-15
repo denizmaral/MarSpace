@@ -247,7 +247,6 @@ private struct WorkspaceTile: View {
             .frame(maxWidth: .infinity, minHeight: 64)
             .background { shape.fill(background) }
             .overlay { shape.strokeBorder(Color.accentColor, lineWidth: 1.5).opacity(isTargeted ? 1 : 0) }
-            .modifier(FocusHighlight(isFocused: workspace.isFocused, shape: shape, namespace: focusNamespace))
             .overlay(alignment: .bottomTrailing) {
                 if isHovered || isFavorite {
                     FavoriteStar(name: workspace.name, isFavorite: isFavorite) { viewModel.toggleFavorite(workspace.name) }
@@ -276,6 +275,8 @@ private struct WorkspaceTile: View {
                 .foregroundStyle(.secondary)
                 .padding(5)
             }
+            // After what is in the corners: the glass covers everything that isn't in it
+            .modifier(FocusHighlight(isFocused: workspace.isFocused, shape: shape, namespace: focusNamespace))
             .contentShape(shape)
         }
         .buttonStyle(TileButtonStyle())
