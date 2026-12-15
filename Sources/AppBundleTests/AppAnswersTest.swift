@@ -159,36 +159,39 @@ struct AppAnswersTest {
         #expect(events.recoveries == 1)
     }
 
-    /// Every question is quick enough, all of them aren't: the windows are asked one after the other
-    @Test func testTheProbeTakesAsLongAsAllQuestionsOfASession() {
-        let window = SlowWindow(delay: 0.01)
-        let duration = timeForTheQuestionsOfASession(Array(repeating: window, count: 10), deadline: .milliseconds(50)) {}
-        #expect(duration > .milliseconds(50))
-        #expect(window.attributesRead < 10) // Too late already: the app isn't kept busy with the rest
+    /// Every question is answered quickly, all of them aren't
+    @Test func testTheProbeTakesAsLongAsAllQuestions() {
+        var now = ContinuousClock.now
+        var asked = 0
+        let questions = Array(repeating: { asked += 1; now += .milliseconds(300) }, count: 10)
+        #expect(timeToAnswer(questions, deadline: .seconds(1), now: { now }) == .milliseconds(1200))
+        #expect(asked == 4) // Too late: the app isn't kept busy with the rest
     }
 
-    @Test func testTheProbeAsksForEveryWindow() {
-        let window = SlowWindow(delay: 0)
-        var isListed = false
-        let duration = timeForTheQuestionsOfASession([window, window, window], deadline: .seconds(10)) { isListed = true }
-        #expect(duration < .seconds(10))
-        #expect(isListed)
-        #expect(window.attributesRead == 3 * 2) // Fullscreen and minimized
+    @Test func testTheProbeAsksAllQuestionsWithinTheDeadline() {
+        var now = ContinuousClock.now
+        var asked = 0
+        let questions = Array(repeating: { asked += 1; now += .milliseconds(100) }, count: 10)
+        #expect(timeToAnswer(questions, deadline: .seconds(1), now: { now }) == .seconds(1))
+        #expect(asked == 10)
     }
 
-    private final class SlowWindow: AxUiElementMock {
-        private let delay: TimeInterval
-        private(set) var attributesRead = 0
-
-        init(delay: TimeInterval) { self.delay = delay }
-
-        func get<Attr: ReadableAttr>(_: Attr) -> Attr.T? {
-            attributesRead += 1
-            Thread.sleep(forTimeInterval: delay)
-            return nil
+    /// The numbers of the log of 2026-12-14: an app that misses the deadline of every session, each one right after a recovery,
+    /// holds them up 9 times in 52 seconds, not 17 times
+    @Test func testAnAppThatMissesEveryDeadlineHoldsUpTheSessionsAFewTimes() async throws {
+        let events = Events()
+        let deadline = Duration.milliseconds(10) // Stands for the second of the log
+        let start = ContinuousClock.now
+        var now = start
+        let answers = AppAnswers(deadline: deadline, appName: { "test" }, now: { now }, probe: { now += $0 }, didRecover: { events.recoveries += 1 })
+        var misses = 0
+        while now - start < deadline * 52 {
+            now += deadline
+            try await miss(answers)
+            misses += 1
+            answers.didAnswerProbe(in: .zero)
         }
-        func containingNativeWindowId() -> CGWindowID? { nil }
-        func actionNames() -> [String] { [] }
+        #expect(misses == 9)
     }
 
     /// The app doesn't answer a request of a session in time
