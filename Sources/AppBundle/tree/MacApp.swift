@@ -533,7 +533,7 @@ final class MacApp: AbstractApp {
     @MainActor private static var lateRegistrations: Set<pid_t> = []
 
     /// What a session asks the app for, through ``AppAnswers``: every request that a session waits for goes through
-    /// here. A new one that every complete refresh session asks is asked by the probe too, see `questionsOfASession`.
+    /// here. A new one that every complete refresh session asks is asked by the probe too, see `askLikeASession`.
     /// `fallback`: what MarSpace knows without asking, the answer while the app doesn't answer in time
     @MainActor
     private func answer<T: Sendable>(
@@ -576,8 +576,9 @@ final class MacApp: AbstractApp {
         if axApp.threadGuarded.get(Ax.roleAttr) != nil {
             let cost = SessionAxCost("probe of \(name)") // Its calls and its duration are a line of the perf log
             defer { cost.sessionDidFinish() }
-            let questions = questionsOfASession(to: axApp.threadGuarded, windows.threadGuarded)
-            let duration = AxStats.$session.withValue(cost) { timeToAnswer(questions, deadline: answerDeadline) }
+            let duration = AxStats.$session.withValue(cost) {
+                timeToAnswer(deadline: answerDeadline) { askLikeASession(axApp.threadGuarded, windows.threadGuarded, isInTime: $0) }
+            }
             Task.startUnstructured { @MainActor in MacApp.allAppsMap[pid]?.answers.didAnswerProbe(in: duration) }
             return
         }
@@ -673,12 +674,17 @@ private func readWindows(
 
 /// What a complete refresh session asks an app, for the probe (see `AppAnswers`): the same reads, by the functions that the
 /// session calls. Every one has a deadline of its own in a session, but the native states are asked for at once, and they
-/// wait for each other on the thread of the app
-private func questionsOfASession(to axApp: AXUIElement, _ windows: [UInt32: AxWindow]) -> [() -> Void] {
-    [
-        { _ = axApp.focusedWindowOfApp },
-        { _ = try? readWindows(of: axApp, known: windows, RunLoopJob(.nonCancellable)) },
-    ] + windows.values.map { window in { _ = nativeState(of: window.ax) } }
+/// wait for each other on the thread of the app. The answers are dropped: what they change is up to the session that follows
+///
+/// - Parameter isInTime: false: it's too late for a session already, the app isn't kept busy with the rest
+private func askLikeASession(_ axApp: AXUIElement, _ windows: [UInt32: AxWindow], isInTime: () -> Bool) {
+    _ = axApp.focusedWindowOfApp
+    guard isInTime(), let (listed, existing) = try? readWindows(of: axApp, known: windows, RunLoopJob(.nonCancellable)) else { return }
+    // The session registers the windows that the app opened meanwhile, and asks for their native states too
+    for window in existing.mapValues(\.ax).adding(listed: listed).values {
+        guard isInTime() else { return }
+        _ = nativeState(of: window)
+    }
 }
 
 extension [UInt32: AxWindow] {
@@ -712,6 +718,11 @@ extension Dictionary where Key == UInt32 {
     /// in every refresh session
     func filterExisting(listed: Set<UInt32>, isWindow: (Value) throws -> Bool) rethrows -> [UInt32: Value] {
         try filter { try listed.contains($0.key) || isWindow($0.value) }
+    }
+
+    /// With the windows that the app lists and that aren't known yet
+    func adding(listed: [(windowId: UInt32, ax: Value)]) -> [UInt32: Value] {
+        merging(listed.lazy.map { ($0.windowId, $0.ax) }) { known, _ in known }
     }
 }
 
