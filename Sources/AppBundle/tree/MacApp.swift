@@ -528,7 +528,7 @@ final class MacApp: AbstractApp {
     @MainActor private lazy var answers = AppAnswers(
         deadline: Self.answerDeadline,
         appName: { [weak self] in self.map { $0.name ?? "pid \($0.pid)" } ?? "an app that quit" },
-        probe: { [weak self] in self?.startProbe() },
+        probe: { [weak self] pause in self?.startProbe(after: pause) },
         didRecover: { [pid] in scheduleCancellableCompleteRefreshSession(.appAnswered, scope: .app(pid)) },
     )
 
@@ -549,27 +549,47 @@ final class MacApp: AbstractApp {
     }
 
     /// The request that missed the deadline waits behind the job that the app is busy with: a probe after it tells when
-    /// the app answers again (see ``probeUntilItAnswers(_:pid:)``)
+    /// the app answers again (see ``probeUntilItAnswers(_:_:pid:name:)``)
     @MainActor
-    private func startProbe() {
-        let pid = pid
-        thread?.runInLoopAsync(job: RunLoopJob(.nonCancellable), autoCheckCancelled: false) { [axApp] _ in
-            MacApp.probeUntilItAnswers(axApp, pid: pid)
+    private func startProbe(after pause: Duration) {
+        Task.startUnstructured { @MainActor [weak self] in
+            // Not on the thread of the app: the frames of its windows are set there meanwhile
+            if pause > .zero { try? await Task.sleep(for: pause) }
+            guard let self else { return } // The app quit
+            let (pid, name) = (pid, name ?? "pid \(pid)")
+            thread?.runInLoopAsync(job: RunLoopJob(.nonCancellable), autoCheckCancelled: false) { [axApp, windows] _ in
+                MacApp.probeUntilItAnswers(axApp, windows, pid: pid, name: name)
+            }
         }
     }
 
     /// On the thread of the app: asks it for something that it always has, its role. That the thread got to the probe
     /// doesn't mean that the app answers: the request that it was busy with may have timed out (the accessibility API
     /// gives up after about 1.5 s), the app may still be hung. While the app doesn't answer, it's asked again, once its
-    /// request timed out
-    private static func probeUntilItAnswers(_ axApp: ThreadGuardedValue<AXUIElement>, pid: pid_t) {
+    /// request timed out.
+    ///
+    /// When it answers, it's asked what a session asks it: an app that answers one small request can still be too slow for
+    /// the many of a session
+    private static func probeUntilItAnswers(
+        _ axApp: ThreadGuardedValue<AXUIElement>,
+        _ windows: ThreadGuardedValue<[UInt32: AxWindow]>,
+        pid: pid_t,
+        name: String,
+    ) {
         if axApp.threadGuarded.get(Ax.roleAttr) != nil {
-            Task.startUnstructured { @MainActor in MacApp.allAppsMap[pid]?.answers.didAnswerAgain() }
+            let cost = SessionAxCost("probe of \(name)") // Its calls and its duration are a line of the perf log
+            defer { cost.sessionDidFinish() }
+            let duration = AxStats.$session.withValue(cost) {
+                timeForTheQuestionsOfASession(windows.threadGuarded.values.map(\.ax), deadline: answerDeadline) {
+                    _ = axApp.threadGuarded.get(Ax.windowsAttr)
+                }
+            }
+            Task.startUnstructured { @MainActor in MacApp.allAppsMap[pid]?.answers.didAnswerProbe(in: duration) }
             return
         }
         Thread.sleep(forTimeInterval: 0.25) // It may fail right away (e.g. it quits): not in a loop that keeps the thread busy
         Thread.current.runInLoopAsync(job: RunLoopJob(.nonCancellable), autoCheckCancelled: false) { _ in
-            probeUntilItAnswers(axApp, pid: pid)
+            probeUntilItAnswers(axApp, windows, pid: pid, name: name)
         }
     }
 
