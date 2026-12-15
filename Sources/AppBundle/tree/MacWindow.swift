@@ -27,13 +27,15 @@ final class MacWindow: Window {
         let rect = try await macApp.getAxRect(windowId, .cancellable)
         // The window is known from the previous run (AeroSpace was restarted, or the window was invisible until now)
         let previousPlacement = WindowPlacementStore.previousPlacement(of: windowId, macApp)
-        let workspace = previousPlacement.map { Workspace.get(byName: $0.workspace) }
-            ?? (isStartup ? (rect?.center.monitorApproximation ?? mainMonitorInfo).visibleWorkspace : globalFocus.workspace)
         // A window that was tiling in the previous run is tiling again: the dialog heuristic may be wrong right now (the
         // subrole of a window of a hidden app or a minimized window is AXDialog, e.g. when AeroSpace restarts)
-        let data = try await unbindAndGetBindingDataForNewWindow(
-            windowId, macApp, workspace, window: nil, .cancellable, wasTiling: previousPlacement?.isFloating == false,
-        )
+        let wasTiling = previousPlacement?.isFloating == false
+        let asked = try await macApp.askNewWindow(windowId, macApp.getWindowLevel(windowId, .cancellable), .cancellable)
+        let dialogLink = wasTiling ? nil : asked.dialogLink
+        let workspace = workspaceOfNewWindow(previous: previousPlacement?.workspace, link: dialogLink) {
+            isStartup ? (rect?.center.monitorApproximation ?? mainMonitorInfo).visibleWorkspace : globalFocus.workspace
+        }
+        let data = unbindAndGetBindingDataForNewWindow(asked.type, workspace, window: nil, wasTiling: wasTiling)
 
         // atomic synchronous section
         if let existing = allWindowsMap[windowId] { return existing }
@@ -49,6 +51,7 @@ final class MacWindow: Window {
             // Popped back into a tile, it's placed like a new window: its place in the tree is of the previous run
             window.poppedOut = window.isFloating ? previousPlacement.poppedOutOfTile.map { $0 ? .tile : .floating(nil) } : nil
         }
+        window.dialogLink = dialogLink
         window.lifeStatus = lifeStatus // Invisible windows (e.g. on other macOS Spaces) must not split other windows
         allWindowsMap[windowId] = window
         if case .macosPopupWindowsContainer = window.windowParentCases { schedulePopupRecheck() }
@@ -266,9 +269,13 @@ extension Window {
     /// The caller is responsible for applying or discarding the returned split (see ``DwindleSplit``)
     @MainActor
     func relayoutWindowDeferringDwindleSplit(on workspace: Workspace, _ cm: CancellationMode, forceTile: Bool = false) async throws -> DwindleSplit? {
-        let data = forceTile
-            ? unbindAndGetBindingDataForNewTilingWindow(workspace, window: self)
-            : try await unbindAndGetBindingDataForNewWindow(self.asMacWindow().windowId, self.asMacWindow().macApp, workspace, window: self, cm)
+        let data: BindingData
+        if forceTile {
+            data = unbindAndGetBindingDataForNewTilingWindow(workspace, window: self)
+        } else {
+            let (macApp, level) = (asMacWindow().macApp, try await asMacWindow().getWindowLevel(cm))
+            data = unbindAndGetBindingDataForNewWindow(try await macApp.getAxUiElementWindowType(windowId, level, cm), workspace, window: self)
+        }
         bind(to: data.parent, adaptiveWeight: data.adaptiveWeight, index: data.index)
         return captureDwindleSplit()
     }
@@ -286,15 +293,12 @@ extension Window {
 /// `wasTiling`: the window is known to be a tiling window, a dialog verdict of the heuristic is ignored
 @MainActor
 private func unbindAndGetBindingDataForNewWindow(
-    _ windowId: OpaqueWindowId,
-    _ macApp: MacApp,
+    _ type: AxUiElementWindowType,
     _ workspace: Workspace,
     window: Window?,
-    _ cm: CancellationMode,
     wasTiling: Bool = false,
-) async throws -> BindingData {
-    let windowLevel = try await macApp.getWindowLevel(windowId, cm)
-    return switch try await macApp.getAxUiElementWindowType(windowId, windowLevel, cm) {
+) -> BindingData {
+    switch type {
         case .popup: BindingData(parent: macosPopupWindowsContainer, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
         case .dialog where !wasTiling: BindingData(parent: workspace.floatingWindowsContainer, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
         case .dialog, .window: unbindAndGetBindingDataForNewTilingWindow(workspace, window: window)

@@ -224,10 +224,10 @@ enum Ax {
         key: kAXIdentifierAttribute,
         getter: { $0 as? String },
     )
-    // static let modalAttr = ReadableAttrImpl<Bool>(
-    //     key: kAXModalAttribute,
-    //     getter: { $0 as? Bool },
-    // )
+    static let modalAttr = ReadableAttrImpl<Bool>(
+        key: kAXModalAttribute,
+        getter: { $0 as? Bool },
+    )
     static let enabledAttr = ReadableAttrImpl<Bool>(
         key: kAXEnabledAttribute,
         getter: { $0 as? Bool },
@@ -294,10 +294,10 @@ enum Ax {
         key: kAXFocusedWindowAttribute,
         getter: windowOrNil,
     )
-    //static let mainWindowAttr = ReadableAttrImpl<AXUIElement>(
-    //    key: kAXMainWindowAttribute,
-    //    getter: tryGetWindow
-    //)
+    static let mainWindowAttr = ReadableAttrImpl<WindowIdAndAxUiElementMock>(
+        key: kAXMainWindowAttribute,
+        getter: windowOrNil,
+    )
     static let closeButtonAttr = ReadableAttrImpl<any AxUiElementMock>(
         key: kAXCloseButtonAttribute,
         getter: castToAxUiElementMock,

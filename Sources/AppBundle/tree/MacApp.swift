@@ -272,6 +272,33 @@ final class MacApp: AbstractApp {
         } ?? .window
     }
 
+    /// The type of a new window and, if it's a dialog, the window that it belongs to
+    @MainActor
+    func askNewWindow(_ windowId: OpaqueWindowId, _ windowLevel: MacOsWindowLevel?, _ cm: CancellationMode) async throws -> (type: AxUiElementWindowType, dialogLink: DialogLink?) {
+        let facts = try await withWindow(windowId, cm) { [nsApp, axApp, appId] window, job in
+            let start = ContinuousClock.now
+            let facts = window.newWindowFacts(axApp: axApp.threadGuarded, appId, nsApp.activationPolicy, windowLevel)
+            return (facts, duration: ContinuousClock.now - start)
+        }
+        guard let (facts, duration) = facts else { return (.window, nil) }
+        guard let dialog = facts.dialog else { return (facts.type, nil) }
+        let link = DialogLink(
+            of: windowId,
+            isModal: dialog.isModal,
+            mainWindow: dialog.mainWindow.map(getOrRegisterOpaqueWindowId),
+            lastFocused: lastFocusedNativeWindowOpaqueId,
+        )
+        let message = "dialog \(windowId.description) of \(name ?? "pid \(pid)") belongs to \(link?.window.description ?? "no window"): " +
+            "modal=\(dialog.isModal) ms=\(duration.milliseconds)"
+        // One job of the session that registers the window: a session doesn't wait longer for a job of an app
+        if duration > Self.answerDeadline {
+            perfLogger.error("slow: \(message, privacy: .public)")
+        } else {
+            perfLogger.notice("\(message, privacy: .public)")
+        }
+        return (facts.type, link)
+    }
+
     func isDialogHeuristic(_ windowId: OpaqueWindowId, _ windowLevel: MacOsWindowLevel?, _ cm: CancellationMode) async throws -> Bool {
         try await withWindow(windowId, cm) { [appId] window, job in
             window.isDialogHeuristic(appId, windowLevel)

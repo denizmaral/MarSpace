@@ -293,6 +293,12 @@ If a window floats or tiles when it shouldn't, add a window rule for its app (Se
 tiling or floating. A rule runs when a window opens, and when you close the editor of a rule that you changed: then it
 runs on the windows that are open too. Improvements to the guess are welcome: see `isDialogHeuristic` in the sources.
 
+A dialog waits on the workspace of the window that it belongs to, also when its app opens it while you're on another
+workspace. When you move a window to another workspace, its dialogs go along; a dialog that blocks its app (an alert, a
+file picker) takes its window along. A window rule that moves the windows of an app to a workspace leaves its dialogs
+where their window is. Apps don't tell the window of every dialog: one that looks like a window of its own opens where
+you are.
+
 ## Shortcuts that repeat
 
 A shortcut can run again and again while its keys are held, like a key that types (Hyprland's `binde`), with the key

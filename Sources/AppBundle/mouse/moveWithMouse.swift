@@ -58,7 +58,9 @@ private func moveFloatingWindow(_ window: Window) async throws {
     guard let targetWorkspace = try await window.getCenter(.cancellable)?.monitorApproximation.visibleWorkspace else { return }
     guard let parent = window.parent else { return }
     if targetWorkspace != parent {
+        let source = window.nodeWorkspace
         window.bindAsFloatingWindow(to: targetWorkspace)
+        window.takeAlong(from: source)
     }
 }
 
@@ -186,7 +188,9 @@ final class WindowDrag {
         let preview = drop == self.drop ? preview.first : nil // Released over another place than the last poll saw
         end()
         guard let drop, drop.canApply(to: window) else { return }
+        let moved = drop.movedWindows(window).map { (window: $0, source: $0.nodeWorkspace) }
         drop.apply(to: window)
+        for (window, source) in moved { window.takeAlong(from: source) }
         MoveFlash.shared.flashAfterLayout(drop.movedWindows(window))
         logLanding(of: window, drop, preview: preview)
     }

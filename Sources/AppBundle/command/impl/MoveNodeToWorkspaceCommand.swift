@@ -30,8 +30,15 @@ struct MoveNodeToWorkspaceCommand: Command {
 
 @MainActor
 func moveWindowToWorkspace(_ window: Window, _ targetWorkspace: Workspace, _ io: CmdIo, focusFollowsWindow: Bool, failIfNoop: Bool, index: Int? = nil) -> BinaryExitCode {
+    let source = window.nodeWorkspace
+    // The rule of the app is for its windows: a dialog stays with the window that it belongs to
+    if WindowRuleContext.isRunning, let dialogWindow = window.dialogWindow, source != targetWorkspace {
+        let message = "Window '\(window.windowId)' is a dialog of window '\(dialogWindow.windowId)': a window rule doesn't move it away from there"
+        focusLogger.notice("\(message, privacy: .public)")
+        return failIfNoop ? .fail(io.err(message)) : .succ(io.err(message))
+    }
     assignAppWorkspace(of: window, targetWorkspace) // A move by the user: the rule of the app moves its windows there
-    if window.nodeWorkspace == targetWorkspace {
+    if source == targetWorkspace {
         return switch failIfNoop {
             case true: .fail
             case false:
@@ -47,5 +54,6 @@ func moveWindowToWorkspace(_ window: Window, _ targetWorkspace: Workspace, _ io:
             : targetWorkspace.rootTilingContainer
         window.bind(to: targetContainer, adaptiveWeight: WEIGHT_AUTO, index: index ?? INDEX_BIND_LAST)
     }
+    window.takeAlong(from: source)
     return .from(bool: focusFollowsWindow ? window.focusWindow() : true)
 }
