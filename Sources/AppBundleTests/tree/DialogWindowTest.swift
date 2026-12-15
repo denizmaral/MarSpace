@@ -191,16 +191,15 @@ struct DialogWindowTest {
         assertEquals(windows(b), [3])
     }
 
-    @Test func testAWindowRuleTellsThatItLeavesADialog() {
+    @Test(arguments: [(true, BinaryExitCode.fail), (false, .succ)])
+    func testAWindowRuleTellsThatItLeavesADialog(failIfNoop: Bool, code: BinaryExitCode) {
         TestWindow.new(id: 1, parent: a.rootTilingContainer)
         let alert = dialog(2, of: 1, modal: true, on: a)
-        for (failIfNoop, code) in [(true, BinaryExitCode.fail), (false, .succ)] {
-            let io = CmdIoImpl(stdin: .emptyStdin)
-            let result = WindowRuleContext.$isRunning.withValue(true) {
-                moveWindowToWorkspace(alert, b, io, focusFollowsWindow: false, failIfNoop: failIfNoop)
-            }
-            assertEquals(result, code)
-            assertEquals(io.stderr, ["Window '2' is a dialog of window '1': a window rule doesn't move it away from there"])
+        let io = CmdIoImpl(stdin: .emptyStdin)
+        let result = WindowRuleContext.$isRunning.withValue(true) {
+            moveWindowToWorkspace(alert, b, io, focusFollowsWindow: false, failIfNoop: failIfNoop)
         }
+        assertEquals(result, code)
+        assertEquals(io.stderr, ["Window '2' is a dialog of window '1': a window rule doesn't move it away from there"])
     }
 }
