@@ -51,13 +51,13 @@ final class MacWindow: Window {
             // Popped back into a tile, it's placed like a new window: its place in the tree is of the previous run
             window.poppedOut = window.isFloating ? previousPlacement.poppedOutOfTile.map { $0 ? .tile : .floating(nil) } : nil
         }
-        window.dialogLink = dialogLink
         window.lifeStatus = lifeStatus // Invisible windows (e.g. on other macOS Spaces) must not split other windows
         allWindowsMap[windowId] = window
         if case .macosPopupWindowsContainer = window.windowParentCases { schedulePopupRecheck() }
         let dwindleSplit = window.captureDwindleSplit()
         // E.g. the session is canceled, or the closed windows cache is restored. Later splits must not wait for it
         defer { dwindleSplit?.discard() }
+        window.registerDialogLink(dialogLink, isPlaceKnown: previousPlacement != nil)
 
         try await debugWindowsIfRecording(window, .cancellable)
         if try await !restoreClosedWindowsCacheIfNeeded(newlyDetectedWindow: window) {

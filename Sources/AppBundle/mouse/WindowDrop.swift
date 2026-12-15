@@ -92,11 +92,12 @@ extension WindowDrop {
         }
     }
 
-    /// The window takes its new place. The trees of both workspaces are normalized, as the refresh session does next
+    /// The window takes its new place, and the dialogs of the moved windows go along. The trees of both workspaces are normalized, as the refresh session does next
     @MainActor
     func apply(to window: Window) {
         let from = window.nodeWorkspace
         let to = workspace
+        let moved = movedWindows(window).map { (window: $0, source: $0.nodeWorkspace) }
         switch self {
             case .swap(let target):
                 swapWindows(mruDominant: window, target)
@@ -115,6 +116,7 @@ extension WindowDrop {
                 window.leaveTilingTree()
                 window.bind(to: workspace.rootTilingContainer, adaptiveWeight: WEIGHT_AUTO, index: 0)
         }
+        for (window, source) in moved { window.takeAlong(from: source) }
         from?.normalizeContainers()
         if let to, to != from { to.normalizeContainers() }
     }

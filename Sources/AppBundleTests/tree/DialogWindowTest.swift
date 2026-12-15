@@ -122,6 +122,49 @@ struct DialogWindowTest {
         assertEquals(workspaceOfNewWindow(previous: nil, link: link) { b }, b)
     }
 
+    /// Registers a dialog (or a window, without a link) like MacWindow does, the user is on workspace b
+    private func register(_ id: OpaqueWindowId, dialogOf window: OpaqueWindowId? = nil, previous: String? = nil) -> TestWindow {
+        let link = window.flatMap { DialogLink(of: id, isModal: true, mainWindow: $0, lastFocused: nil) }
+        let workspace = workspaceOfNewWindow(previous: previous, link: link) { b }
+        let registered = TestWindow.new(id: id, parent: link == nil ? workspace.rootTilingContainer : workspace.floatingWindowsContainer)
+        registered.registerDialogLink(link, isPlaceKnown: previous != nil)
+        return registered
+    }
+
+    /// MarSpace was restarted: window 1 is known from before, an alert opened meanwhile, and an alert of that one
+    @Test(arguments: [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]] as [[OpaqueWindowId]])
+    func testTheOrderOfTheRegistrationDoesntMatter(_ order: [OpaqueWindowId]) {
+        for id in order {
+            switch id {
+                case 1: _ = register(1, previous: "a")
+                case 2: _ = register(2, dialogOf: 1)
+                default: _ = register(3, dialogOf: 2)
+            }
+        }
+        assertEquals(windows(a), [1, 2, 3])
+        assertEquals(windows(b), [])
+    }
+
+    @Test func testADialogThatHasAPlaceDoesntWaitForItsWindow() async {
+        _ = register(2, dialogOf: 1, previous: "c")
+        let moved = register(3, dialogOf: 1)
+        await move(moved, to: "d") // By the user
+        _ = register(1, previous: "a")
+        assertEquals(windows(a), [1])
+        assertEquals(windows(Workspace.get(byName: "c")), [2])
+        assertEquals(windows(Workspace.get(byName: "d")), [3])
+    }
+
+    /// The rule of the app runs on the dialog before its window is there
+    @Test func testADialogThatARuleMovedStillComesToItsWindow() async {
+        config.onWindowDetected = [WindowDetectedCallback(run: parseCommand("move-node-to-workspace c").cmdOrDie)]
+        let alert = register(2, dialogOf: 1)
+        await runOnWindowDetected(ifConventional: alert)
+        assertEquals(windows(Workspace.get(byName: "c")), [2])
+        _ = register(1, previous: "a")
+        assertEquals(windows(a), [1, 2])
+    }
+
     // MARK: Moved together
 
     @Test func testDialogsGoAlongWithTheirWindow() async {
@@ -176,6 +219,48 @@ struct DialogWindowTest {
 
         assertEquals(windows(a), [])
         assertEquals(windows(b), [1, 2])
+    }
+
+    /// The dialog is a tile too: the two share the workspace, and the preview shows it
+    @Test func testThePreviewOfADragHasTheDialogsThatGoAlong() async throws {
+        #expect(b.focusWorkspace())
+        let window = TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        let dialog = TestWindow.new(id: 2, parent: a.rootTilingContainer)
+        dialog.dialogLink = DialogLink(of: 2, isModal: false, mainWindow: 1, lastFocused: nil)
+        let center = b.workspaceMonitorInfo.visibleRect.center
+        windowIsMovedWithMouse(window, isResized: false)
+        WindowDrag.shared.update(pointer: center, at: .now)
+        let preview = WindowDrag.shared.preview
+        assertEquals(windows(a), [1, 2]) // Only tried
+        WindowDrag.shared.releasePointerForTest = center
+        WindowDrag.shared.finish()
+        currentlyManipulatedWithMouseWindowId = nil
+        try await b.layoutWorkspace()
+
+        assertEquals(b.rootTilingContainer.layoutDescription, .h_tiles([.window(1), .window(2)]))
+        assertEquals(preview, [try #require(window.lastAppliedLayoutPhysicalRect)])
+    }
+
+    /// Dragged to another monitor. The test has one: the workspace on the screen is another one than the one of the window
+    @Test func testDialogsGoAlongWithADraggedFloatingWindow() async throws {
+        #expect(b.focusWorkspace())
+        let center = b.workspaceMonitorInfo.visibleRect.center
+        let window = TestWindow.new(id: 1, parent: a.floatingWindowsContainer, rect: Rect(topLeftX: center.x - 50, topLeftY: center.y - 50, width: 100, height: 100))
+        _ = dialog(2, of: 1, modal: false, on: a)
+        try await moveFloatingWindow(window)
+        assertEquals(windows(a), [])
+        assertEquals(windows(b), [1, 2])
+    }
+
+    /// The user moved the settings window away, then the rule of the app is edited: it runs on the open windows
+    @Test func testAWindowRuleTakesADialogBackToItsWindow() {
+        TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        let settings = dialog(2, of: 1, modal: false, on: b)
+        let result = WindowRuleContext.$isRunning.withValue(true) {
+            moveWindowToWorkspace(settings, a, CmdIoImpl(stdin: .emptyStdin), focusFollowsWindow: false, failIfNoop: true)
+        }
+        assertEquals(result, .succ)
+        assertEquals(windows(a), [1, 2])
     }
 
     /// The rule that moves the windows of an app to its workspace runs on every new window, dialogs too
