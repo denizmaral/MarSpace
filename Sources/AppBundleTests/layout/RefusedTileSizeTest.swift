@@ -326,7 +326,7 @@ struct RefusedTileSizeTest {
         try await layoutTwice(workspace)
         let before = layoutsAskedForByReadBacks
 
-        appStore.lifeStatus = .invisible
+        appStore.lifeStatus = .onHiddenSpace
         try await layoutTwice(workspace)
         assertEquals(terminal.observedFrame, rect(0, 0, 955, 1079))
         assertEquals(layoutsAskedForByReadBacks, before)

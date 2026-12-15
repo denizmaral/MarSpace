@@ -88,7 +88,7 @@ Async functions take a `CancellationMode` (`.cancellable` / `.nonCancellable`). 
 - A `TilingContainer` has an `orientation` (`.h`/`.v`) and a `layout` (`.tiles`/`.accordion`, and `.scrolling` for the root only: columns on a strip longer than the screen, see `Layout.scrolling` and `layoutScrolling`).
 - A workspace tiles, scrolls or floats (`WorkspaceLayout`, `workspace-layout`, `tree/workspaceLayouts.swift`). It remembers the tree of each layout it leaves (`WorkspaceLayoutMemory`, by workspace name). The windows that a floating workspace floated are marked (`isFloatedByWorkspaceLayout`). `Workspace.applyFloatingLayouts()` runs in the refresh sessions, after the window rules: it floats the tiles that come to floating workspaces, and tiles the marked windows that left them.
 - `TreeNode` (`TreeNode.swift`) owns binding and unbinding, per-child `adaptiveWeight` (sizes inside `tiles` containers), and a most-recently-used child stack that drives focus and new-window placement.
-- Windows and containers carry a life status (`tombstones.swift`): dead or invisible nodes can stay in the tree, so prefer `inhabitedChildren` over `children` when counting.
+- Windows and containers carry a life status (`tombstones.swift`): dead nodes and windows that their app doesn't list (a native tab in the background, or a macOS Space that isn't shown) can stay in the tree, so prefer `inhabitedChildren` over `children` when counting. What the user has as a window, whether it can be seen now or not, is `isWindowOfItsOwn` (the panel).
 - **Normalizations** (`normalizeContainers.swift`, both on by default and controlled by config):
   - flatten containers that have a single child;
   - force nested containers to the opposite orientation of their parent.

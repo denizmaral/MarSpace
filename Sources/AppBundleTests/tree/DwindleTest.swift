@@ -173,7 +173,7 @@ struct DwindleTest {
         }
         // E.g., a window on another macOS Space
         let window3 = TestWindow.new(id: 3, parent: root)
-        window3.lifeStatus = .invisible
+        window3.lifeStatus = .onHiddenSpace
 
         window3.applyDwindleSplit(window3.captureDwindleSplit())
         assertEquals(root.children.map { $0.getWeight(.h) }, [420, 1500, 1])
@@ -222,7 +222,7 @@ struct DwindleTest {
         let root = workspace.rootTilingContainer
         TestWindow.new(id: 1, parent: root)
         let vContainer = TilingContainer.newVTiles(parent: root, adaptiveWeight: 1, index: INDEX_BIND_LAST)
-        TestWindow.new(id: 5, parent: vContainer).lifeStatus = .invisible // E.g. a background native tab
+        TestWindow.new(id: 5, parent: vContainer).lifeStatus = .backgroundTab
         let hContainer = TilingContainer.newHTiles(parent: vContainer, adaptiveWeight: 1, index: INDEX_BIND_LAST)
         let window2 = TestWindow.new(id: 2, parent: vContainer)
         TestWindow.new(id: 3, parent: hContainer)

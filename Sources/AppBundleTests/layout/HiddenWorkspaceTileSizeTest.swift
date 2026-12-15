@@ -59,7 +59,7 @@ struct HiddenWorkspaceTileSizeTest {
         let workspace = Workspace.get(byName: name)
         let window = TestWindow.new(id: 1, parent: workspace.rootTilingContainer)
         let invisible = TestWindow.new(id: 2, parent: workspace.rootTilingContainer)
-        invisible.lifeStatus = .invisible
+        invisible.lifeStatus = .onHiddenSpace
 
         let tiles = workspace.tileSizesWhileHidden()
         assertEquals(tiles[window], workspace.rootTilingRect.size)

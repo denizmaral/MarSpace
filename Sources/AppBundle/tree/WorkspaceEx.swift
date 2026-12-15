@@ -27,6 +27,23 @@ extension Workspace {
         children.lazy.compactMap { $0 as? FloatingWindowsContainer }.first?.children.filterIsInstance(of: Window.self) ?? []
     }
 
+    /// What the panel shows of the workspace: the windows that are seen there, also while another macOS Space is shown. The
+    /// tiling ones first, then the floating ones and the ones in macOS fullscreen. Not the windows of an app that the user hid
+    @MainActor
+    var windowsOfThePanel: [Window] {
+        var (tiling, floating, fullscreen): ([Window], [Window], [Window]) = ([], [], [])
+        for window in allLeafWindowsRecursive where window.lifeStatus.isWindowOfItsOwn {
+            switch window.windowParentCases {
+                case .tilingContainer: tiling.append(window)
+                case .floatingWindowsContainer: floating.append(window)
+                case .macosFullscreenWindowsContainer: fullscreen.append(window)
+                case .macosHiddenAppsWindowsContainer: break
+                case .macosMinimizedWindowsContainer, .macosPopupWindowsContainer, nil: break // On no workspace
+            }
+        }
+        return tiling + floating + fullscreen
+    }
+
     @MainActor
     var floatingWindowsContainer: FloatingWindowsContainer {
         let containers = children.filterIsInstance(of: FloatingWindowsContainer.self)

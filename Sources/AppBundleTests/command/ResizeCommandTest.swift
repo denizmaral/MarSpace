@@ -92,7 +92,7 @@ struct ResizeCommandTest {
         var deadContainer: TilingContainer!
         Workspace.get(byName: name).rootTilingContainer.apply {
             window1 = TestWindow.new(id: 1, parent: $0, adaptiveWeight: 640)
-            invisibleWindow = TestWindow.new(id: 2, parent: $0, adaptiveWeight: 4).apply { $0.lifeStatus = .invisible }
+            invisibleWindow = TestWindow.new(id: 2, parent: $0, adaptiveWeight: 4).apply { $0.lifeStatus = .onHiddenSpace }
             window2 = TestWindow.new(id: 3, parent: $0, adaptiveWeight: 640)
             deadContainer = TilingContainer.newVTiles(parent: $0, adaptiveWeight: 4).apply {
                 TestWindow.new(id: 4, parent: $0).lifeStatus = .dead
@@ -141,7 +141,7 @@ struct ResizeCommandTest {
         var invisibleWindow: Window!
         Workspace.get(byName: name).rootTilingContainer.apply {
             window1 = TestWindow.new(id: 1, parent: $0, adaptiveWeight: 4)
-            invisibleWindow = TestWindow.new(id: 2, parent: $0, adaptiveWeight: 4).apply { $0.lifeStatus = .invisible }
+            invisibleWindow = TestWindow.new(id: 2, parent: $0, adaptiveWeight: 4).apply { $0.lifeStatus = .onHiddenSpace }
         }
         _ = window1.focusWindow()
 
