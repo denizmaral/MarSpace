@@ -426,13 +426,9 @@ final class MacApp: AbstractApp {
                 var aliveWindowIds: Set<UInt32> = []
                 // Second line of defence against lock screen. See the first line of defence: closedWindowsCache
                 // Second and third lines of defence are technically needed only to avoid potential flickering
-                let listed = axApp.threadGuarded.get(Ax.windowsAttr) ?? []
-                if frontmostAppBundleId != lockScreenAppBundleId {
-                    aliveOrInvisible = try aliveOrInvisible.filterExisting(listed: Set(listed.map(\.windowId))) {
-                        try job.checkCancellation()
-                        return $0.ax.containingNativeWindowId() != nil
-                    }
-                }
+                let isLocked = frontmostAppBundleId == lockScreenAppBundleId
+                let (listed, existing) = try readWindows(of: axApp.threadGuarded, known: isLocked ? [:] : aliveOrInvisible, job)
+                if !isLocked { aliveOrInvisible = existing }
 
                 for (id, window) in listed {
                     try job.checkCancellation()
@@ -579,11 +575,8 @@ final class MacApp: AbstractApp {
         if axApp.threadGuarded.get(Ax.roleAttr) != nil {
             let cost = SessionAxCost("probe of \(name)") // Its calls and its duration are a line of the perf log
             defer { cost.sessionDidFinish() }
-            let duration = AxStats.$session.withValue(cost) {
-                timeForTheQuestionsOfASession(windows.threadGuarded.values.map(\.ax), deadline: answerDeadline) {
-                    _ = axApp.threadGuarded.get(Ax.windowsAttr)
-                }
-            }
+            let questions = questionsOfASession(to: axApp.threadGuarded, windows.threadGuarded)
+            let duration = AxStats.$session.withValue(cost) { timeToAnswer(questions, deadline: answerDeadline) }
             Task.startUnstructured { @MainActor in MacApp.allAppsMap[pid]?.answers.didAnswerProbe(in: duration) }
             return
         }
@@ -660,6 +653,31 @@ private final class AxWindow {
         let subscriptions = try unsafe AxSubscription.bulkSubscribe(pid, ax, job, handlers)
         return !subscriptions.isEmpty ? AxWindow(windowId: windowId, ax, subscriptions) : nil
     }
+}
+
+/// What a session reads to know the windows of an app, on the thread of the app: the ones that the app lists, and which of
+/// the `known` ones still exist
+private func readWindows(
+    of axApp: AXUIElement,
+    known: [UInt32: AxWindow],
+    _ job: RunLoopJob,
+) throws -> (listed: [WindowIdAndAxUiElement], existing: [UInt32: AxWindow]) {
+    let listed = axApp.get(Ax.windowsAttr) ?? []
+    let existing = try known.filterExisting(listed: Set(listed.map(\.windowId))) {
+        try job.checkCancellation()
+        return $0.ax.containingNativeWindowId() != nil
+    }
+    return (listed, existing)
+}
+
+/// What a complete refresh session asks an app, for the probe (see `AppAnswers`): the same reads, by the functions that the
+/// session calls. Every one has a deadline of its own in a session, but the native states are asked for at once, and they
+/// wait for each other on the thread of the app
+private func questionsOfASession(to axApp: AXUIElement, _ windows: [UInt32: AxWindow]) -> [() -> Void] {
+    [
+        { _ = axApp.focusedWindowOfApp },
+        { _ = try? readWindows(of: axApp, known: windows, RunLoopJob(.nonCancellable)) },
+    ] + windows.values.map { window in { _ = nativeState(of: window.ax) } }
 }
 
 extension [UInt32: AxWindow] {

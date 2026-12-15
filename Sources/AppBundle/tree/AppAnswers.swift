@@ -9,12 +9,18 @@ import Common
 /// asked again (see ``pauseAfterMiss()``)
 @MainActor
 final class AppAnswers {
-    /// The longest pause before a probe, in deadlines: an app that misses the deadline right after every recovery holds up
-    /// the sessions for at most a ninth of the time. Not longer: the windows that the app opens meanwhile aren't noticed
-    private static let maxPauseInDeadlines = 8
+    /// How long the sessions are left alone by an app for every deadline that they waited for it, in deadlines: in the long
+    /// run, it holds them up for at most a ninth of the time. Both follow from it: the longest pause before a probe, and how
+    /// long an app has to be fine for its misses to be forgotten (one that misses the deadline less often needs no pause).
+    ///
+    /// The evidence is the log of 2026-12-14, 21:37:38 to 21:38:29: Terminal missed a deadline of 1 s 17 times in these 52 s
+    /// (Mail 11 times, Calendar 10 times). With the pauses 0, 1, 2, 4, 8, 8, ... s, it's at most 9 times. Not more: a longer
+    /// pause saves little (16 makes it 7 times), and the windows that the app opens meanwhile aren't noticed
+    private static let deadlinesBetweenMisses = 8
 
     let deadline: Duration
-    private var maxPause: Duration { deadline * Self.maxPauseInDeadlines }
+    /// See ``deadlinesBetweenMisses``
+    private var intervalBetweenMisses: Duration { deadline * Self.deadlinesBetweenMisses }
     /// The app missed the deadline and hasn't answered a probe in time since: it isn't asked, and isn't waited for
     private(set) var isDegraded = false
     /// Counts the recoveries: a request that was asked before the app answered again and misses its deadline after it
@@ -75,13 +81,13 @@ final class AppAnswers {
     }
 
     /// None for an app that was fine: it may be busy for a moment, its windows are refreshed as soon as it answers. One that
-    /// recovered less than ``maxPause`` ago misses the deadline again and again
+    /// recovered less than ``intervalBetweenMisses`` ago misses the deadline again and again
     private func pauseAfterMiss() -> Duration {
-        guard let lastRecoveryAt, now() - lastRecoveryAt < maxPause else { return .zero }
+        guard let lastRecoveryAt, now() - lastRecoveryAt < intervalBetweenMisses else { return .zero }
         return longerPause
     }
 
-    private var longerPause: Duration { min(max(pause * 2, deadline), maxPause) }
+    private var longerPause: Duration { min(max(pause * 2, deadline), intervalBetweenMisses) }
 
     /// Not a part of the session that missed the deadline: the session is logged when it's over, not when the app answers
     /// again (see SessionAxCost), and the probe doesn't count towards it
@@ -107,14 +113,14 @@ final class AppAnswers {
     }
 }
 
-/// How long an app takes for what a complete refresh session asks it: to list its windows, and their native states. It
-/// stops when the app took longer than `deadline`: it's too late then
-func timeForTheQuestionsOfASession<Window: AxUiElementMock>(_ windows: [Window], deadline: Duration, listWindows: () -> Void) -> Duration {
-    let start = ContinuousClock.now
-    listWindows()
-    for window in windows {
-        if ContinuousClock.now - start > deadline { break }
-        _ = nativeState(of: window)
+/// How long it takes to ask all `questions`, one after the other. It stops once that took longer than `deadline`: it's too
+/// late then, the app isn't kept busy with the rest
+func timeToAnswer(_ questions: [() -> Void], deadline: Duration, now: () -> ContinuousClock.Instant = { .now }) -> Duration {
+    let start = now()
+    for question in questions {
+        question()
+        let duration = now() - start
+        if duration > deadline { return duration }
     }
-    return ContinuousClock.now - start
+    return now() - start
 }
