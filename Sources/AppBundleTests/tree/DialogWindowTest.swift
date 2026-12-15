@@ -44,11 +44,30 @@ struct DialogWindowTest {
         ("calculator", false, 14642), // It stands alone, and it's the main window itself
     ] as [(String, Bool, UInt32)])
     func testFactsOfRecordedDialogs(_ dump: String, _ isModal: Bool, _ mainWindow: UInt32) throws {
-        assertEquals(try facts(dump), NewWindowFacts(type: .dialog, dialog: DialogFacts(isModal: isModal, mainWindow: mainWindow)))
+        let facts = try facts(dump)
+        assertEquals(facts.type, .dialog)
+        assertEquals(facts.dialog, DialogFacts(isModal: isModal, mainWindow: mainWindow))
     }
 
     @Test func testOtherWindowsAreNotAsked() throws {
-        assertEquals(try facts("finder"), NewWindowFacts(type: .window, dialog: nil))
+        let facts = try facts("finder")
+        assertEquals(facts.type, .window)
+        assertEquals(facts.dialog, nil)
+    }
+
+    /// From what the app tells to the workspace: the window of the dialog is on another workspace than the user
+    @Test(arguments: [
+        ("ghostty_check_for_updates_2_alert", "a"), // Window 1 is the main window
+        ("xcode_settings", "a"),
+        ("intellij_native_open_window", "c"), // It's the main window itself: window 2 had the focus before
+        ("calculator", "b"), // It stands alone: where the user is
+    ])
+    func testRecordedDialogOpensOnTheWorkspaceOfItsWindow(_ dump: String, _ workspace: String) throws {
+        TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        TestWindow.new(id: 2, parent: Workspace.get(byName: "c").rootTilingContainer)
+        let own = try AxDump(projectRoot.appending(path: "axDumps/\(dump).json5")).window.containingNativeWindowId()
+        let link = try facts(dump).dialog?.link(of: 3, lastFocused: 2) { $0 == own ? 3 : 1 }
+        assertEquals(workspaceOfNewWindow(previous: nil, link: link) { b }.name, workspace)
     }
 
     // MARK: The window that it belongs to
@@ -170,5 +189,18 @@ struct DialogWindowTest {
         await runOnWindowDetected(ifConventional: alone)
         assertEquals(windows(a), [1, 2])
         assertEquals(windows(b), [3])
+    }
+
+    @Test func testAWindowRuleTellsThatItLeavesADialog() {
+        TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        let alert = dialog(2, of: 1, modal: true, on: a)
+        for (failIfNoop, code) in [(true, BinaryExitCode.fail), (false, .succ)] {
+            let io = CmdIoImpl(stdin: .emptyStdin)
+            let result = WindowRuleContext.$isRunning.withValue(true) {
+                moveWindowToWorkspace(alert, b, io, focusFollowsWindow: false, failIfNoop: failIfNoop)
+            }
+            assertEquals(result, code)
+            assertEquals(io.stderr, ["Window '2' is a dialog of window '1': a window rule doesn't move it away from there"])
+        }
     }
 }

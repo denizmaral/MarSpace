@@ -276,22 +276,15 @@ final class MacApp: AbstractApp {
     @MainActor
     func askNewWindow(_ windowId: OpaqueWindowId, _ windowLevel: MacOsWindowLevel?, _ cm: CancellationMode) async throws -> (type: AxUiElementWindowType, dialogLink: DialogLink?) {
         let facts = try await withWindow(windowId, cm) { [nsApp, axApp, appId] window, job in
-            let start = ContinuousClock.now
-            let facts = window.newWindowFacts(axApp: axApp.threadGuarded, appId, nsApp.activationPolicy, windowLevel)
-            return (facts, duration: ContinuousClock.now - start)
+            window.newWindowFacts(axApp: axApp.threadGuarded, appId, nsApp.activationPolicy, windowLevel)
         }
-        guard let (facts, duration) = facts else { return (.window, nil) }
+        guard let facts else { return (.window, nil) }
         guard let dialog = facts.dialog else { return (facts.type, nil) }
-        let link = DialogLink(
-            of: windowId,
-            isModal: dialog.isModal,
-            mainWindow: dialog.mainWindow.map(getOrRegisterOpaqueWindowId),
-            lastFocused: lastFocusedNativeWindowOpaqueId,
-        )
+        let link = dialog.link(of: windowId, lastFocused: lastFocusedNativeWindowOpaqueId, opaqueId: getOrRegisterOpaqueWindowId)
         let message = "dialog \(windowId.description) of \(name ?? "pid \(pid)") belongs to \(link?.window.description ?? "no window"): " +
-            "modal=\(dialog.isModal) ms=\(duration.milliseconds)"
+            "modal=\(dialog.isModal) ms=\(facts.dialogDuration.milliseconds)"
         // One job of the session that registers the window: a session doesn't wait longer for a job of an app
-        if duration > Self.answerDeadline {
+        if facts.dialogDuration > Self.answerDeadline {
             perfLogger.error("slow: \(message, privacy: .public)")
         } else {
             perfLogger.notice("\(message, privacy: .public)")
