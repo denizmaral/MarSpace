@@ -427,7 +427,7 @@ final class MacApp: AbstractApp {
                 // Second line of defence against lock screen. See the first line of defence: closedWindowsCache
                 // Second and third lines of defence are technically needed only to avoid potential flickering
                 let isLocked = frontmostAppBundleId == lockScreenAppBundleId
-                let (listed, existing) = try readWindows(of: axApp.threadGuarded, known: isLocked ? [:] : aliveOrInvisible, job)
+                let (listed, existing) = try readWindows(of: axApp.threadGuarded, known: isLocked ? [:] : aliveOrInvisible, checkGoesOn: job.checkCancellation)
                 if !isLocked { aliveOrInvisible = existing }
 
                 for (id, window) in listed {
@@ -659,15 +659,15 @@ private final class AxWindow {
 
 /// What a session reads to know the windows of an app, on the thread of the app: the ones that the app lists, and which of
 /// the `known` ones still exist
+/// - Parameter checkGoesOn: throws if the answers aren't needed anymore: the rest isn't asked
 private func readWindows(
     of axApp: AXUIElement,
     known: [UInt32: AxWindow],
-    _ job: RunLoopJob,
+    checkGoesOn: () throws -> Void,
 ) throws -> (listed: [WindowIdAndAxUiElement], existing: [UInt32: AxWindow]) {
     let listed = axApp.get(Ax.windowsAttr) ?? []
-    let existing = try known.filterExisting(listed: Set(listed.map(\.windowId))) {
-        try job.checkCancellation()
-        return $0.ax.containingNativeWindowId() != nil
+    let existing = try known.filterExisting(listed: Set(listed.map(\.windowId)), checkGoesOn: checkGoesOn) {
+        $0.ax.containingNativeWindowId() != nil
     }
     return (listed, existing)
 }
@@ -679,7 +679,9 @@ private func readWindows(
 /// - Parameter isInTime: false: it's too late for a session already, the app isn't kept busy with the rest
 private func askLikeASession(_ axApp: AXUIElement, _ windows: [UInt32: AxWindow], isInTime: () -> Bool) {
     _ = axApp.focusedWindowOfApp
-    guard isInTime(), let (listed, existing) = try? readWindows(of: axApp, known: windows, RunLoopJob(.nonCancellable)) else { return }
+    guard isInTime(), let (listed, existing) = try? readWindows(of: axApp, known: windows, checkGoesOn: {
+        if !isInTime() { throw CancellationError() }
+    }) else { return }
     // The session registers the windows that the app opened meanwhile, and asks for their native states too
     for window in existing.mapValues(\.ax).adding(listed: listed).values {
         guard isInTime() else { return }
@@ -716,8 +718,13 @@ extension Dictionary where Key == UInt32 {
     /// The windows (by their native id) that still exist: a window that its app lists does, only the others are asked
     /// (a window on another macOS Space or a background tab isn't listed). Asking is an accessibility call per window,
     /// in every refresh session
-    func filterExisting(listed: Set<UInt32>, isWindow: (Value) throws -> Bool) rethrows -> [UInt32: Value] {
-        try filter { try listed.contains($0.key) || isWindow($0.value) }
+    /// - Parameter checkGoesOn: before every window that is asked, see `readWindows`
+    func filterExisting(listed: Set<UInt32>, checkGoesOn: () throws -> Void, isWindow: (Value) -> Bool) rethrows -> [UInt32: Value] {
+        try filter { id, window in
+            if listed.contains(id) { return true }
+            try checkGoesOn()
+            return isWindow(window)
+        }
     }
 
     /// With the windows that the app lists and that aren't known yet
