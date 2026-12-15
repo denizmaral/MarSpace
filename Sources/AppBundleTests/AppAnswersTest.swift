@@ -1,6 +1,6 @@
 @testable import AppBundle
+import AppKit
 import Common
-import Foundation
 import Synchronization
 import Testing
 
@@ -9,7 +9,9 @@ import Testing
 @Suite(.serializedGlobally)
 struct AppAnswersTest {
     final class Events {
-        var probes = 0
+        /// Before every probe
+        var pauses: [Duration] = []
+        var probes: Int { pauses.count }
         var recoveries = 0
     }
 
@@ -17,7 +19,7 @@ struct AppAnswersTest {
         let thread = startRunLoopThread()
         defer { stop(thread) }
         let events = Events()
-        let answers = AppAnswers(deadline: .milliseconds(100), appName: { "test" }, probe: { events.probes += 1 }, didRecover: { events.recoveries += 1 })
+        let answers = AppAnswers(deadline: .milliseconds(100), appName: { "test" }, probe: { events.pauses.append($0) }, didRecover: { events.recoveries += 1 })
         let asked = Mutex(0)
         let request: @MainActor @Sendable () async throws -> Int = {
             try await thread.runInLoop(.cancellable) { _ -> Int in
@@ -44,8 +46,8 @@ struct AppAnswersTest {
         #expect(asked.withLock { $0 } == 0) // The canceled request did nothing
         #expect(answers.isDegraded) // The thread is free, but the app answers only when it answers the probe
 
-        answers.didAnswerAgain()
-        answers.didAnswerAgain() // Once
+        answers.didAnswerProbe(in: .milliseconds(1))
+        answers.didAnswerProbe(in: .milliseconds(1)) // Once
         #expect(!answers.isDegraded)
         #expect(events.recoveries == 1)
         #expect(try await answers.answer(.cancellable, orElse: { -3 }, request) == 1) // Asked again
@@ -56,7 +58,7 @@ struct AppAnswersTest {
         let thread = startRunLoopThread()
         defer { stop(thread) }
         let events = Events()
-        let answers = AppAnswers(deadline: .milliseconds(50), appName: { "test" }, probe: { events.probes += 1 }, didRecover: {})
+        let answers = AppAnswers(deadline: .milliseconds(50), appName: { "test" }, probe: { events.pauses.append($0) }, didRecover: {})
         let busy = DispatchSemaphore(value: 0)
         thread.runInLoopAsync(job: RunLoopJob(.nonCancellable)) { _ in busy.wait() }
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) { busy.signal() }
@@ -71,7 +73,7 @@ struct AppAnswersTest {
         let thread = startRunLoopThread()
         defer { stop(thread) }
         let events = Events()
-        let answers = AppAnswers(deadline: .milliseconds(50), appName: { "test" }, probe: { events.probes += 1 }, didRecover: {})
+        let answers = AppAnswers(deadline: .milliseconds(50), appName: { "test" }, probe: { events.pauses.append($0) }, didRecover: {})
         let busy = DispatchSemaphore(value: 0)
         thread.runInLoopAsync(job: RunLoopJob(.nonCancellable)) { _ in busy.wait() }
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) { busy.signal() }
@@ -89,7 +91,7 @@ struct AppAnswersTest {
         let thread = startRunLoopThread()
         defer { stop(thread) }
         let events = Events()
-        let answers = AppAnswers(deadline: .milliseconds(100), appName: { "test" }, probe: { events.probes += 1 }, didRecover: { events.recoveries += 1 })
+        let answers = AppAnswers(deadline: .milliseconds(100), appName: { "test" }, probe: { events.pauses.append($0) }, didRecover: { events.recoveries += 1 })
         let busy = DispatchSemaphore(value: 0)
         thread.runInLoopAsync(job: RunLoopJob(.nonCancellable)) { _ in busy.wait() }
         defer { busy.signal() }
@@ -114,12 +116,88 @@ struct AppAnswersTest {
         #expect(answers.isDegraded)
         // Still waiting when the app answers again: else it missed before the recovery (the main actor was held up)
         #expect(!lateIsAnswered.withLock { $0 })
-        answers.didAnswerAgain() // As if the probe got its answer
+        answers.didAnswerProbe(in: .milliseconds(1)) // As if the probe got its answer
         #expect(!answers.isDegraded)
         try await late.value
         #expect(!answers.isDegraded)
         #expect(events.probes == 1)
         #expect(events.recoveries == 1)
+    }
+
+    /// An app that misses the deadline again and again holds up the sessions each time (Terminal, Mail and Calendar did it 38
+    /// times in 52 seconds): the pauses get longer
+    @Test func testTheSoonerItMissesTheDeadlineAgainTheLongerIsThePause() async throws {
+        let events = Events()
+        let deadline = Duration.milliseconds(10)
+        var now = ContinuousClock.now
+        let answers = AppAnswers(deadline: deadline, appName: { "test" }, now: { now }, probe: { events.pauses.append($0) }, didRecover: { events.recoveries += 1 })
+        for _ in 0 ..< 6 {
+            try await miss(answers)
+            answers.didAnswerProbe(in: .milliseconds(1))
+        }
+        #expect(events.pauses == [.zero, deadline, deadline * 2, deadline * 4, deadline * 8, deadline * 8])
+        #expect(events.recoveries == 6)
+
+        now += deadline * 8 // It was fine for long enough: busy for a moment again
+        try await miss(answers)
+        #expect(events.pauses.last == .zero)
+    }
+
+    /// It answers, but a session would miss the deadline again
+    @Test func testAnAppThatAnswersTheProbeTooLateIsntAskedByTheSessions() async throws {
+        let events = Events()
+        let deadline = Duration.milliseconds(10)
+        let answers = AppAnswers(deadline: deadline, appName: { "test" }, probe: { events.pauses.append($0) }, didRecover: { events.recoveries += 1 })
+        try await miss(answers)
+        for _ in 0 ..< 5 { answers.didAnswerProbe(in: deadline * 2) }
+        #expect(answers.isDegraded)
+        #expect(events.recoveries == 0)
+        #expect(events.pauses == [.zero, deadline, deadline * 2, deadline * 4, deadline * 8, deadline * 8])
+
+        answers.didAnswerProbe(in: deadline)
+        #expect(!answers.isDegraded)
+        #expect(events.recoveries == 1)
+    }
+
+    /// Every question is quick enough, all of them aren't: the windows are asked one after the other
+    @Test func testTheProbeTakesAsLongAsAllQuestionsOfASession() {
+        let window = SlowWindow(delay: 0.01)
+        let duration = timeForTheQuestionsOfASession(Array(repeating: window, count: 10), deadline: .milliseconds(50)) {}
+        #expect(duration > .milliseconds(50))
+        #expect(window.attributesRead < 10) // Too late already: the app isn't kept busy with the rest
+    }
+
+    @Test func testTheProbeAsksForEveryWindow() {
+        let window = SlowWindow(delay: 0)
+        var isListed = false
+        let duration = timeForTheQuestionsOfASession([window, window, window], deadline: .seconds(10)) { isListed = true }
+        #expect(duration < .seconds(10))
+        #expect(isListed)
+        #expect(window.attributesRead == 3 * 2) // Fullscreen and minimized
+    }
+
+    private final class SlowWindow: AxUiElementMock {
+        private let delay: TimeInterval
+        private(set) var attributesRead = 0
+
+        init(delay: TimeInterval) { self.delay = delay }
+
+        func get<Attr: ReadableAttr>(_: Attr) -> Attr.T? {
+            attributesRead += 1
+            Thread.sleep(forTimeInterval: delay)
+            return nil
+        }
+        func containingNativeWindowId() -> CGWindowID? { nil }
+        func actionNames() -> [String] { [] }
+    }
+
+    /// The app doesn't answer a request of a session in time
+    private func miss(_ answers: AppAnswers) async throws {
+        let answer = try await answers.answer(.cancellable, orElse: { -1 }) {
+            try await Task.sleep(for: .seconds(60))
+            return 1
+        }
+        #expect(answer == -1)
     }
 
     private func startRunLoopThread() -> Thread {
