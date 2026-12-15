@@ -1,9 +1,48 @@
 @testable import AppBundle
+import Common
 import Testing
 
 @MainActor
 @Suite(.serializedGlobally)
 struct TreeNodeTest {
+    /// The containers of a workspace are created by the first one who reads them, e.g. the panel in every session: the focus
+    /// of the workspace went to its first window, not to the last one used
+    @Test(arguments: [true, false])
+    func testAContainerThatIsCreatedByReadingItDoesntTakeTheFocus(isFloating: Bool) {
+        setUpWorkspacesForTests()
+        let workspace = Workspace.get(byName: name)
+        for id in 1 ... 3 {
+            TestWindow.new(id: OpaqueWindowId(UInt64(id)), parent: isFloating ? workspace.floatingWindowsContainer : workspace.rootTilingContainer)
+        }
+        _ = (workspace.rootTilingContainer, workspace.floatingWindowsContainer, workspace.macOsNativeFullscreenWindowsContainer)
+        assertEquals(workspace.toLiveFocus().windowOrNil?.windowId, 3)
+        TestWindow.new(id: 4, parent: isFloating ? workspace.rootTilingContainer : workspace.floatingWindowsContainer)
+        assertEquals(workspace.toLiveFocus().windowOrNil?.windowId, 4)
+    }
+
+    /// Only the containers of a workspace are created by reading them. A container in the tiling tree is the most recent child
+    /// when it's bound, with or without windows
+    @Test func testANewTilingContainerIsTheMostRecentChild() {
+        setUpWorkspacesForTests()
+        let root = Workspace.get(byName: name).rootTilingContainer
+        TestWindow.new(id: 1, parent: root)
+        let column = TilingContainer.newVTiles(parent: root, adaptiveWeight: 1, index: INDEX_BIND_LAST)
+        #expect(root.mostRecentChild === column)
+    }
+
+    /// A new workspace is empty, and the most recent one of its monitor (`getStubWorkspace` picks by that)
+    @Test func testANewWorkspaceIsTheMostRecentOfItsMonitor() throws {
+        setUpWorkspacesForTests()
+        TestWindow.new(id: 1, parent: Workspace.get(byName: "a").rootTilingContainer)
+        let empty = Workspace.get(byName: "b")
+        let container = try #require(empty.parent as? WorkspacesContainer)
+        #expect(container.mostRecentChild === empty)
+        TestWindow.new(id: 2, parent: Workspace.get(byName: "a").rootTilingContainer)
+        #expect(container.mostRecentChild === Workspace.get(byName: "a"))
+        _ = (empty.rootTilingContainer, empty.floatingWindowsContainer) // Read, not used
+        #expect(container.mostRecentChild === Workspace.get(byName: "a"))
+    }
+
     init() { setUpWorkspacesForTests() }
 
     @Test func testChildParentCyclicReferenceMemoryLeak() {

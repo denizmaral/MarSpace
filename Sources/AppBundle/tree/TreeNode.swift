@@ -102,7 +102,14 @@ open class TreeNode: Equatable, AeroAny {
         // 1. "floating windows" in FocusCommand break the MRU because of that :(
         // 2. Misbehaved apps that abuse real window as popups AeroSpace issue #106 (the
         //    last appeared window, is not necessarily the one that has the focus)
-        markAsMostRecentChild()
+        if newParent is Workspace, anyLeafWindowRecursive == nil {
+            // The containers of a workspace are created by the first one who reads them (``Workspace/floatingWindowsContainer``
+            // and the others): nobody used them yet. As the most recent one, such a container took the focus of the workspace
+            // from the window that had it last
+            newParent._mruChildren.pushAsLeastRecent(self)
+        } else {
+            markAsMostRecentChild()
+        }
         return result
     }
 
