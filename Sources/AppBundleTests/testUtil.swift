@@ -86,6 +86,7 @@ func setUpWorkspacesForTests() {
     currentlyManipulatedWithMouseWindowId = nil
     WindowDrag.shared.end()
     dwindleSplitQueue = []
+    dialogsWithoutTheirWindow = [:]
     completeRefreshSessionsAskedForInTests = []
     completeRefreshScopesAskedForInTests = []
 }
