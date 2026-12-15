@@ -83,7 +83,11 @@ struct MenuBarPanelTest {
         model.trayItems = [TrayItem(type: .workspace, name: "T", isActive: true, hasFullscreenWindows: false)]
         model.isEnabled = true
         model.axPermissionStatus = .granted
-        for name in windows.keys { _ = Workspace.get(byName: name) }
+        for (name, count) in windows where Workspace.get(byName: name).isEffectivelyEmpty {
+            for i in 0 ..< count {
+                TestWindow.new(id: OpaqueWindowId(UInt64(name.unicodeScalars.first.orDie().value) * 10 + UInt64(i)), parent: Workspace.get(byName: name).rootTilingContainer)
+            }
+        }
         model.panelWillOpen() // The tiles have their pictures
         defer { model.panelDidClose() }
         return body()

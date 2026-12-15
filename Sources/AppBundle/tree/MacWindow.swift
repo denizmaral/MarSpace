@@ -3,7 +3,6 @@ import Common
 
 final class MacWindow: Window {
     let macApp: MacApp
-    private var prevUnhiddenProportionalPositionInsideWorkspaceRect: CGPoint?
 
     @MainActor private init(
         _ id: OpaqueWindowId,
@@ -180,7 +179,7 @@ final class MacWindow: Window {
                 let topLeftCorner = windowRect.topLeftCorner
                 let monitorRect = windowRect.center.monitorApproximation.rect // Similar to layoutFloatingWindow. Non idempotent
                 let absolutePoint = topLeftCorner - monitorRect.topLeftCorner
-                prevUnhiddenProportionalPositionInsideWorkspaceRect =
+                placeBeforeCorner =
                     CGPoint(x: absolutePoint.x / monitorRect.width, y: absolutePoint.y / monitorRect.height)
                 if isFloating {
                     lastFloatingSize = windowRect.size
@@ -210,38 +209,6 @@ final class MacWindow: Window {
         }
     }
 
-    @MainActor
-    func unhideFromCorner() {
-        guard let prevUnhiddenProportionalPositionInsideWorkspaceRect else { return }
-        guard let nodeWorkspace else { return } // hiding only makes sense for workspace windows
-        guard let parent else { return }
-
-        switch getChildParentRelation(child: self, parent: parent) {
-            // Just a small optimization to avoid unnecessary AX calls for non floating windows
-            // Tiling windows should be unhidden with layoutRecursive anyway
-            case .floatingWindow where floatingFrameToApply != nil:
-                break // The layout gives it the frame of the floating workspace
-            case .floatingWindow:
-                let rect = unhiddenFrame(prevUnhiddenProportionalPositionInsideWorkspaceRect, size: lastFloatingSize, in: nodeWorkspace.workspaceMonitorInfo.rect)
-                setAxFrame(rect.topLeftCorner, nil)
-            case .macosNativeFullscreenWindow, .macosNativeHiddenAppWindow, .macosNativeMinimizedWindow,
-                 .macosPopupWindow, .tiling, .rootTilingContainer, .shimContainerRelation: break
-        }
-
-        self.prevUnhiddenProportionalPositionInsideWorkspaceRect = nil
-    }
-
-    override var isHiddenInCorner: Bool {
-        prevUnhiddenProportionalPositionInsideWorkspaceRect != nil
-    }
-
-    @MainActor override var floatingFrameWhenShown: Rect? {
-        guard floatingFrameToApply == nil, let nodeWorkspace, let position = prevUnhiddenProportionalPositionInsideWorkspaceRect else {
-            return super.floatingFrameWhenShown
-        }
-        return unhiddenFrame(position, size: lastFloatingSize, in: nodeWorkspace.workspaceMonitorInfo.rect)
-    }
-
     @MainActor override func getAxSize(_ cm: CancellationMode) async throws -> CGSize? {
         try await macApp.getAxSize(windowId, cm)
     }
@@ -253,22 +220,6 @@ final class MacWindow: Window {
     @MainActor override func getAxRect(_ cm: CancellationMode) async throws -> Rect? {
         try await macApp.getAxRect(windowId, cm)
     }
-}
-
-/// Where a floating window goes back to when its workspace is shown again: where it was on the monitor, kept on it
-/// - Parameter position: its top left corner, in parts of the width and the height of the monitor
-func unhiddenFrame(_ position: CGPoint, size: CGSize?, in monitor: Rect) -> Rect {
-    // todo we probably should replace lastFloatingSize with proper floating window sizing
-    // AeroSpace issue #1519
-    let size = size ?? .zero
-    let x = monitor.topLeftX + monitor.width * position.x
-    let y = monitor.topLeftY + monitor.height * position.y
-    return Rect(
-        topLeftX: x.coerce(in: monitor.minX ... max(monitor.minX, monitor.maxX - size.width)),
-        topLeftY: y.coerce(in: monitor.minY ... max(monitor.minY, monitor.maxY - size.height)),
-        width: size.width,
-        height: size.height,
-    )
 }
 
 extension Window {

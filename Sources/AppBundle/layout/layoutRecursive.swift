@@ -29,10 +29,10 @@ extension Workspace {
 
     /// The tiles of the tiling windows for a picture of the workspace, in the order of the layout, also of a workspace that
     /// isn't shown or wasn't laid out yet. A column that is off the screen of a scrolling workspace is at its place on the
-    /// strip, beyond the edge of the screen. With the gaps. Changes nothing (see `tryOut`) and sends nothing
+    /// strip, beyond the edge of the screen. With the gaps. To be tried (see `tryOut`), like ``tilesOnTheScreen()``
     @MainActor
-    func tilesForPicture() -> [(window: Window, tile: Rect)] {
-        tryOut([self]) { framesOfTheLayout().map { ($0.window, $0.tile) } }
+    func tilesForPicture() -> [(window: Window, tile: Rect, isOffTheScreen: Bool)] {
+        framesOfTheLayout().map { ($0.window, $0.tile, $0.isParked) }
     }
 
     /// Lays out the tiling tree as if the workspace was shown. Sends nothing, but records the rects like a layout

@@ -16,61 +16,85 @@ struct WorkspaceMiniature: Equatable {
     let layout: WorkspaceLayout
     /// From the back to the front
     let panes: [Pane]
-    /// The windows on the strip of a scrolling workspace before and after the part that the screen shows
+    /// The windows of the columns of a scrolling workspace before and after the part of the strip that the screen shows
     let windowsBefore: Int
     let windowsAfter: Int
+    /// .h: before is to the left of the screen, .v: above it
+    let stripOrientation: Orientation
     /// The width of the screen by its height
     let aspectRatio: CGFloat
 
+    /// The screen is drawn as big as it can be in this, in its own proportions (points)
+    static let maxSize = CGSize(width: 74, height: 44)
+    /// Of a Retina display. On another one the places are rounded finer than it shows them
+    private static let pixelsPerPoint: CGFloat = 2
     /// The places are rounded to the pixels of the picture: a change that can't be seen isn't published
-    private static let step = 1 / (WorkspaceMiniatureView.maxSize.width * 2)
+    private static let step = 1 / (maxSize.width * pixelsPerPoint)
 
+    /// Changes nothing of the workspace. All of it is tried and taken back, not only the layout: a container that the
+    /// workspace doesn't have yet is created by reading it, and would be the most recent one, where the focus goes
     @MainActor
     init(_ workspace: Workspace) {
+        self = tryOut([workspace]) { Self(tried: workspace) }
+    }
+
+    @MainActor
+    private init(tried workspace: Workspace) {
         let screen = workspace.workspaceMonitorInfo.visibleRect
-        var tiles = Dictionary(workspace.tilesForPicture(), uniquingKeysWith: { _, last in last })
-        let tiling = workspace.rootTilingContainer.windowsMostRecentFirst.reversed().compactMap { window in
-            tiles.removeValue(forKey: window).map { (window, $0) }
+        let orientation = workspace.rootTilingContainer.orientation
+        var tiles: [Window: Rect] = [:]
+        var (before, after) = (0, 0)
+        for (window, tile, isOffTheScreen) in workspace.tilesForPicture() {
+            if !isOffTheScreen {
+                tiles[window] = tile
+            } else if orientation == .h ? tile.minX < screen.minX : tile.minY < screen.minY {
+                before += 1
+            } else {
+                after += 1
+            }
         }
+        let tiling = workspace.rootTilingContainer.windowsMostRecentFirst.reversed().compactMap { window in tiles[window].map { (window, $0) } }
         let floating = workspace.floatingWindowsContainer.windowsMostRecentFirst.reversed().compactMap { window in
             window.lifeStatus.isInhabited ? window.floatingFrameWhenShown.map { (window, $0) } : nil
         }
-        var panes: [Pane] = []
-        var (before, after) = (0, 0)
-        for (window, rect) in tiling + floating {
+        let theScreen = CGRect(x: 0, y: 0, width: 1, height: 1)
+        let panes = (tiling + floating).compactMap { window, rect -> Pane? in
             let rect = Self.inParts(rect, of: screen)
-            if rect.maxX <= 0 || rect.maxY <= 0 {
-                before += 1
-            } else if rect.minX >= 1 || rect.minY >= 1 {
-                after += 1
-            } else {
-                panes.append(Pane(windowId: window.windowId, appBundleUrl: (window.app as? MacApp)?.bundleUrl, rect: rect))
-            }
+            return rect.intersects(theScreen) ? Pane(windowId: window.windowId, appBundleUrl: (window.app as? MacApp)?.bundleUrl, rect: rect) : nil
         }
-        self.init(layout: workspace.workspaceLayout, panes: panes, windowsBefore: before, windowsAfter: after, aspectRatio: screen.width / max(screen.height, 1))
+        self.init(
+            layout: workspace.workspaceLayout, panes: panes, windowsBefore: before, windowsAfter: after, stripOrientation: orientation,
+            aspectRatio: screen.width / max(screen.height, 1),
+        )
     }
 
-    init(layout: WorkspaceLayout, panes: [Pane], windowsBefore: Int = 0, windowsAfter: Int = 0, aspectRatio: CGFloat) {
+    init(layout: WorkspaceLayout, panes: [Pane], windowsBefore: Int = 0, windowsAfter: Int = 0, stripOrientation: Orientation = .h, aspectRatio: CGFloat) {
         self.layout = layout
         self.panes = panes
         self.windowsBefore = windowsBefore
         self.windowsAfter = windowsAfter
+        self.stripOrientation = stripOrientation
         self.aspectRatio = aspectRatio
     }
 
-    private static func inParts(_ rect: Rect, of screen: Rect) -> CGRect {
+    /// In parts of the width and the height of the screen, rounded to the pixels of the picture
+    static func inParts(_ rect: Rect, of screen: Rect) -> CGRect {
         func rounded(_ value: CGFloat) -> CGFloat { (value / step).rounded() * step }
         let (x, y) = (rounded((rect.minX - screen.minX) / screen.width), rounded((rect.minY - screen.minY) / screen.height))
         let (maxX, maxY) = (rounded((rect.maxX - screen.minX) / screen.width), rounded((rect.maxY - screen.minY) / screen.height))
         return CGRect(x: x, y: y, width: maxX - x, height: maxY - y)
     }
 
-    /// What the picture shows, for VoiceOver: "scrolling, 2 windows after the screen"
+    /// What the picture shows, for VoiceOver: "scrolling, 2 windows to the right of the screen"
     var spokenText: String {
         func windows(_ count: Int, _ place: String) -> String? {
             count == 0 ? nil : "\(count) \(count == 1 ? "window" : "windows") \(place) the screen"
         }
-        return [layout.title.lowercased(), windows(windowsBefore, "before"), windows(windowsAfter, "after")].compactMap(\.self).joined(separator: ", ")
+        let (before, after) = switch stripOrientation {
+            case .h: ("to the left of", "to the right of")
+            case .v: ("above", "below")
+        }
+        return [layout.title.lowercased(), windows(windowsBefore, before), windows(windowsAfter, after)].compactMap(\.self).joined(separator: ", ")
     }
 
     /// In memory, for the perf log
@@ -83,13 +107,11 @@ struct WorkspaceMiniature: Equatable {
 struct WorkspaceMiniatureView: View {
     let miniature: WorkspaceMiniature
 
-    /// The screen is as big as it can be in this, in its own proportions
-    nonisolated static let maxSize = CGSize(width: 74, height: 44)
     private static let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
     private static let paneShape = RoundedRectangle(cornerRadius: 2.5, style: .continuous)
 
     private var size: CGSize {
-        let width = min(Self.maxSize.width, Self.maxSize.height * miniature.aspectRatio)
+        let width = min(WorkspaceMiniature.maxSize.width, WorkspaceMiniature.maxSize.height * miniature.aspectRatio)
         return CGSize(width: width, height: width / miniature.aspectRatio)
     }
 
@@ -104,7 +126,7 @@ struct WorkspaceMiniatureView: View {
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .background(Color.primary.opacity(0.07))
         .clipShape(Self.shape)
-        .frame(width: Self.maxSize.width, height: Self.maxSize.height)
+        .frame(width: WorkspaceMiniature.maxSize.width, height: WorkspaceMiniature.maxSize.height)
     }
 
     private func paneView(_ pane: WorkspaceMiniature.Pane, _ frame: CGRect, onScreen: CGRect) -> some View {
@@ -133,13 +155,20 @@ struct WorkspaceMiniatureView: View {
 struct WindowsBeyondTheScreen: View {
     let miniature: WorkspaceMiniature
 
+    private var symbols: (before: String, after: String) {
+        switch miniature.stripOrientation {
+            case .h: ("chevron.left", "chevron.right")
+            case .v: ("chevron.up", "chevron.down")
+        }
+    }
+
     var body: some View {
         HStack(spacing: 4) {
             if miniature.windowsBefore > 0 {
-                HStack(spacing: 1) { Image(systemName: "chevron.left"); Text("\(miniature.windowsBefore)") }
+                HStack(spacing: 1) { Image(systemName: symbols.before); Text("\(miniature.windowsBefore)") }
             }
             if miniature.windowsAfter > 0 {
-                HStack(spacing: 1) { Text("\(miniature.windowsAfter)"); Image(systemName: "chevron.right") }
+                HStack(spacing: 1) { Text("\(miniature.windowsAfter)"); Image(systemName: symbols.after) }
             }
         }
         .font(.system(size: 10, weight: .semibold, design: .rounded))
