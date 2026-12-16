@@ -173,9 +173,11 @@ monitor is next to the screen: the windows that slide off it would show up there
 
 On a scrolling workspace, **two fingers sideways on the trackpad** move through the columns, a column for every short
 swipe (Settings › General › Two fingers move through the columns). Scrolling up and down, and scrolling inside a floating
-window, stays with the apps, and so does a swipe over a list whose rows have actions of their own (swipe to delete a mail in Mail). If you miss swiping sideways in your apps there (back and forward in a browser), choose a
-key to hold while swiping. The direction follows macOS: with natural scrolling, the fingers going left bring the columns
-on the right. Settings › General › Reverse direction turns it the other way around.
+window, stays with the apps, and so does a swipe where the app uses it: over a list whose rows have actions of their own
+(swipe to delete a mail in Mail), over content that scrolls sideways (it has a horizontal scroll bar), and over web pages
+and web apps (a browser goes back and forward, a 3D view turns). If you miss swiping sideways elsewhere in your apps (the
+weeks of Calendar), choose a key to hold while swiping. The direction follows macOS: with natural scrolling, the fingers
+going left bring the columns on the right. Settings › General › Reverse direction turns it the other way around.
 
 Switching never loses anything: the workspace remembers its tiles and its columns as you left them, and puts the windows
 back when it tiles or scrolls again (windows that you opened meanwhile are placed like new windows). The floating

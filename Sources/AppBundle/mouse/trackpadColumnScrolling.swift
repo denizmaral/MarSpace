@@ -6,7 +6,7 @@ import Synchronization
 // view of niri and Hyprland follows the fingers. Three fingers aren't seen by apps on macOS (only by the system, or by a
 // private framework), so it's the scroll events of two fingers: a gesture that goes sideways over a monitor that shows
 // a scrolling workspace is taken from the app under the mouse, every other one is left to it (scrolling up and down,
-// sideways over a tiling workspace, a mouse wheel).
+// sideways where the app uses it, see `SidewaysSwipeUse`, sideways over a tiling workspace, a mouse wheel).
 //
 // The windows move by whole columns: a column per `ColumnScrollGesture.columnDistance` of the fingers, through the focus,
 // like `focus left` and `focus right`. Moving windows along with every scroll event through the accessibility API would
@@ -67,11 +67,11 @@ struct ColumnScrollGesture: Sendable, Equatable {
         var isForApp: Bool { self == .pass || self == .release }
     }
 
-    /// Who uses a sideways swipe where the fingers are (see ``hasSwipeActions(at:)``)
+    /// Who uses a sideways swipe where the fingers are (see ``sidewaysSwipeUse(at:)``)
     enum SwipeUser: Sendable, Equatable {
         /// Nothing there uses it: it moves the columns
         case columns
-        /// A list whose rows have actions for it (e.g. "Delete" in Mail)
+        /// The app uses it there (see ``SidewaysSwipeUse``)
         case app
         /// The app was asked and hasn't answered yet
         case unknown
@@ -362,7 +362,7 @@ enum TrackpadColumnScrolling {
     /// Asks the app under the mouse, not on the thread of the tap: the app may be busy
     fileprivate static func ask(_ question: SwipeUserQuestion) {
         Task.startUnstructured {
-            let user: ColumnScrollGesture.SwipeUser = await hasSwipeActions(at: question.location) ? .app : .columns
+            let user: ColumnScrollGesture.SwipeUser = await sidewaysSwipeUse(at: question.location) == nil ? .columns : .app
             shared.withLock { $0.answer(question, user) }
         }
     }

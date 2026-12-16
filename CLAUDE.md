@@ -134,7 +134,7 @@ A tiling window dragged with the mouse (`mouse/moveWithMouse.swift`, `WindowDrag
 - `layout/ScrollAnimation.swift` slides the columns when the scroll offset changes, by sending positions without sizes. Any frame write that is not its own (`Window.setAxFrame`) ends a window's slide.
 - The only event tap (`mouse/trackpadColumnScrolling.swift`) takes two-finger sideways scroll gestures over scrolling workspaces. It runs on its own thread and keeps its state under one `Mutex` (`TrackpadColumnScrolling.Shared`).
   - An app gets all events of a gesture, in their order, or none: a list whose rows can be swiped waits forever for the end of a gesture that it got only the beginning of (Mail froze). The events are kept back (`HeldBackEvents`) until it's clear whose gesture it is, then they are posted or dropped.
-  - A sideways swipe over a row with actions of its own is the app's: the app is asked through the accessibility API (`hasSwipeActions(at:)`), never on the thread of the tap.
+  - A sideways swipe is the app's where it uses one (`SidewaysSwipeUse`: a row with swipe actions, content that scrolls sideways, web content): the app is asked through the accessibility API (`sidewaysSwipeUse(at:)`), never on the thread of the tap.
   - The tap is enabled while a monitor shows a scrolling workspace, and until a gesture that is under way is over (`needsTap`).
   - Keep the callback trivial: every scroll event of every app passes through it.
 

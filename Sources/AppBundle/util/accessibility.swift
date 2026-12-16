@@ -185,6 +185,8 @@ protocol WritableAttr: ReadableAttr, Sendable {
 enum Ax {
     /// `kAXPressAction` and all the others. A custom action of an app is described instead, e.g. "Name:Delete\nTarget:…"
     static let standardActionPrefix = "AX"
+    /// The role of web content in WebKit, Chromium and Gecko (Firefox). The SDK has no constant for it
+    static let webAreaRole = "AXWebArea"
 
     struct ReadableAttrImpl<T>: ReadableAttr {
         var key: String
@@ -203,6 +205,11 @@ enum Ax {
     )
     static let parentAttr = ReadableAttrImpl<any AxUiElementMock>(
         key: kAXParentAttribute,
+        getter: castToAxUiElementMock,
+    )
+    /// Of a scroll area: none if it has no horizontal scroll bar, or hides it while its content fits
+    static let horizontalScrollBarAttr = ReadableAttrImpl<any AxUiElementMock>(
+        key: kAXHorizontalScrollBarAttribute,
         getter: castToAxUiElementMock,
     )
     static let titleAttr = WritableAttrImpl<String>(
