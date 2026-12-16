@@ -55,7 +55,8 @@ struct SidewaysSwipeUseTest {
     }
 
     /// The 3D view of a web app in Firefox (macOS 27.2): a group in the web area without scroll bars, in the scroll area of
-    /// the page that tells no scroll bars at all
+    /// the page that tells no scroll bars at all. The role is written as the apps report it, not as `Ax.webAreaRole`: the test
+    /// checks the constant too
     @Test func testWebContent() {
         let page: [String: Any] = ["AXRole": kAXScrollAreaRole, "AXParent": ["AXRole": kAXWindowRole]]
         let view: [String: Any] = ["AXRole": kAXGroupRole, "AXSubrole": "AXApplicationGroup", "AXParent": ["AXRole": "AXWebArea", "AXParent": page]]

@@ -23,7 +23,9 @@ nonisolated func sidewaysSwipeUse(at location: CGPoint) async -> SidewaysSwipeUs
 }
 
 /// The events of a gesture wait for the answer: from about a tenth of a second on, the columns (or the list) follow the
-/// fingers visibly late. An answer takes a few milliseconds (0.2 to 5 ms in Mail and Xcode), a slower app is busy
+/// fingers visibly late. An answer takes a few milliseconds, a slower app is busy. Measured on macOS 27.2: 0 to 3 ms (4 to
+/// 24 reads) for 18 swipes of the owner over Firefox (a web app, the tab bar) and other windows, and the walk alone 0.2 to
+/// 0.6 ms on average from the elements of Finder, Mail, Firefox, Terminal and Calendar
 private let slowSidewaysSwipeAnswer: Duration = .milliseconds(100)
 
 /// What an app uses a sideways swipe for at a place. There is no attribute for it: these are what the accessibility API
