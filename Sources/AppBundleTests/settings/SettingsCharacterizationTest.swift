@@ -59,6 +59,7 @@ struct SettingsCharacterizationTest {
             "start at login: \(config.startAtLogin)",
             "focus follows mouse: \(config.focusFollowsMouse)",
             "new window placement: \(config.newWindowPlacement)",
+            "new dialog on hidden workspace: \(config.newDialogOnHiddenWorkspace)",
             "root: \(config.defaultRootContainerLayout) \(config.defaultRootContainerOrientation)",
             "normalization: \(config.enableNormalizationFlattenContainers) \(config.enableNormalizationOppositeOrientationForNestedContainers)",
             "accordion padding: \(config.accordionPadding)",
