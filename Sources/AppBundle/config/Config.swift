@@ -18,6 +18,7 @@ struct Config: Withable {
     var defaultRootContainerLayout: Layout = .tiles
     var defaultRootContainerOrientation: DefaultContainerOrientation = .auto
     var newWindowPlacement: NewWindowPlacement = .dwindle
+    var newDialogOnHiddenWorkspace: NewDialogOnHiddenWorkspace = .goToIt
     var startAtLogin: Bool = false
     var automaticallyUnhideMacosHiddenApps: Bool = false
     var accordionPadding: Int = 30
@@ -63,4 +64,12 @@ enum NewWindowPlacement: String {
     case dwindle
     /// The new window splits the largest tiling window in half. E.g., 4 windows are arranged in a 2x2 grid
     case balanced
+}
+
+/// An app opened a dialog of a window on a workspace that isn't shown (see ``Window/goToIfItOpenedOnAHiddenWorkspace(isPlaceKnown:)``)
+enum NewDialogOnHiddenWorkspace: String, CaseIterable {
+    /// The workspace is shown and the dialog gets the focus
+    case goToIt
+    /// The dialog waits with its window until the user goes there: it doesn't interrupt
+    case waits
 }

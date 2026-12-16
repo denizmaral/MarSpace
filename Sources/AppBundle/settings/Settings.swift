@@ -27,6 +27,7 @@ struct Settings: Codable, Sendable, Equatable {
         var startAtLogin = false
         var focusFollowsMouse = false
         var newWindowPlacement: NewWindowPlacement = .dwindle
+        var newDialogOnHiddenWorkspace: NewDialogOnHiddenWorkspace = .goToIt
         /// The layout of a workspace that `workspace-layout` didn't switch
         var defaultWorkspaceLayout: WorkspaceLayout = .tiling
         /// The root container of a tiling workspace: tiles or accordion
@@ -220,6 +221,7 @@ struct KeyChord: Codable, Sendable, Equatable, Hashable {
 }
 
 extension NewWindowPlacement: Codable {}
+extension NewDialogOnHiddenWorkspace: Codable {}
 extension Layout: Codable {}
 extension WorkspaceLayout: Codable {}
 extension DefaultContainerOrientation: Codable {}

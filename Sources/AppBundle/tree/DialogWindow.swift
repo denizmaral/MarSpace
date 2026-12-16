@@ -5,8 +5,9 @@ import Common
 // the main window of the app (an alert, a utility panel or the settings of Xcode leave the main window what it was), and
 // for a modal dialog that is the main window itself (an open panel) the window that had the focus before.
 //
-// A dialog opens on the workspace of its window (the app may show it while the user is on another workspace), and the two
-// stay together when one of them is moved to another workspace (see ``Window/takeAlong(from:)``)
+// A dialog opens on the workspace of its window (the app may show it while the user is on another workspace): the user goes
+// there, or it waits there (see ``Window/goToIfItOpenedOnAHiddenWorkspace(isPlaceKnown:)``). The two stay together when one of
+// them is moved to another workspace (see ``Window/takeAlong(from:)``)
 
 /// What a new dialog tells about the window that it belongs to. Asked on the thread of the app
 struct DialogFacts: Sendable, Equatable {
@@ -149,6 +150,22 @@ extension Window {
             dialog.goAlong(to: workspace)
             dialog.takeAlong(from: source)
         }
+    }
+
+    /// The new window was registered, and the window rules ran: not a window that the closed windows cache put back. A dialog
+    /// that opened at its window on a workspace that isn't shown: the user goes there, unless the setting lets it wait
+    /// (``NewDialogOnHiddenWorkspace``). Not out of a macOS fullscreen Space, where the user is or where the dialog would be
+    /// shown: going there would leave it, the dialog waits
+    /// - Parameter isPlaceKnown: the window is where it was in the previous run of MarSpace: it didn't open now
+    @MainActor
+    func goToIfItOpenedOnAHiddenWorkspace(isPlaceKnown: Bool) {
+        guard config.newDialogOnHiddenWorkspace == .goToIt, !isPlaceKnown, !isStartup, lifeStatus == .alive,
+              let workspace = nodeWorkspace, !workspace.isVisible, dialogLink?.livingWindow?.nodeWorkspace === workspace,
+              MonitorSpace(of: globalFocus) == .desktop, workspace.workspaceMonitorInfo.space == .desktop
+        else { return }
+        focusLogger.info("goes to the dialog \(self.windowId.description, privacy: .public) of a window on the hidden workspace \(workspace.name, privacy: .public)")
+        _ = focusWindow()
+        nativeFocus() // A refresh session doesn't give macOS the focus that it changed
     }
 
     /// A window rule is about to move the window to `target`. The rule of an app is for its windows: a dialog stays with the

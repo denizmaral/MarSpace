@@ -106,6 +106,7 @@ monitors: []
 start at login: true
 focus follows mouse: true
 new window placement: dwindle
+new dialog on hidden workspace: goToIt
 root: tiles auto
 normalization: true true
 accordion padding: 30

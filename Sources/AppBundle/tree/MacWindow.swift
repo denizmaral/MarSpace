@@ -64,6 +64,7 @@ final class MacWindow: Window {
             await runOnWindowDetected(ifConventional: window)
             // After the callbacks, because they may move the window to another workspace
             window.applyDwindleSplit(dwindleSplit)
+            window.goToIfItOpenedOnAHiddenWorkspace(isPlaceKnown: previousPlacement != nil)
         }
         return window
     }
