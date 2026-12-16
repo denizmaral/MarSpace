@@ -3,9 +3,9 @@ import AppKit
 import Common
 import Testing
 
-/// A dialog opens on the workspace of the window that it belongs to, and the two stay together (see DialogWindow.swift).
-/// The app shows an alert while the user is on another workspace: it came to the user, and a window that was moved left
-/// its dialog behind
+/// A dialog opens on the workspace of the window that it belongs to, the user goes there (or it waits there), and the two
+/// stay together (see DialogWindow.swift). The app shows an alert while the user is on another workspace: it came to the
+/// user, and a window that was moved left its dialog behind
 @MainActor
 @Suite(.serializedGlobally)
 struct DialogWindowTest {
@@ -163,6 +163,90 @@ struct DialogWindowTest {
         assertEquals(windows(Workspace.get(byName: "c")), [2])
         _ = register(1, previous: "a")
         assertEquals(windows(a), [1, 2])
+    }
+
+    // MARK: The user goes to it
+
+    /// A new dialog that has its place, after the window rules, like MacWindow does
+    private func open(_ id: OpaqueWindowId, dialogOf window: OpaqueWindowId, previous: String? = nil) async -> TestWindow {
+        let dialog = register(id, dialogOf: window, previous: previous)
+        await runOnWindowDetected(ifConventional: dialog)
+        dialog.goToIfItOpenedOnAHiddenWorkspace(isPlaceKnown: previous != nil)
+        return dialog
+    }
+
+    @Test func testTheUserGoesToADialogOnAHiddenWorkspace() async {
+        #expect(b.focusWorkspace())
+        TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        let alert = await open(2, dialogOf: 1)
+        assertEquals(globalFocus.windowOrNil, alert)
+        assertEquals(a.isVisible, true)
+        assertEquals(TestApp.shared.focusedWindow, alert) // The keys go to it, not to the window that was hidden
+    }
+
+    @Test func testADialogWaitsWhenTheSettingSaysSo() async {
+        #expect(b.focusWorkspace())
+        config.newDialogOnHiddenWorkspace = .waits
+        TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        _ = await open(2, dialogOf: 1)
+        assertEquals(windows(a), [1, 2])
+        assertEquals(globalFocus.workspace, b)
+        assertEquals(TestApp.shared.focusedWindow, nil)
+    }
+
+    /// The user sees it: macOS and the app decide where the keys go
+    @Test func testADialogOnTheShownWorkspaceLeavesTheFocus() async {
+        TestWindow.new(id: 1, parent: b.rootTilingContainer)
+        let focused = TestWindow.new(id: 3, parent: b.rootTilingContainer)
+        #expect(focused.focusWindow())
+        _ = await open(2, dialogOf: 1)
+        assertEquals(globalFocus.windowOrNil, focused)
+        assertEquals(TestApp.shared.focusedWindow, nil)
+    }
+
+    /// MarSpace was restarted, or the window was on another macOS Space: it didn't open now
+    @Test func testAWindowFromBeforeDoesntMoveTheFocus() async {
+        #expect(b.focusWorkspace())
+        TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        _ = await open(2, dialogOf: 1, previous: "a")
+        assertEquals(globalFocus.workspace, b)
+    }
+
+    @Test func testNotWhileMarSpaceStarts() async {
+        #expect(b.focusWorkspace())
+        TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        await $refreshSessionEvent.withValue(.startup) { _ = await open(2, dialogOf: 1) }
+        assertEquals(windows(a), [1, 2])
+        assertEquals(globalFocus.workspace, b)
+    }
+
+    /// The rule of the app moved it before its window was registered: it isn't at its window
+    @Test func testADialogThatARuleMovedAwayFromWhereItOpenedDoesntMoveTheFocus() async {
+        #expect(b.focusWorkspace())
+        config.onWindowDetected = [WindowDetectedCallback(run: parseCommand("move-node-to-workspace c").cmdOrDie)]
+        _ = await open(2, dialogOf: 1)
+        assertEquals(windows(Workspace.get(byName: "c")), [2])
+        assertEquals(globalFocus.workspace, b)
+    }
+
+    /// Its app doesn't list it: the Space of a window in macOS fullscreen is shown
+    @Test func testADialogOnAHiddenSpaceDoesntMoveTheFocus() {
+        #expect(b.focusWorkspace())
+        TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        let alert = register(2, dialogOf: 1)
+        alert.lifeStatus = .onHiddenSpace
+        alert.goToIfItOpenedOnAHiddenWorkspace(isPlaceKnown: false)
+        assertEquals(globalFocus.workspace, b)
+    }
+
+    /// Going there would leave the Space of the window in macOS fullscreen
+    @Test func testNotOutOfAFullscreenSpace() async {
+        let fullscreen = TestWindow.new(id: 3, parent: b.macOsNativeFullscreenWindowsContainer)
+        #expect(fullscreen.focusWindow())
+        TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        _ = await open(2, dialogOf: 1)
+        assertEquals(globalFocus.windowOrNil, fullscreen)
+        assertEquals(TestApp.shared.focusedWindow, nil)
     }
 
     // MARK: Moved together

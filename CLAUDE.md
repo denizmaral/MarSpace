@@ -97,7 +97,7 @@ Async functions take a `CancellationMode` (`.cancellable` / `.nonCancellable`). 
 ### New-window placement (`AppBundle/tree/MacWindow.swift`)
 1. `MacWindow.getOrRegister` classifies a window as popup, dialog or tiling (see "Dialogs" in `docs/guide.md`).
    A sheet (a file picker or an alert attached to a window) is no window of its own: its app reports it as its focused window, MarSpace takes the window that it's attached to (`windowOfSheet`).
-   A dialog opens on the workspace of the window that it belongs to (`tree/DialogWindow.swift`: the main window of its app, or, for a modal dialog that is the main window itself, the window that had the focus), any other window on the focused workspace. A code path that moves one window to another workspace calls `Window.takeAlong(from:)`: the dialogs go along.
+   A dialog opens on the workspace of the window that it belongs to (`tree/DialogWindow.swift`: the main window of its app, or, for a modal dialog that is the main window itself, the window that had the focus), any other window on the focused workspace. If that workspace isn't shown, the user goes there, or the dialog waits (`NewDialogOnHiddenWorkspace`). A code path that moves one window to another workspace calls `Window.takeAlong(from:)`: the dialogs go along.
 2. A tiling window is bound right after the workspace's most recent window.
 3. The `on-window-detected` callbacks run (`runOnWindowDetected`).
 

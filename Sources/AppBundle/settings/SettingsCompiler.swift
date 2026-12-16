@@ -26,6 +26,7 @@ extension Settings {
         config.startAtLogin = general.startAtLogin
         config.focusFollowsMouse = general.focusFollowsMouse
         config.newWindowPlacement = general.newWindowPlacement
+        config.newDialogOnHiddenWorkspace = general.newDialogOnHiddenWorkspace
         config.defaultWorkspaceLayout = general.defaultWorkspaceLayout
         config.defaultRootContainerLayout = general.defaultRootLayout == .scrolling ? .tiles : general.defaultRootLayout
         config.scrollingColumnWidth = CGFloat(min(max(general.scrollingColumnWidth, 10), 100)) / 100

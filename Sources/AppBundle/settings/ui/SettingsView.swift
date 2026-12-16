@@ -179,6 +179,12 @@ private struct GeneralPane: View {
                     }
                 }
                 .padding(.vertical, 4)
+                Picker(selection: $general.newDialogOnHiddenWorkspace) {
+                    ForEach(NewDialogOnHiddenWorkspace.allCases, id: \.self) { Text($0.title).tag($0) }
+                } label: {
+                    Text("Dialogs of windows on other workspaces")
+                    Text("An app opens a dialog, e.g. an alert, while its window is on a workspace that isn't shown. Go to it: the workspace is shown and the dialog gets the focus, except in a fullscreen app. Wait there: the dialog stays with its window until you go there")
+                }
             }
 
             Section("Layout") {
@@ -294,6 +300,15 @@ extension NewWindowPlacement: CaseIterable {
             case .dwindle: "Split the focused window"
             case .balanced: "Split the largest window"
             case .i3: "Next to the focused window"
+        }
+    }
+}
+
+extension NewDialogOnHiddenWorkspace {
+    var title: String {
+        switch self {
+            case .goToIt: "Go to it"
+            case .waits: "Wait there"
         }
     }
 }
