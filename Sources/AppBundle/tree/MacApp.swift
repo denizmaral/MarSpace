@@ -462,13 +462,13 @@ final class MacApp: AbstractApp {
         let (aliveOrInvisible, tabSwap) = lifeStatuses.refresh(
             existing: ids,
             listed: listedIds,
-            isManaged: { id in windowIdMapping.backward[id].flatMap { Window.get(byId: $0) }.map { !($0.parent is MacosPopupWindowsContainer) } ?? false },
+            isManaged: { [pid] id in Window.get(byNativeId: id, pid: pid).map { !($0.parent is MacosPopupWindowsContainer) } ?? false },
             frames: Self.framesOfWindowServer,
         )
         windowsCount = ids.count
         bgTabsScheduledForPrune = []
         if let tabSwap {
-            let window = Window.get(byId: getOrRegisterOpaqueWindowId(tabSwap.gone)).orDie("Only a managed window is swapped, see isManaged")
+            let window = Window.get(byNativeId: tabSwap.gone, pid: pid).orDie("Only a managed window is swapped, see isManaged")
             tabSwap.handOver(window, in: &windowIdMapping)
             bgTabsScheduledForPrune.insert(tabSwap.gone)
         }
