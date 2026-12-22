@@ -42,6 +42,25 @@ struct LayoutFrameCacheTest {
         assertEquals(windows.map(\.sentFrames.count), [1, 2])
     }
 
+    /// Terminal asks before it closes a tab with a running process. The tab is gone right after the answer: the tab next to it
+    /// takes its place, and the window loses the height of the tab bar. That was notified for the tab that wasn't the window yet
+    @Test func testTheTabThatTakesThePlaceOfAClosedOneGetsTheFrame() async throws {
+        let workspace = Workspace.get(byName: name)
+        let window = TestWindow.new(id: 1, parent: workspace.rootTilingContainer)
+        var nativeIds = BiDictionary<OpaqueWindowId, UInt32>()
+        nativeIds.put(window.windowId, 10)
+        nativeIds.put(2, 20)
+        try await workspace.layoutWorkspace()
+        let tile = try #require(window.axRectForTest)
+
+        window.axRectForTest = Rect(topLeftX: tile.minX, topLeftY: tile.minY, width: tile.width, height: tile.height - 28)
+        WindowLifeStatuses.TabSwap(gone: 10, appeared: 20).handOver(in: &nativeIds)
+        assertEquals(nativeIds.forward, [window.windowId: 20])
+        try await workspace.layoutWorkspace()
+        assertEquals(window.axRectForTest, tile)
+        assertEquals(window.sentFrames.count, 2)
+    }
+
     @Test func testOnlyWindowsWithChangedFramesAreSent() async throws {
         let workspace = Workspace.get(byName: name)
         var windows: [TestWindow] = []

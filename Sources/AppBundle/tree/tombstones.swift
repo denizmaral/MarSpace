@@ -1,3 +1,4 @@
+import Common
 import CoreGraphics
 
 /// CRDT inspired tombstone-like status
@@ -128,6 +129,20 @@ struct WindowLifeStatuses {
         windowsLogger.info("native tab swap: \(gone) -> \(appeared)")
         statuses[gone] = nil
         return (statuses, TabSwap(gone: gone, appeared: appeared))
+    }
+}
+
+extension WindowLifeStatuses.TabSwap {
+    /// The window of the tab that went away is the window of the one that appeared. The frame that was sent went to the tab
+    /// that is gone: the next layout sends it to the one that is there now, which can have another one. Terminal takes the
+    /// height of the tab bar off its window when the last tab but one is closed, and that is notified for the tab that
+    /// stays, before it's this window
+    /// - Parameter nativeIds: the native windows of the app, by the ids of their windows
+    @MainActor
+    func handOver(in nativeIds: inout BiDictionary<OpaqueWindowId, UInt32>) {
+        guard let windowId = nativeIds.backward[gone] else { return } // Not a window of MarSpace: nothing to hand over
+        nativeIds.put(windowId, appeared)
+        Window.get(byId: windowId)?.invalidateSentFrame()
     }
 }
 

@@ -468,7 +468,7 @@ final class MacApp: AbstractApp {
         windowsCount = ids.count
         bgTabsScheduledForPrune = []
         if let tabSwap {
-            windowIdMapping.put(getOrRegisterOpaqueWindowId(tabSwap.gone), tabSwap.appeared)
+            tabSwap.handOver(in: &windowIdMapping)
             bgTabsScheduledForPrune.insert(tabSwap.gone)
         }
 
