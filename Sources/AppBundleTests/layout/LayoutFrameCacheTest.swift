@@ -54,7 +54,7 @@ struct LayoutFrameCacheTest {
         let tile = try #require(window.axRectForTest)
 
         window.axRectForTest = Rect(topLeftX: tile.minX, topLeftY: tile.minY, width: tile.width, height: tile.height - 28)
-        WindowLifeStatuses.TabSwap(gone: 10, appeared: 20).handOver(in: &nativeIds)
+        WindowLifeStatuses.TabSwap(gone: 10, appeared: 20).handOver(window, in: &nativeIds)
         assertEquals(nativeIds.forward, [window.windowId: 20])
         try await workspace.layoutWorkspace()
         assertEquals(window.axRectForTest, tile)
