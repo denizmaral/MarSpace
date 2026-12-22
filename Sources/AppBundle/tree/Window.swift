@@ -146,7 +146,7 @@ open class Window: TreeNode, Hashable {
     /// several accessibility round trips to the app (and wakes the app up), so unchanged frames are skipped. The sent
     /// frame is forgotten (``invalidateSentFrame()``) whenever the window may have been moved or resized by somebody
     /// else: AX moved/resized notifications, failed AX writes, app activation, Space/display changes, wake, etc. Also when
-    /// another native tab stands for the window: it never got the frame (see `WindowLifeStatuses.TabSwap.handOver(in:)`)
+    /// another native tab stands for the window: it never got the frame (see `WindowLifeStatuses.TabSwap.handOver(_:in:)`)
     ///
     /// - Parameter readBack: read the frame back after it's applied, see ``observedFrame``. Not needed for a window that
     ///   is hidden in a corner of the screen
