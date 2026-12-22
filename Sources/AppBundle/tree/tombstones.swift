@@ -140,9 +140,11 @@ extension WindowLifeStatuses.TabSwap {
     /// - Parameter nativeIds: the native windows of the app, by the ids of their windows
     @MainActor
     func handOver(in nativeIds: inout BiDictionary<OpaqueWindowId, UInt32>) {
-        guard let windowId = nativeIds.backward[gone] else { return } // Not a window of MarSpace: nothing to hand over
+        // Only a window with a place has something to hand over (see `isManaged` of `refresh`)
+        let windowId = nativeIds.backward[gone].orDie("The tab that went away isn't a window of MarSpace")
+        let window = Window.get(byId: windowId).orDie("The tab that went away isn't a managed window")
         nativeIds.put(windowId, appeared)
-        Window.get(byId: windowId)?.invalidateSentFrame()
+        window.invalidateSentFrame()
     }
 }
 
