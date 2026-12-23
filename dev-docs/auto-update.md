@@ -143,8 +143,10 @@ that was refused after its download isn't fetched again by itself in that run.
 **`.checking` is only "Check now".** A check by itself leaves the state as it is (the last result) until it has an answer:
 it may wait for hours, and URLSession tells when a task starts to wait
 (`URLSessionTaskDelegate.urlSession(_:taskIsWaitingForConnectivity:)`, once per task) but not when its request then goes
-out. The controller uses that signal for the log only, so that a check's duration doesn't count the wait. "Check now"
-cancels a check by itself and sends its own, which doesn't wait: offline, it fails at once.
+out. The logged duration is that of `URLSessionTaskTransactionMetrics`, `requestStartDate` to `responseEndDate`; the waiting
+signal only marks that the check waited. "Check now" cancels a check by itself and sends its own, which doesn't wait:
+offline, it fails at once. A failed one leaves a check by itself waiting or scheduled, if the policy has them: it is
+started anew, so one click while offline doesn't cost the wait that covers "Open at login".
 
 ## When it installs
 
@@ -270,7 +272,8 @@ Each is a pull request of its own, complete and in use when merged.
    the CLI messages; documents. Released as usual, installed by hand, the link made.
 2. **The updater, `.manual` and `.notify`.** Installer, controller, `SingleJob`, exit action, `installWait` with the
    fullscreen condition, notification, `UpdateRow`, the setting, `docs/guide.md`. Also installed by hand: the first
-   release that updates itself.
+   release that updates itself. The comment "todo rename to '--disabled'" at `--read-only` in `initAppBundle.swift` is
+   replaced by why the flag must stay: the relaunch options are frozen.
 3. **A restart keeps what each monitor shows** (`WindowPlacementStore`: the shown workspaces and the focused one). Of use
    at every restart. **After `wip/layouts-across-reboots`**, which takes file version 6: this part builds on it and takes
    version 7.
@@ -289,14 +292,14 @@ given to the check.
 | 1 | `ReleaseCheckTest` | publish refuses a build the previous app's requirement refuses; only the override passes it |
 | 2 | `UpdateInstallerTest` | stages from a local DMG; a wrong DMG is never mounted; older or mismatching version refused; a bundle that needs a newer macOS is a typed failure; a failing swap leaves the installed app; a purged stage is reported |
 | 2 | `UpdateSupportTest` | each reason |
-| 2 | `UpdateControllerTest` | `.manual` never asks by itself; `.notify` downloads on a click only; `.byHand` never downloads; a release for a newer macOS isn't downloaded; a check by itself leaves the state as it is while it waits and until it answers; "Check now" is `.checking` and replaces it; a failed check is in the state and is retried; one notification per version; a refused release isn't fetched again |
+| 2 | `UpdateControllerTest` | `.manual` never asks by itself; `.notify` downloads on a click only; `.byHand` never downloads; a release for a newer macOS isn't downloaded; a check by itself leaves the state as it is while it waits and until it answers; "Check now" is `.checking` and replaces it; a failed "Check now" leaves the check by itself waiting or scheduled; a failed check is in the state and is retried; one notification per version; a refused release isn't fetched again |
 | 2 | `InstallWaitTest` | a fullscreen Space blocks a click, and the row says why |
 | 2 | `ExitActionTest` | every policy and state: a normal quit while idle, available or ready (`.notify`) doesn't swap |
 | 2 | `TerminationTest` | the exit action runs after `beforeTermination()`, once; `die()`'s path doesn't run it |
 | 2 | `RelaunchTest` | the request round-trips, `--read-only` kept; a failed update followed by a successful one opens the new app without `--update-failed`; a process that already ended; an open error swaps back and opens the old app; a failed verification at exit reopens the old app; the helper has its own process group; who deletes what |
 | 2 | `SettingsDecodingTest`, `SettingsCharacterizationTest` | old settings load with `.notify` |
 | 3 | `WindowPlacementStoreTest` | the shown workspaces come back |
-| 4 | `InstallWaitTest` | one test per other condition; the idle time for 2 min, 10 min and never |
+| 4 | `InstallWaitTest` | one test per condition and trigger, also a fullscreen Space "by itself", and that the other conditions leave a click alone; the idle time for 2 min, 10 min and never |
 | 4 | `ExitActionTest` | a quit with a staged update and `.install` swaps without relaunching |
 
 ## To check live, before the first release with the updater
