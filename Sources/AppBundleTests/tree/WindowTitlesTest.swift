@@ -10,7 +10,7 @@ struct WindowTitlesTest {
 
     /// The app hangs at the title of its second window. It cost a hung app 1.5 s for each of its windows
     @Test func testAnAppThatDoesNotAnswerInTimeIsNotAskedForTheOtherTitles() async throws {
-        let hung = AppAnswers(deadline: .milliseconds(50), appName: { "hung" }, probe: { _ in }, didRecover: {})
+        let hung = AppAnswers(pid: 1, engine: EngineState(), deadline: .milliseconds(50), appName: { "hung" }, probe: { _ in }, didRecover: {})
         var asked: [Int] = []
         let titles = try await hung.answerEach(of: [1, 2, 3, 4], .cancellable) { window in
             asked.append(window)
@@ -21,13 +21,13 @@ struct WindowTitlesTest {
         assertEquals(asked, [1, 2])
         assertEquals(try await hung.answerEach(of: [1], .cancellable) { _ in "asked again" }, [:])
 
-        let healthy = AppAnswers(deadline: .milliseconds(50), appName: { "healthy" }, probe: { _ in }, didRecover: {})
+        let healthy = AppAnswers(pid: 1, engine: EngineState(), deadline: .milliseconds(50), appName: { "healthy" }, probe: { _ in }, didRecover: {})
         assertEquals(try await healthy.answerEach(of: [5, 6], .cancellable) { "title \($0)" }, [5: "title 5", 6: "title 6"])
     }
 
     /// The deadline is about one question
     @Test func testAnAppWithManyWindowsIsNotTakenForAHungOne() async throws {
-        let answers = AppAnswers(deadline: .milliseconds(100), appName: { "test" }, probe: { _ in }, didRecover: {})
+        let answers = AppAnswers(pid: 1, engine: EngineState(), deadline: .milliseconds(100), appName: { "test" }, probe: { _ in }, didRecover: {})
         let titles = try await answers.answerEach(of: Array(1 ... 8), .cancellable) { window in
             try await Task.sleep(for: .milliseconds(20))
             return "title \(window)"

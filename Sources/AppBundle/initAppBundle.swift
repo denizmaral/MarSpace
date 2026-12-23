@@ -10,7 +10,7 @@ import Synchronization
         processRole = .server
         initServerArgs()
         await WindowControlPermission.shared.waitUntilGranted_nonCancellable()
-        TrayMenuModel.shared.mayControlWindows = true
+        EngineState.shared.mayControlWindows = true
         if isDebug {
             await toggleReleaseServerIfDebug(.off)
             interceptTermination(SIGINT)

@@ -1,4 +1,5 @@
 import Common
+import Foundation
 
 /// Whether an app answers the requests that the sessions wait for in time (`deadline`). An app that misses it is
 /// degraded: a hung or very busy app doesn't hold up the sessions. It isn't asked, and the answers are what MarSpace
@@ -22,13 +23,20 @@ final class AppAnswers {
     /// See ``deadlinesBetweenMisses``
     private var intervalBetweenMisses: Duration { deadline * Self.deadlinesBetweenMisses }
     /// The app missed the deadline and hasn't answered a probe in time since: it isn't asked, and isn't waited for
-    private(set) var isDegraded = false
+    private(set) var isDegraded: Bool {
+        get { engine.appsWithoutAnswer.contains(pid) }
+        set { if newValue { engine.appsWithoutAnswer.insert(pid) } else { engine.appsWithoutAnswer.remove(pid) } }
+    }
+    /// See ``appDidEnd()``
+    private var hasEnded = false
     /// Counts the recoveries: a request that was asked before the app answered again and misses its deadline after it
     /// doesn't degrade the app again (it doesn't rely on the order in which the main actor runs the two)
     private var recoveries = 0
     private var lastRecoveryAt: ContinuousClock.Instant? = nil
     /// Before the last probe
     private var pause: Duration = .zero
+    private let pid: pid_t
+    private let engine: EngineState
     private let appName: () -> String
     private let now: () -> ContinuousClock.Instant
     /// Asks the app after the pause what a session asks it, without a session that waits for it: tells how long the app took
@@ -39,12 +47,16 @@ final class AppAnswers {
     private let didRecover: () -> Void
 
     init(
+        pid: pid_t,
+        engine: EngineState,
         deadline: Duration,
         appName: @escaping () -> String,
         now: @escaping () -> ContinuousClock.Instant = { .now },
         probe: @escaping (_ pause: Duration) -> Void,
         didRecover: @escaping () -> Void,
     ) {
+        self.pid = pid
+        self.engine = engine
         self.deadline = deadline
         self.appName = appName
         self.now = now
@@ -87,8 +99,15 @@ final class AppAnswers {
         return result
     }
 
+    /// It mostly was a hung app that the user forced to quit: it never answers again. What it was asked before can still miss
+    /// the deadline afterwards
+    func appDidEnd() {
+        hasEnded = true
+        isDegraded = false
+    }
+
     private func didMissDeadline() {
-        if isDegraded { return }
+        if isDegraded || hasEnded { return }
         isDegraded = true
         pause = pauseAfterMiss()
         perfLogger.error("\(self.appName(), privacy: .public) doesn't answer within \(String(describing: self.deadline), privacy: .public): the sessions go on without it until it answers, it's asked again in \(self.pause.milliseconds) ms")

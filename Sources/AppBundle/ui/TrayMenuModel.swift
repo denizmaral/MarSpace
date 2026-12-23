@@ -8,13 +8,9 @@ public final class TrayMenuModel: ObservableObject {
 
     @Published var trayText: String = ""
     @Published var trayItems: [TrayItem] = []
-    /// Is "layouting" enabled
-    @Published var isEnabled: Bool = true
     @Published var workspaces: [WorkspaceViewModel] = []
     @Published var experimentalUISettings: ExperimentalUISettings = ExperimentalUISettings()
     @Published var settingsHaveProblems: Bool = false
-    /// See ``WindowControlPermission``
-    @Published var mayControlWindows: Bool = false
     /// See ``previewMenuBarStyle(_:)``. Never saved
     @Published private(set) var previewStyle: MenuBarStyle? = nil
 

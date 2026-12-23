@@ -83,9 +83,9 @@ struct MenuBarPanelTest {
     /// - Parameter style: the chosen style. "Workspace and apps" shows no row of workspaces: the strip says so while
     ///   it's edited, which makes the panel higher
     private func withWorkspaces<T>(style: MenuBarStyle = .workspaceApps, favorites: [String] = [], _ body: () -> T) -> T {
-        let model = TrayMenuModel.shared
-        let before = (model.workspaces, model.trayText, model.trayItems, model.isEnabled, model.mayControlWindows, model.experimentalUISettings)
-        defer { (model.workspaces, model.trayText, model.trayItems, model.isEnabled, model.mayControlWindows, model.experimentalUISettings) = before }
+        let (model, engine) = (TrayMenuModel.shared, EngineState.shared)
+        let before = (model.workspaces, model.trayText, model.trayItems, engine.isEnabled, engine.mayControlWindows, model.experimentalUISettings)
+        defer { (model.workspaces, model.trayText, model.trayItems, engine.isEnabled, engine.mayControlWindows, model.experimentalUISettings) = before }
         // Read from defaults of its own, and nothing is written: the settings are saved only when one of them is set
         let suite = "MenuBarPanelTest"
         let defaults = UserDefaults(suiteName: suite).orDie()
@@ -112,8 +112,8 @@ struct MenuBarPanelTest {
         }
         model.trayText = "T"
         model.trayItems = [TrayItem(type: .workspace, name: "T", isActive: true, hasFullscreenWindows: false)]
-        model.isEnabled = true
-        model.mayControlWindows = true
+        engine.isEnabled = true
+        engine.mayControlWindows = true
         return body()
     }
 

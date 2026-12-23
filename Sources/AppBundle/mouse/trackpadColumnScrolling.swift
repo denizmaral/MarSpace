@@ -421,7 +421,7 @@ enum TrackpadColumnScrolling {
     @MainActor
     static func update() {
         guard tap.withLock({ $0 != nil }) else { return }
-        let workspaces = config.trackpadScrollsColumns && TrayMenuModel.shared.isEnabled
+        let workspaces = config.trackpadScrollsColumns && EngineState.shared.isEnabled
             ? globalUnsortedMonitorInfos.filter { $0.space == .desktop }.map(\.visibleWorkspace)
                 .filter { $0.rootTilingContainer.layout == .scrolling }
             : []

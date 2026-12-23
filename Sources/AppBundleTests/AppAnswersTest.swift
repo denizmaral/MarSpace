@@ -19,7 +19,7 @@ struct AppAnswersTest {
         let thread = startRunLoopThread()
         defer { stop(thread) }
         let events = Events()
-        let answers = AppAnswers(deadline: .milliseconds(100), appName: { "test" }, probe: { events.pauses.append($0) }, didRecover: { events.recoveries += 1 })
+        let answers = AppAnswers(pid: 1, engine: EngineState(), deadline: .milliseconds(100), appName: { "test" }, probe: { events.pauses.append($0) }, didRecover: { events.recoveries += 1 })
         let asked = Mutex(0)
         let request: @MainActor @Sendable () async throws -> Int = {
             try await thread.runInLoop(.cancellable) { _ -> Int in
@@ -58,7 +58,7 @@ struct AppAnswersTest {
         let thread = startRunLoopThread()
         defer { stop(thread) }
         let events = Events()
-        let answers = AppAnswers(deadline: .milliseconds(50), appName: { "test" }, probe: { events.pauses.append($0) }, didRecover: {})
+        let answers = AppAnswers(pid: 1, engine: EngineState(), deadline: .milliseconds(50), appName: { "test" }, probe: { events.pauses.append($0) }, didRecover: {})
         let busy = DispatchSemaphore(value: 0)
         thread.runInLoopAsync(job: RunLoopJob(.nonCancellable)) { _ in busy.wait() }
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) { busy.signal() }
@@ -73,7 +73,7 @@ struct AppAnswersTest {
         let thread = startRunLoopThread()
         defer { stop(thread) }
         let events = Events()
-        let answers = AppAnswers(deadline: .milliseconds(50), appName: { "test" }, probe: { events.pauses.append($0) }, didRecover: {})
+        let answers = AppAnswers(pid: 1, engine: EngineState(), deadline: .milliseconds(50), appName: { "test" }, probe: { events.pauses.append($0) }, didRecover: {})
         let busy = DispatchSemaphore(value: 0)
         thread.runInLoopAsync(job: RunLoopJob(.nonCancellable)) { _ in busy.wait() }
         DispatchQueue.global().asyncAfter(deadline: .now() + 0.2) { busy.signal() }
@@ -91,7 +91,7 @@ struct AppAnswersTest {
         let thread = startRunLoopThread()
         defer { stop(thread) }
         let events = Events()
-        let answers = AppAnswers(deadline: .milliseconds(100), appName: { "test" }, probe: { events.pauses.append($0) }, didRecover: { events.recoveries += 1 })
+        let answers = AppAnswers(pid: 1, engine: EngineState(), deadline: .milliseconds(100), appName: { "test" }, probe: { events.pauses.append($0) }, didRecover: { events.recoveries += 1 })
         let busy = DispatchSemaphore(value: 0)
         thread.runInLoopAsync(job: RunLoopJob(.nonCancellable)) { _ in busy.wait() }
         defer { busy.signal() }
@@ -130,7 +130,7 @@ struct AppAnswersTest {
         let events = Events()
         let deadline = Duration.milliseconds(10)
         var now = ContinuousClock.now
-        let answers = AppAnswers(deadline: deadline, appName: { "test" }, now: { now }, probe: { events.pauses.append($0) }, didRecover: { events.recoveries += 1 })
+        let answers = AppAnswers(pid: 1, engine: EngineState(), deadline: deadline, appName: { "test" }, now: { now }, probe: { events.pauses.append($0) }, didRecover: { events.recoveries += 1 })
         for _ in 0 ..< 6 {
             try await miss(answers)
             answers.didAnswerProbe(in: .milliseconds(1))
@@ -143,11 +143,38 @@ struct AppAnswersTest {
         #expect(events.pauses.last == .zero)
     }
 
+    /// The window and the panel say which apps don't answer
+    @Test func testAnAppThatEndsIsntOneWithoutAnAnswer() async throws {
+        let (engine, events) = (EngineState(), Events())
+        func appAnswers(pid: pid_t) -> AppAnswers {
+            AppAnswers(pid: pid, engine: engine, deadline: .milliseconds(20), appName: { "test" }, probe: { events.pauses.append($0) }, didRecover: {})
+        }
+        let (forcedToQuit, hung) = (appAnswers(pid: 1), appAnswers(pid: 2))
+        try await miss(forcedToQuit)
+        try await miss(hung)
+        assertEquals(engine.appsWithoutAnswer, [1, 2])
+        forcedToQuit.appDidEnd()
+        assertEquals(engine.appsWithoutAnswer, [2])
+        hung.didAnswerProbe(in: .milliseconds(1))
+        assertEquals(engine.appsWithoutAnswer, [])
+
+        // It ends while it's asked
+        let quits = appAnswers(pid: 3)
+        let probes = events.probes
+        assertEquals(try await quits.answer(.cancellable, orElse: { -1 }) {
+            quits.appDidEnd()
+            try await Task.sleep(for: .seconds(10))
+            return 1
+        }, -1)
+        assertEquals(engine.appsWithoutAnswer, [])
+        assertEquals(events.probes, probes)
+    }
+
     /// It answers, but a session would miss the deadline again
     @Test func testAnAppThatAnswersTheProbeTooLateIsntAskedByTheSessions() async throws {
         let events = Events()
         let deadline = Duration.milliseconds(10)
-        let answers = AppAnswers(deadline: deadline, appName: { "test" }, probe: { events.pauses.append($0) }, didRecover: { events.recoveries += 1 })
+        let answers = AppAnswers(pid: 1, engine: EngineState(), deadline: deadline, appName: { "test" }, probe: { events.pauses.append($0) }, didRecover: { events.recoveries += 1 })
         try await miss(answers)
         for _ in 0 ..< 5 { answers.didAnswerProbe(in: deadline * 2) }
         #expect(answers.isDegraded)
@@ -180,7 +207,7 @@ struct AppAnswersTest {
         let deadline = Duration.milliseconds(10) // Stands for the second of the log
         let start = ContinuousClock.now
         var now = start
-        let answers = AppAnswers(deadline: deadline, appName: { "test" }, now: { now }, probe: { now += $0 }, didRecover: { events.recoveries += 1 })
+        let answers = AppAnswers(pid: 1, engine: EngineState(), deadline: deadline, appName: { "test" }, now: { now }, probe: { now += $0 }, didRecover: { events.recoveries += 1 })
         var misses = 0
         while now - start < deadline * 52 {
             now += deadline

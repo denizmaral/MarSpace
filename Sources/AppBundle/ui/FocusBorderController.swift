@@ -48,7 +48,7 @@ final class FocusBorderController {
         guard border.enabled,
               !isHiddenForMouseDrag,
               !isHiddenForSpaceChange,
-              TrayMenuModel.shared.isEnabled,
+              EngineState.shared.isEnabled,
               !MissionControl.isActive,
               let window = globalFocus.windowOrNil as? MacWindow,
               let nativeWindowId = window.macApp.nativeWindowId(of: window.windowId),
@@ -329,7 +329,7 @@ final class MoveFlash {
     func flashPending() {
         let windows = pending
         pending = []
-        guard !windows.isEmpty, TrayMenuModel.shared.isEnabled, !MissionControl.isActive else { return }
+        guard !windows.isEmpty, EngineState.shared.isEnabled, !MissionControl.isActive else { return }
         let border = config.focusBorder.with(\.width, config.focusBorder.width * 2)
         let flashes: [(frame: CGRect, nativeWindowId: UInt32)] = windows.compactMap { window in
             guard let window = window as? MacWindow,
