@@ -35,6 +35,28 @@ struct OnWindowDetectedTest {
         assertEquals((workspaceA.rootTilingContainer.children.singleOrNil() as? Window)?.windowId, 1)
     }
 
+    /// The session is canceled while the recording of `debug-windows` asks the app: the window is registered, its rules must
+    /// have run. The recording has the rules that matched before they moved the window
+    @Test func testAnInterruptedRecordingDoesNotSkipTheRules() async throws {
+        assertEquals(await parseCommand("debug-windows").cmdOrDie.run(.defaultEnv, .emptyStdin).exitCode.rawValue, 0)
+        let detected = TestWindow.new(id: 2, parent: Workspace.get(byName: "a").rootTilingContainer)
+        config.onWindowDetected = [
+            WindowDetectedCallback(matcher: WindowMatcher(workspace: "a"), run: parseCommand("move-node-to-workspace b").cmdOrDie),
+        ]
+
+        var recordedRules: [Json]? = nil
+        try await detected.didRegister(nil, isPlaceKnown: false) { matchingRules in
+            recordedRules = matchingRules
+            throw CancellationError()
+        }
+        assertEquals(detected.nodeWorkspace?.name, "b")
+        assertEquals(recordedRules?.count, 1)
+
+        assertEquals(await parseCommand("debug-windows").cmdOrDie.run(.defaultEnv, .emptyStdin).exitCode.rawValue, 0) // It ends
+        try await detected.didRegister(nil, isPlaceKnown: false) { recordedRules = $0 }
+        assertEquals(recordedRules?.count, nil)
+    }
+
     /// The title is read from the app (an accessibility round trip): only if the other conditions hold
     @Test func testTheTitleIsReadLast() async throws {
         let window = TestWindow.new(id: 1, parent: Workspace.get(byName: name).rootTilingContainer)

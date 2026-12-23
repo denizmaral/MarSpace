@@ -36,7 +36,7 @@ struct DebugWindowsCommand: Command {
                 return .fail(io.err("Can't find window with the specified window-id: \(windowId)"))
             }
             let nativeWindowId = window.macAppUnsafe.nativeWindowId(of: window.windowId).orDie()
-            guard let a = try? await dumpWindowDebugInfo(window, nativeWindowId, .nonCancellable) else { return .fail(io.err(bugPrompt())) }
+            guard let a = try? await dumpWindowDebugInfo(window, nativeWindowId, matchingRules: matchingRules(window), .nonCancellable) else { return .fail(io.err(bugPrompt())) }
             io.out(a + "\n")
             io.out(disclaimer)
             return .succ
@@ -84,7 +84,7 @@ struct DebugWindowsCommand: Command {
 }
 
 @MainActor
-private func dumpWindowDebugInfo(_ window: Window, _ nativeWindowId: UInt32, _ cm: CancellationMode) async throws -> String {
+private func dumpWindowDebugInfo(_ window: Window, _ nativeWindowId: UInt32, matchingRules: [Json], _ cm: CancellationMode) async throws -> String {
     let window = window as! MacWindow
     let appInfoDic = window.macApp.nsApp.bundleURL.flatMap { Bundle.init(url: $0) }?.infoDictionary ?? [:]
 
@@ -112,18 +112,33 @@ private func dumpWindowDebugInfo(_ window: Window, _ nativeWindowId: UInt32, _ c
     result["Aero.AxUiElementWindowType"] = .string(AxUiElementWindowType.new(isWindow: isWindow, isDialog: { isDialog }).rawValue)
     result["Aero.AxUiElementWindowType_isDialogHeuristic"] = .bool(isDialog)
 
-    var matchingCallbacks: [Json] = []
-    for callback in config.onWindowDetected where await callback.matcher.matches(window) {
-        matchingCallbacks.append(callback.debugJson)
-    }
-    result["Aero.on-window-detected"] = .array(matchingCallbacks)
+    result["Aero.on-window-detected"] = .array(matchingRules)
 
     return JSONEncoder.aeroSpaceDefault.encodeToString(result).prettyDescription
         .prefixLines(with: "\(window.app.rawAppBundleId ?? "nil-bundle-id").\(window.windowId) ||| ")
 }
 
 @MainActor
-func debugWindowsIfRecording(_ window: Window, _ cm: CancellationMode) async throws {
+private func matchingRules(_ window: Window) async -> [Json] {
+    var result: [Json] = []
+    for callback in config.onWindowDetected where await callback.matcher.matches(window) {
+        result.append(callback.debugJson)
+    }
+    return result
+}
+
+/// nil: nothing is recorded
+@MainActor
+func matchingRulesIfRecording(_ window: Window) async -> [Json]? {
+    switch debugWindowsState {
+        case .recording: await matchingRules(window)
+        case .notRecording, .recordingAborted: nil
+    }
+}
+
+/// - Parameter known: the window rules that matched when the window was new. nil: those that match now
+@MainActor
+func debugWindowsIfRecording(_ window: Window, matchingRules known: [Json]? = nil, _ cm: CancellationMode) async throws {
     switch debugWindowsState {
         case .recording: break
         case .notRecording, .recordingAborted: return
@@ -137,5 +152,6 @@ func debugWindowsIfRecording(_ window: Window, _ cm: CancellationMode) async thr
     if debugWindowsLog.keys.contains(combinedId) {
         return
     }
-    debugWindowsLog[combinedId] = try await dumpWindowDebugInfo(window, nativeWindowId, cm)
+    let rules = if let known { known } else { await matchingRules(window) }
+    debugWindowsLog[combinedId] = try await dumpWindowDebugInfo(window, nativeWindowId, matchingRules: rules, cm)
 }

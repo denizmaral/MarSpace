@@ -59,12 +59,8 @@ final class MacWindow: Window {
         defer { dwindleSplit?.discard() }
         window.registerDialogLink(dialogLink, isPlaceKnown: previousPlacement != nil)
 
-        try await debugWindowsIfRecording(window, .cancellable)
-        if try await !restoreClosedWindowsCacheIfNeeded(newlyDetectedWindow: window) {
-            await runOnWindowDetected(ifConventional: window)
-            // After the callbacks, because they may move the window to another workspace
-            window.applyDwindleSplit(dwindleSplit)
-            window.goToIfItOpenedOnAHiddenWorkspace(isPlaceKnown: previousPlacement != nil)
+        try await window.didRegister(dwindleSplit, isPlaceKnown: previousPlacement != nil) {
+            try await debugWindowsIfRecording(window, matchingRules: $0, .cancellable)
         }
         return window
     }
@@ -318,6 +314,28 @@ private func unbindAndGetBindingDataForNewTilingWindow(_ workspace: Workspace, w
             adaptiveWeight: WEIGHT_AUTO,
             index: INDEX_BIND_LAST,
         )
+    }
+}
+
+extension Window {
+    /// What a new window goes through once, right after its registration. The window is known from then on, so nobody would do it
+    /// later: the recording, which asks the app and can be interrupted, comes last
+    /// - Parameter isPlaceKnown: the window is where it was in the previous run of MarSpace: it didn't open now
+    /// - Parameter record: for `debug-windows`, with the window rules that matched before they ran: a rule may have moved the window
+    @MainActor
+    func didRegister(_ dwindleSplit: DwindleSplit?, isPlaceKnown: Bool, record: (_ matchingRules: [Json]?) async throws -> Void) async throws {
+        let matchingRules = await matchingRulesIfRecording(self)
+        if try await !restoreClosedWindowsCacheIfNeeded(newlyDetectedWindow: self) {
+            await runOnWindowDetected(ifConventional: self)
+            // After the callbacks, because they may move the window to another workspace
+            applyDwindleSplit(dwindleSplit)
+            goToIfItOpenedOnAHiddenWorkspace(isPlaceKnown: isPlaceKnown)
+        }
+        do {
+            try await record(matchingRules)
+        } catch { // E.g. the session is canceled: its next question ends it
+            windowsLogger.notice("the recording of window \(self.windowId, privacy: .public) was interrupted: \(String(describing: error), privacy: .public)")
+        }
     }
 }
 
