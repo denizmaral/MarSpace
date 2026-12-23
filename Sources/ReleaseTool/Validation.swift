@@ -47,7 +47,6 @@ private let cliLibraries: Set<String> = [
     "/System/Library/Frameworks/Network.framework/Versions/A/Network",
     "/usr/lib/libc++.1.dylib",
 ]
-private let architectures = ["arm64", "x86_64"]
 
 func validate(_ app: URL, commit: String) throws {
     try validateLayout(app)

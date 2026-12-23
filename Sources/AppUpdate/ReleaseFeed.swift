@@ -40,7 +40,7 @@ public struct ReleaseAsset: Equatable, Sendable {
         "\(prefix(version))-macos\(minimumMacOS).dmg"
     }
 
-    private static func prefix(_ version: ReleaseVersion) -> String { "MarSpace-v\(version)" }
+    private static func prefix(_ version: ReleaseVersion) -> String { "MarSpace-\(version.tag)" }
 }
 
 public enum ReleaseFeedError: Error, Equatable, CustomStringConvertible {
@@ -134,8 +134,8 @@ public struct ReleaseFeed: Sendable {
         } catch {
             throw .unreadableAnswer(String(describing: error))
         }
-        guard answer.tag_name.hasPrefix("v"), let version = ReleaseVersion(String(answer.tag_name.dropFirst())) else {
-            throw .unreadableAnswer("the tag '\(answer.tag_name)' isn't vX.Y.Z")
+        guard let version = ReleaseVersion(tag: answer.tag_name) else {
+            throw .unreadableAnswer("the tag '\(answer.tag_name)' isn't the one of a version")
         }
         let assets = answer.assets.compactMap { asset in
             ReleaseAsset.Kind(name: asset.name, version: version)

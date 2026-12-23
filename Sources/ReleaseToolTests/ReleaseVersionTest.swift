@@ -9,6 +9,13 @@ struct ReleaseVersionTest {
         #expect(ReleaseVersion("0.0.7")?.description == "0.0.7")
     }
 
+    @Test func theTagOfAVersion() throws {
+        let version = try #require(ReleaseVersion("1.2.3"))
+        #expect(version.tag == "v1.2.3") // Installed versions read it: it's frozen
+        #expect(ReleaseVersion(tag: version.tag) == version)
+        #expect(ReleaseVersion(tag: "1.2.3") == nil)
+    }
+
     @Test(arguments: ["0.0.0-SNAPSHOT", "v1.0.0", "1", "1.0", "1.0.0.0", "1..0", "1.+2.0", ""])
     func whatIsNoVersionOfARelease(_ string: String) {
         #expect(ReleaseVersion(string) == nil)

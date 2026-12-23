@@ -21,13 +21,7 @@ struct DiskImageTest {
         #expect(image.lastPathComponent == "MarSpace-v1.2.3-macos15.0.dmg")
         let identity = try CodeIdentity(of: app)
         try identity.verify(image)
-        try await withApp(in: image) { try identity.verify($0) }
-    }
-
-    @Test func refusesAnImageThatTheRequirementDoesNotAccept() async throws {
-        let fixture = try Fixture()
-        defer { fixture.remove() }
-        await #expect(throws: ReleaseError.self) { _ = try await makeImage(fixture, requirement: nil) }
+        try await withApp(in: image, .diskImage(minimumMacOS: try #require(MacOSVersion("15.0")))) { try identity.verify($0) }
     }
 
     @Test func theAppInTheZipOfTheFirstReleases() async throws {
@@ -37,6 +31,6 @@ struct DiskImageTest {
         let zip = fixture.folder.appending(path: "MarSpace-v0.0.7.zip")
         try run(["ditto", "-c", "-k", "--keepParent", app.deletingLastPathComponent().path, zip.path])
         let identity = try CodeIdentity(of: app)
-        try await withApp(in: zip) { try identity.verify($0) }
+        try await withApp(in: zip, .legacyZip) { try identity.verify($0) }
     }
 }

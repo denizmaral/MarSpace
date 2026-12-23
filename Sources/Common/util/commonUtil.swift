@@ -17,7 +17,7 @@ public func bugPrompt(_ __message: String = "", isDie: Bool = false, fileId: MyF
     let thread = Thread.current
     return """
         Please report to:
-            https://github.com/denizmaral/MarSpace/issues
+            https://github.com/\(marSpaceRepository)/issues
             Please describe what you did to trigger this error
 
         Message: \(_message)
