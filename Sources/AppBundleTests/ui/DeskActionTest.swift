@@ -1,0 +1,80 @@
+@testable import AppBundle
+import AppKit
+import Common
+import Testing
+
+/// What a gesture on a picture of the desk does. The commands themselves have tests of their own
+@MainActor
+@Suite(.serializedGlobally)
+struct DeskActionTest {
+    private let a: Workspace
+    private let b: Workspace
+
+    init() {
+        setUpWorkspacesForTests()
+        (a, b) = (Workspace.get(byName: "a"), Workspace.get(byName: "b"))
+        #expect(a.focusWorkspace())
+    }
+
+    /// The command that the user could have typed
+    @Test(arguments: [
+        (DeskAction.goToWorkspace("b"), "workspace b"),
+        (.goToWindow(7), "focus --window-id 7"),
+        (.moveWindow(7, toWorkspace: "b"), "move-node-to-workspace --window-id 7 b"),
+        (.moveWorkspace("b", toMonitor: .ofMainMonitor), "move-workspace-to-monitor --workspace b 1"),
+        (.setLayout(.scrolling, ofWorkspace: "b"), "workspace-layout --workspace b scrolling"),
+    ])
+    func testTheCommandOfAnAction(action: DeskAction, commandLine: String) throws {
+        let command = try #require(action.command)
+        #expect(Shell.cmd(command).strictEquals(parseCommand(commandLine).cmdOrDie), "\(command) is not \(commandLine)")
+    }
+
+    @Test func testNoWorkspaceHasAReservedName() {
+        #expect(DeskAction.goToWorkspace("next").command == nil) // Not the next one
+    }
+
+    @Test func testAWindowGoesToAnotherWorkspace() async {
+        let window = TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        let result = await DeskAction.moveWindow(1, toWorkspace: "b").command?.run(.defaultEnv, .emptyStdin)
+        assertEquals(result?.exitCode.rawValue, 0)
+        assertEquals(window.nodeWorkspace, b)
+        assertEquals(globalFocus.workspace, a) // The user stays
+    }
+
+    /// Closed while it was dragged: refused with words, and nothing moves
+    @Test func testAWindowThatIsGone() async {
+        TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        for action in [DeskAction.moveWindow(2, toWorkspace: "b"), .goToWindow(2)] {
+            let result = await action.command?.run(.defaultEnv, .emptyStdin)
+            #expect(result?.exitCode.rawValue != 0)
+            #expect(result?.stderr.isEmpty == false)
+        }
+        assertEquals(a.rootTilingContainer.layoutDescription, .h_tiles([.window(1)]))
+        #expect(b.isEffectivelyEmpty)
+    }
+
+    /// The test monitors are equal displays: same name, same size
+    @Test func testAWorkspaceGoesToTheMeantOneOfEqualMonitors() async throws {
+        setTestMonitorSizes(Array(repeating: CGSize(width: 1920, height: 1080), count: 3))
+        gcMonitors()
+        TestWindow.new(id: 1, parent: b.rootTilingContainer)
+        let monitors = globalSortedMonitorInfos
+        assertEquals(monitors.count, 3)
+        for monitor in monitors.reversed() {
+            let result = await DeskAction.moveWorkspace("b", toMonitor: monitor.position).command?.run(.defaultEnv, .emptyStdin)
+            assertEquals(result?.exitCode.rawValue, 0)
+            assertEquals(b.workspaceMonitorInfo.position, monitor.position)
+        }
+        setTestMonitorSizes([CGSize(width: 1920, height: 1080)]) // Unplugged while the menu was open
+        gcMonitors()
+        #expect(DeskAction.moveWorkspace("b", toMonitor: monitors[2].position).command == nil)
+    }
+
+    @Test func testNothingHappensWhileMarSpaceIsDisabled() async throws {
+        EngineState.shared.isEnabled = false
+        defer { EngineState.shared.isEnabled = true }
+        let result = try await DeskAction.goToWorkspace("b").run()
+        #expect(result == nil)
+        assertEquals(globalFocus.workspace, a)
+    }
+}

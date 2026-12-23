@@ -106,11 +106,8 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
     }
 
     @objc private func clicked(_ button: NSStatusBarButton) {
-        if let workspace = MenuBarClicks.clickedWorkspace(on: button), let token: RunSessionGuard = .isServerEnabled {
-            Task.startUnstructured {
-                try await runLightSession(.menuBarButton, token) { _ = Workspace.get(byName: workspace).focusWorkspace() }
-            }
-            return
+        if EngineState.shared.isEnabled, let workspace = MenuBarClicks.clickedWorkspace(on: button) {
+            return DeskAction.goToWorkspace(workspace).start()
         }
         if panel != nil {
             closePanel()
@@ -217,10 +214,7 @@ final class MenuBarPanelWindow: NSPanel {
         else { return super.sendEvent(event) }
         switch action {
             case .focus(let name):
-                guard let token: RunSessionGuard = .isServerEnabled else { return }
-                Task.startUnstructured {
-                    try await runLightSession(.menuBarButton, token) { _ = Workspace.get(byName: name).focusWorkspace() }
-                }
+                DeskAction.goToWorkspace(name).start()
             case .toggleFavorite(let name):
                 model.toggleFavorite(name)
         }

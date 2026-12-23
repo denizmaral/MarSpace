@@ -248,11 +248,7 @@ private struct WorkspaceTile: View {
     var body: some View {
         let isFavorite = viewModel.experimentalUISettings.favoriteWorkspaces.contains(workspace.name)
         Button {
-            guard let token: RunSessionGuard = .isServerEnabled else { return }
-            let name = workspace.name
-            Task.startUnstructured {
-                try await runLightSession(.menuBarButton, token) { _ = Workspace.get(byName: name).focusWorkspace() }
-            }
+            DeskAction.goToWorkspace(workspace.name).start()
         } label: {
             VStack(spacing: 5) {
                 Text(workspace.name)
@@ -325,7 +321,7 @@ private struct WorkspaceTile: View {
             guard case .window(let windowId)? = items.first.flatMap(PanelDrag.init),
                   !workspace.windows.contains(where: { $0.id == windowId })
             else { return false }
-            moveWindowFromPanel(windowId, to: workspace.name)
+            DeskAction.moveWindow(windowId, toWorkspace: workspace.name).start()
             return true
         } isTargeted: { isTargeted = $0 }
     }

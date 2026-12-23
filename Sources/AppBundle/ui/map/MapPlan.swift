@@ -26,7 +26,7 @@ struct MapPlan: Equatable {
     private static let steps = 13
 
     init(_ picture: DeskPicture, in area: CGRect) {
-        let mostRows = max(Self.fewestRows, picture.monitors.indices.map { picture.workspacesBeside(monitor: $0).count }.max() ?? 0)
+        let mostRows = max(Self.fewestRows, picture.monitors.indices.lazy.map { picture.workspacesBeside(monitor: $0).count }.max() ?? 0)
         let fitting = (Self.fewestRows ... mostRows).lazy.compactMap { Self.largest(picture, rows: $0, in: area.size) }.first
         self = fitting ?? MapPlan(picture, rows: mostRows, scale: Self.smallestScale(picture, rows: mostRows), width: area.width)
         // More workspaces than any rows have room for: smaller than one would like, but all there
@@ -64,7 +64,7 @@ struct MapPlan: Equatable {
     private static func smallestScale(_ picture: DeskPicture, rows: Int) -> CGFloat {
         let height = CGFloat(rows) * (smallestScreen + label) + CGFloat(rows - 1) * gap - label
         return picture.monitors.indices.filter { picture.monitors[$0].hasSize && !picture.workspacesBeside(monitor: $0).isEmpty }
-            .map { height / picture.monitors[$0].size.height }.max() ?? scales.lowerBound
+            .lazy.map { height / picture.monitors[$0].size.height }.max() ?? scales.lowerBound
     }
 
     private init(_ picture: DeskPicture, rows: Int, scale: CGFloat, width available: CGFloat) {
