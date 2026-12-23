@@ -40,24 +40,24 @@ struct WorkspaceSkyline: View {
         }
     }
 
-    private static func look(_ workspace: WorkspaceViewModel?) -> Look {
+    private static func look(_ workspace: WorkspacePicture?) -> Look {
         guard let workspace else { return Look() }
         if workspace.isFocused {
             return Look(width: max(28, textWidth(workspace.name, size: fontSize, weight: .bold) + 12), height: 32, opacity: 1, radius: 8, name: 1)
         }
-        let height: CGFloat = switch min(workspace.windowCount, 4) {
+        let height: CGFloat = switch min(workspace.windows.count, 4) {
             case 0: 4
             case 1: 10
             case 2: 18
             case 3: 26
             default: 32
         }
-        let opacity: CGFloat = workspace.windowCount == 0 ? 0.3 : workspace.isVisible ? 1 : 0.6
+        let opacity: CGFloat = workspace.windows.isEmpty ? 0.3 : workspace.isVisible ? 1 : 0.6
         return Look(width: 12, height: height, opacity: opacity, radius: min(4, height / 2), base: workspace.isVisible ? 1 : 0)
     }
 
     /// Each bar and the gap after it (see ``MenuBarItemContent/workspaceSlots(_:_:)``)
-    static func slots(_ strip: [WorkspaceViewModel]) -> [WorkspaceSlot] {
+    static func slots(_ strip: [WorkspacePicture]) -> [WorkspaceSlot] {
         var x: CGFloat = 0
         return strip.map { workspace in
             let width = look(workspace).width + gap
@@ -141,13 +141,13 @@ struct WorkspacePanes: View {
         }
     }
 
-    private static func look(_ workspace: WorkspaceViewModel?) -> Look {
+    private static func look(_ workspace: WorkspacePicture?) -> Look {
         guard let workspace else { return Look() }
         return Look(
             letterWidth: workspace.isFocused ? textWidth(workspace.name, size: fontSize, weight: .bold) + letterGap : 0,
             name: workspace.isFocused ? 1 : 0,
             panes: workspace.isVisible ? 1 : 0.6,
-            outline: workspace.windowCount == 0 ? (workspace.isVisible ? 0.9 : 0.35) : 0,
+            outline: workspace.windows.isEmpty ? (workspace.isVisible ? 0.9 : 0.35) : 0,
             stand: workspace.isVisible ? 1 : 0,
             presence: 1,
         )
@@ -171,7 +171,7 @@ struct WorkspacePanes: View {
     }
 
     /// Each screen and the gap after it (see ``MenuBarItemContent/workspaceSlots(_:_:)``)
-    static func slots(_ strip: [WorkspaceViewModel]) -> [WorkspaceSlot] {
+    static func slots(_ strip: [WorkspacePicture]) -> [WorkspaceSlot] {
         var x: CGFloat = 0
         return strip.map { workspace in
             let width = look(workspace).width + gap
@@ -195,8 +195,8 @@ struct WorkspacePanes: View {
         var cells: [Cell] = []
         for entry in entries {
             let look = Self.look(entry.from).mixed(with: Self.look(entry.to), t)
-            let fromCount = entry.from?.windowCount ?? entry.to?.windowCount ?? 0
-            let toCount = entry.to?.windowCount ?? fromCount
+            let fromCount = entry.from?.windows.count ?? entry.to?.windows.count ?? 0
+            let toCount = entry.to?.windows.count ?? fromCount
             cells.append(Cell(name: entry.name, x: x + Self.gap * look.presence / 2, look: look, panes: Self.movingPanes(fromCount, toCount, t)))
             x += look.width + Self.gap * look.presence
         }
@@ -271,7 +271,7 @@ struct WorkspaceShelf: View {
         let gap: CGFloat
         let focusedIcons: Int
 
-        init(_ strip: [WorkspaceViewModel]) {
+        init(_ strip: [WorkspacePicture]) {
             (icon, gap, focusedIcons) = strip.count > 6 ? (22, 3, 1) : (26, 4, 3)
         }
     }
@@ -281,17 +281,17 @@ struct WorkspaceShelf: View {
     private static let dot: CGFloat = 6
     private static let fontSize: CGFloat = 21
 
-    private static func width(_ workspace: WorkspaceViewModel?, _ metrics: Metrics) -> CGFloat {
+    private static func width(_ workspace: WorkspacePicture?, _ metrics: Metrics) -> CGFloat {
         guard let workspace else { return 0 }
         if workspace.isFocused {
             let icons = CGFloat(min(workspace.appBundleUrls.count, metrics.focusedIcons))
             return max(tile, textWidth(workspace.name, size: fontSize, weight: .bold) + 14) + icons * (focusedIcon + 3)
         }
-        return workspace.windowCount == 0 ? 14 : metrics.icon
+        return workspace.windows.isEmpty ? 14 : metrics.icon
     }
 
     /// Each workspace and the gap after it (see ``MenuBarItemContent/workspaceSlots(_:_:)``)
-    static func slots(_ strip: [WorkspaceViewModel]) -> [WorkspaceSlot] {
+    static func slots(_ strip: [WorkspacePicture]) -> [WorkspaceSlot] {
         let metrics = Metrics(strip)
         var x: CGFloat = 0
         return strip.map { workspace in
@@ -303,8 +303,8 @@ struct WorkspaceShelf: View {
 
     private struct Cell {
         let x: CGFloat
-        let from: (workspace: WorkspaceViewModel, opacity: CGFloat)?
-        let to: (workspace: WorkspaceViewModel, opacity: CGFloat)?
+        let from: (workspace: WorkspacePicture, opacity: CGFloat)?
+        let to: (workspace: WorkspacePicture, opacity: CGFloat)?
     }
 
     var body: some View {
@@ -316,7 +316,7 @@ struct WorkspaceShelf: View {
         var cells: [Cell] = []
         var icons: [URL: Image] = [:]
         for entry in entries {
-            let changes = entry.from?.isFocused != entry.to?.isFocused || entry.from?.windowCount == 0 && entry.to?.windowCount != 0
+            let changes = entry.from?.isFocused != entry.to?.isFocused || entry.from?.windows.isEmpty == true && entry.to?.windows.isEmpty != true
             let width = lerp(Self.width(entry.from, fromMetrics), Self.width(entry.to, toMetrics), t)
             let gap = lerp(entry.from == nil ? 0 : fromMetrics.gap, entry.to == nil ? 0 : toMetrics.gap, t)
             cells.append(Cell(
@@ -345,7 +345,7 @@ struct WorkspaceShelf: View {
         .frame(width: max(x, 1), height: MenuBarItemContent.height)
     }
 
-    private static func draw(_ workspace: WorkspaceViewModel, at x: CGFloat, _ metrics: Metrics, _ icons: [URL: Image], _ color: Color, _ context: inout GraphicsContext) {
+    private static func draw(_ workspace: WorkspacePicture, at x: CGFloat, _ metrics: Metrics, _ icons: [URL: Image], _ color: Color, _ context: inout GraphicsContext) {
         let midY = MenuBarItemContent.height / 2
         if workspace.isFocused {
             let tileWidth = max(tile, textWidth(workspace.name, size: fontSize, weight: .bold) + 14)
@@ -359,7 +359,7 @@ struct WorkspaceShelf: View {
                 guard let icon = icons[url] else { continue }
                 context.draw(icon, in: CGRect(x: tileRect.maxX + 3 + CGFloat(index) * (focusedIcon + 3), y: midY - focusedIcon / 2, width: focusedIcon, height: focusedIcon))
             }
-        } else if workspace.windowCount == 0 {
+        } else if workspace.windows.isEmpty {
             var dotContext = context
             dotContext.opacity *= workspace.isVisible ? 0.9 : 0.35
             dotContext.fill(Path(ellipseIn: CGRect(x: x + (14 - dot) / 2, y: midY - dot / 2, width: dot, height: dot)), with: .color(color))

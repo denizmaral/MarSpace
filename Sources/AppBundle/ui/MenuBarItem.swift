@@ -19,6 +19,8 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
     private var appearanceObservation: NSKeyValueObservation? = nil
     private var isUpdateScheduled = false
     private var drawn: Drawn? = nil
+    /// While the style of the item shows where the windows are
+    private var watch: DeskWatch? = nil
     private var panel: MenuBarPanelWindow? = nil
     /// A click on the item closes the open panel: it loses the focus first (see ``windowDidResignKey(_:)``)
     private var panelClosedAt: ContinuousClock.Instant? = nil
@@ -39,7 +41,7 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
             TrayMenuModel.shared.objectWillChange.sink(receiveValue: scheduleUpdate),
             MenuBarAnimator.shared.objectWillChange.sink(receiveValue: scheduleUpdate),
         ]
-        afterEveryChange(of: { _ = (EngineState.shared.isEnabled, EngineState.shared.mayControlWindows) }) { [weak self] in self?.scheduleUpdate() }
+        afterEveryChange(of: { _ = (EngineState.shared.isEnabled, EngineState.shared.mayControlWindows, Desk.shared.picture) }) { [weak self] in self?.update() }
         appearanceObservation = item.button?.observe(\.effectiveAppearance) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.scheduleUpdate() }
         }
@@ -65,13 +67,16 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
 
     private func update() {
         guard let button = statusItem?.button else { return }
-        let model = TrayMenuModel.shared
         let engine = EngineState.shared
-        let drawn: Drawn = switch (engine.mayControlWindows, engine.isEnabled) {
+        let drawn: Drawn
+        switch (engine.mayControlWindows, engine.isEnabled) {
             case (true, true):
-                .item(model.menuBarState, MenuBarAnimator.shared.transition, isDark: button.effectiveAppearance.isDark)
-            case (true, false): .symbol("pause.circle.fill")
-            case (_, _): .symbol("exclamationmark.triangle.fill")
+                watch = TrayMenuModel.shared.menuBarState.style.facts.contains(.places) ? watch ?? Desk.shared.watchFocusedWorkspace(pixels: WindowMap.size) : nil
+                let state = TrayMenuModel.shared.menuBarState // With the places: the first watch takes a picture
+                MenuBarAnimator.shared.follow(state)
+                drawn = .item(state, MenuBarAnimator.shared.transition, isDark: button.effectiveAppearance.isDark)
+            case (true, false): drawn = .symbol("pause.circle.fill")
+            case (_, _): drawn = .symbol("exclamationmark.triangle.fill")
         }
         if drawn == self.drawn { return }
         self.drawn = drawn
@@ -84,9 +89,9 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
                     button.title = ""
                 } else {
                     button.image = nil
-                    button.title = state.trayText
+                    button.title = state.desk.text
                 }
-                button.setAccessibilityLabel(state.trayText)
+                button.setAccessibilityLabel(state.desk.text)
             case .symbol(let name):
                 let image = NSImage(systemSymbolName: name, accessibilityDescription: aeroSpaceAppName)
                 button.image = image?.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 15, weight: .regular))
@@ -215,7 +220,7 @@ final class MenuBarPanelWindow: NSPanel {
     override func sendEvent(_ event: NSEvent) {
         let model = TrayMenuModel.shared
         guard event.type == .keyDown, EngineState.shared.isEnabled, EngineState.shared.mayControlWindows,
-              let action = PanelKeyAction.of(event, workspaces: model.workspaces.map(\.name))
+              let action = PanelKeyAction.of(event, workspaces: model.menuBarState.workspaces.map(\.name))
         else { return super.sendEvent(event) }
         switch action {
             case .focus(let name):

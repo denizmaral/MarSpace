@@ -5,25 +5,31 @@ import SwiftUI
 /// Everything the menu bar item shows. The item is drawn from it alone (``MenuBarItemContent``), so the state before a
 /// change is all it takes to animate the change
 struct MenuBarState: Equatable {
-    var style: MenuBarStyle
-    var trayText: String
-    /// The letter of the binding mode, if it isn't the main one
-    var mode: String?
-    var workspaces: [WorkspaceViewModel]
-    var settingsHaveProblems: Bool
+    let style: MenuBarStyle
+    /// With the favorites, and without what the style doesn't show: the item isn't drawn again for that
+    let desk: DeskPicture
+    let settingsHaveProblems: Bool
     /// See ``ExperimentalUISettings/favoriteWorkspaces``
-    var favorites: [String] = []
+    let favorites: [String]
     /// See ``ExperimentalUISettings/groupsWorkspacesByMonitor``
-    var groupsByMonitor: Bool = false
+    let groupsByMonitor: Bool
 
-    var focusedWorkspace: WorkspaceViewModel? { workspaces.first(where: \.isFocused) }
+    init(style: MenuBarStyle, desk: DeskPicture, settingsHaveProblems: Bool, favorites: [String], groupsByMonitor: Bool) {
+        self.style = style
+        self.desk = desk.with(favorites: favorites).with(style.facts)
+        self.settingsHaveProblems = settingsHaveProblems
+        self.favorites = favorites
+        self.groupsByMonitor = groupsByMonitor
+    }
+
+    var workspaces: [WorkspacePicture] { desk.workspaces }
+    var focusedWorkspace: WorkspacePicture? { desk.focusedWorkspace }
 
     /// The workspaces that the strips (pills, dots, …) show: the favorite ones in the order of the user, also when
     /// they are empty, then the other ones that the monitors show. The favorites stay where they are, under the mouse.
-    /// Without favorites, all workspaces with windows, in the order of the workspaces
-    /// Grouped by monitor, if asked for
-    var strip: [WorkspaceViewModel] {
-        let strip: [WorkspaceViewModel]
+    /// Without favorites, all workspaces with windows, in the order of the workspaces. Grouped by monitor, if asked for
+    var strip: [WorkspacePicture] {
+        let strip: [WorkspacePicture]
         if favorites.isEmpty {
             strip = workspaces.filter(\.isListed)
         } else {
@@ -35,22 +41,45 @@ struct MenuBarState: Equatable {
         return strip.enumerated().sorted { ($0.element.monitorIndex, $0.offset) < ($1.element.monitorIndex, $1.offset) }.map(\.element)
     }
 
-    func isInStrip(_ workspace: WorkspaceViewModel) -> Bool {
+    func isInStrip(_ workspace: WorkspacePicture) -> Bool {
         favorites.isEmpty ? workspace.isListed : workspace.isVisible || favorites.contains(workspace.name)
     }
 
     /// A change of the focused workspace, of the shown or listed workspaces, of the binding mode or of the style is
-    /// animated. Not a new app icon: the item just shows it. Compared at the end of every refresh session, without
+    /// animated. Not a new app icon, another window in front or a window that moved: the item just shows it. Compared at the end of every refresh session, without
     /// allocations
     func looksAnimatedTheSame(as other: MenuBarState) -> Bool {
-        style == other.style && trayText == other.trayText && mode == other.mode && favorites == other.favorites &&
+        style == other.style && desk.text == other.desk.text && favorites == other.favorites &&
             groupsByMonitor == other.groupsByMonitor &&
             workspaces.elementsEqual(other.workspaces) {
                 $0.name == $1.name && $0.isFocused == $1.isFocused && $0.isVisible == $1.isVisible &&
                     $0.isEffectivelyEmpty == $1.isEffectivelyEmpty &&
-                    style.windowCountBucket($0.windowCount) == style.windowCountBucket($1.windowCount) &&
+                    style.windowCountBucket($0.windows.count) == style.windowCountBucket($1.windows.count) &&
                     $0.monitorIndex == $1.monitorIndex
             }
+    }
+}
+
+extension DeskPicture {
+    /// An empty workspace is kept only if it's persistent: a favorite one is in the strips of the menu bar item anyway
+    fileprivate func with(favorites: [String]) -> DeskPicture {
+        var names = Set(workspaces.map(\.name))
+        let missing = favorites.filter { names.insert($0).inserted } // A favorite that is listed twice is added once
+        if missing.isEmpty { return self }
+        var result = self
+        // The segments of each name once, not for every comparison
+        result.workspaces = (workspaces + missing.map { WorkspacePicture(name: $0, isEffectivelyEmpty: true) })
+            .map { ($0.name.toLogicalSegments(), $0) }.sorted { $0.0 < $1.0 }.map(\.1)
+        return result
+    }
+
+    /// Without the other facts of the windows, which only the focused workspace has
+    fileprivate func with(_ facts: Set<MenuBarStyle.WindowFact>) -> DeskPicture {
+        guard let focused = workspaces.firstIndex(where: \.isFocused) else { return self }
+        var result = self
+        if !facts.contains(.order) { result.workspaces[focused].frontToBack = [] }
+        if !facts.contains(.places) { result.workspaces[focused].places = nil }
+        return result
     }
 }
 
@@ -75,12 +104,16 @@ final class MenuBarAnimator: ObservableObject {
     /// nil while nothing moves
     @Published private(set) var transition: MenuBarTransition? = nil
     private var animation: Task<Void, Never>? = nil
+    private var last: MenuBarState? = nil
 
     private static let duration: Duration = .milliseconds(320)
     private static let frameInterval: Duration = .milliseconds(16)
 
-    func stateDidChange(from before: MenuBarState, to after: MenuBarState) {
-        if before.looksAnimatedTheSame(as: after) { return }
+    /// The item shows the state from now on, whatever changed it: the first one as it is, the next ones with a transition from the
+    /// one before
+    func follow(_ state: MenuBarState) {
+        defer { last = state }
+        guard let before = last, !before.looksAnimatedTheSame(as: state) else { return }
         // A change during a change starts from where the previous one was going: the old state is the state it was going
         // to, not what was on the screen
         animation?.cancel()

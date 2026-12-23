@@ -172,7 +172,9 @@ extension MenuBarStyle {
             case .systemText, .pills, .dots: [.names, .monitors]
             case .panes, .skyline: [.names, .windowCount, .monitors]
             case .shelf: [.names, .apps, .monitors]
-            case .workspaceApps: [.names, .apps]
+            case .workspaceApps, .deck: [.names, .apps]
+            case .map: [.names, .windowCount]
+            case .dial: [.names]
         }
     }
 

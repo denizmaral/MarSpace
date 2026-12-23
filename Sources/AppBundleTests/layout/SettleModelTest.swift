@@ -19,11 +19,11 @@ struct SettleModelTest {
     }
 
     private var published: [OpaqueWindowId]? {
-        TrayMenuModel.shared.workspaces.first { $0.name == workspace.name }?.windows.map(\.windowId)
+        Desk.shared.picture.workspaces.first { $0.name == workspace.name }?.windows.map(\.id)
     }
 
     @Test func testAWindowThatWasJustMinimizedIsNotPublished() async throws {
-        updateTrayText()
+        Desk.shared.takePicture()
         assertEquals(published, [1, 2])
         window.isMacosMinimizedForTest = true
         try await settleModel(.everything, missed: MissedChanges.notCollected)

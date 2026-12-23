@@ -35,9 +35,12 @@ struct ExperimentalUISettings {
 /// The style of the menu bar item. Saved by its raw value, read with ``init(saved:)``. The panel shows them in this order
 enum MenuBarStyle: String, CaseIterable, Identifiable, Equatable, Hashable {
     case workspaceApps
+    case deck
+    case map
     case systemText
     case pills
     case dots
+    case dial
     case shelf
     case panes
     case skyline
@@ -58,9 +61,12 @@ enum MenuBarStyle: String, CaseIterable, Identifiable, Equatable, Hashable {
     var title: String {
         switch self {
             case .workspaceApps: "Workspace and apps"
+            case .deck: "Deck"
+            case .map: "Map"
             case .systemText: "System font"
             case .pills: "Pills"
             case .dots: "Dots"
+            case .dial: "Dial"
             case .shelf: "Shelf"
             case .panes: "Panes"
             case .skyline: "Skyline"
@@ -72,24 +78,43 @@ enum MenuBarStyle: String, CaseIterable, Identifiable, Equatable, Hashable {
     func windowCountBucket(_ count: Int) -> Int? {
         switch self {
             case .panes, .skyline: min(count, 4)
-            case .workspaceApps, .systemText, .pills, .dots, .shelf: nil
+            case .workspaceApps, .deck, .map, .systemText, .pills, .dots, .dial, .shelf: nil
+        }
+    }
+
+    enum WindowFact {
+        /// ``WorkspacePicture/frontToBack``
+        case order
+        /// ``WorkspacePicture/places``
+        case places
+    }
+
+    /// What the style shows of the windows of the focused workspace, beyond their number and their apps
+    var facts: Set<WindowFact> {
+        switch self {
+            case .map: [.order, .places]
+            case .deck: [.order]
+            case .workspaceApps, .systemText, .pills, .dots, .dial, .shelf, .panes, .skyline: []
         }
     }
 
     /// Shows a row of workspaces: the favorites choose them, and a click on one focuses it
     var showsStrip: Bool {
         switch self {
-            case .pills, .dots, .shelf, .panes, .skyline: true
-            case .workspaceApps, .systemText: false
+            case .pills, .dots, .dial, .shelf, .panes, .skyline: true
+            case .workspaceApps, .deck, .map, .systemText: false
         }
     }
 
     var explanation: String {
         switch self {
             case .workspaceApps: "The focused workspace and its apps"
+            case .deck: "The focused workspace and its apps as a deck of cards, the one in front on top"
+            case .map: "The focused workspace and where its windows are on the screen, the one in front lit"
             case .systemText: "The workspace that each monitor shows, as text"
             case .pills: "The workspaces with windows, the focused one filled, one shown on another monitor outlined"
             case .dots: "A dot for each workspace with windows, the focused one with its name"
+            case .dial: "The focused workspace between its neighbors, as wide with three workspaces as with twenty"
             case .shelf: "Each workspace as the icon of its app, the focused one with its apps"
             case .panes: "Each workspace as a small screen, split into its windows"
             case .skyline: "A bar for each workspace, as high as it has windows"

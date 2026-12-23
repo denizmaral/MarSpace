@@ -1,6 +1,6 @@
 # Architecture of the window and the panel
 
-Status: approved by the architect (2026-12-23). Part 1 is done: where the text says what the engine, the undo of the settings and their limits do, they do it now. The look and the behavior are those of the
+Status: approved by the architect (2026-12-23). Parts 1 and 2 are done: where the text says what the engine, the undo of the settings and their limits, the picture and the menu bar item do, they do it now. The look and the behavior are those of the
 prototype (`prototypes/new-window` on the branch `wip/new-window`), which the owner approved. This document says who owns
 what when MarSpace itself gets it, and in which order it comes.
 
@@ -16,7 +16,7 @@ The settings, their file format, the window engine and the CLI stay as they are.
 ## Ownership
 
 ```
- tree, monitors, focus ──▶ DeskPicture.take() ──▶ Desk ──┬─▶ map in the window (Stage.window)
+ tree, monitors, focus ──▶ DeskPicture.now() ───▶ Desk ──┬─▶ map in the window (Stage.window)
  (in a session, model settled)  (a value)        (one)   ├─▶ map in the panel (Stage.panel)
                                                          └─▶ MenuBarState ──▶ menu bar item (every style)
  a drop, a click, a key on a stage ──▶ DeskAction ──▶ Command ──▶ light session
@@ -31,7 +31,7 @@ The settings, their file format, the window engine and the CLI stay as they are.
 |---|---|---|
 | Which windows a workspace shows | `Workspace.windowsOfThePanel`, as today | a second rule in the picture |
 | Where every window is, now | the layout, tried in `tryOut` | a second layout in the UI |
-| The workspaces as the UI knows them | `Desk.picture` (`@MainActor @Observable`), one for all stages and for the menu bar item | `WorkspaceViewModel`, which goes; the views |
+| The workspaces as the UI knows them | `Desk.picture` (`@MainActor @Observable`), one for all stages and for the menu bar item | the views, the menu bar item |
 | Which monitor is meant | `MonitorPosition` in `model/MonitorInfo.swift` | names, sizes, comparisons of rects by hand |
 | What a gesture does to the windows | the command that does it. `DeskAction` only says which one | closures in the views, a second path beside `Shell` |
 | Whether MarSpace is enabled, whether it has the permission | `EngineState`, a type of the engine | `TrayMenuModel` |
@@ -44,31 +44,38 @@ The settings, their file format, the window engine and the CLI stay as they are.
 
 ### The picture
 
-`DeskPicture` is a value with two parts.
+`DeskPicture` is a value. It has what somebody shows, and grows with the stages of part 3.
 
-**The workspaces**, always there, taken in every session that changes the model: the monitors (`MonitorPosition`, name, frame),
-and for each workspace its name, monitor, layout, whether it is shown, focused and empty, and its windows (id, app, fullscreen of
-macOS, fullscreen of MarSpace) in the order of `windowsOfThePanel`, the order of the layout: the app icons of the item must not trade
-places at every change of the focus. The order in which the windows had the focus is a fact of its own next to them, `recency`. It
-replaces `WorkspaceViewModel` and `WindowSummary`. The
+**The workspaces**, always there, taken in every session that changes the model: the letter of the binding mode, the monitors in their
+order, and for each workspace its name, monitor, whether it is shown, focused and empty, and its windows (id, app, fullscreen of
+MarSpace) in the order of `windowsOfThePanel`, the order of the layout: the app icons of the item must not trade
+places at every change of the focus. Part 3 adds what the stages need: the position and the frame of a monitor, the layout of a workspace, the fullscreen of macOS. The
 windows are those of `Workspace.windowsOfThePanel`, no others: also the ones on a macOS Space that isn't shown, not the ones
 of a hidden app (their container is in the workspace, but the user hid them), not the tabs in the background.
 
-**The places**, `places: [OpaqueWindowId: CGRect]?`, in parts of the screen. nil: nobody asked for them. Only the maps and
-the style Map do: `Desk.watch(pixels:)` returns a token that a stage holds while it is open, and the menu bar item while its
-style is Map. The first token takes a picture at once. Without a token they cost no time and no memory.
+**The order**, `frontToBack`: which window covers which, a fact of its own next to the windows, as far as MarSpace knows it. The window
+that was used last is in front of all, then come the floating ones, then the tiles.
 
-- They come from the layout: `Workspace.framesOfTheLayout()`, one function under `tileSizesWhileHidden()` and
-  `tilesOnTheScreen()`, which share its code today by copying it. Draft PR #44 has it, tested, and `floatingFrameWhenShown`
-  for the floating windows of hidden workspaces. Its look (`WorkspaceMiniature`) isn't taken.
+**The places**, `places: [OpaqueWindowId: CGRect]?`, in parts of the screen. nil: nobody asked for them. Only the maps and
+the style Map do: `Desk.watchFocusedWorkspace(pixels:)` returns a watch that the menu bar item holds while its style is Map, and the
+panel while it shows the styles. The first watch takes a picture at once. Without a watch they cost no time and no memory. `Desk` holds the
+watches weakly: a view that is gone can't leave one behind.
+
+The order and the places are there for the focused workspace only: no style shows them of another one, and a picture with
+the places of all 31 workspaces took 1.75 ms, one with those of the focused workspace 0.27 ms. The maps of part 3 show all workspaces, their watch will say so.
+
+- They come from the layout: `Workspace.framesOfTheLayout()`, one function under `tileSizesWhileHidden()`,
+  `tilesOnTheScreen()` and `tilesOnTheStrip()`, and `floatingFrameWhenShown` for the floating windows of hidden workspaces. Both are from
+  draft PR #44, whose look (`WorkspaceMiniature`) isn't taken.
 - The layout leaves out two kinds of windows that the picture has, and the try changes that for its duration:
   - A window on a hidden Space isn't inhabited, so it gets no tile (the empty panel that `47c17429` fixed; PR #44 is older
     than that). In the try, `.onHiddenSpace` counts as `.alive`, and then the containers of the workspace are normalized: each has a
     life status of its own from the last normalization, and the layout skips a container whose windows were all hidden. The life
     status of a window becomes a part of `Window.PlaceState`, which `tryOut` puts back, like the one of a container
-    (`ShapeState`). The picture and the preview of a drop use the same function for this, so that they agree.
-  - The window that the mouse drags or resizes keeps its frame. `WindowDrop.tiles(of:)` clears
-    `currentlyManipulatedWithMouseWindowId` for its try. That moves into `tryOut` itself, so that every try has it.
+    (`ShapeState`). The preview of a drop on the screen (`WindowDrop`) leaves such windows out, like the
+    layout that follows the drop. The preview on a map (part 3) takes them as there with the same function, so that it agrees with the map.
+  - The window that the mouse drags or resizes keeps its frame. `tryOut` clears
+    `currentlyManipulatedWithMouseWindowId` for every try.
 - A window in macOS fullscreen fills the screen. A column beyond the edge of a scrolling workspace is at its place on the
   strip, the hidden children of an accordion are behind the shown one.
 - A floating window that no session has seen on the screen yet has no place. The stage shows it in the list of the
@@ -76,8 +83,8 @@ style is Map. The first token takes a picture at once. Without a token they cost
 - No app is asked: no accessibility calls. The titles are apart, see below.
 - The places are rounded to the pixels of the largest stage that is open. An equal picture isn't published (`@Observable`
   tells about equal values too).
-- Budget: 2 ms for the places of all workspaces, logged like the pictures of PR #44 (1.5 ms for 31 workspaces there), an
-  error above it.
+- Budget: 2 ms for a picture, logged with its duration and its numbers, an error above it. With 31 workspaces and 51 windows, in a debug build:
+  0.15 ms without the places, 0.27 ms with those of the focused workspace. What was there before took 0.26 ms.
 
 **When it is taken.** After the normalization and before `layoutWorkspaces()`, in the light and in the heavy session: the
 layout asks the app of every floating window for its frame, and the menu bar item must not wait for that. The model steps of
@@ -87,27 +94,29 @@ leaves the panel in the same session. What it asks the apps before that (the nat
 deadline: the item waits for it in a heavy session only, and at most once for a hung app. A switch of the workspace is a light session: between
 its command and the publishing nothing is asked (it asks for the focused window of macOS before the command, as today).
 
-One thing needs the finished layout: the frames of floating windows, which it reads. While a token is held, the picture is
-taken once more after it. If no floating window moved, it is equal and nothing happens.
+One thing needs the finished layout: the frames of floating windows, which it reads. While a watch is held, the picture is
+taken once more after it (`layoutDidFinish()`). If no floating window moved, it is equal and nothing happens.
 
 **While MarSpace is disabled** no session runs. The stages keep the last picture, dimmed, and say that MarSpace is off, with
 the switch that turns it on. Nothing on them can be dragged.
 
 ### The menu bar item
 
-`MenuBarState` holds the picture, in place of `workspaces`, `trayText` and `trayItems`: the texts are derived from the picture
-(the brackets from the fullscreen of MarSpace) and the binding mode. It keeps only the parts that its style draws:
-`MenuBarStyle.parts` says which of `places` (Map) and `recency` (Deck and Map: which window is in front) they are, and the token of the
-item asks for the same. So a change of the focus within a workspace, or a window that moves while a map is open, leaves the state of
-the other styles equal, and nothing is drawn, as today. `looksAnimatedTheSame` compares what it compares today (names, focus, shown, empty, count buckets,
-monitor), and not the places and the recency: they redraw the item without a transition, like a new app icon today. `==` still
+`MenuBarState` holds the picture, with what is about the item: the favorites, of which an empty one isn't on the desk, and without
+what its style doesn't draw. `MenuBarStyle.facts` says what it draws beyond the numbers and the apps: the order (Deck and Map) and the places
+(Map). The item holds a watch for the same style. So a change of the focus within a workspace, or a window that moves, leaves the state of
+the other styles equal, and nothing is drawn. `looksAnimatedTheSame` compares names, focus, shown, empty, count buckets and
+monitor, and not the places and the order: they redraw the item without a transition, like a new app icon. `==`
 decides whether it is drawn at all. `TrayMenuModel` keeps only what is about the item: its style, its preview, its favorites.
+
+A session publishes to `Desk`, which doesn't know the item. The item follows the picture, the settings of its style and `EngineState`, and
+`MenuBarAnimator.follow(_:)` gets every state that the item shows: the transition comes from the state before it, whatever made the change.
 
 ### The titles
 
 The title of a window is asked from its app, so it is never part of drawing. When a stage or the search opens, `Desk` asks for
 the titles of the windows in the picture, and later for those of the windows that join it. The menu bar item needs none, so its
-token asks for none.
+watch asks for none.
 
 There are two needs. A list goes on without a title that doesn't come in time: `AbstractApp.titles(of:)`, for `list-windows` and
 `Desk`, all apps at the same time. A decision can't: a window rule runs once, an empty title would be a rule that never runs. It
@@ -225,7 +234,7 @@ that manages the windows.
 
 ## Lifetime and motion
 
-- The window and its views exist only while it is open, like today. The panel too. `Desk` drops the places with the last token.
+- The window and its views exist only while it is open, like today. The panel too. `Desk` drops the places with the first picture after the last watch.
 - The five motions are in one place, and Reduce Motion makes each of them instant there.
 - The pointer over a style of the panel is noticed whichever app is active: `onHover` alone waits for MarSpace to be the
   active app, which macOS may grant seconds later. `onPointer` has a tracking area of its own.
@@ -259,8 +268,8 @@ styles), `CLAUDE.md`, `settings-architecture.md`.
      `debug-windows`. Its list of the matching rules is made before the rules run, which may move the window.
    - *1b, the settings. Done.* A step of undo reverts its edit only. The limits of a number are next to its field (`SettingLimits`),
      for the control and the compiler.
-2. **The styles.** Six go, three come. It brings `DeskPicture` and `Desk`, which replace `WorkspaceViewModel` for all styles and
-   for today's panel, and the places with their first user, the style Map.
+2. **The styles. Done.** Six went, three came (Deck, Map, Dial). `DeskPicture` and `Desk` replaced `WorkspaceViewModel` for all styles and
+   for today's panel, and the places have their first user, the style Map.
 3. **The window.** Design system, map, bar, zoom, search, all places. First, what the old files own and the new ones need moves
    out of them: `AppIconCache`, `KeyLabels`, `AppCatalog`, `ActionKind`, the titles of the actions, the rules of recording a
    shortcut, `MarSpaceAppDelegate`. The old settings window is deleted in the same pull request. Built on one `wip` branch in
@@ -281,12 +290,13 @@ Each test fails without its change.
 | 1a | `OnWindowDetectedTest` | the function that follows a registration runs the window rules when the recording throws `CancellationError` |
 | 1b | `SettingsStoreTest` | edit, assign, undo: the rule stays. Also with redo, and with a rule that was deleted in between. The rule keeps its id |
 | 1b | `SettingsTest` | a value beyond its limits compiles to the limit |
-| 2 | `DeskPictureTest` | the windows are exactly those of `windowsOfThePanel`; the places are those of the layout for tiling, scrolling, accordion, floating and hidden workspaces; a tree with nested containers whose windows are all on a hidden Space has the same places as when they are alive; the window that is resized has its place; taking a picture changes nothing; no token, no places |
+| 2 | `DeskPictureTest`, `WindowLifeStatusTest` | the windows are exactly those of `windowsOfThePanel`; which window is in front; no watch, no places; a floating window that the layout found somewhere else; an equal picture isn't published; the text has its brackets for a window in the fullscreen of MarSpace |
+| 2 | `PlacesOfTheWindowsTest` | the places are those of the layout for tiling, scrolling, accordion, floating and hidden workspaces; a tree with nested containers whose windows are all on a hidden Space has the same places as when they are alive; the window that is resized has its place; taking a picture changes nothing |
 | 2 | `MenuBarStyleTest` | each of the six saved strings, an unknown one and none are read as in the table above, one argument each |
-| 2 | `MenuBarItemTest` | a change of the focus within a workspace leaves the state of “Workspace and apps” equal, and its icons where they are; a moved window changes the state of Map only, without a transition; the text has its brackets for a window in the fullscreen of MarSpace |
+| 2 | `MenuBarItemTest` | a change of the focus within a workspace leaves the state of “Workspace and apps” equal, and its icons where they are; a moved window changes the state of Map only, without a transition; Map draws the windows where they are; Dial is as wide with 3 workspaces as with 20, also while it turns |
 | 3 | `DeskActionTest` | each action does what its command does, and resets the closed windows cache; nothing if its window or monitor is gone; the right one of two equal monitors; refused while MarSpace is disabled |
 | 3 | `DeskPreviewTest` | the place shown while dragging is the place where the window lands: with a dialog, on a floating and on a scrolling workspace, on one with nested containers. It changes nothing, also not a window that the user tiled on a floating workspace (`testPreviewsChangeNothing`) |
-| 3 | `DeskTitlesTest` | a window that joins the picture gets its title; a token of the menu bar item asks for none |
+| 3 | `DeskTitlesTest` | a window that joins the picture gets its title; a watch of the menu bar item asks for none |
 | 3 | `SettingItemTest` | every key has one item, writing through an item changes the keys of that item only |
 | 3 | `ShortcutTableTest`, `SettingsTest` | what a chord does, a conflict; a problem is found by its id after the list was sorted |
 | 3 | `HealthTest` | each owner alone makes it not fine, and the views are told (`withObservationTracking`); a save that works again makes it fine, and so does an app that quits while it doesn't answer |

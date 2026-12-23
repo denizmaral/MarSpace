@@ -2,6 +2,16 @@ import AppKit
 import Common
 
 extension Workspace {
+    /// The windows of ``windowsOfThePanel`` in the order in which they cover each other, the one in front first, as far as
+    /// MarSpace knows it (the window server isn't asked): the last used one, then the floating ones, then the tiles
+    @MainActor
+    var windowsFrontToBack: [Window] {
+        let shown = Set(windowsOfThePanel)
+        let recent = windowsMostRecentFirst.filter(shown.contains)
+        let others = recent.dropFirst()
+        return recent.prefix(1) + others.filter(\.isFloating) + others.filter { !$0.isFloating }
+    }
+
     /// Where the windows of the workspace are on its screen, or will be when it's shown, for a picture of it: in parts of the
     /// part of the screen without the menu bar and the Dock, rounded to the pixels of the picture. A column of a scrolling
     /// workspace that is off the screen is beyond its edge.

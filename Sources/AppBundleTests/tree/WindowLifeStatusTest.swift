@@ -139,10 +139,9 @@ struct WindowLifeStatusTest {
         let browser = Workspace.get(byName: "b")
         let fullscreen = TestWindow.new(id: 5, parent: browser.macOsNativeFullscreenWindowsContainer)
         _ = fullscreen.focusWindow()
-        updateTrayText()
-        let shown = TrayMenuModel.shared.workspaces.reduce(into: [String: [OpaqueWindowId]]()) { $0[$1.name] = $1.windows.map(\.windowId) }
+        Desk.shared.takePicture()
+        let shown = Desk.shared.picture.workspaces.reduce(into: [String: [OpaqueWindowId]]()) { $0[$1.name] = $1.windows.map(\.id) }
         assertEquals(shown["a"], [1, 2, 3, 6])
         assertEquals(shown["b"], [5])
-        for workspace in TrayMenuModel.shared.workspaces { assertEquals(workspace.windowCount, workspace.windows.count) }
     }
 }
