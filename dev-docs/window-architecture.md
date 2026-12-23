@@ -1,6 +1,6 @@
 # Architecture of the window and the panel
 
-Status: proposed (2026-12-23), after three reviews of the architect. The look and the behavior are those of the
+Status: approved by the architect (2026-12-23). Part 1a is done: where the text says what the engine does, it does it now. The look and the behavior are those of the
 prototype (`prototypes/new-window` on the branch `wip/new-window`), which the owner approved. This document says who owns
 what when MarSpace itself gets it, and in which order it comes.
 
@@ -80,12 +80,11 @@ style is Map. The first token takes a picture at once. Without a token they cost
   error above it.
 
 **When it is taken.** After the normalization and before `layoutWorkspaces()`, in the light and in the heavy session: the
-layout asks the app of every floating window for its frame, and the menu bar item must not wait for that. Today the heavy
-session publishes before it knows the native states (`updateTrayText()` before `normalizeLayoutReason`): a window that was just
-minimized stays in the panel until the next session. The model steps of the heavy session (`normalizeLayoutReason`,
-`applyFloatingLayouts`, the normalization, publishing) become one function, `settleModel`, which the session and the test both
-call (`NormalizeLayoutReasonTest` drives the first step with test windows already). Reading the native states asks the apps
-too, within their deadline: the item waits for it in a heavy session only. A switch of the workspace is a light session: between
+layout asks the app of every floating window for its frame, and the menu bar item must not wait for that. The model steps of
+the heavy session are one function, `settleModel` (`normalizeLayoutReason`, `applyFloatingLayouts`, the normalization,
+publishing), which the session and `SettleModelTest` both call. The publishing comes last in it: a window that was just minimized
+leaves the panel in the same session. What it asks the apps before that (the native states, whether a popup is a window by now) has their
+deadline: the item waits for it in a heavy session only, and at most once for a hung app. A switch of the workspace is a light session: between
 its command and the publishing nothing is asked (it asks for the focused window of macOS before the command, as today).
 
 One thing needs the finished layout: the frames of floating windows, which it reads. While a token is held, the picture is
@@ -110,16 +109,16 @@ The title of a window is asked from its app, so it is never part of drawing. Whe
 the titles of the windows in the picture, and later for those of the windows that join it. The menu bar item needs none, so its
 token asks for none.
 
-`getAxTitle` goes through `MacApp.answer` for every caller that can be canceled: `list-windows` and `Desk`. A hung app costs
-1.5 s for each of its windows there today. The window rules ask with `.nonCancellable`, which has no deadline by design (a rule
-can't be decided without the title); they stay as they are.
+There are two needs. A list goes on without a title that doesn't come in time: `AbstractApp.titles(of:)`, for `list-windows` and
+`Desk`, all apps at the same time. A decision can't: a window rule runs once, an empty title would be a rule that never runs. It
+asks with `Window.getTitle(_:)`, also while the app doesn't answer in time, and waits.
 
 Each title is a request of its own, one after the other per app, and the first one without an answer ends it for that app: the
-deadline is about one question, like for the sessions, and an app with many windows isn't taken for a hung one. That is one function over
-`AppAnswers` and a closure that asks for one title, which `MacApp` and the test both call. The line in `MacApp` that calls it can't be
-tested without an app: it is checked live with a hung one (Chess, stopped with `kill -STOP`; after `kill -9` the status is fine again). They run in a
-`SessionAxCost` of their own, which has the line in the perf log. An error is logged when the titles of one app together take longer
-than `MacApp.answerDeadline`: as long as a session waits for one app at most (`docs/rules/performance.md`).
+deadline is about one question, like for the sessions, and an app with many windows isn't taken for a hung one. An app with 4
+windows that was stopped (`kill -STOP`) held up `list-windows` for 6.0 s, and for 1.0 s now, once (measured on 2026-12-23).
+`list-windows` runs in a session, whose line in the perf log has the calls. `Desk` asks outside of the sessions, in a `SessionAxCost` of its
+own. An error is logged when the titles of one app together take longer than its deadline: as long as a session waits for one app at
+most (`docs/rules/performance.md`).
 
 ### The actions
 
@@ -204,7 +203,8 @@ failed save or load (`SettingsStore`, which keeps it until a save or load works;
 answer. The bar and the panel show the same. Each owner tells the views when it changes: `EngineState` and `SettingsStore` are observable,
 and the apps that don't answer are one set of process ids in `EngineState`. That set is the state: `AppAnswers.isDegraded` reads it and has no
 copy. An app comes into it when it misses the deadline, and leaves it when it recovers, or in `MacApp.destroy()`: a hung app mostly
-ends by being force-quit, and never recovers.
+ends by being force-quit, and never recovers. An app that hasn't registered in time after its launch isn't in it: it mostly is just
+starting, and MarSpace knows no window of it that would stand still.
 
 ## Folders
 
@@ -250,16 +250,12 @@ Each part is a pull request of its own from `main`, complete and in use when it 
 1a. Each part changes the documents that it makes wrong: the guide (it names "Settings › General", "Appearance" and the old
 styles), `CLAUDE.md`, `settings-architecture.md`.
 
-Precondition: PR #47 is on `main`, with the test monitors that part 1a needs.
-
-1. **The ground.** What is wrong today and the new UI would inherit.
-   - *1a, the engine.* One function moves a workspace to a monitor, for `move-workspace-to-monitor` and `summon-workspace`: a
-     workspace that isn't shown doesn't change what its old monitor shows. `MonitorPosition`. `settleModel`. `EngineState` leaves
-     `TrayMenuModel`. The titles of `list-windows` go through the deadline. The registration of a new window isn't interrupted
-     halfway: today a session that is canceled while a debug recording asks the app leaves a window that is registered, but whose window
-     rules never run. What follows the registration (recording, closed windows cache, window rules, dwindle split, going to a dialog)
-     moves from `MacWindow.getOrRegister` into one function on `Window`. The recording comes last in it: when it is interrupted, that is
-     logged with the id of the window. Its list of the matching rules is made before the rules run, which may move the window.
+1. **The ground.** What was wrong and the new UI would inherit.
+   - *1a, the engine. Done.* One function moves a workspace to a monitor (`takeWorkspace(_:)`), for `move-workspace-to-monitor`
+     and `summon-workspace`: a workspace that isn't shown doesn't change what its old monitor shows. `MonitorPosition` is the identity of a
+     monitor. `settleModel`. `EngineState` left `TrayMenuModel`. The titles of `list-windows` have the deadline. What a new window goes through
+     after its registration is one function (`Window.didRegister`), and what can be interrupted comes last in it: the recording of
+     `debug-windows`. Its list of the matching rules is made before the rules run, which may move the window.
    - *1b, the settings.* The undo, the limits next to their fields.
 2. **The styles.** Six go, three come. It brings `DeskPicture` and `Desk`, which replace `WorkspaceViewModel` for all styles and
    for today's panel, and the places with their first user, the style Map.
@@ -276,10 +272,10 @@ Each test fails without its change.
 
 | Part | Test | Shows |
 |---|---|---|
-| 1a | `MoveWorkspaceToMonitorCommandTest`, `SummonWorkspaceCommandTest` | a hidden workspace changes its monitor, the old monitor shows what it showed |
-| 1a | `MonitorTest` | two equal monitors have two positions; the position of a screen that is gone resolves to nothing |
+| 1a | `WorkspaceOnAnotherMonitorTest` | a hidden workspace changes its monitor, the old monitor shows what it showed |
+| 1a | `MonitorTest` | two equal monitors have two positions; the position of a screen that is gone resolves to nothing; a monitor that joins on the left is no change of the focus |
 | 1a | `SettleModelTest` | a window that was just minimized isn't published on its workspace, in the same session |
-| 1a | `WindowTitlesTest` | the titles of an app end at the first one that misses the deadline, the next windows aren't asked, and other apps are |
+| 1a | `WindowTitlesTest` | through `list-windows`: a hung app is asked for one title only, all apps are asked at the same time; a rule gets the title of an app that doesn't answer in time |
 | 1a | `OnWindowDetectedTest` | the function that follows a registration runs the window rules when the recording throws `CancellationError` |
 | 1b | `SettingsStoreTest` | edit, assign, undo: the rule stays. Also with redo, and with a rule that was deleted in between. The rule keeps its id; after `load` no assignment comes back |
 | 1b | `SettingsTest` | a value beyond its limits compiles to the limit |

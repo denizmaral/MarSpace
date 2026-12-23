@@ -116,7 +116,8 @@ open class Window: TreeNode, Hashable {
     }
 
     @MainActor func getAxSize(_ cm: CancellationMode) async throws -> CGSize? { die("Not implemented") }
-    func getTitle(_ cm: CancellationMode) async throws -> String { die("Not implemented") }
+    /// See ``AbstractApp/title(of:_:)``
+    @MainActor final func getTitle(_ cm: CancellationMode) async throws -> String { try await app.title(of: windowId, cm) ?? "" }
 
     func isMacosFullscreen(_ cm: CancellationMode) async throws -> Bool { false }
     func isMacosMinimized(_ cm: CancellationMode) async throws -> Bool { false }

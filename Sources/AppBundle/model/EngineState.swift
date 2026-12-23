@@ -2,8 +2,7 @@ import Common
 import Foundation
 import Observation
 
-/// What the engine is able to do right now. The menu bar item, the panel and the settings window show it, and know nothing more
-/// about it
+/// What the engine is able to do right now. The menu bar item and its panel show it, and know nothing more about it
 @MainActor
 @Observable
 final class EngineState {
@@ -14,7 +13,10 @@ final class EngineState {
     /// See ``WindowControlPermission``
     var mayControlWindows = false
     /// The apps that a session doesn't ask and doesn't wait for. Only ``AppAnswers`` writes it: an app comes into it when it
-    /// misses the deadline, and leaves it when it answers in time again or ends
+    /// misses the deadline, and leaves it when it answers in time again or ends.
+    ///
+    /// An app that hasn't registered in time after its launch isn't one of them (`MacApp.registerWithinDeadline(_:_:)`): it mostly
+    /// is just starting, and MarSpace knows no window of it that would stand still
     var appsWithoutAnswer: Set<pid_t> = []
 }
 

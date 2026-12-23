@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-MarSpace is a tiling window manager for macOS, built on AeroSpace (MIT). It ships as two binaries: the `MarSpace.app` server, which manages windows, and the `aerospace` CLI client (compatible with AeroSpace's), which talks to it. More docs: `dev-docs/development.md` (setup), `dev-docs/architecture.md`, `dev-docs/socket-protocol.adoc`, the user guide `docs/guide.md`, and the command docs `docs/aerospace-*.adoc` (the source of the CLI help).
+MarSpace is a tiling window manager for macOS, built on AeroSpace (MIT). It ships as two binaries: the `MarSpace.app` server, which manages windows, and the `aerospace` CLI client (compatible with AeroSpace's), which talks to it. More docs: `dev-docs/development.md` (setup), `dev-docs/architecture.md`, `dev-docs/window-architecture.md` (the new window and panel: who owns what, the order of the parts), `dev-docs/socket-protocol.adoc`, the user guide `docs/guide.md`, and the command docs `docs/aerospace-*.adoc` (the source of the CLI help).
 
 ## Build, test, lint
 

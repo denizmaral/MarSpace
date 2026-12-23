@@ -1,12 +1,16 @@
 import Common
+import os
 
 protocol AbstractApp: AnyObject, Hashable, AeroAny {
     var pid: Int32 { get }
     var rawAppBundleId: String? { get }
 
     @MainActor func getFocusedWindow(_ cm: CancellationMode) async throws -> Window?
-    /// Asks the app. A window that it doesn't answer for in time has none
-    @MainActor func titles(of windowIds: [OpaqueWindowId], _ cm: CancellationMode) async throws -> [OpaqueWindowId: String]
+    /// Whether the app answers in time
+    @MainActor var answers: AppAnswers { get }
+    /// Asks the app and waits for it, also while it doesn't answer in time: for what can't be decided without the title, and is
+    /// decided only once (a window rule)
+    @MainActor func title(of windowId: OpaqueWindowId, _ cm: CancellationMode) async throws -> String?
     var name: String? { get }
     var execPath: String? { get }
     var bundlePath: String? { get }
@@ -25,6 +29,24 @@ extension AbstractApp {
 
     func hash(into hasher: inout Hasher) {
         hasher.combine(pid)
+    }
+}
+
+extension AbstractApp {
+    /// For a list, which goes on without the titles that the app doesn't answer in time (see ``AppAnswers/answerEach(of:_:)``)
+    @MainActor
+    func titles(of windowIds: [OpaqueWindowId]) async throws -> [OpaqueWindowId: String] {
+        let start = ContinuousClock.now
+        let app = MainActorRef(self)
+        let titles = try await answers.answerEach(of: windowIds) { try await app.value.title(of: $0, .cancellable) ?? "" }
+        let duration = ContinuousClock.now - start
+        let message = "titles of \(name ?? "pid \(pid)"): ms=\(duration.milliseconds) asked=\(windowIds.count) answered=\(titles.count)"
+        if duration > answers.deadline { // As long as a session waits for one app at most
+            perfLogger.error("slow: \(message, privacy: .public)")
+        } else {
+            perfLogger.debug("\(message, privacy: .public)")
+        }
+        return titles
     }
 }
 

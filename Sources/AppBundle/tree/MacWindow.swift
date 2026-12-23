@@ -137,7 +137,6 @@ final class MacWindow: Window {
         return true
     }
 
-    @MainActor override func getTitle(_ cm: CancellationMode) async throws -> String { try await macApp.titles(of: [windowId], cm)[windowId] ?? "" }
 
     /// The native state that the window is in for MarSpace: the container that it's in. What `getMacosWindowNativeState`
     /// answers while the app doesn't, so that nothing changes until it does
@@ -318,6 +317,13 @@ private func unbindAndGetBindingDataForNewTilingWindow(_ workspace: Workspace, w
 }
 
 extension Window {
+    /// The rules come first: one may move the window to another workspace, away from the window that it would split
+    @MainActor
+    func runWindowRules(thenSplitting dwindleSplit: DwindleSplit?) async {
+        await runOnWindowDetected(ifConventional: self)
+        applyDwindleSplit(dwindleSplit)
+    }
+
     /// What a new window goes through once, right after its registration. The window is known from then on, so nobody would do it
     /// later: the recording, which asks the app and can be interrupted, comes last
     /// - Parameter isPlaceKnown: the window is where it was in the previous run of MarSpace: it didn't open now
@@ -326,9 +332,7 @@ extension Window {
     func didRegister(_ dwindleSplit: DwindleSplit?, isPlaceKnown: Bool, record: (_ matchingRules: [Json]?) async throws -> Void) async throws {
         let matchingRules = await matchingRulesIfRecording(self)
         if try await !restoreClosedWindowsCacheIfNeeded(newlyDetectedWindow: self) {
-            await runOnWindowDetected(ifConventional: self)
-            // After the callbacks, because they may move the window to another workspace
-            applyDwindleSplit(dwindleSplit)
+            await runWindowRules(thenSplitting: dwindleSplit)
             goToIfItOpenedOnAHiddenWorkspace(isPlaceKnown: isPlaceKnown)
         }
         do {

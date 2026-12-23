@@ -260,12 +260,20 @@ final class MacApp: AbstractApp {
         }
     }
 
+    /// A popup that turned out to be a window. While the app doesn't answer in time it still is one: it's asked again by the next
+    /// session
+    @MainActor
+    func isPopupAWindowByNow(_ windowId: OpaqueWindowId, _ windowLevel: MacOsWindowLevel?, _ cm: CancellationMode) async throws -> Bool {
+        try await answer(cm, orElse: { _ in false }) { try await $0.isWindowHeuristic(windowId, windowLevel, cm) }
+    }
+
     func isWindowHeuristic(_ windowId: OpaqueWindowId, _ windowLevel: MacOsWindowLevel?, _ cm: CancellationMode) async throws -> Bool {
         return try await withWindow(windowId, cm) { [nsApp, axApp, appId] window, job in
             window.isWindowHeuristic(axApp: axApp.threadGuarded, appId, nsApp.activationPolicy, windowLevel)
         } == true
     }
 
+    /// Without a deadline, for the reasons of ``askNewWindow(_:_:_:)``: the window goes where its type belongs
     func getAxUiElementWindowType(_ windowId: OpaqueWindowId, _ windowLevel: MacOsWindowLevel?, _ cm: CancellationMode) async throws -> AxUiElementWindowType {
         return try await withWindow(windowId, cm) { [nsApp, axApp, appId] window, job in
             window.getWindowType(axApp: axApp.threadGuarded, appId, nsApp.activationPolicy, windowLevel)
@@ -273,6 +281,10 @@ final class MacApp: AbstractApp {
     }
 
     /// The type of a new window and, if it's a dialog, the window that it belongs to
+    ///
+    /// Without a deadline: it's asked once, and the window keeps the place of a wrong answer. A session doesn't get here while
+    /// the app doesn't answer in time: it isn't asked for its windows then. Only an app that hangs right between the two holds
+    /// the session up, until its requests time out
     @MainActor
     func askNewWindow(_ windowId: OpaqueWindowId, _ windowLevel: MacOsWindowLevel?, _ cm: CancellationMode) async throws -> (type: AxUiElementWindowType, dialogLink: DialogLink?) {
         let facts = try await withWindow(windowId, cm) { [nsApp, axApp, appId] window, job in
@@ -324,22 +336,8 @@ final class MacApp: AbstractApp {
         } ?? [:]
     }
 
-    /// Without the windows that the app doesn't answer for in time (see ``AppAnswers/answerEach(of:_:_:)``)
-    @MainActor
-    func titles(of windowIds: [OpaqueWindowId], _ cm: CancellationMode) async throws -> [OpaqueWindowId: String] {
-        let start = ContinuousClock.now
-        let app = MainActorRef(self)
-        let titles = try await answers.answerEach(of: windowIds, cm) { windowId in
-            try await app.value.withWindow(windowId, cm) { window, _ in window.get(Ax.titleAttr) } ?? ""
-        }
-        let duration = ContinuousClock.now - start
-        let message = "titles of \(name ?? "pid \(pid)"): ms=\(duration.milliseconds) asked=\(windowIds.count) answered=\(titles.count)"
-        if duration > Self.answerDeadline { // As long as a session waits for one app at most
-            perfLogger.error("slow: \(message, privacy: .public)")
-        } else {
-            perfLogger.debug("\(message, privacy: .public)")
-        }
-        return titles
+    func title(of windowId: OpaqueWindowId, _ cm: CancellationMode) async throws -> String? {
+        try await withWindow(windowId, cm) { window, _ in window.get(Ax.titleAttr) }
     }
 
     func isMacosNativeFullscreen(_ windowId: OpaqueWindowId, _ cm: CancellationMode) async throws -> Bool? {
@@ -542,7 +540,7 @@ final class MacApp: AbstractApp {
     static let answerDeadline: Duration = .seconds(1)
 
     /// Whether the app answers in time, see ``answer(_:orElse:_:)``
-    @MainActor private lazy var answers = AppAnswers(
+    @MainActor private(set) lazy var answers = AppAnswers(
         pid: pid,
         engine: .shared,
         deadline: Self.answerDeadline,
@@ -556,7 +554,9 @@ final class MacApp: AbstractApp {
     @MainActor private static var lateRegistrations: Set<pid_t> = []
 
     /// What a session asks the app for, through ``AppAnswers``: every request that a session waits for goes through
-    /// here. A new one that every complete refresh session asks is asked by the probe too, see `askLikeASession`.
+    /// here, except what is asked once about a new window (``askNewWindow(_:_:_:)``) and the titles of a list
+    /// (``AbstractApp/titles(of:)``). A new one that every complete refresh session asks is asked by the probe too, see
+    /// `askLikeASession`.
     /// `fallback`: what MarSpace knows without asking, the answer while the app doesn't answer in time
     @MainActor
     private func answer<T: Sendable>(

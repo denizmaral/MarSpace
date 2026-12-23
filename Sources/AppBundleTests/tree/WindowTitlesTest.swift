@@ -2,49 +2,77 @@
 import Common
 import Testing
 
-/// The titles of many windows (`list-windows`) are asked from their apps
+/// The title of a window is asked from its app. A list goes on without the ones that don't come in time, a decision waits
 @MainActor
 @Suite(.serializedGlobally)
 struct WindowTitlesTest {
     init() { setUpWorkspacesForTests() }
 
-    /// The app hangs at the title of its second window. It cost a hung app 1.5 s for each of its windows
-    @Test func testAnAppThatDoesNotAnswerInTimeIsNotAskedForTheOtherTitles() async throws {
-        let hung = AppAnswers(pid: 1, engine: EngineState(), deadline: .milliseconds(50), appName: { "hung" }, probe: { _ in }, didRecover: {})
-        var asked: [Int] = []
-        let titles = try await hung.answerEach(of: [1, 2, 3, 4], .cancellable) { window in
-            asked.append(window)
-            if window == 2 { try await Task.sleep(for: .seconds(10)) }
-            return "title \(window)"
-        }
-        assertEquals(titles, [1: "title 1"])
-        assertEquals(asked, [1, 2])
-        assertEquals(try await hung.answerEach(of: [1], .cancellable) { _ in "asked again" }, [:])
+    private func list(_ format: String) async -> [String] {
+        await parseCommand("list-windows --all --format '\(format)'").cmdOrDie.run(.defaultEnv, .emptyStdin).stdout
+    }
 
-        let healthy = AppAnswers(pid: 1, engine: EngineState(), deadline: .milliseconds(50), appName: { "healthy" }, probe: { _ in }, didRecover: {})
-        assertEquals(try await healthy.answerEach(of: [5, 6], .cancellable) { "title \($0)" }, [5: "title 5", 6: "title 6"])
+    /// Two windows of each app, with the ids 10 and 11, 20 and 21, …
+    private func windows(_ apps: [TestApp]) -> [TestWindow] {
+        let workspace = Workspace.get(byName: "a")
+        let windows = apps.flatMap { app in
+            [0, 1].map { TestWindow.new(id: OpaqueWindowId(UInt64(app.pid) * 10 + $0), parent: workspace.rootTilingContainer, app: app) }
+        }
+        #expect(windows[0].focusWindow())
+        return windows
+    }
+
+    /// `list-windows` asked one window after the other, and waited for each window of a hung app
+    @Test func testHungAppsHoldUpAListOnceAndAtTheSameTime() async {
+        enum Event { case asked, gaveUp }
+        var events: [Event] = []
+        let apps = [1, 2, 3].map { TestApp(pid: $0) }
+        let windows = windows(apps)
+        for app in apps.prefix(2) {
+            app.beforeATitleForTest = {
+                events.append(.asked)
+                do { try await Task.sleep(for: .seconds(10)) } catch {
+                    events.append(.gaveUp)
+                    throw error
+                }
+            }
+        }
+        let expected = ["10 .", "11 .", "20 .", "21 .", "30 TestWindow(30).", "31 TestWindow(31)."]
+        assertEquals(await list("%{window-id} %{window-title}."), expected)
+        assertEquals(events, [.asked, .asked, .gaveUp, .gaveUp]) // One title of each app, both at once
+        assertEquals(windows.map(\.titleReadsForTest), [1, 0, 1, 0, 1, 1])
+
+        assertEquals(await list("%{window-id} %{window-title}."), expected)
+        assertEquals(windows.map(\.titleReadsForTest), [1, 0, 1, 0, 2, 2]) // They aren't asked until they answer again
+    }
+
+    /// The rules of a window run once: an empty title would be a rule that never runs
+    @Test func testARuleGetsTheTitleOfAnAppThatDoesNotAnswerInTime() async throws {
+        let app = TestApp(pid: 1)
+        let window = windows([app])[0]
+        app.beforeATitleForTest = { try await Task.sleep(for: .seconds(10)) }
+        assertEquals(await list("%{window-title}."), [".", "."])
+        assertEquals(app.answers.isDegraded, true)
+
+        app.beforeATitleForTest = nil // It answers, and hasn't answered its probe yet
+        let title = try CaseInsensitiveRegex.new("TestWindow").get()
+        assertEquals(await WindowMatcher(windowTitleRegexSubstring: title).matches(window), true)
+        assertEquals(await parseCommand("echo -- %{window-title}").cmdOrDie.run(.defaultEnv, .emptyStdin).stdout, ["TestWindow(10)"])
     }
 
     /// The deadline is about one question
     @Test func testAnAppWithManyWindowsIsNotTakenForAHungOne() async throws {
-        let answers = AppAnswers(pid: 1, engine: EngineState(), deadline: .milliseconds(100), appName: { "test" }, probe: { _ in }, didRecover: {})
-        let titles = try await answers.answerEach(of: Array(1 ... 8), .cancellable) { window in
-            try await Task.sleep(for: .milliseconds(20))
-            return "title \(window)"
-        }
-        assertEquals(titles.count, 8)
-        #expect(!answers.isDegraded)
+        let app = TestApp(pid: 1)
+        let workspace = Workspace.get(byName: "a")
+        let windows = (1 ... 8).map { TestWindow.new(id: OpaqueWindowId($0), parent: workspace.rootTilingContainer, app: app) }
+        app.beforeATitleForTest = { try await Task.sleep(for: .milliseconds(20)) } // Together longer than the deadline
+        assertEquals(try await app.titles(of: windows.map(\.windowId)).count, 8)
+        assertEquals(app.answers.isDegraded, false)
     }
 
-    @Test func testListWindowsAsksForTheTitlesOnlyIfItShowsThem() async {
-        let windows = [1, 2].map { TestWindow.new(id: $0, parent: Workspace.get(byName: "a").rootTilingContainer) }
-        #expect(windows[0].focusWindow())
-        let withoutTitles = await parseCommand("list-windows --all --format %{window-id}").cmdOrDie.run(.defaultEnv, .emptyStdin)
-        assertEquals(withoutTitles.stdout, ["1", "2"])
+    @Test func testAListWithoutTitlesAsksNoApp() async {
+        let windows = windows([TestApp(pid: 1)])
+        assertEquals(await list("%{window-id}"), ["10", "11"])
         assertEquals(windows.map(\.titleReadsForTest), [0, 0])
-
-        let withTitles = await parseCommand("list-windows --all --format %{window-title}").cmdOrDie.run(.defaultEnv, .emptyStdin)
-        assertEquals(withTitles.stdout, windows.map(\.description))
-        assertEquals(windows.map(\.titleReadsForTest), [1, 1])
     }
 }

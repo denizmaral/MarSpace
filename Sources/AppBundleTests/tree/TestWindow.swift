@@ -22,16 +22,17 @@ final class TestWindow: Window, CustomStringConvertible {
     var isMacosMinimizedForTest = false
 
     @MainActor
-    private init(_ id: OpaqueWindowId, _ parent: NonLeafTreeNodeObject, _ adaptiveWeight: CGFloat, _ rect: Rect?) {
+    private init(_ id: OpaqueWindowId, _ app: TestApp, _ parent: NonLeafTreeNodeObject, _ adaptiveWeight: CGFloat, _ rect: Rect?) {
         axRectForTest = rect
-        super.init(id: id, TestApp.shared, lastFloatingSize: nil, parent: parent, adaptiveWeight: adaptiveWeight, index: INDEX_BIND_LAST)
+        super.init(id: id, app, lastFloatingSize: nil, parent: parent, adaptiveWeight: adaptiveWeight, index: INDEX_BIND_LAST)
     }
 
     @discardableResult
     @MainActor
-    static func new(id: OpaqueWindowId, parent: NonLeafTreeNodeObject, adaptiveWeight: CGFloat = 1, rect: Rect? = nil) -> TestWindow {
-        let wi = TestWindow(id, parent, adaptiveWeight, rect)
-        TestApp.shared._windows.append(wi)
+    static func new(id: OpaqueWindowId, parent: NonLeafTreeNodeObject, adaptiveWeight: CGFloat = 1, rect: Rect? = nil, app: TestApp? = nil) -> TestWindow {
+        let app = app ?? .shared
+        let wi = TestWindow(id, app, parent, adaptiveWeight, rect)
+        app._windows.append(wi)
         return wi
     }
 
@@ -40,8 +41,8 @@ final class TestWindow: Window, CustomStringConvertible {
 
     @MainActor
     override func nativeFocus() {
-        appForTests = TestApp.shared
-        TestApp.shared.focusedWindow = self
+        appForTests = app
+        (app as? TestApp).orDie().focusedWindow = self
     }
 
     /// Frames that actually reached the window (unchanged frames are filtered by ``Window/setAxFrame(_:_:readBack:fitting:)``)
@@ -106,12 +107,7 @@ final class TestWindow: Window, CustomStringConvertible {
     }
 
     /// The title is an accessibility round trip to the app
-    private(set) var titleReadsForTest = 0
-
-    override func getTitle(_ cm: CancellationMode) async throws -> String {
-        titleReadsForTest += 1
-        return description
-    }
+    var titleReadsForTest = 0
 
     @MainActor override func getAxRect(_ cm: CancellationMode) async throws -> Rect? { // todo change to not Optional
         axRectForTest
