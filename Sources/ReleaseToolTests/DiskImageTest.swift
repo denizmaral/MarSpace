@@ -8,16 +8,11 @@ struct DiskImageTest {
     /// Like the identity of a certificate: the app and the image that are signed with its identifier satisfy it
     private static let requirement = "identifier \"\(stableAeroSpaceAppId)\""
 
-    private func makeImage(_ fixture: Fixture, requirement: String?) async throws -> (app: URL, image: URL) {
-        let app = try fixture.app("app", identifier: stableAeroSpaceAppId, requirement: requirement)
-        let image = try await makeDiskImage(of: app, version: try #require(ReleaseVersion("1.2.3")), "-", .local, into: fixture.folder)
-        return (app, image)
-    }
-
     @Test func theImageHasTheAppAndSatisfiesItsRequirement() async throws {
         let fixture = try Fixture()
         defer { fixture.remove() }
-        let (app, image) = try await makeImage(fixture, requirement: Self.requirement)
+        let app = try fixture.app("app", identifier: stableAeroSpaceAppId, requirement: Self.requirement)
+        let image = try await makeDiskImage(of: app, version: try #require(ReleaseVersion("1.2.3")), "-", .local, into: fixture.folder)
         #expect(image.lastPathComponent == "MarSpace-v1.2.3-macos15.0.dmg")
         let identity = try CodeIdentity(of: app)
         try identity.verify(image)

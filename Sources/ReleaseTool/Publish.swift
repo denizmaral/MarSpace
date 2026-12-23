@@ -20,9 +20,13 @@ func versionToPublish(_ state: PublishState) throws(ReleaseError) -> ReleaseVers
     return version
 }
 
-/// The names of the tags that `git ls-remote --tags --refs` lists
+/// The names of the tags that `git ls-remote --tags --refs` lists: a hash, a tab and the ref in each line
 func tagNames(_ lsRemote: String) -> Set<String> {
-    Set(lsRemote.split(separator: "\n").compactMap { $0.split(separator: "/").last.map(String.init) })
+    let prefix = "refs/tags/"
+    return Set(lsRemote.split(separator: "\n").compactMap { line in
+        guard let ref = line.split(separator: "\t").last, ref.hasPrefix(prefix) else { return nil }
+        return String(ref.dropFirst(prefix.count)) // A name can have slashes
+    })
 }
 
 /// The guard against a release that no installed MarSpace would accept as its update, and that would lose the permission to

@@ -36,8 +36,8 @@ struct ReleaseCheckTest {
     }
 
     @Test func refusesATagThatExists() {
-        let tags = tagNames("abc\trefs/tags/v0.0.7\ndef\trefs/tags/v0.0.8")
-        #expect(tags == ["v0.0.7", "v0.0.8"])
+        let tags = tagNames("abc\trefs/tags/v0.0.7\ndef\trefs/tags/v0.0.8\n123\trefs/tags/trial/v0.0.9")
+        #expect(tags == ["v0.0.7", "v0.0.8", "trial/v0.0.9"])
         #expect(refusal { $0.remoteTags = tags }.contains("exists already"))
     }
 
