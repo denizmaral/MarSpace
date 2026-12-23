@@ -57,7 +57,7 @@ struct MenuBarPanel: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: Self.spacing) {
             if viewModel.axPermissionStatus != .granted {
-                permissionCallout
+                PermissionCallout(list: .ofThisMac) { viewModel.axPermissionStatus = .waitingWithPrompt }
             } else {
                 if viewModel.settingsHaveProblems {
                     configWarnings
@@ -107,18 +107,6 @@ struct MenuBarPanel: View {
                 .labelsHidden()
                 .help(viewModel.isEnabled ? "Disable \(aeroSpaceAppName)" : "Enable \(aeroSpaceAppName)")
         }
-    }
-
-    private var permissionCallout: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("\(aeroSpaceAppName) needs the Accessibility permission to move windows", systemImage: "lock.shield")
-                .font(.callout)
-            Button("Grant Permission…") { viewModel.axPermissionStatus = .waitingWithPrompt }
-                .controlSize(.small)
-        }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private var configWarnings: some View {
@@ -207,6 +195,29 @@ struct MenuBarPanel: View {
                 _ = await EnableCommand(args: EnableCmdArgs(rawArgs: [], targetState: .toggle)).run(.defaultEnv, .emptyStdin)
             }
         }
+    }
+}
+
+/// MarSpace can't move windows yet
+struct PermissionCallout: View {
+    let list: WindowControlPermission.List
+    /// macOS is asked for the permission again
+    let request: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label([list.request, list.instructions].compactMap(\.self).joined(separator: ". "), systemImage: "lock.shield")
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(list.instructions == nil ? "Grant Permission…" : "Open System Settings…") {
+                request()
+                if list.instructions != nil { WindowControlPermission.openSystemSettings() }
+            }
+            .controlSize(.small)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
 

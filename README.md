@@ -56,8 +56,9 @@ MarSpace is built from source, with Xcode and Swift 6.4:
 ```
 
 This builds `.release/MarSpace.app` and the `aerospace` CLI in `.release/aerospace`: move the app to `/Applications`
-and the CLI to a folder in your `PATH`. On the first launch, macOS asks for the Accessibility permission: MarSpace
-can't move windows without it. See [dev-docs/development.md](./dev-docs/development.md) for the development setup.
+and the CLI to a folder in your `PATH`. On the first launch, MarSpace needs your permission to move windows:
+"Accessibility" in System Settings › Privacy & Security, or since macOS 27.3 "System & App Protection Override" with
+"Bypass System Protections". See [dev-docs/development.md](./dev-docs/development.md) for the development setup.
 
 ## Compatibility
 

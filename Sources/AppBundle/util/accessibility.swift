@@ -4,23 +4,22 @@ import PrivateApi
 
 @MainActor
 func waitForAccessibilityPermission_nonCancellable() async {
-    if !AXIsProcessTrusted() {
-        // An entry of an earlier signature of the app stays in the list, switched on but not valid: macOS doesn't remove
-        // it. It goes before the request, which adds the entry of this app (a reset after the request removed that one)
-        await resetAccessibility()
-    }
-    while true {
-        // The request shows the prompt and lists the app in System Settings: at first, and again from "Grant Permission…"
-        let isTrusted = TrayMenuModel.shared.axPermissionStatus == .waitingWithPrompt
-            ? AXIsProcessTrustedWithOptions([axTrustedCheckOptionPrompt: true] as CFDictionary)
-            : AXIsProcessTrusted()
-        if isTrusted {
-            TrayMenuModel.shared.axPermissionStatus = .granted
-            return
+    var isFirstRequest = true
+    while !WindowControlPermission.isGranted() {
+        // At first, and again from the panel of the menu bar item
+        if TrayMenuModel.shared.axPermissionStatus == .waitingWithPrompt {
+            // macOS asks, and offers to allow all apps, only while the list has no entry of the app. An entry stays when
+            // the signature of the app changes (switched on, but not valid), or when only some apps were allowed
+            await resetAccessibility()
+            WindowControlPermission.request()
+            TrayMenuModel.shared.axPermissionStatus = .waiting
+            let list = WindowControlPermission.List.ofThisMac
+            if isFirstRequest, let instructions = list.instructions { WindowControlPermission.explain(list, instructions: instructions) }
+            isFirstRequest = false
         }
-        TrayMenuModel.shared.axPermissionStatus = .waiting
         try? await Task.sleep(for: .seconds(1))
     }
+    TrayMenuModel.shared.axPermissionStatus = .granted
 }
 
 private func resetAccessibility() async {
