@@ -136,7 +136,7 @@ enum Action: Codable, Sendable, Equatable {
     /// The command line of the action: shown in the settings window, and where a custom command line starts from
     var commandLine: String {
         if case .custom(let line) = self { return line }
-        let line = words.map(\.shellQuoted).joined(separator: " ")
+        let line = words.joinArgs()
         return attemptedFirst.map { "\($0.commandLine) || \(line)" } ?? line
     }
 
@@ -234,13 +234,5 @@ extension Action.FullscreenKind {
             case .marSpace: FullscreenCmdArgs(rawArgs: rawArgs, toggle: toggle)
             case .macOSNative: MacosNativeFullscreenCmdArgs(rawArgs: rawArgs.slice).with(\.toggle, toggle)
         }
-    }
-}
-
-extension String {
-    /// Quoted for the command language when needed (e.g. a workspace name with a space)
-    fileprivate var shellQuoted: String {
-        let isPlain = !isEmpty && allSatisfy { $0.isLetter || $0.isNumber || "-_.+".contains($0) }
-        return isPlain ? self : "'" + replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 }

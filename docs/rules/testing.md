@@ -18,3 +18,6 @@ paths:
   `MenuBarItemTest.testTheAppInFrontIsOnTopOfTheDeck` compared two states, and stayed green with the cards in the wrong order.
 - A sample that stands for the answer of an outside tool or service says whether it was recorded or written by hand, and
   no document calls a written one recorded.
+- A test of a function doesn't compare two of its own results: both sides have the same mistake. It compares with a value or goes
+  back through the reader. Evidence: `SettingsTest.testTypedActionsBuildTheCommandsOfTheirCommandLines` compared the descriptions
+  of two equal commands, and the description of `workspace 1#main` meant the workspace 1.

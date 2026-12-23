@@ -10,16 +10,16 @@ import Testing
 struct SettingsTest {
     init() { setUpWorkspacesForTests() }
 
-    /// A typed action builds its command without the parser: exactly the command that its command line parses to, and it
-    /// prints the same (`aerospace config`, the logs)
+    /// A typed action builds its command without the parser: exactly the command that its command line parses to. What it
+    /// prints (`aerospace config`, the logs) reads back as the same command
     @Test func testTypedActionsBuildTheCommandsOfTheirCommandLines() {
         let actions: [Action] = [
             .focus(.left), .focus(.down), .move(.up), .move(.right), .joinWith(.left), .joinWith(.down),
             .cycleFocus(.next), .cycleFocus(.previous), .focusBackAndForth, .swap(.left), .swap(.up),
             .moveWindowToWorkspaceAndFollow("B"), .moveWindowToWorkspaceAndFollow("1#main"),
             .resize(.smart, .add(50)), .resize(.width, .subtract(50)), .resize(.height, .set(300)), .resize(.smartOpposite, .add(1)),
-            .workspace("T"), .workspace("1#main"), .workspace("A+B"), .workspaceBackAndForth, .toggleWorkspace("T"), .toggleWorkspace("1#main"),
-            .moveWindowToWorkspace("B"), .moveWindowToWorkspace("1#main"),
+            .workspace("T"), .workspace("1#main"), .workspace("A+B"), .workspace("dev's"), .workspace("27\""), .workspaceBackAndForth, .toggleWorkspace("T"), .toggleWorkspace("1#main"),
+            .moveWindowToWorkspace("B"), .moveWindowToWorkspace("1#main"), .moveWindowToWorkspace("a;b"), .moveWindowToWorkspace("a'\"#b"),
             .moveWorkspaceToMonitor(.next, wrapAround: false), .moveWorkspaceToMonitor(.prev, wrapAround: true),
             .layout([.tiles, .accordion]), .layout([.horizontal, .vertical]), .layout([.floating, .tiling]), .layout([.tiling]),
             .workspaceLayout([.tiling, .scrolling, .floating]), .workspaceLayout([.floating, .scrolling, .tiling]), .workspaceLayout([.scrolling]),
@@ -27,7 +27,7 @@ struct SettingsTest {
             .exitFullscreen(.marSpace), .exitFullscreen(.macOSNative), .pin(.toggle), .pin(.on), .pin(.off),
             .popOut(.toggle), .popOut(.on), .popOut(.off),
             .tileFloatingWindows, .flattenWorkspaceTree, .balanceSizes, .closeWindow, .closeAllWindowsButCurrent,
-            .enterMode("service"), .enterMode("main"),
+            .enterMode("service"), .enterMode("main"), .enterMode("it's a mode"),
             .reloadSettings,
         ] + MouseTarget.allCases.map(Action.moveMouse)
         assertEquals(Set(actions.map(ActionKind.init)), Set(ActionKind.allCases).subtracting([.custom]))
@@ -39,7 +39,12 @@ struct SettingsTest {
                 continue
             }
             #expect(built.strictEquals(parsed), "\(action.commandLine)")
-            assertEquals(built.shellOfCommandsDescription, parsed.shellOfCommandsDescription)
+            // What `aerospace config --get` prints is a command line too
+            guard case .cmd(let described) = parseCommand(built.shellOfCommandsDescription, allowExecAndForget: true, allowEval: false) else {
+                Issue.record("'\(built.shellOfCommandsDescription)' isn't a command")
+                continue
+            }
+            #expect(built.strictEquals(described), "\(built.shellOfCommandsDescription)")
         }
         assertEquals(Action.workspace("1#main").commandLine, "workspace '1#main'") // Not a comment
         assertEquals(Action.resize(.width, .add(50)).commandLine, "resize width +50")
