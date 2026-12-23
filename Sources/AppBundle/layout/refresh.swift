@@ -242,9 +242,9 @@ private func layoutWorkspaces() async throws {
         return
     }
     let monitors = globalUnsortedMonitorInfos
-    var monitorToOptimalHideCorner: [CGPoint: OptimalHideCorner] = [:]
+    var monitorToOptimalHideCorner: [MonitorPosition: OptimalHideCorner] = [:]
     for monitor in monitors {
-        monitorToOptimalHideCorner[monitor.rect.topLeftCorner] = optimalHideCorner(of: monitor, among: monitors)
+        monitorToOptimalHideCorner[monitor.position] = optimalHideCorner(of: monitor, among: monitors)
     }
 
     // to reduce flicker, first unhide visible workspaces, then hide invisible ones
@@ -255,7 +255,7 @@ private func layoutWorkspaces() async throws {
     }
     for workspace in Workspace.all where !workspace.isVisible {
         let monitor = workspace.workspaceMonitorInfo
-        let corner = monitorToOptimalHideCorner[monitor.rect.topLeftCorner] ?? .bottomRightCorner
+        let corner = monitorToOptimalHideCorner[monitor.position] ?? .bottomRightCorner
         let tiles = workspace.tileSizesWhileHidden()
         for window in workspace.windowsToHideInCorner {
             try await (window as! MacWindow).hideInCorner(corner, tile: tiles[window], on: monitor) // todo as!

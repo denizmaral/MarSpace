@@ -28,7 +28,7 @@ extension MonitorTarget {
                 return .success(targetMonitor)
             case .relative(let nextPrev):
                 let monitors = globalSortedMonitorInfos
-                guard let curIndex = monitors.firstIndex(where: { $0.rect.topLeftCorner == currentMonitor.rect.topLeftCorner }) else {
+                guard let curIndex = monitors.firstIndex(where: { $0.position == currentMonitor.position }) else {
                     return .failure("Can't find current monitor")
                 }
                 let targetIndex = nextPrev == .next ? curIndex + 1 : curIndex - 1
@@ -57,10 +57,10 @@ extension MonitorInfo {
     func findRelativeMonitor(inDirection direction: CardinalDirection) -> (monitorsInDirection: [MonitorInfo], index: Int)? {
         let currentMonitor = self
         let monitors = globalSortedMonitorInfos.filter {
-            currentMonitor.rect.topLeftCorner == $0.rect.topLeftCorner ||
+            currentMonitor.position == $0.position ||
                 $0.relation(to: currentMonitor) == direction.orientation
         }
-        guard let index = monitors.firstIndex(where: { $0.rect.topLeftCorner == currentMonitor.rect.topLeftCorner }) else { return nil }
+        guard let index = monitors.firstIndex(where: { $0.position == currentMonitor.position }) else { return nil }
         return (monitors, index + direction.focusOffset)
     }
 }

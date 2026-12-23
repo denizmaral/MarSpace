@@ -69,7 +69,7 @@ private struct FrozenFocus: AeroAny, Equatable, Sendable {
     }
 
     let oldMonitor = oldFocus.workspace.workspaceMonitorInfo
-    if oldMonitor.rect.topLeftCorner != newFocus.workspace.workspaceMonitorInfo.rect.topLeftCorner {
+    if oldMonitor.position != newFocus.workspace.workspaceMonitorInfo.position {
         // It shows what the focus showed there, see MonitorInfo.space
         oldMonitor.toMonitorOrRearrangeMonitors().getWorkspacesContainerOrCreate().spaceWhenTheFocusLeft = MonitorSpace(of: oldFocus)
     }

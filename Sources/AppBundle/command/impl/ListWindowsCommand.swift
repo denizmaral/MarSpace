@@ -28,9 +28,9 @@ struct ListWindowsCommand: Command {
                     }
                     .toSet()
             if !args.filteringFlags.monitors.isEmpty {
-                let monitors: Set<CGPoint> = args.filteringFlags.monitors.resolveMonitors(io)
+                let monitors: Set<MonitorPosition> = args.filteringFlags.monitors.resolveMonitors(io)
                 if monitors.isEmpty { return .fail }
-                workspaces = workspaces.filter { monitors.contains($0.workspaceMonitorInfo.rect.topLeftCorner) }
+                workspaces = workspaces.filter { monitors.contains($0.workspaceMonitorInfo.position) }
             }
             windows = workspaces.flatMap(\.allInhabitedLeafWindowsRecursive)
             if let pid = args.filteringFlags.pidFilter {

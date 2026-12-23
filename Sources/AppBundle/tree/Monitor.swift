@@ -1,7 +1,7 @@
 import AppKit
 import Common
 
-@MainActor private var pointToMonitor: [CGPoint: Monitor] = [:]
+@MainActor private var positionToMonitor: [MonitorPosition: Monitor] = [:]
 
 final class Monitor: TreeNode, NonLeafTreeNodeObject {
     fileprivate var _info: MonitorInfo
@@ -20,37 +20,37 @@ final class Monitor: TreeNode, NonLeafTreeNodeObject {
         die("It's not possible to change weight of Monitor")
     }
 
-    @MainActor static var all: [Monitor] { Array(pointToMonitor.values) }
+    @MainActor static var all: [Monitor] { Array(positionToMonitor.values) }
 }
 
 @MainActor private func rearrangeMonitors(_ infos: [MonitorInfo] = globalUnsortedMonitorInfos) {
-    var newMonitorPoints = infos.grouped(by: { $0.rect.topLeftCorner }).mapValues { $0.singleOrNil().orDie() }
+    var newInfos = infos.grouped(by: \.position).mapValues { $0.singleOrNil().orDie() }
 
-    var oldPointToMonitor = pointToMonitor
-    pointToMonitor = [:]
+    var oldPositionToMonitor = positionToMonitor
+    positionToMonitor = [:]
 
-    var newPointToClosestOldPoint = [CGPoint: CGPoint]()
-    var oldPointToClosestNewPoint = [CGPoint: CGPoint]()
+    var newToClosestOld = [MonitorPosition: MonitorPosition]()
+    var oldToClosestNew = [MonitorPosition: MonitorPosition]()
 
-    for point in newMonitorPoints.keys {
-        newPointToClosestOldPoint[point] = oldPointToMonitor.keys.minBy { ($0 - point).vectorLength }
+    for position in newInfos.keys {
+        newToClosestOld[position] = oldPositionToMonitor.keys.minBy { $0.distance(to: position) }
     }
 
-    for point in oldPointToMonitor.keys {
-        oldPointToClosestNewPoint[point] = newMonitorPoints.keys.minBy { ($0 - point).vectorLength }
+    for position in oldPositionToMonitor.keys {
+        oldToClosestNew[position] = newInfos.keys.minBy { $0.distance(to: position) }
     }
 
-    for (newPoint, closestOldPoint) in newPointToClosestOldPoint {
-        if oldPointToClosestNewPoint[closestOldPoint] == newPoint { // Closest points of each other
-            pointToMonitor[newPoint] = oldPointToMonitor.removeValue(forKey: closestOldPoint)
-            pointToMonitor[newPoint].orDie()._info = newMonitorPoints.removeValue(forKey: newPoint).orDie()
+    for (newPosition, closestOldPosition) in newToClosestOld {
+        if oldToClosestNew[closestOldPosition] == newPosition { // The closest of each other
+            positionToMonitor[newPosition] = oldPositionToMonitor.removeValue(forKey: closestOldPosition)
+            positionToMonitor[newPosition].orDie()._info = newInfos.removeValue(forKey: newPosition).orDie()
         }
     }
 
-    var monitors = oldPointToMonitor.values.sortedBy { $0.info.rect.topLeftCorner.vectorLength } // [Monitor]
-    let monitorInfos = newMonitorPoints.values.sortedBy { $0.rect.topLeftCorner.vectorLength } // [MonitorInfo]
+    var monitors = oldPositionToMonitor.values.sortedBy { $0.info.position.distance(to: .ofMainMonitor) } // [Monitor]
+    let monitorInfos = newInfos.values.sortedBy { $0.position.distance(to: .ofMainMonitor) } // [MonitorInfo]
 
-    let mainMonitor = pointToMonitor[CGPoint(x: 0, y: 0)] ?? pointToMonitor.first?.value
+    let mainMonitor = positionToMonitor[.ofMainMonitor] ?? positionToMonitor.first?.value
     while monitors.count > monitorInfos.count, let mainMonitor {
         let monitor = monitors.removeLast()
         for child in monitor.children {
@@ -74,14 +74,14 @@ final class Monitor: TreeNode, NonLeafTreeNodeObject {
 
     for j in monitors.indices {
         monitors[j]._info = monitorInfos.getOrNil(atIndex: j).orDie()
-        pointToMonitor[monitors[j].info.rect.topLeftCorner] = monitors[j]
+        positionToMonitor[monitors[j].info.position] = monitors[j]
     }
 
     var i = monitors.count
     while let monitorInfo = monitorInfos.getOrNil(atIndex: i) {
         let monitor = Monitor(monitorInfo)
         monitors.append(monitor)
-        pointToMonitor[monitor.info.rect.topLeftCorner] = monitor
+        positionToMonitor[monitor.info.position] = monitor
         i += 1
     }
 }
@@ -93,7 +93,7 @@ extension MonitorInfo {
     }
 
     @MainActor func toMonitorOrRearrangeMonitors() -> Monitor {
-        if let existing = pointToMonitor[rect.topLeftCorner] {
+        if let existing = positionToMonitor[position] {
             return existing
         }
         rearrangeMonitors() // If monitor configuration changed
@@ -112,7 +112,7 @@ extension MonitorInfo {
     @MainActor func takeWorkspace(_ workspace: Workspace) -> Bool {
         let source = workspace.isVisible ? workspace.workspaceMonitorInfo : nil
         guard setVisibleWorkspace(workspace) else { return false }
-        if let source, source.rect.topLeftCorner != rect.topLeftCorner {
+        if let source, source.position != position {
             let stubWorkspace = getStubWorkspace(for: source)
             check(
                 source.setVisibleWorkspace(stubWorkspace),
@@ -133,8 +133,8 @@ extension MonitorInfo {
 /// the first notification may not be the last one
 @MainActor func gcMonitors(_ infos: [MonitorInfo] = globalUnsortedMonitorInfos) {
     if infos.isEmpty { return } // Between two configurations of the displays
-    let isUpToDate = infos.count == pointToMonitor.count && infos.allSatisfy { info in
-        pointToMonitor[info.rect.topLeftCorner]?.info.isSameScreen(as: info) == true
+    let isUpToDate = infos.count == positionToMonitor.count && infos.allSatisfy { info in
+        positionToMonitor[info.position]?.info.isSameScreen(as: info) == true
     }
     if !isUpToDate { rearrangeMonitors(infos) }
 }
