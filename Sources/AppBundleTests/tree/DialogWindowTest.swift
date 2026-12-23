@@ -249,6 +249,28 @@ struct DialogWindowTest {
         assertEquals(TestApp.shared.focusedWindow, nil)
     }
 
+    /// The user is on the desktop of one monitor. The other one shows the Space of a window in macOS fullscreen: the workspace of
+    /// the dialog can't be shown there without leaving it
+    @Test(arguments: [true, false]) func testNotOutOfAFullscreenSpaceOfTheOtherMonitor(isFullscreen: Bool) async throws {
+        setTestMonitorSizes([CGSize(width: 1920, height: 1080), CGSize(width: 1800, height: 1130)])
+        gcMonitors()
+        let other = try #require(globalSortedMonitorInfos.getOrNil(atIndex: 1))
+        let c = Workspace.get(byName: "c")
+        #expect(other.bindWorkspace(a))
+        #expect(other.bindWorkspace(c))
+        let window = TestWindow.new(id: 3, parent: isFullscreen ? c.macOsNativeFullscreenWindowsContainer : c.rootTilingContainer)
+        #expect(window.focusWindow())
+        #expect(b.focusWorkspace())
+        assertEquals(MonitorSpace(of: globalFocus), .desktop)
+        assertEquals(other.space, isFullscreen ? .macosFullscreen(of: c) : .desktop)
+
+        TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        let alert = await open(2, dialogOf: 1)
+        assertEquals(globalFocus.workspace, isFullscreen ? b : a)
+        assertEquals(other.visibleWorkspace, isFullscreen ? c : a)
+        assertEquals(TestApp.shared.focusedWindow, isFullscreen ? nil : alert)
+    }
+
     // MARK: Moved together
 
     @Test func testDialogsGoAlongWithTheirWindow() async {
