@@ -54,8 +54,8 @@ struct MenuBarPanelTest {
     ///   it's edited, which makes the panel higher
     private func withWorkspaces<T>(style: MenuBarStyle = .workspaceApps, favorites: [String] = [], _ body: () -> T) -> T {
         let model = TrayMenuModel.shared
-        let before = (model.workspaces, model.trayText, model.trayItems, model.isEnabled, model.axPermissionStatus, model.experimentalUISettings)
-        defer { (model.workspaces, model.trayText, model.trayItems, model.isEnabled, model.axPermissionStatus, model.experimentalUISettings) = before }
+        let before = (model.workspaces, model.trayText, model.trayItems, model.isEnabled, model.mayControlWindows, model.experimentalUISettings)
+        defer { (model.workspaces, model.trayText, model.trayItems, model.isEnabled, model.mayControlWindows, model.experimentalUISettings) = before }
         // Read from defaults of its own, and nothing is written: the settings are saved only when one of them is set
         let suite = "MenuBarPanelTest"
         let defaults = UserDefaults(suiteName: suite).orDie()
@@ -83,7 +83,7 @@ struct MenuBarPanelTest {
         model.trayText = "T"
         model.trayItems = [TrayItem(type: .workspace, name: "T", isActive: true, hasFullscreenWindows: false)]
         model.isEnabled = true
-        model.axPermissionStatus = .granted
+        model.mayControlWindows = true
         return body()
     }
 

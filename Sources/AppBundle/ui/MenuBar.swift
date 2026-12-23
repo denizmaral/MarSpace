@@ -56,8 +56,8 @@ struct MenuBarPanel: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: Self.spacing) {
-            if viewModel.axPermissionStatus != .granted {
-                PermissionCallout(list: .ofThisMac) { viewModel.axPermissionStatus = .waitingWithPrompt }
+            if !viewModel.mayControlWindows {
+                PermissionCallout(procedure: .ofThisMac)
             } else {
                 if viewModel.settingsHaveProblems {
                     configWarnings
@@ -200,24 +200,42 @@ struct MenuBarPanel: View {
 
 /// MarSpace can't move windows yet
 struct PermissionCallout: View {
-    let list: WindowControlPermission.List
-    /// macOS is asked for the permission again
-    let request: () -> Void
+    let procedure: WindowControlPermission.Procedure
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label([list.request, list.instructions].compactMap(\.self).joined(separator: ". "), systemImage: "lock.shield")
+            Label("\(aeroSpaceAppName) needs your permission to move windows", systemImage: "lock.shield")
                 .font(.callout)
-                .fixedSize(horizontal: false, vertical: true)
-            Button(list.instructions == nil ? "Grant Permission…" : "Open System Settings…") {
-                request()
-                if list.instructions != nil { WindowControlPermission.openSystemSettings() }
+            switch procedure {
+                case .dialog: Button("Grant Permission…", action: request)
+                case .list:
+                    ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text("\(index + 1).").monospacedDigit().foregroundStyle(.secondary)
+                            Text(step).fixedSize(horizontal: false, vertical: true)
+                        }
+                        .font(.callout)
+                    }
+                    Button("Open System Settings…", action: request)
             }
-            .controlSize(.small)
         }
+        .controlSize(.small)
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    /// See ``WindowControlPermission/Procedure/list(allApps:)``
+    private var steps: [String] {
+        [
+            "Click + below the apps, and add \(aeroSpaceAppName).",
+            "Choose “\(SystemSettingsLabel.allowAllApps.text)”. Access to some apps isn't enough: the windows of the others wouldn't move.",
+            "Confirm each item, then click “\(SystemSettingsLabel.confirm.text)”.",
+        ]
+    }
+
+    private func request() {
+        Task.startUnstructured { await WindowControlPermission.shared.request() }
     }
 }
 

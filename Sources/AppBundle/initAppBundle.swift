@@ -4,11 +4,13 @@ import Foundation
 import Synchronization
 
 @MainActor public func initAppBundle() {
+    WindowControlPermission.answerIfThisProcessIsOnlyAsked()
     Task.startUnstructured {
         initTerminationHandler()
         processRole = .server
         initServerArgs()
-        await waitForAccessibilityPermission_nonCancellable()
+        await WindowControlPermission.shared.waitUntilGranted_nonCancellable()
+        TrayMenuModel.shared.mayControlWindows = true
         if isDebug {
             await toggleReleaseServerIfDebug(.off)
             interceptTermination(SIGINT)

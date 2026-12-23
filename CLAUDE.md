@@ -30,7 +30,7 @@ Entry point scripts are in the repo root. All of them source `script/setup.sh`, 
 
 Release builds use `SWIFT_TREAT_WARNINGS_AS_ERRORS`, so keep debug builds warning-free (`-Xswiftc -warnings-as-errors`).
 
-The app must be granted Accessibility permission to do anything. Until it is, the server blocks in `waitForAccessibilityPermission_nonCancellable` and the CLI reports "server is not responding". Launch the bundle with `open …/AeroSpace.app`; running the Mach-O directly sends the permission request to the parent process instead.
+The app must be granted the permission to control other apps to do anything (`WindowControlPermission`; "Accessibility" in System Settings, "Device Control and Data Access" on macOS 27, "System & App Protection Override" since 27.3). Until it is, the server blocks in `waitUntilGranted_nonCancellable` and the CLI reports "server is not responding". Launch the bundle with `open …/AeroSpace.app`; running the Mach-O directly sends the permission request to the parent process instead.
 
 ## Generated files: don't edit by hand
 

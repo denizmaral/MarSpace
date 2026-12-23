@@ -2,23 +2,91 @@
 import Common
 import Testing
 
+@MainActor
 struct WindowControlPermissionTest {
-    /// Since macOS 27.3 the plain question is answered with yes when the user allowed a single app
-    @Test func testItAsksForAllApps() {
-        let options = WindowControlPermission.options(prompt: false, allApps: (key: "target", value: "all"))
-        assertEquals(options["target"] as? String, "all")
-        assertEquals(options.count, 2)
+    /// macOS as the permission sees it, with a user who gives it after a while
+    @MainActor
+    private final class MacOs {
+        enum Access { case none, someApps, allApps }
+        enum Event: Equatable { case showsPanel, removesEntry, isRequested, opensSystemSettings, isAskedAgain }
+
+        var events: [Event] = []
+        /// After each pause
+        private var accesses: [Access]
+        private var access: Access
+
+        init(_ access: Access, then accesses: [Access] = []) {
+            self.access = access
+            self.accesses = accesses
+        }
+
+        func permission(_ procedure: WindowControlPermission.Procedure) -> WindowControlPermission {
+            WindowControlPermission(procedure: procedure, system: .init(
+                isTrusted: { [self] question in
+                    if question[WindowControlPermission.promptKey] as? Bool == true { events.append(.isRequested) }
+                    return switch access {
+                        case .none: false
+                        case .someApps: question["target"] as? String != "all"
+                        case .allApps: true
+                    }
+                },
+                isGrantedInNewProcess: { [self] in permission(procedure).isGrantedInThisProcess() },
+                removeEntry: { [self] in events.append(.removesEntry) },
+                openSystemSettings: { [self] in events.append(.opensSystemSettings) },
+                showPanel: { [self] in events.append(.showsPanel) },
+                pause: { [self] in
+                    events.append(.isAskedAgain)
+                    access = accesses.removeFirst()
+                },
+            ))
+        }
     }
 
-    @Test func testAnOlderMacOsIsAskedTheOldQuestion() {
-        assertEquals(WindowControlPermission.options(prompt: true, allApps: nil).values.map { $0 as? Bool }, [true])
+    private let list: WindowControlPermission.Procedure = .list(allApps: .init(key: "target", value: "all"))
+
+    @Test func testAGivenPermissionIsNotAskedFor() async {
+        let macOs = MacOs(.allApps)
+        await macOs.permission(.dialog).waitUntilGranted_nonCancellable()
+        await macOs.permission(list).waitUntilGranted_nonCancellable()
+        assertEquals(macOs.events, [])
     }
 
-    /// macOS 27.3 doesn't say where the permission is, and offers single apps first
-    @Test func testTheUserIsToldWhereThePermissionIs() throws {
-        let instructions = try #require(WindowControlPermission.List.protectionOverride.instructions)
-        #expect(instructions.contains("System & App Protection Override"))
-        #expect(instructions.contains("Bypass System Protections"))
-        #expect(WindowControlPermission.List.accessibility.instructions == nil)
+    @Test func testTheDialogOfMacOsIsShownAtTheLaunch() async {
+        let macOs = MacOs(.none, then: [.none, .allApps])
+        await macOs.permission(.dialog).waitUntilGranted_nonCancellable()
+        assertEquals(macOs.events, [.removesEntry, .isRequested, .isAskedAgain, .isAskedAgain])
+    }
+
+    /// Since macOS 27.3. Nothing is removed before the user goes on: they may have allowed some apps
+    @Test func testThePanelTellsWhatToDoWhereMacOsShowsNothing() async {
+        let macOs = MacOs(.none, then: [.allApps])
+        await macOs.permission(list).waitUntilGranted_nonCancellable()
+        assertEquals(macOs.events, [.showsPanel, .isAskedAgain])
+    }
+
+    @Test func testAccessToSomeAppsIsNotThePermission() async {
+        let macOs = MacOs(.none, then: [.someApps, .someApps, .allApps])
+        await macOs.permission(list).waitUntilGranted_nonCancellable()
+        assertEquals(macOs.events, [.showsPanel, .isAskedAgain, .isAskedAgain, .isAskedAgain])
+    }
+
+    /// macOS offers to add the app only while there is no entry of it
+    @Test func testEveryRequestRemovesTheEntryFirst() async {
+        let macOs = MacOs(.someApps)
+        let permission = macOs.permission(list)
+        await permission.request()
+        await permission.request()
+        assertEquals(macOs.events, [.removesEntry, .isRequested, .opensSystemSettings, .removesEntry, .isRequested, .opensSystemSettings])
+    }
+
+    /// Never the question of the older macOS there: one allowed app would do
+    @Test func testAMacOsThatCanNotBeAskedDidNotGiveThePermission() {
+        #expect(!MacOs(.someApps).permission(.list(allApps: nil)).isGrantedInThisProcess())
+        #expect(!MacOs(.allApps).permission(.list(allApps: nil)).isGrantedInThisProcess())
+    }
+
+    @Test func testAConstantOfTheAccessibilityApiIsFoundByItsName() {
+        assertEquals(WindowControlPermission.AllApps.constant("kAXTrustedCheckOptionPrompt"), WindowControlPermission.promptKey)
+        assertEquals(WindowControlPermission.AllApps.constant("kAXTrustedCheckNoSuchConstant"), nil)
     }
 }
