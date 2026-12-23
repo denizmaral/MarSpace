@@ -1,0 +1,104 @@
+@testable import AppBundle
+import AppKit
+import Common
+import Testing
+
+/// Where the workspaces stand on the map of the window. A value from a value: no window, no screen
+@MainActor
+struct MapPlanTest {
+    private static let laptop = CGSize(width: 1728, height: 1079)
+    private static let display = CGSize(width: 2560, height: 1415)
+
+    /// - Parameter workspaces: of each monitor, how many have windows (the first one is shown)
+    private func desk(_ monitors: [CGSize], _ workspaces: [Int], empty: Int = 0) -> DeskPicture {
+        DeskPicture(
+            monitors: monitors.enumerated().map { index, size in
+                MonitorPicture(name: "Monitor \(index)", position: MonitorPosition(topLeftCorner: CGPoint(x: index * 5000, y: 0)), size: size)
+            },
+            workspaces: workspaces.enumerated().flatMap { monitor, count in
+                (0 ..< count).map { WorkspacePicture(name: "\(monitor)-\($0)", monitorIndex: monitor, isVisible: $0 == 0, isEffectivelyEmpty: false) }
+            } + (0 ..< empty).map { WorkspacePicture(name: "empty-\($0)", isEffectivelyEmpty: true) },
+        )
+    }
+
+    /// The smallest window, the usual one, and a large one
+    private static let areas = [CGRect(x: 40, y: 60, width: 960, height: 600), CGRect(x: 40, y: 60, width: 1200, height: 760), CGRect(x: 60, y: 60, width: 2400, height: 1200)]
+
+    @Test func testAllWorkspacesAreThereAndNoneCoversAnother() {
+        for (monitors, workspaces, empty) in [
+            ([Self.laptop], [1], 0), ([Self.laptop], [1], 35), ([Self.laptop], [8], 6), ([Self.laptop], [36], 0), ([Self.laptop], [80], 20),
+            ([Self.laptop, Self.display], [3, 9], 12), ([Self.display, Self.laptop, Self.laptop], [12, 1, 6], 3),
+            ([CGSize(width: 1080, height: 1895), Self.laptop], [5, 5], 4), // A display on its side
+        ] {
+            let picture = desk(monitors, workspaces, empty: empty)
+            for area in Self.areas {
+                let plan = MapPlan(picture, in: area)
+                assertEquals(Set(plan.screens.keys), Set(picture.workspaces.map(\.name)))
+                assertEquals(plan.heads.count, monitors.count)
+                let screens = plan.screens.sorted { $0.key < $1.key }
+                for (index, screen) in screens.enumerated() {
+                    #expect(area.insetBy(dx: -0.01, dy: -0.01).contains(screen.value), "\(screen) of \(workspaces) in \(area)")
+                    for other in screens[(index + 1)...] {
+                        #expect(!screen.value.insetBy(dx: 0.01, dy: 0.01).intersects(other.value), "\(screen) and \(other) of \(workspaces) in \(area)")
+                    }
+                }
+            }
+        }
+    }
+
+    /// One sees at once which one is on the screen: it's the largest of its monitor, and the rows beside it end with it
+    @Test func testTheWorkspaceOnTheScreenIsTheLargeOne() throws {
+        let plan = MapPlan(desk([Self.laptop], [5]), in: Self.areas[1])
+        let shown = try #require(plan.screens["0-0"])
+        let (first, second) = try (#require(plan.screens["0-1"]), #require(plan.screens["0-2"]))
+        #expect(abs(shown.width / shown.height - Self.laptop.width / Self.laptop.height) < 0.001)
+        #expect(shown.height > 2 * first.height)
+        #expect(abs(first.minY - shown.minY) < 0.001)
+        #expect(abs(second.maxY - shown.maxY) < 0.001)
+        assertEquals(first.minX, second.minX) // Two rows
+    }
+
+    /// More rows only where two are too few: otherwise the map would look different with every workspace
+    @Test func testMoreRowsOnlyForManyWorkspaces() {
+        func rows(_ count: Int) -> Int {
+            Set(MapPlan(desk([Self.laptop], [count]), in: Self.areas[1]).screens.filter { $0.key != "0-0" }.map { $0.value.minY.rounded() }).count
+        }
+        assertEquals([3, 9, 15].map(rows), [2, 2, 2])
+        #expect(rows(36) > 2)
+    }
+
+    /// A monitor that is just being plugged in may have no size yet
+    @Test func testAMonitorWithoutASize() {
+        let plan = MapPlan(desk([Self.laptop, .zero], [2, 2], empty: 1), in: Self.areas[1])
+        assertEquals(Set(plan.screens.keys), ["0-0", "0-1", "empty-0"])
+        assertEquals(MapPlan(DeskPicture(), in: Self.areas[1]).screens, [:])
+    }
+
+    @Test func testTheOrderIsThatOfTheMap() {
+        assertEquals(MapPlan.order(desk([Self.laptop, Self.display], [2, 2], empty: 1)), ["0-0", "0-1", "1-0", "1-1", "empty-0"])
+    }
+
+    /// A workspace that scrolls, with a dialog: the columns go on beyond the screen, one of them out of sight
+    @Test func testTheWindowsOnTheScreenOfAWorkspace() {
+        let workspace = WorkspacePicture(
+            name: "F", isEffectivelyEmpty: false, windows: (1 ... 5).map { WindowPicture(id: OpaqueWindowId($0)) }, frontToBack: [4, 1, 2, 3, 5],
+            places: [
+                1: CGRect(x: 0, y: 0, width: 0.6, height: 1), 2: CGRect(x: 0.6, y: 0, width: 0.6, height: 1), 3: CGRect(x: 1.2, y: 0, width: 0.6, height: 1),
+                4: CGRect(x: 0.1, y: 0.2, width: 0.3, height: 0.4), // And the window 5 has none: it's minimized
+            ],
+        )
+        let tiles = workspace.tiles(in: CGSize(width: 1000, height: 500))
+        assertEquals(tiles.map(\.window.id), [2, 1, 4]) // From the back to the front
+        assertEquals(tiles.map(\.coversAnother), [false, false, true])
+        #expect(abs(tiles[0].visible.maxX + tiles[0].rect.minX - 1000) < 0.001) // Up to the edge of the screen
+        assertEquals(tiles[1].visible, CGRect(origin: .zero, size: tiles[1].rect.size))
+        assertEquals(WorkspacePicture(name: "A", isEffectivelyEmpty: false, windows: [WindowPicture(id: 1)], frontToBack: [1]).tiles(in: CGSize(width: 1000, height: 500)).count, 0)
+    }
+
+    @Test func testTheCameraPutsTheScreenIntoItsPlace() {
+        let screen = CGRect(x: 100, y: 50, width: 160, height: 100)
+        let place = CGRect(x: 20, y: 30, width: 800, height: 500)
+        assertEquals(Camera(showing: screen, in: place).apply(screen), place)
+        assertEquals(Camera().apply(screen), screen)
+    }
+}

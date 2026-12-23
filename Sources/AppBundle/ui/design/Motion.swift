@@ -1,0 +1,38 @@
+import AppKit
+import SwiftUI
+
+/// How things move, all of them: from where they come from, and they leave faster than they came
+enum Motion {
+    /// A press, a hover
+    case press
+    /// Something small appears or changes: a marker, a menu, a tile that makes room
+    case surface
+    /// Coming closer
+    case travel
+    /// One step back
+    case back
+    /// It's done: a little past its end
+    case settle
+    case leave
+
+    var animation: Animation {
+        switch self {
+            case .press: .timingCurve(0.22, 1, 0.36, 1, duration: 0.16)
+            case .surface: .timingCurve(0.22, 1, 0.36, 1, duration: 0.28)
+            case .travel: .timingCurve(0.3, 0.9, 0.25, 1, duration: 0.52)
+            case .back: .timingCurve(0.35, 0.2, 0.15, 1, duration: 0.38)
+            case .settle: .timingCurve(0.34, 1.4, 0.64, 1, duration: 0.36)
+            case .leave: .timingCurve(0.4, 0, 1, 1, duration: 0.14)
+        }
+    }
+
+    /// The one place that knows Reduce Motion: with it every change is there at once
+    @MainActor
+    var allowed: Animation? { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : animation }
+
+    /// The change moves
+    @MainActor
+    func run(_ change: () -> Void, completion: @escaping () -> Void = {}) {
+        withAnimation(allowed, change, completion: completion)
+    }
+}
