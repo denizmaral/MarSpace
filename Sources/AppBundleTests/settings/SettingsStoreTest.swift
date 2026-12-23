@@ -222,24 +222,6 @@ struct SettingsStoreTest {
         assertEquals(workspaces(store.settings), ["com.apple.mail": [.moveWindowToWorkspace("M")]])
     }
 
-    /// `reload-config`: the settings of the disk count, not what happened in the window before
-    @Test func testNoAssignmentComesBackAfterALoad() async throws {
-        let repository = repository()
-        try repository.save(settings())
-        let store = SettingsStore(settings: settings(), repository: repository, applyToEngine: { _ in })
-        let undoManager = UndoManager()
-        store.undoManager = undoManager
-        store.update("Edit") { $0.appearance.gaps.innerHorizontal = 9 }
-        store.assign("com.apple.mail", toWorkspace: "M")
-        try await Task.sleep(for: .milliseconds(600)) // Saved
-        try repository.save(settings())
-        _ = await store.load(dryRun: false)
-        #expect(!undoManager.canUndo)
-        store.update("Edit") { $0.appearance.gaps.innerHorizontal = 5 }
-        undoManager.undo()
-        assertEquals(store.settings, settings())
-    }
-
     @Test func testShortcutsStayPausedWhenTheConfigIsAppliedMeanwhile() async {
         var settings = Settings()
         settings.workspaceShortcuts = .init(goTo: nil, moveWindowTo: nil)

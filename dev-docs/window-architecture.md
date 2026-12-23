@@ -1,6 +1,6 @@
 # Architecture of the window and the panel
 
-Status: approved by the architect (2026-12-23). Part 1a is done: where the text says what the engine does, it does it now. The look and the behavior are those of the
+Status: approved by the architect (2026-12-23). Part 1 is done: where the text says what the engine, the undo of the settings and their limits do, they do it now. The look and the behavior are those of the
 prototype (`prototypes/new-window` on the branch `wip/new-window`), which the owner approved. This document says who owns
 what when MarSpace itself gets it, and in which order it comes.
 
@@ -150,14 +150,15 @@ if the window is gone when it is dropped, the drop does nothing.
 
 ### The undo of the settings
 
-Undo restores a whole `Settings` value today, also what a shortcut changed meanwhile: change a gap, move Mail with ⌃⌥⇧M, press
-⌘Z, and the rule for Mail is gone too. A window that stays open as a map makes this likely.
+A step of undo restores a whole `Settings` value, the one from before its edit. What a shortcut changed meanwhile isn't a part of
+that edit: change a gap, move Mail with ⌃⌥⇧M, press ⌘Z, and the rule for Mail has to stay. A window that stays open as a map makes
+this likely.
 
-`SettingsStore` keeps the assignments that came from shortcuts, in the order they came. A step of undo knows how many there were
+So `SettingsStore` keeps the assignments that came from shortcuts, in the order they came. A step of undo knows how many there were
 when it was registered, and restoring it applies the later ones again (`Settings.assign(_:toWorkspace:)`). So a step reverts what
 its edit changed, and the rules that the user made outside the window stay, for redo too. An assignment remembers the id of the rule
 that it made, and gives it to the rule when it is applied again: an open editor keeps its rule (`settings-architecture.md`, stable
-identity). `load` forgets the assignments together with the steps.
+identity). After a `load` and in a new window there are no steps, and nothing needs the assignments from before.
 
 ### The settings catalog
 
@@ -256,7 +257,8 @@ styles), `CLAUDE.md`, `settings-architecture.md`.
      monitor. `settleModel`. `EngineState` left `TrayMenuModel`. The titles of `list-windows` have the deadline. What a new window goes through
      after its registration is one function (`Window.didRegister`), and what can be interrupted comes last in it: the recording of
      `debug-windows`. Its list of the matching rules is made before the rules run, which may move the window.
-   - *1b, the settings.* The undo, the limits next to their fields.
+   - *1b, the settings. Done.* A step of undo reverts its edit only. The limits of a number are next to its field (`SettingLimits`),
+     for the control and the compiler.
 2. **The styles.** Six go, three come. It brings `DeskPicture` and `Desk`, which replace `WorkspaceViewModel` for all styles and
    for today's panel, and the places with their first user, the style Map.
 3. **The window.** Design system, map, bar, zoom, search, all places. First, what the old files own and the new ones need moves
@@ -277,7 +279,7 @@ Each test fails without its change.
 | 1a | `SettleModelTest` | a window that was just minimized isn't published on its workspace, in the same session |
 | 1a | `WindowTitlesTest` | through `list-windows`: a hung app is asked for one title only, all apps are asked at the same time; a rule gets the title of an app that doesn't answer in time |
 | 1a | `OnWindowDetectedTest` | the function that follows a registration runs the window rules when the recording throws `CancellationError` |
-| 1b | `SettingsStoreTest` | edit, assign, undo: the rule stays. Also with redo, and with a rule that was deleted in between. The rule keeps its id; after `load` no assignment comes back |
+| 1b | `SettingsStoreTest` | edit, assign, undo: the rule stays. Also with redo, and with a rule that was deleted in between. The rule keeps its id |
 | 1b | `SettingsTest` | a value beyond its limits compiles to the limit |
 | 2 | `DeskPictureTest` | the windows are exactly those of `windowsOfThePanel`; the places are those of the layout for tiling, scrolling, accordion, floating and hidden workspaces; a tree with nested containers whose windows are all on a hidden Space has the same places as when they are alive; the window that is resized has its place; taking a picture changes nothing; no token, no places |
 | 2 | `MenuBarStyleTest` | each of the six saved strings, an unknown one and none are read as in the table above, one argument each |

@@ -44,10 +44,11 @@ final class SettingsStore {
 
     /// The undo manager of the settings window: ⌘Z, ⇧⌘Z and the Edit menu
     @ObservationIgnored weak var undoManager: UndoManager? {
-        didSet { assignments = [] } // The steps that knew them were of the window before
+        didSet { assignments = [] } // Only the steps of the window before needed them
     }
-    /// What shortcuts assigned while the settings window is open, in the order they came. An undo step restores the settings
-    /// from before its edit, and the later ones of these are made again: they aren't a part of the edit (see ``UndoStep``)
+    /// What shortcuts assigned since the settings window was opened, in the order they came. An undo step restores the settings
+    /// from before its edit, and the later ones of these are made again: they aren't a part of the edit (see ``UndoStep``).
+    /// Kept until the next window or load: a step registered after that needs none of them, so dropping them only frees memory
     @ObservationIgnored private var assignments: [Assignment] = []
 
     fileprivate struct Assignment {
@@ -242,7 +243,7 @@ final class SettingsStore {
         problems = loadedProblems
         removal = nil
         undoManager?.removeAllActions() // Nothing of the window is meaningful for the settings of the disk
-        assignments = []
+        assignments = [] // Only its steps needed them
         await applyToEngine(current)
         return (loadedProblems, loaded.notices)
     }
