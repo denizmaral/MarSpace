@@ -71,12 +71,8 @@ func runHeavyCompleteRefreshSession(
             WindowPlacementStore.restoreTilingTreesOfPreviousRunIfPending()
             gcMonitors()
 
-            updateTrayText()
+            try await settleModel(scope, missed: missed)
             SecureInputPanel.shared.refresh()
-            if scope != .layout { try await normalizeLayoutReason(scope.pids, missed: missed) }
-            // New windows (after the window rules) and windows back from macOS native states
-            Workspace.applyFloatingLayouts()
-            normalizeContainers()
             if shouldLayoutWorkspaces { try await layoutWorkspaces() }
             FocusBorderController.shared.update()
             WindowPlacementStore.persistIfChanged()
@@ -88,6 +84,17 @@ func runHeavyCompleteRefreshSession(
         case .failure(let err as CancellationError): check(assumeCancellable, "Non cancellable refresh session was canceled: \(err) (\(type(of: err)))")
         case .failure(let err): die("Illegal error: \(err)")
     }
+}
+
+/// The last steps of the model in a heavy session, after its windows are known. Then the menu bar item and the panel get it: not
+/// before, a window that was just minimized would stay in them until the next session
+@MainActor
+func settleModel(_ scope: RefreshScope, missed: MissedChanges) async throws {
+    if scope != .layout { try await normalizeLayoutReason(scope.pids, missed: missed) }
+    // New windows (after the window rules) and windows back from macOS native states
+    Workspace.applyFloatingLayouts()
+    normalizeContainers()
+    updateTrayText()
 }
 
 /// - Parameter readOnly: The body doesn't change the model (e.g. list-* queries that status bars poll every second).
