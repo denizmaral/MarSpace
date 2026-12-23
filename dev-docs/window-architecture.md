@@ -49,7 +49,7 @@ The settings, their file format, the window engine and the CLI stay as they are.
 **The workspaces**, always there, taken in every session that changes the model: the letter of the binding mode, the monitors in their
 order, and for each workspace its name, monitor, whether it is shown, focused and empty, and its windows (id, app, fullscreen of
 MarSpace) in the order of `windowsOfThePanel`, the order of the layout: the app icons of the item must not trade
-places at every change of the focus. Part 3 adds what the stages need: the position and the frame of a monitor, the layout of a workspace, the fullscreen of macOS. The
+places at every change of the focus. For the stages it has the position and the size of a monitor, the layout of a workspace and which windows are in the fullscreen of macOS. The
 windows are those of `Workspace.windowsOfThePanel`, no others: also the ones on a macOS Space that isn't shown, not the ones
 of a hidden app (their container is in the workspace, but the user hid them), not the tabs in the background.
 
@@ -57,12 +57,12 @@ of a hidden app (their container is in the workspace, but the user hid them), no
 that was used last is in front of all, then come the floating ones, then the tiles.
 
 **The places**, `places: [OpaqueWindowId: CGRect]?`, in parts of the screen. nil: nobody asked for them. Only the maps and
-the style Map do: `Desk.watchFocusedWorkspace(pixels:)` returns a watch that the menu bar item holds while its style is Map, and the
+the style Map do: `Desk.watch(_:pixels:)` returns a watch that the menu bar item holds while its style is Map, and the
 panel while it shows the styles. The first watch takes a picture at once. Without a watch they cost no time and no memory. `Desk` holds the
 watches weakly: a view that is gone can't leave one behind.
 
 The order and the places are there for the focused workspace only: no style shows them of another one, and a picture with
-the places of all 31 workspaces took 1.75 ms, one with those of the focused workspace 0.27 ms. The maps of part 3 show all workspaces, their watch will say so.
+the places of all 31 workspaces took 1.75 ms, one with those of the focused workspace 0.27 ms. The map of the window shows all workspaces, and its watch says so.
 
 - They come from the layout: `Workspace.framesOfTheLayout()`, one function under `tileSizesWhileHidden()`,
   `tilesOnTheScreen()` and `tilesOnTheStrip()`, and `floatingFrameWhenShown` for the floating windows of hidden workspaces. Both are from

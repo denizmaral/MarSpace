@@ -190,7 +190,7 @@ struct MenuBarItemTest {
         let windows = (1 ... 2).map { TestWindow.new(id: OpaqueWindowId($0), parent: workspace.rootTilingContainer) }
         let hidden = (3 ... 4).map { TestWindow.new(id: OpaqueWindowId($0), parent: other.rootTilingContainer) }
         _ = windows[1].focusWindow()
-        let watch = Desk.shared.watchFocusedWorkspace(pixels: WindowMap.size)
+        let watch = Desk.shared.watch(.focused, pixels: WindowMap.size)
         #expect(drawnAgain { _ = windows[0].focusWindow() } == [.deck, .map])
         #expect(drawnAgain { windows[0].setWeight(.h, windows[0].getWeight(.h) * 3) } == [.map])
         #expect(drawnAgain { hidden[0].markAsMostRecentChild() } == []) // The styles show the windows of the focused workspace

@@ -44,12 +44,47 @@ struct DeskPictureTest {
         Desk.shared.takePicture()
         #expect(pictured?.places == nil)
         do {
-            let watch = Desk.shared.watchFocusedWorkspace(pixels: Self.pixels)
+            let watch = Desk.shared.watch(.focused, pixels: Self.pixels)
             assertEquals(pictured?.places, [1: CGRect(x: 0, y: 0, width: 1, height: 1)]) // At once, not after the next session
             withExtendedLifetime(watch) {}
         }
         Desk.shared.takePicture()
         #expect(pictured?.places == nil)
+    }
+
+    /// The map of the window shows all workspaces, the menu bar item only the focused one. As long as both watch, the picture serves both
+    @Test func testThePlacesOfAllWorkspacesForAMapOfThem() {
+        let other = Workspace.get(byName: "b")
+        TestWindow.new(id: 1, parent: workspace.rootTilingContainer)
+        TestWindow.new(id: 2, parent: other.rootTilingContainer)
+        TestWindow.new(id: 3, parent: other.rootTilingContainer)
+        func placesOfTheOther() -> [OpaqueWindowId: CGRect]? { Desk.shared.picture.workspaces.first { $0.name == "b" }?.places }
+        let item = Desk.shared.watch(.focused, pixels: Self.pixels)
+        #expect(placesOfTheOther() == nil)
+        do {
+            // Its workspaces are larger: a third of the width isn't rounded to the pixels of the item
+            let map = Desk.shared.watch(.all, pixels: CGSize(width: 3000, height: 100))
+            assertEquals(placesOfTheOther(), [2: CGRect(x: 0, y: 0, width: 0.5, height: 1), 3: CGRect(x: 0.5, y: 0, width: 0.5, height: 1)])
+            #expect(pictured?.places != nil)
+            assertEquals(Desk.shared.picture.workspaces.first { $0.name == "b" }?.frontToBack.count, 2)
+            TestWindow.new(id: 4, parent: other.rootTilingContainer)
+            Desk.shared.takePicture()
+            assertEquals(placesOfTheOther()?[3], CGRect(x: 1.0 / 3, y: 0, width: 1.0 / 3, height: 1))
+            withExtendedLifetime(map) {}
+        }
+        Desk.shared.takePicture()
+        #expect(placesOfTheOther() == nil)
+        #expect(pictured?.places != nil)
+        withExtendedLifetime(item) {}
+    }
+
+    /// What a map draws of a monitor, and the layout that a workspace is asked for
+    @Test func testTheMonitorsAndTheLayouts() {
+        let monitor = workspace.workspaceMonitorInfo
+        workspace.rootTilingContainer.layout = .scrolling
+        Desk.shared.takePicture()
+        assertEquals(Desk.shared.picture.monitors, [MonitorPicture(name: monitor.name, position: monitor.position, size: monitor.visibleRect.size)])
+        assertEquals(pictured?.layout, .scrolling)
     }
 
     /// The frames of floating windows are read by the layout, after the picture was taken
@@ -58,7 +93,7 @@ struct DeskPictureTest {
         let screen = workspace.workspaceMonitorInfo.visibleRect
         func rect(x: CGFloat) -> Rect { Rect(topLeftX: screen.minX + x * screen.width, topLeftY: screen.minY, width: screen.width / 2, height: screen.height) }
         window.observeFrame(rect(x: 0))
-        let watch = Desk.shared.watchFocusedWorkspace(pixels: Self.pixels)
+        let watch = Desk.shared.watch(.focused, pixels: Self.pixels)
         assertEquals(pictured?.places?[1]?.minX, 0)
         window.observeFrame(rect(x: 0.5))
         Desk.shared.layoutDidFinish()

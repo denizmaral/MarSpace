@@ -2,12 +2,12 @@ import AppKit
 import Common
 import Observation
 
-/// Who draws where the windows are holds it for as long as it draws. See ``Desk/watchFocusedWorkspace(pixels:)``
+/// Who draws where the windows are holds it for as long as it draws. See ``Desk/watch(_:pixels:)``
 @MainActor
 final class DeskWatch {
-    fileprivate let pixels: CGSize
+    fileprivate let scope: PlacesOfThePicture
 
-    fileprivate init(pixels: CGSize) { self.pixels = pixels }
+    fileprivate init(scope: PlacesOfThePicture) { self.scope = scope }
 }
 
 /// The one owner of the picture that the UI is drawn from. The refresh sessions take it after every change of the model. It doesn't
@@ -28,12 +28,11 @@ final class Desk {
         weak var watch: DeskWatch?
     }
 
-    /// The picture has the places of the windows of the focused workspace while somebody holds a watch. Without one they take no
-    /// time and no memory
+    /// The picture has the places of the windows while somebody holds a watch. Without one they take no time and no memory
     ///
-    /// - Parameter pixels: the size of the map that is drawn. A window that moves by less changes nothing in it
-    func watchFocusedWorkspace(pixels: CGSize) -> DeskWatch {
-        let watch = DeskWatch(pixels: pixels)
+    /// - Parameter pixels: the size of the largest workspace that is drawn. A window that moves by less changes nothing in it
+    func watch(_ workspaces: PlacesOfThePicture.Workspaces, pixels: CGSize) -> DeskWatch {
+        let watch = DeskWatch(scope: PlacesOfThePicture(workspaces: workspaces, pixels: pixels))
         watches.append(WeakWatch(watch: watch))
         takePicture()
         return watch
@@ -43,10 +42,8 @@ final class Desk {
     /// them. Asks no app itself. An equal picture isn't published: `@Observable` compares it
     func takePicture() {
         watches.removeAll { $0.watch == nil }
-        let sizes = watches.compactMap { $0.watch?.pixels }
-        let pixels = sizes.isEmpty ? nil : CGSize(width: sizes.map(\.width).max() ?? 0, height: sizes.map(\.height).max() ?? 0)
         let start = ContinuousClock.now
-        picture = DeskPicture.now(pixels: pixels)
+        picture = DeskPicture.now(places: PlacesOfThePicture(all: watches.compactMap { $0.watch?.scope }))
         log(ContinuousClock.now - start)
     }
 

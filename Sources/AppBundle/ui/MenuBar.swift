@@ -400,7 +400,7 @@ private struct MenuBarStylePicker: View {
             }
             MenuBarStyleDetails(style: detailed, image: previews.image(viewModel.menuBarStateForPreview(in: detailed), isDark: isDark))
         }
-        .onAppear { watch = Desk.shared.watchFocusedWorkspace(pixels: WindowMap.size) }
+        .onAppear { watch = Desk.shared.watch(.focused, pixels: WindowMap.size) }
         .onDisappear {
             watch = nil
             viewModel.previewMenuBarStyle(nil) // The mouse leaves the cards with the picker: the menu bar shows the chosen style again
