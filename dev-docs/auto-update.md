@@ -1,6 +1,7 @@
 # Automatic updates
 
-Status: approved (2026-12-23, after two plan reviews), with the owner's decisions below. Part 1 is implemented.
+Status: approved (2026-12-23, after two plan reviews), with the owner's decisions below; signing with Developer ID and
+notarization were added after the approval (decision 4). Part 1 is implemented.
 
 MarSpace notices a new GitHub release, tells the user, installs it on a click (or by itself if the user turned that on)
 and relaunches.
@@ -8,8 +9,8 @@ and relaunches.
 ## Recommendation: an updater of our own, not Sparkle
 
 **An update is accepted only if it satisfies the designated requirement of the running app.** macOS keys the
-Accessibility permission to that requirement (bundle id, Apple anchor, name of the signing certificate, Apple's
-intermediate), and only the holder of the owner's private key can satisfy it. So one check authenticates the download and
+Accessibility permission to that requirement (for a Developer ID signature: bundle id, Apple anchor, Developer ID
+intermediate and leaf, team), and only the holder of a Developer ID key of the owner's team can satisfy it. So one check authenticates the download and
 keeps what the permission is keyed to. No new key, no feed file, no third-party code, no `unsafe`.
 
 The alternative, Sparkle 2.11.1, compiles clean under strict memory safety, has a `@MainActor` user driver and a well
@@ -197,42 +198,71 @@ A Swift executable target `ReleaseTool` that imports `AppUpdate`:
 
 ```
 swift run -c release ReleaseTool build [--codesign-identity <id>] [--build-version <v>]     # .release/
-swift run -c release ReleaseTool publish --notes notes.md --codesign-identity <id> [--dry-run]
-                                         [--accept-changed-signing-identity]
+swift run -c release ReleaseTool publish --notes notes.md --codesign-identity <id> --notary-profile <name>
+                                         [--dry-run] [--accept-changed-signing-identity]
 ```
 
-`build` carries every step of the former `build-release.sh` and `validate-release-binaries.sh`:
+`build` carries every step of the former `build-release.sh` and `validate-release-binaries.sh`, with any identity:
 
-1. `./generate.sh`, then refuse uncommitted files. `generate.sh` needs bash 5 and swiftly, as today.
+1. `./generate.sh`, then refuse uncommitted files. `generate.sh` needs bash 5 and swiftly.
 2. Version from `xcode/project.yml`; the build-info file (version, commit, short commit).
 3. CLI: universal, warnings as errors, build info linked in. App: `xcodebuild clean build`, log kept.
-4. Fresh `.release/`; strip the CLI's non-portable rpaths; CLI into `Contents/Helpers`; sign inside out with the identity
-   (`build`'s default: `aerospace-codesign-certificate`).
-5. Validate: bundle layout (now with `Helpers`), rpaths, linked libraries, universal, signatures, commit hash in both, no
-   `@rpath` library in the CLI. The script's library lists are older than the app (0.0.7 links 20 and 6, they list fewer):
-   they are taken from the 0.0.7 binaries.
+4. Fresh `.release/`; strip the CLI's non-portable rpaths; CLI into `Contents/Helpers`; sign inside out (libraries, CLI,
+   app). The app gets the entitlements of `resources/AeroSpace.entitlements`, not those that Xcode gave it, which may
+   have `get-task-allow` (0.0.7 has it; notarization refuses it).
+5. Validate: bundle layout (with `Helpers`), rpaths, linked libraries, universal, signatures, commit hash in both. The
+   former script's library lists were older than the app: they are taken from the 0.0.7 binaries.
 
-`publish` runs `build` with its identity, which it has no default for, and signs with `--timestamp`. Only `publish` does:
-Apple's timestamp server may not serve a certificate that Apple didn't issue, like `build`'s self-signed one.
+`publish` signs for a release: hardened runtime and a secure timestamp, on the libraries, the CLI, the app and the disk
+image. Only `publish` does: Apple's timestamp server may not serve a certificate that Apple didn't issue, and under the
+hardened runtime an app with a self-signed certificate can't load its own library (library validation wants the same
+team), so `build`'s signature stays as it was.
 
-6. **Before the build**, which takes minutes: refuses uncommitted files, a commit that isn't `origin/main`, an existing
-   tag, a version not newer than the latest release.
+6. **Before the build**, which takes minutes: refuses an identity that isn't a **Developer ID Application** certificate,
+   uncommitted files, a commit that isn't `origin/main`, an existing tag, a version not newer than the latest release.
+   The certificate is asked, not its name: a copy of a system binary is signed with the identity and checked against
+   `certificate leaf[field.1.2.840.113635.100.6.1.13]` (Apple's extension for Developer ID Application, below its
+   intermediate `...6.2.6`).
 7. After the build, **always** downloads the latest published release and refuses a build that doesn't satisfy its app's
    requirement. Only `--accept-changed-signing-identity` overrides, and says that every installed MarSpace will refuse the
    update. (0.0.7 has only a zip: the tool reads it for the first publish; that reader goes in part 2.)
 8. Makes the DMG, signs it with the app's identifier, so the same requirement verifies it.
-9. `gh release create vX.Y.Z --repo denizmaral/MarSpace --target <commit> --notes-file notes.md <dmg>`.
+9. **Notarizes:** `notarytool submit <dmg> --keychain-profile <name> --wait --timeout 30m --output-format json`. Only the
+   status `Accepted` goes on; otherwise it prints Apple's log of the submission and stops. Then `stapler staple` and
+   `stapler validate`. The tool knows the name of the keychain profile and nothing else: no Apple ID, no password.
+10. `gh release create vX.Y.Z --repo denizmaral/MarSpace --target <commit> --notes-file notes.md <dmg>`.
 
-Changed with it: `README.md` (the build command), `CLAUDE.md` (the table
-row, the `xcodebuild` recipe), `dev-docs/development.md` (the script table), the comment in
-`Sources/Common/buildInfo.swift`, `script/setup.sh` (`xcodebuild-pretty` and the `xcbeautify` entry, used by nothing else).
-Also `README.md`'s "Compatibility", which says the CLI is `bin/aerospace` in the zip, and in `CLAUDE.md` the target list
-(`AppUpdate`, `ReleaseTool`) and the architecture (part 2: `SingleJob`, the exit action).
+`--dry-run` does everything but step 10, so it also notarizes: that is how a release is tried before it exists.
 
-**Signing key.** No new one. Back up the existing one and keep file and password outside the Mac:
-`security export -k login.keychain-db -t identities -f pkcs12 -o marspace-signing.p12`. With a renewed certificate of the
-same name the requirement still holds; step 7 catches another name. Whether a signature passes the check after its
-certificate expired (April 2027) is not verified; if it doesn't, the next release, signed with the new one, does.
+The ticket is stapled to the disk image, not to the app in it: the first start of an app that was copied by hand from the
+image asks Apple once, and needs the network. (An updater's download has no quarantine, so nothing asks.)
+
+**Entitlements under the hardened runtime.** MarSpace itself needs none: the accessibility API, the event tap and the
+hotkeys need no entitlement, it loads only its own library (same team) and system ones, and it has no JIT and reads no
+`DYLD_` variables. But `exec-and-forget` runs the user's scripts, and macOS holds MarSpace responsible for what they
+do: a script that sends Apple events (`osascript -e 'tell application …'`) needs
+`com.apple.security.automation.apple-events` and `NSAppleEventsUsageDescription` on MarSpace, or it is refused without a
+question. Both are added, nothing else: a script that uses the camera or the microphone is refused. This rests on
+Apple's documented rules, not on a trial (live check 10).
+
+Changed with the tool: `README.md` (the build command, where the CLI is), `CLAUDE.md` (the table row, the `xcodebuild`
+recipe, the target list), `dev-docs/development.md` (the script table), the comment in
+`Sources/Common/buildInfo.swift`, `script/setup.sh` (`xcodebuild-pretty` and the `xcbeautify` entry, used by nothing
+else). With part 2: the architecture in `CLAUDE.md` (`SingleJob`, the exit action). Neither `README.md` nor the guide
+says anything about Gatekeeper ("Open Anyway"), so nothing there becomes wrong; `README.md` may offer the download once
+a notarized release exists.
+
+**What the change of certificate costs, once.** Releases up to 0.0.7 are signed with an "Apple Development" certificate.
+The first Developer ID release doesn't satisfy their requirement: it is published with
+`--accept-changed-signing-identity`, installed by hand, and gets the permission to control the windows again. That is why
+it happens in part 1, before the first release that updates itself.
+
+**Signing key.** The requirement of a Developer ID signature names the team, not one certificate: a renewed certificate,
+or a second Developer ID Application certificate of the same team, satisfies it, and installed versions accept the
+update. With the secure timestamp a release stays valid after its certificate expired, so the expiry of the old
+certificate (April 2027) is no question anymore; it signs no further release. Keep the private key: export the Developer
+ID Application identity (Keychain Access, that one identity) and keep file and password outside the Mac. A lost key is
+replaced by a new certificate of the team.
 
 ## Failure cases
 
@@ -240,6 +270,9 @@ certificate expired (April 2027) is not verified; if it doesn't, the next releas
 |---|---|
 | Offline at a check | a check by itself waits; "Check now" shows the failure |
 | HTTP error, rate limit, unknown JSON | `LastCheck.failed`: Settings shows it, the panel stays quiet |
+| Identity isn't Developer ID Application | `publish` stops before the build |
+| Notarization refused, not finished in 30 min, unreadable answer | `publish` prints Apple's log (if there is a submission), nothing is published |
+| Stapling fails | nothing is published |
 | No DMG in the release | `LastCheck.failed`, with the release page |
 | Newer release needs a newer macOS | `LastCheck.needsNewerMacOS`, no download |
 | More or fewer bytes than the API declares | download canceled, file removed |
@@ -269,8 +302,9 @@ The relaunched app logs the time since the swap; its limit comes from the live m
 
 Each is a pull request of its own, complete and in use when merged.
 
-1. **Release tool and CLI in the bundle.** `AppUpdate` with `ReleaseFeed`, `ReleaseVersion`, `CodeIdentity`; `ReleaseTool`;
-   the CLI messages; documents. Released as usual, installed by hand, the link made.
+1. **Release tool and CLI in the bundle.** `AppUpdate` with `ReleaseFeed`, `ReleaseVersion`, `CodeIdentity`; `ReleaseTool`,
+   with Developer ID and notarization; the CLI messages; documents. Installed by hand, the permission given again once,
+   the link made.
 2. **The updater, `.manual` and `.notify`.** Installer, controller, `SingleJob`, exit action, `installWait` with the
    fullscreen condition, notification, `UpdateRow`, the setting, `docs/guide.md`. Also installed by hand: the first
    release that updates itself. The comment "todo rename to '--disabled'" at `--read-only` in `initAppBundle.swift` is
@@ -290,7 +324,9 @@ given to the check.
 | 1 | `ReleaseVersionTest` | 0.0.10 is newer than 0.0.9; `0.0.0-SNAPSHOT`, `v1`, empty don't parse |
 | 1 | `ReleaseFeedTest` | version, asset and minimum macOS from a recorded answer; no DMG and broken answers are typed failures; exactly the three headers; only a check by itself waits for connectivity |
 | 1 | `CodeIdentityTest` | a signed bundle passes; other identifier, changed resource, changed helper, unsigned fail |
-| 1 | `ReleaseCheckTest` | publish refuses a build the previous app's requirement refuses; only the override passes it |
+| 1 | `ReleaseCheckTest` | publish refuses a build the previous app's requirement refuses; only the override passes it; an identity without a Developer ID Application certificate is refused |
+| 1 | `NotarizationTest` | nothing is published unless the answer is `Accepted` and the ticket is stapled; a refusal prints the log; recorded answers; `--dry-run` publishes nothing |
+| 1 | `SigningTest` | a release is signed with the hardened runtime, the app with the entitlements of the repository and without `get-task-allow` |
 | 2 | `UpdateInstallerTest` | stages from a local DMG; a wrong DMG is never mounted; older or mismatching version refused; a bundle that needs a newer macOS is a typed failure; a failing swap leaves the installed app; a purged stage is reported |
 | 2 | `UpdateSupportTest` | each reason |
 | 2 | `UpdateControllerTest` | `.manual` never asks by itself; `.notify` downloads on a click only; `.byHand` never downloads; a release for a newer macOS isn't downloaded; a check by itself leaves the state as it is while it waits and until it answers; "Check now" is `.checking` and replaces it; a failed "Check now" leaves the check by itself waiting or scheduled; a failed check is in the state and is retried; one notification per version; a refused release isn't fetched again |
@@ -307,16 +343,25 @@ given to the check.
 
 With a throwaway build whose feed points at test releases (never released), signed with the real certificate:
 
-1. The DMG signed with the app's identifier passes the installed app's requirement (tried ad hoc only).
+1. The DMG signed with the app's identifier passes the installed app's requirement, also after stapling (tried ad hoc
+   only, without a ticket).
 2. After the update the permission is still granted, without a prompt. On **27.2.1** (this Mac). **27.3, whose permission
    works differently, is unverified** and needs a Mac that has it; so is macOS 15.
 3. macOS doesn't block the swap ("App Management"): an app may update itself when the team is the same.
-4. No Gatekeeper dialog at the relaunch (a `URLSession` download from a probe had no quarantine attribute).
+4. No Gatekeeper dialog at the relaunch (a `URLSession` download from a probe had no quarantine attribute), and none
+   beyond "downloaded from the internet" when the first Developer ID release is installed by hand.
 5. "Open at login" still works after an update and a reboot.
-6. The notification arrives for this app, which isn't notarized.
+6. The notification arrives.
 7. Windows, workspaces and layouts afterwards; how long the relaunch takes.
 8. A user who can't write `/Applications` gets `.byHand`.
 9. A MarSpace that was **started at login** updates and comes back (tried with a launchd job, not with a login item).
+
+With part 1's release, under the hardened runtime, once the certificate and the keychain profile exist:
+
+10. A custom command with `osascript` that controls another app: macOS asks, and it works.
+11. The app starts and manages windows, the trackpad scrolling and the hotkeys work, the CLI runs.
+12. `publish --dry-run`: the requirement accepts the owner's certificate, notarytool's answer is read, the ticket is
+    stapled. A refused submission prints the log.
 
 ## Decisions
 
@@ -324,6 +369,8 @@ Decided by the owner (2026-12-23):
 
 1. **An updater of our own**, no Sparkle.
 3. **The default policy is `.notify`:** it looks by itself, and installs only on a click.
+4. **Developer ID and notarization.** The owner has a paid Apple Developer membership. Releases are signed with a
+   Developer ID Application certificate and notarized, starting with part 1's release.
 5. **The release tool replaces `build-release.sh`.** It needs bash 5 and swiftly on the releasing Mac for `generate.sh`
    (`brew install bash swiftly`).
 
@@ -332,7 +379,3 @@ Open:
 2. **How a user hears of an update** (part 2). Vorssaint posts a system notification once per new version (again after
    each of its restarts) and shows a banner in its panel. Recommended: the same two, the notification once per version.
    A dot on the menu bar item instead would need no permission, but touches the styles that are being replaced.
-4. **Developer ID and notarization** (being clarified). This Mac has only an "Apple Development" identity, and the app is
-   not notarized, so each first install needs "Open Anyway". If there is or will be a paid membership: switch before
-   part 2 is released. Later, every user gives the permission again once. Nothing in the release tool assumes either:
-   the identity is a parameter.
