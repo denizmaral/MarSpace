@@ -1,0 +1,82 @@
+import Common
+import Observation
+import SwiftUI
+
+/// What the bar of the window leads to
+enum WindowPlace: String, CaseIterable, Identifiable {
+    case workspaces, shortcuts, rules, look, behavior
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+            case .workspaces: "Workspaces"
+            case .shortcuts: "Shortcuts"
+            case .rules: "Rules"
+            case .look: "Look"
+            case .behavior: "Behavior"
+        }
+    }
+}
+
+/// Where the user is in the window. What is on the workspaces belongs to ``Desk``, the settings to ``SettingsStore``. Lives as long as the
+/// window, and with it the watch on the places of all windows
+@MainActor
+@Observable
+final class WindowModel {
+    private(set) var place = WindowPlace.workspaces
+    private var opened: String? = nil
+    /// Why the last thing that was asked for didn't happen
+    private(set) var refusal: String? = nil
+    @ObservationIgnored private let watch: DeskWatch
+
+    init(desk: Desk = .shared) {
+        // A workspace is never drawn larger than the largest monitor
+        let monitors = desk.picture.monitors.map(\.size)
+        watch = desk.watch(.all, pixels: CGSize(width: monitors.map(\.width).max() ?? 0, height: monitors.map(\.height).max() ?? 0))
+    }
+
+    /// The workspace that the camera is close to. nil: the whole map. Look shows its changes on the workspace that has the focus
+    func closeTo(_ picture: DeskPicture) -> WorkspacePicture? {
+        place == .look ? picture.focusedWorkspace : open(picture)
+    }
+
+    /// An empty workspace may be gone from one moment to the next
+    func open(_ picture: DeskPicture) -> WorkspacePicture? {
+        opened.flatMap { name in picture.workspaces.first { $0.name == name } }
+    }
+
+    func go(to place: WindowPlace) {
+        if place == self.place, opened == nil { return }
+        (place == .look ? Motion.travel : .back).run {
+            self.place = place
+            opened = nil
+            refusal = nil
+        }
+    }
+
+    func comeCloser(to workspace: String) {
+        Motion.travel.run {
+            place = .workspaces
+            opened = workspace
+            refusal = nil
+        }
+    }
+
+    /// One step, whatever is open
+    func stepBack() {
+        if opened != nil {
+            Motion.back.run { (opened, refusal) = (nil, nil) }
+        } else {
+            go(to: .workspaces)
+        }
+    }
+
+    func run(_ action: DeskAction) {
+        Task.startUnstructured { @MainActor [weak self] in
+            let result = try await action.run()
+            let refusal = result.flatMap { $0.exitCode.rawValue == EXIT_CODE_ZERO ? nil : $0.stderr.joined(separator: "\n") }
+            Motion.surface.run { self?.refusal = refusal }
+        }
+    }
+}

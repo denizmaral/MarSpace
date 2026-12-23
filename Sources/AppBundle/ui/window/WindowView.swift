@@ -1,0 +1,46 @@
+import SwiftUI
+
+/// The window: the map, over it what the bar leads to, over all of it the bar
+struct WindowView: View {
+    @Environment(WindowModel.self) private var model
+    @Environment(SettingsStore.self) private var store
+
+    var body: some View {
+        let picture = Desk.shared.picture
+        let close = model.closeTo(picture)
+        let showsMap = model.place == .workspaces || model.place == .look
+        GeometryReader { proxy in
+            let geometry = WindowGeometry(size: proxy.size)
+            let screen = close.flatMap { picture.monitors.getOrNil(atIndex: $0.monitorIndex) }.flatMap(geometry.closeUp(of:))
+            ZStack(alignment: .topLeading) {
+                Rectangle().fill(.ground)
+                WorkspaceMap(
+                    picture: picture, size: proxy.size, area: geometry.map,
+                    closeUp: close.flatMap { close in screen.map { .init(workspace: close.name, place: $0) } },
+                    border: store.settings.appearance.focusBorder,
+                ) { model.comeCloser(to: $0.name) }
+                    .animation(Motion.surface.allowed, value: picture) // What happens on the desk moves here too
+                    .opacity(showsMap ? 1 : 0)
+                    .scaleEffect(showsMap ? 1 : 0.94)
+                    .allowsHitTesting(showsMap)
+                    .accessibilityHidden(!showsMap)
+                if model.place == .workspaces, let close, let screen {
+                    WorkspaceColumn(workspace: close, monitors: picture.monitors)
+                        .id(close.name)
+                        .offset(x: screen.maxX + WindowGeometry.margin, y: screen.minY)
+                        .transition(Self.beside)
+                }
+                WindowBar(isOpen: model.open(picture) != nil).frame(width: proxy.size.width)
+            }
+        }
+        .ignoresSafeArea()
+    }
+
+    /// What stands beside a workspace comes in once the camera is nearly there
+    private static var beside: some Transition {
+        AsymmetricTransition(
+            insertion: OpacityTransition().combined(with: OffsetTransition(CGSize(width: 36, height: 0))).animation(Motion.surface.allowed?.delay(0.2)),
+            removal: OpacityTransition().animation(Motion.leave.allowed),
+        )
+    }
+}

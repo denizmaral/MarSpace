@@ -54,7 +54,7 @@ struct DeskActionTest {
     }
 
     /// The test monitors are equal displays: same name, same size
-    @Test func testAWorkspaceGoesToTheMeantOneOfEqualMonitors() async throws {
+    @Test func testAWorkspaceGoesToTheMeantOneOfEqualMonitors() async {
         setTestMonitorSizes(Array(repeating: CGSize(width: 1920, height: 1080), count: 3))
         gcMonitors()
         TestWindow.new(id: 1, parent: b.rootTilingContainer)
