@@ -40,7 +40,8 @@ struct IdentifiedList<Element: Sendable>: Sendable {
     /// The id of the element that was appended last (e.g. to open its editor)
     var lastId: ID? { ids.last }
 
-    /// An element that comes back with the id that it had. The id isn't in the list
+    /// Appends an element under an id that the caller chose, e.g. the one that it had before it was removed. The id isn't in the
+    /// list
     mutating func append(_ element: Element, id: ID) {
         check(positions[id] == nil)
         positions[id] = elements.endIndex

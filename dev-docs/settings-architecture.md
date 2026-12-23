@@ -44,8 +44,8 @@ migration of AeroSpace's configuration, no TOML, defaults written in Swift.
    the domain: it's shown as such and the engine skips it. A value that the engine can't take (a reserved workspace
    name, a broken regular expression) is a problem of the compiled settings, shown where it is; the rest still applies
 4. **Transactions.** `store.update("Delete Rule") { … }` is the only way to change the settings: it registers the undo,
-   persists, and publishes the change, in one place
-   A step of undo reverts its edit only: what a shortcut assigned to a workspace meanwhile stays.
+   persists, and publishes the change, in one place. A step of undo reverts its edit only: what a shortcut assigned to a
+   workspace meanwhile stays
 5. **One-way derivation, applied by diff.** Settings → an immutable engine snapshot. Services apply what changed (a
    hotkey added or removed, not all of them again). Nothing else feeds the engine
 6. **No hidden semantic state.** Where an app opens is a window rule: visible, editable, undoable. The placement

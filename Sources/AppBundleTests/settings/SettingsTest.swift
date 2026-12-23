@@ -49,7 +49,7 @@ struct SettingsTest {
         guard case .failure = Action.layout([]).command else { Issue.record("A layout command without a layout"); return }
     }
 
-    /// The control never offers it: a damaged file, or limits that became narrower. What is saved stays as it is
+    /// The control never offers it, but it may be saved: the limits were wider before. What is saved stays as it is
     @Test func testAValueBeyondItsLimitsCompilesToTheLimit() {
         func compiled(everyNumber value: Int) -> Config {
             var settings = Settings()
