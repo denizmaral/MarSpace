@@ -2,7 +2,8 @@ import AppKit
 import Common
 
 @MainActor var currentlyManipulatedWithMouseWindowId: OpaqueWindowId? = nil
-var isLeftMouseButtonDown: Bool { NSEvent.pressedMouseButtons == 1 }
+/// Never in unit tests: whoever works on this Mac meanwhile may hold it
+var isLeftMouseButtonDown: Bool { !isUnitTest && NSEvent.pressedMouseButtons == 1 }
 
 @MainActor
 func isManipulatedWithMouse(_ window: Window) async throws -> Bool {

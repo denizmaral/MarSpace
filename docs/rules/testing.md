@@ -21,3 +21,5 @@ paths:
 - A test of a function doesn't compare two of its own results: both sides have the same mistake. It compares with a value or goes
   back through the reader. Evidence: `SettingsTest.testTypedActionsBuildTheCommandsOfTheirCommandLines` compared the descriptions
   of two equal commands, and the description of `workspace 1#main` meant the workspace 1.
+- A test asks nothing of the Mac that it runs on: no mouse, no keyboard, no screens. Evidence: `isLeftMouseButtonDown` asked the real
+  mouse, and `WindowDragTest` failed while somebody held the button.
