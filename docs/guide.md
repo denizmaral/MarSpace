@@ -295,10 +295,10 @@ If a window floats or tiles when it shouldn't, add a window rule for its app (Se
 tiling or floating. A rule runs when a window opens, and when you close the editor of a rule that you changed: then it
 runs on the windows that are open too. Improvements to the guess are welcome: see `isDialogHeuristic` in the sources.
 
-A dialog opens on the workspace of the window that it belongs to. When its app opens it while you're on another
-workspace, MarSpace goes there and the dialog gets the focus, except while you're in a fullscreen app. To let the dialog
-wait there instead, until you go to that workspace: Settings › General › New windows, **Dialogs of windows on other
-workspaces**. When you move a window to another workspace, its dialogs go along; a dialog that blocks its app (an alert, a
+A dialog opens on the workspace of the window that it belongs to. When that workspace isn't shown, MarSpace goes there and
+the dialog gets the focus, except while a fullscreen app is on the monitor that you're on or on the monitor of that
+workspace: then the dialog waits. To let it always wait there, until you go to that workspace: Settings › General › New
+windows, **Dialogs of windows on other workspaces**. When you move a window to another workspace, its dialogs go along; a dialog that blocks its app (an alert, a
 file picker) takes its window along. A window rule that moves the windows of an app to a workspace leaves its dialogs
 where their window is. Apps don't tell the window of every dialog: one that looks like a window of its own opens where
 you are.
