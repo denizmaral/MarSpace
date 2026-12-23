@@ -15,8 +15,22 @@ struct WindowWithPrefetchedTitle {
     }
 
     static func resolveWindow(_ window: Window, for format: [InterToken<InterVar>], _ cm: CancellationMode) async throws -> Self {
-        let needsTitle = format.contains { $0 == .interVar(.formatVar(.window(.windowTitle))) }
-        return try await resolveWindow(window, needsTitle: needsTitle, cm)
+        try await resolveWindow(window, needsTitle: needsTitle(format), cm)
+    }
+
+    /// The apps are asked at the same time. The title is empty if the app doesn't answer in time
+    @MainActor
+    static func resolveWindows(_ windows: [Window], for format: [InterToken<InterVar>]) async throws -> [Self] {
+        if !needsTitle(format) { return windows.map { .init(window: $0, title: nil) } }
+        let titles = try await Array(windows.grouped(by: \.app.pid).values).mapConcurrently { windows in
+            try await windows.first?.app.titles(of: windows.map(\.windowId), .cancellable) ?? [:]
+        }
+        let titleOf = titles.reduce(into: [:]) { $0.merge($1) { title, _ in title } }
+        return windows.map { .init(window: $0, title: titleOf[$0.windowId] ?? "") }
+    }
+
+    private static func needsTitle(_ format: [InterToken<InterVar>]) -> Bool {
+        format.contains { $0 == .interVar(.formatVar(.window(.windowTitle))) }
     }
 
     private static func resolveWindow(_ window: Window, needsTitle: Bool, _ cm: CancellationMode) async throws -> Self {

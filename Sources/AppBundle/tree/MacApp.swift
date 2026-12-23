@@ -324,10 +324,22 @@ final class MacApp: AbstractApp {
         } ?? [:]
     }
 
-    func getAxTitle(_ windowId: OpaqueWindowId, _ cm: CancellationMode) async throws -> String? {
-        try await withWindow(windowId, cm) { window, job in
-            window.get(Ax.titleAttr)
+    /// Without the windows that the app doesn't answer for in time (see ``AppAnswers/answerEach(of:_:_:)``)
+    @MainActor
+    func titles(of windowIds: [OpaqueWindowId], _ cm: CancellationMode) async throws -> [OpaqueWindowId: String] {
+        let start = ContinuousClock.now
+        let app = MainActorRef(self)
+        let titles = try await answers.answerEach(of: windowIds, cm) { windowId in
+            try await app.value.withWindow(windowId, cm) { window, _ in window.get(Ax.titleAttr) } ?? ""
         }
+        let duration = ContinuousClock.now - start
+        let message = "titles of \(name ?? "pid \(pid)"): ms=\(duration.milliseconds) asked=\(windowIds.count) answered=\(titles.count)"
+        if duration > Self.answerDeadline { // As long as a session waits for one app at most
+            perfLogger.error("slow: \(message, privacy: .public)")
+        } else {
+            perfLogger.debug("\(message, privacy: .public)")
+        }
+        return titles
     }
 
     func isMacosNativeFullscreen(_ windowId: OpaqueWindowId, _ cm: CancellationMode) async throws -> Bool? {

@@ -38,4 +38,10 @@ final class TestApp: AbstractApp {
         }
     }
     @MainActor func getFocusedWindow(_ cm: CancellationMode) -> Window? { _focusedWindow }
+
+    @MainActor func titles(of windowIds: [OpaqueWindowId], _ cm: CancellationMode) async throws -> [OpaqueWindowId: String] {
+        var result: [OpaqueWindowId: String] = [:]
+        for window in windows where windowIds.contains(window.windowId) { result[window.windowId] = try await window.getTitle(cm) }
+        return result
+    }
 }

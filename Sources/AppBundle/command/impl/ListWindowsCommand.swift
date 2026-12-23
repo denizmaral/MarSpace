@@ -44,11 +44,7 @@ struct ListWindowsCommand: Command {
         if args.outputOnlyCount {
             return .succ(io.out("\(windows.count)"))
         } else {
-            var _list: [WindowWithPrefetchedTitle] = [] // todo cleanup
-            for window in windows {
-                guard let window = try? await WindowWithPrefetchedTitle.resolveWindow(window, for: args.format, .nonCancellable) else { return .fail(io.err(bugPrompt())) }
-                _list.append(window)
-            }
+            guard var _list = try? await WindowWithPrefetchedTitle.resolveWindows(windows, for: args.format) else { return .fail(io.err(bugPrompt())) }
             _list = _list.filter { $0.window.isBound }
             _list = _list.sortedBy([{ $0.window.app.name ?? "" }, { $0.title ?? "" }])
 
