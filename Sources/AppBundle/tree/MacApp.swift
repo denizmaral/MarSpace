@@ -699,9 +699,10 @@ private func readWindows(
 /// session calls. Every one has a deadline of its own in a session, but the native states are asked for at once, and they
 /// wait for each other on the thread of the app. The answers are dropped: what they change is up to the session that follows
 ///
-/// Two questions are left out, because most apps are never asked them: the frames of floating windows, and whether a popup is a
-/// window by now. An app that is too slow only for these passes the probe and misses the deadline again: the pauses before it's
-/// asked again grow, so it can't hold the sessions up more than any other app (see `AppAnswers`)
+/// The questions that only some windows need are left out, because most apps are never asked them: where a floating window is and
+/// how big, and whether a popup is a window by now. An app that is too slow only for these passes the probe and misses the
+/// deadline again: the pauses before it's asked again grow, so it can't hold the sessions up more than any other app (see
+/// `AppAnswers`)
 ///
 /// - Parameter isInTime: false: it's too late for a session already, the app isn't kept busy with the rest
 private func askLikeASession(_ axApp: AXUIElement, _ windows: [UInt32: AxWindow], isInTime: () -> Bool) {

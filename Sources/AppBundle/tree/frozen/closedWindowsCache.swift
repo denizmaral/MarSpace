@@ -11,6 +11,8 @@ import Common
 
 struct FrozenMonitor {
     let visibleWorkspace: String
+    /// Not the node, which the focus remembers (`FrozenFocus`): while the screen is locked, a display can go away and come
+    /// back, and then it has a new node at the old position
     let position: MonitorPosition
     let workspaces: [FrozenWorkspace]
 
