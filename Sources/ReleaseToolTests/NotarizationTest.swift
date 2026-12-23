@@ -1,3 +1,4 @@
+import AppUpdate
 import Foundation
 @testable import ReleaseTool
 import Testing
@@ -14,12 +15,22 @@ struct NotarizationTest {
         exitStatus: Int32 = 0,
         failing: String? = nil,
         _ publication: Publication = .create,
-    ) async -> (ran: [String], error: ReleaseError?) {
+        stapling: (URL) throws -> Void = { _ in },
+    ) async throws -> (ran: [String], error: ReleaseError?) {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        // The image satisfies the requirement of the app, both signed ad hoc
+        let app = try fixture.app("app", identifier: "test.app", requirement: "identifier \"test.app\"")
+        let image = fixture.folder.appending(path: "image.dmg")
+        try FileManager.default.copyItem(at: URL(filePath: "/usr/bin/true"), to: image)
+        try codesign(image, "-", .local, ["--identifier", "test.app"])
+        let identity = try CodeIdentity(of: app)
         var ran: [String] = []
         do {
-            try await notarizeAndCreateRelease(URL(filePath: "/tmp/image.dmg"), "profile", ["gh", "release", "create"], publication) { command in
+            try await notarizeAndCreateRelease(image, identity, "profile", ["gh", "release", "create"], publication) { command in
                 let name = command.prefix(3).joined(separator: " ")
                 ran.append(name)
+                if name == "xcrun stapler staple" { try stapling(image) }
                 let isSubmit = name == "xcrun notarytool submit"
                 return CommandResult(status: name == failing ? 1 : isSubmit ? exitStatus : 0, output: isSubmit ? answer : "the log")
             }
@@ -31,41 +42,49 @@ struct NotarizationTest {
 
     private static let submitAndStaple = ["xcrun notarytool submit", "xcrun stapler staple", "xcrun stapler validate"]
 
-    @Test func anAcceptedImageIsStapledAndPublished() async {
-        let (ran, error) = await publish(answer: Self.accepted)
+    @Test func anAcceptedImageIsStapledAndPublished() async throws {
+        let (ran, error) = try await publish(answer: Self.accepted)
         #expect(ran == Self.submitAndStaple + ["gh release create"])
         #expect(error == nil)
     }
 
-    @Test func aDryRunPublishesNothing() async {
-        let (ran, error) = await publish(answer: Self.accepted, .dryRun)
+    @Test func anImageThatFailsTheCheckAfterStaplingIsNotPublished() async throws {
+        let (ran, error) = try await publish(answer: Self.accepted) { image in
+            try codesign(image, "-", .local, ["--identifier", "test.other"])
+        }
+        #expect(ran == Self.submitAndStaple)
+        #expect(error?.description.contains("doesn't accept its disk image") == true)
+    }
+
+    @Test func aDryRunPublishesNothing() async throws {
+        let (ran, error) = try await publish(answer: Self.accepted, .dryRun)
         #expect(ran == Self.submitAndStaple)
         #expect(error == nil)
     }
 
     @Test(arguments: ["Invalid", "Rejected", "In Progress"])
-    func anotherStatusPrintsTheLogAndStops(_ status: String) async {
-        let (ran, error) = await publish(answer: Self.accepted.replacing("Accepted", with: status))
+    func anotherStatusPrintsTheLogAndStops(_ status: String) async throws {
+        let (ran, error) = try await publish(answer: Self.accepted.replacing("Accepted", with: status))
         #expect(ran == ["xcrun notarytool submit", "xcrun notarytool log"])
         #expect(error != nil)
     }
 
-    @Test func aFailureOfNotarytoolStops() async {
-        let (ran, error) = await publish(answer: Self.accepted, exitStatus: 1)
+    @Test func aFailureOfNotarytoolStops() async throws {
+        let (ran, error) = try await publish(answer: Self.accepted, exitStatus: 1)
         #expect(ran == ["xcrun notarytool submit", "xcrun notarytool log"])
         #expect(error != nil)
     }
 
     @Test(arguments: ["", "Error: no keychain item", "{}"])
-    func anAnswerWithoutSubmission(_ answer: String) async {
-        let (ran, error) = await publish(answer: answer)
+    func anAnswerWithoutSubmission(_ answer: String) async throws {
+        let (ran, error) = try await publish(answer: answer)
         #expect(ran == ["xcrun notarytool submit"])
         #expect(error != nil)
     }
 
     @Test(arguments: ["xcrun stapler staple", "xcrun stapler validate"])
-    func withoutTicketNothingIsPublished(_ failing: String) async {
-        let (ran, error) = await publish(answer: Self.accepted, failing: failing)
+    func withoutTicketNothingIsPublished(_ failing: String) async throws {
+        let (ran, error) = try await publish(answer: Self.accepted, failing: failing)
         #expect(ran.last == failing)
         #expect(error != nil)
     }

@@ -5,13 +5,16 @@ import Security
 public enum CodeIdentityError: Error, Equatable, CustomStringConvertible {
     /// Not there, not code, or not signed
     case unreadable(path: String, status: OSStatus)
-    /// Signed by another identity, or changed after it was signed
-    case notSatisfied(path: String, status: OSStatus)
+    /// Signed and unchanged, but not by the identity that is required
+    case requirementFailed(path: String)
+    /// Not signed, or changed after it was signed
+    case invalid(path: String, status: OSStatus)
 
     public var description: String {
         switch self {
             case .unreadable(let path, let status): "can't read the signature of \(path): \(message(status))"
-            case .notSatisfied(let path, let status): "\(path) doesn't satisfy the requirement: \(message(status))"
+            case .requirementFailed(let path): "\(path) doesn't satisfy the requirement: \(message(errSecCSReqFailed))"
+            case .invalid(let path, let status): "the signature of \(path) doesn't hold: \(message(status))"
         }
     }
 
@@ -52,7 +55,11 @@ public struct CodeIdentity {
     public func verify(_ url: URL) throws(CodeIdentityError) {
         let flags = SecCSFlags(rawValue: kSecCSStrictValidate | kSecCSCheckAllArchitectures | kSecCSCheckNestedCode)
         let status = SecStaticCodeCheckValidity(try Self.staticCode(url), flags, requirement)
-        guard status == errSecSuccess else { throw .notSatisfied(path: url.path, status: status) }
+        switch status {
+            case errSecSuccess: return
+            case errSecCSReqFailed: throw .requirementFailed(path: url.path)
+            default: throw .invalid(path: url.path, status: status)
+        }
     }
 
     private static func staticCode(_ url: URL) throws(CodeIdentityError) -> SecStaticCode {

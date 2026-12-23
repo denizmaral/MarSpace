@@ -1,9 +1,11 @@
 import MachO
 
-// The release tool (Sources/ReleaseTool) embeds the section with `ld -sectcreate`
+/// The section of the binaries with the version and the commit. The release tool embeds it with `ld -sectcreate`
+public let buildInfoSegment = "__TEXT"
+public let buildInfoSection = "__aero_build"
 private let buildInfo: [String] = {
     var size: UInt = 0
-    guard let data = unsafe getsectiondata(#dsohandle.assumingMemoryBound(to: mach_header_64.self), "__TEXT", "__aero_build", &size) else { return [] }
+    guard let data = unsafe getsectiondata(#dsohandle.assumingMemoryBound(to: mach_header_64.self), buildInfoSegment, buildInfoSection, &size) else { return [] }
     return unsafe String(decoding: UnsafeBufferPointer(start: data, count: Int(size)), as: UTF8.self).split(separator: "\n").map(String.init)
 }()
 

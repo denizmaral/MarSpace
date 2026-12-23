@@ -1,6 +1,14 @@
 import Common
 import Foundation
 
+/// The architectures of the released binaries
+let architectures = ["arm64", "x86_64"]
+
+/// The arguments of `ld` that put the file into the section that the binaries read their version from
+func buildInfoLinkerArguments(_ file: URL) -> [String] {
+    ["-sectcreate", buildInfoSegment, buildInfoSection, file.path]
+}
+
 struct BuildPlan {
     var codesignIdentity: String
     var version: String
@@ -72,8 +80,9 @@ struct Repository {
 
     private func buildCli(buildInfo: URL) throws -> URL {
         // The toolchain of .swift-version, like the scripts of the repository
-        let swiftBuild = ["swiftly", "run", "swift", "build", "-c", "release", "--arch", "arm64", "--arch", "x86_64", "--product", cliName]
-        let linkerFlags = ["-sectcreate", "__TEXT", "__aero_build", buildInfo.path].flatMap { ["-Xlinker", $0] }
+        let swiftBuild = ["swiftly", "run", "swift", "build", "-c", "release", "--product", cliName]
+            + architectures.flatMap { ["--arch", $0] }
+        let linkerFlags = buildInfoLinkerArguments(buildInfo).flatMap { ["-Xlinker", $0] }
         try run(swiftBuild + ["-Xswiftc", "-warnings-as-errors"] + linkerFlags, in: root)
         return URL(filePath: try output(swiftBuild + ["--show-bin-path"], in: root)).appending(path: cliName)
     }
@@ -91,7 +100,7 @@ struct Repository {
             "MARKETING_VERSION=\(plan.version)",
             // Ad hoc: everything is signed again, once the bundle is complete
             "AEROSPACE_CODE_SIGN_IDENTITY=-",
-            "AEROSPACE_BUILD_INFO_LDFLAGS=-sectcreate __TEXT __aero_build \(buildInfo.path)",
+            "AEROSPACE_BUILD_INFO_LDFLAGS=\(buildInfoLinkerArguments(buildInfo).joined(separator: " "))",
         ], in: xcode, log: log)
         let app = release.appending(path: appBundleName)
         try run(["ditto", xcode.appending(path: ".xcode-build/Build/Products/Release/\(appBundleName)").path, app.path])

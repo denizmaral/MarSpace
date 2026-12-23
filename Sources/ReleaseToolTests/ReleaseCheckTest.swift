@@ -5,35 +5,40 @@ import Foundation
 import Testing
 
 struct ReleaseCheckTest {
-    private static let state = PublishState(head: "abc", originMain: "abc", version: "0.0.8", latest: ReleaseVersion("0.0.7")!, isTagTaken: false)
+    private static let state = PublishState(head: "abc", originMain: "abc", version: "0.0.8", latest: ReleaseVersion("0.0.7")!, remoteTags: ["v0.0.7"])
 
-    @Test func aNewVersionOfOriginMain() {
-        #expect(publishRefusal(Self.state) == nil)
+    private func refusal(_ change: (inout PublishState) -> Void) -> String {
+        var state = Self.state
+        change(&state)
+        do {
+            _ = try versionToPublish(state)
+            return ""
+        } catch {
+            return error.description
+        }
+    }
+
+    @Test func aNewVersionOfOriginMain() throws {
+        #expect(try versionToPublish(Self.state) == ReleaseVersion("0.0.8"))
     }
 
     @Test func refusesAnotherCommit() {
-        var state = Self.state
-        state.head = "def"
-        #expect(publishRefusal(state)?.contains("isn't origin/main") == true)
+        #expect(refusal { $0.head = "def" }.contains("isn't origin/main"))
     }
 
     @Test(arguments: ["0.0.7", "0.0.6"])
     func refusesAVersionThatIsNotNewer(_ version: String) {
-        var state = Self.state
-        state.version = version
-        #expect(publishRefusal(state)?.contains("isn't newer") == true)
+        #expect(refusal { $0.version = version }.contains("isn't newer"))
     }
 
     @Test func refusesAVersionOfNoRelease() {
-        var state = Self.state
-        state.version = "0.0.0-SNAPSHOT"
-        #expect(publishRefusal(state)?.contains("isn't X.Y.Z") == true)
+        #expect(refusal { $0.version = "0.0.0-SNAPSHOT" }.contains("isn't X.Y.Z"))
     }
 
     @Test func refusesATagThatExists() {
-        var state = Self.state
-        state.isTagTaken = true
-        #expect(publishRefusal(state)?.contains("exists already") == true)
+        let tags = tagNames("abc\trefs/tags/v0.0.7\ndef\trefs/tags/v0.0.8")
+        #expect(tags == ["v0.0.7", "v0.0.8"])
+        #expect(refusal { $0.remoteTags = tags }.contains("exists already"))
     }
 
     private func apps(update: String) throws -> (Fixture, previous: URL, app: URL) {
@@ -52,6 +57,21 @@ struct ReleaseCheckTest {
         let (fixture, previous, app) = try apps(update: "test.other")
         defer { fixture.remove() }
         #expect(throws: ReleaseError.self) { try checkSigningIdentity(of: app, updating: previous, .refuse) }
+    }
+
+    @Test func theOverrideRefusesADamagedBuild() throws {
+        let (fixture, previous, app) = try apps(update: "test.other")
+        defer { fixture.remove() }
+        try "changed".write(to: app.appending(path: "Contents/Resources/file"), atomically: true, encoding: .utf8)
+        #expect(throws: CodeIdentityError.self) { try checkSigningIdentity(of: app, updating: previous, .accept) }
+    }
+
+    @Test func theOverrideRefusesAPreviousAppThatCantBeRead() throws {
+        let (fixture, _, app) = try apps(update: "test.other")
+        defer { fixture.remove() }
+        #expect(throws: CodeIdentityError.self) {
+            try checkSigningIdentity(of: app, updating: fixture.folder.appending(path: "missing"), .accept)
+        }
     }
 
     @Test func theOverrideAcceptsIt() throws {

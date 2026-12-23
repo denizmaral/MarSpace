@@ -224,12 +224,15 @@ team), so `build`'s signature stays as it was.
    `certificate leaf[field.1.2.840.113635.100.6.1.13]` (Apple's extension for Developer ID Application, below its
    intermediate `...6.2.6`).
 7. After the build, **always** downloads the latest published release and refuses a build that doesn't satisfy its app's
-   requirement. Only `--accept-changed-signing-identity` overrides, and says that every installed MarSpace will refuse the
-   update. (0.0.7 has only a zip: the tool reads it for the first publish; that reader goes in part 2.)
+   requirement. Only `--accept-changed-signing-identity` overrides, only that one failure (a build that is damaged or can't
+   be read is never released), and says that every installed
+   MarSpace will refuse the update. (0.0.7 has only a zip: the tool reads it for the first publish; that reader goes in part 2.)
 8. Makes the DMG, signs it with the app's identifier, so the same requirement verifies it.
-9. **Notarizes:** `notarytool submit <dmg> --keychain-profile <name> --wait --timeout 30m --output-format json`. Only the
+9. **Notarizes:** `notarytool submit <dmg> --keychain-profile <name> --wait --output-format json`, which ends when Apple
+   is done (no time limit of ours: whoever runs the tool can stop it, and a new run is a new build and submission). Only the
    status `Accepted` goes on; otherwise it prints Apple's log of the submission and stops. Then `stapler staple` and
-   `stapler validate`. The tool knows the name of the keychain profile and nothing else: no Apple ID, no password.
+   `stapler validate`, and the app's requirement is checked on the image as it is then, which is the file that is uploaded.
+   The tool knows the name of the keychain profile and nothing else: no Apple ID, no password.
 10. `gh release create vX.Y.Z --repo denizmaral/MarSpace --target <commit> --notes-file notes.md <dmg>`.
 
 `--dry-run` does everything but step 10, so it also notarizes: that is how a release is tried before it exists.
@@ -271,8 +274,8 @@ replaced by a new certificate of the team.
 | Offline at a check | a check by itself waits; "Check now" shows the failure |
 | HTTP error, rate limit, unknown JSON | `LastCheck.failed`: Settings shows it, the panel stays quiet |
 | Identity isn't Developer ID Application | `publish` stops before the build |
-| Notarization refused, not finished in 30 min, unreadable answer | `publish` prints Apple's log (if there is a submission), nothing is published |
-| Stapling fails | nothing is published |
+| Notarization refused or unreadable answer | `publish` prints Apple's log (if there is a submission), nothing is published |
+| Stapling fails, or the stapled image fails the requirement | nothing is published |
 | No DMG in the release | `LastCheck.failed`, with the release page |
 | Newer release needs a newer macOS | `LastCheck.needsNewerMacOS`, no download |
 | More or fewer bytes than the API declares | download canceled, file removed |
@@ -322,10 +325,10 @@ given to the check.
 | Part | Test | Shows |
 |---|---|---|
 | 1 | `ReleaseVersionTest` | 0.0.10 is newer than 0.0.9; `0.0.0-SNAPSHOT`, `v1`, empty don't parse |
-| 1 | `ReleaseFeedTest` | version, asset and minimum macOS from a recorded answer; no DMG and broken answers are typed failures; exactly the three headers; only a check by itself waits for connectivity |
+| 1 | `ReleaseFeedTest` | version, asset and minimum macOS from an answer in the API's format; no DMG and broken answers are typed failures; exactly the three headers; only a check by itself waits for connectivity |
 | 1 | `CodeIdentityTest` | a signed bundle passes; other identifier, changed resource, changed helper, unsigned fail |
 | 1 | `ReleaseCheckTest` | publish refuses a build the previous app's requirement refuses; only the override passes it; an identity without a Developer ID Application certificate is refused |
-| 1 | `NotarizationTest` | nothing is published unless the answer is `Accepted` and the ticket is stapled; a refusal prints the log; recorded answers; `--dry-run` publishes nothing |
+| 1 | `NotarizationTest` | nothing is published unless the answer is `Accepted` and the ticket is stapled; a refusal prints the log; a stapled image that fails the requirement isn't published; `--dry-run` publishes nothing. The answers are written after `notarytool`'s format, none is recorded yet (live check 12) |
 | 1 | `SigningTest` | a release is signed with the hardened runtime, the app with the entitlements of the repository and without `get-task-allow` |
 | 2 | `UpdateInstallerTest` | stages from a local DMG; a wrong DMG is never mounted; older or mismatching version refused; a bundle that needs a newer macOS is a typed failure; a failing swap leaves the installed app; a purged stage is reported |
 | 2 | `UpdateSupportTest` | each reason |
@@ -361,7 +364,8 @@ With part 1's release, under the hardened runtime, once the certificate and the 
 10. A custom command with `osascript` that controls another app: macOS asks, and it works.
 11. The app starts and manages windows, the trackpad scrolling and the hotkeys work, the CLI runs.
 12. `publish --dry-run`: the requirement accepts the owner's certificate, notarytool's answer is read, the ticket is
-    stapled. A refused submission prints the log.
+    stapled. A refused submission prints the log. Then the real answers of `notarytool` (accepted and refused) are
+    recorded and replace the written ones in `NotarizationTest`.
 
 ## Decisions
 

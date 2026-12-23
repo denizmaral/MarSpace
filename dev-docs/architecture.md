@@ -8,7 +8,10 @@
 - `Sources/Cli`: the `aerospace` CLI client, built with SPM only
 - `Sources/Common`: shared by the client and the server, mostly the parsing of command arguments
 - `Sources/PrivateApi`: the one private call, `_AXUIElementGetWindow`
-- `Sources/AppBundleTests`: the tests
+- `Sources/AppUpdate`: what the app and the release tool know about releases: where they are, versions, which code may
+  replace which ([auto-update.md](./auto-update.md))
+- `Sources/ReleaseTool`: builds and publishes the releases
+- `Sources/AppBundleTests`, `Sources/ReleaseToolTests` (also `AppUpdate`): the tests
 
 ## Client and server
 

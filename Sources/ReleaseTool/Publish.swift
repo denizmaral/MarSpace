@@ -8,24 +8,33 @@ struct PublishState {
     var originMain: String
     var version: String
     var latest: ReleaseVersion
-    var isTagTaken: Bool
+    var remoteTags: Set<String>
 }
 
-/// - Returns: why the state can't be released. nil: it can
-func publishRefusal(_ state: PublishState) -> String? {
-    if state.head != state.originMain { return "HEAD (\(state.head)) isn't origin/main (\(state.originMain))" }
-    guard let version = ReleaseVersion(state.version) else { return "the version '\(state.version)' isn't X.Y.Z" }
-    if version <= state.latest { return "the version \(version) isn't newer than the latest release, \(state.latest)" }
-    if state.isTagTaken { return "the tag v\(version) exists already" }
-    return nil
+/// The version that publish releases. Throws why the state can't be released
+func versionToPublish(_ state: PublishState) throws(ReleaseError) -> ReleaseVersion {
+    if state.head != state.originMain { throw .refused("HEAD (\(state.head)) isn't origin/main (\(state.originMain))") }
+    guard let version = ReleaseVersion(state.version) else { throw .refused("the version '\(state.version)' isn't X.Y.Z") }
+    if version <= state.latest { throw .refused("the version \(version) isn't newer than the latest release, \(state.latest)") }
+    if state.remoteTags.contains(version.tag) { throw .refused("the tag \(version.tag) exists already") }
+    return version
+}
+
+/// The names of the tags that `git ls-remote --tags --refs` lists
+func tagNames(_ lsRemote: String) -> Set<String> {
+    Set(lsRemote.split(separator: "\n").compactMap { $0.split(separator: "/").last.map(String.init) })
 }
 
 /// The guard against a release that no installed MarSpace would accept as its update, and that would lose the permission to
 /// control the windows: another certificate or bundle id than the one of the latest release
 func checkSigningIdentity(of app: URL, updating previous: URL, _ change: SigningIdentityChange) throws {
+    // A build that can't be read or was changed is never released. Asked by itself: a check against another identity says
+    // that the identity is another one, not that the build is damaged too
+    try CodeIdentity(of: app).verify(app)
     do {
         try CodeIdentity(of: previous).verify(app)
-    } catch {
+    } catch CodeIdentityError.requirementFailed(let path) {
+        let error = CodeIdentityError.requirementFailed(path: path)
         switch change {
             case .refuse:
                 throw ReleaseError.refused("""
@@ -45,36 +54,33 @@ extension Repository {
         try requireCleanTree()
         let notes = URL(filePath: options.notes, relativeTo: root)
         guard FileManager.default.isReadableFile(atPath: notes.path) else { throw ReleaseError.refused("can't read \(notes.path)") }
-        let version = try version()
         let latest = try await step("The latest release") { try await ReleaseFeed().latest(.now) }
         _ = try git("fetch", "--quiet", "origin", "main")
         let commit = try git("rev-parse", "HEAD")
-        let state = PublishState(
+        let version = try versionToPublish(PublishState(
             head: commit,
             originMain: try git("rev-parse", "FETCH_HEAD"),
-            version: version,
+            version: try version(),
             latest: latest.version,
-            isTagTaken: try !git("ls-remote", "--tags", "origin", "refs/tags/v\(version)").isEmpty,
-        )
-        if let refusal = publishRefusal(state) { throw ReleaseError.refused(refusal) }
-        guard let releaseVersion = ReleaseVersion(version) else { return } // Refused above
+            remoteTags: tagNames(try git("ls-remote", "--tags", "--refs", "origin")),
+        ))
 
-        let app = try await build(BuildPlan(codesignIdentity: options.codesignIdentity, version: version, signing: .release))
+        let app = try await build(BuildPlan(codesignIdentity: options.codesignIdentity, version: version.description, signing: .release))
         try await withTemporaryFolder { folder in
             try await step("The signature of release \(latest.version)") {
                 let download = try await download(latest.asset, into: folder)
-                try await withApp(in: download) { previous in
+                try await withApp(in: download, latest.asset.kind) { previous in
                     try checkSigningIdentity(of: app, updating: previous, options.signingIdentityChange)
                 }
             }
             let image = try await step("The disk image") {
-                try await makeDiskImage(of: app, version: releaseVersion, options.codesignIdentity, .release, into: release)
+                try await makeDiskImage(of: app, version: version, options.codesignIdentity, .release, into: release)
             }
             let create = [
-                "gh", "release", "create", "v\(version)", "--repo", marSpaceRepository, "--target", commit,
+                "gh", "release", "create", version.tag, "--repo", marSpaceRepository, "--target", commit,
                 "--title", "MarSpace \(version)", "--notes-file", notes.path, image.path,
             ]
-            try await notarizeAndCreateRelease(image, options.notaryProfile, create, options.publication, commandResult)
+            try await notarizeAndCreateRelease(image, try CodeIdentity(of: app), options.notaryProfile, create, options.publication, commandResult)
         }
     }
 }
@@ -112,12 +118,6 @@ func makeDiskImage(
         try run(["hdiutil", "create", "-quiet", "-volname", "MarSpace", "-srcfolder", content.path, "-fs", "APFS", "-format", "ULFO", image.path])
     }
     try codesign(image, identity, signing, ["--identifier", stableAeroSpaceAppId])
-    // What the installed MarSpace checks
-    do {
-        try CodeIdentity(of: app).verify(image)
-    } catch {
-        throw ReleaseError.invalidBuild("the app's requirement doesn't accept its disk image. \(error)")
-    }
     return image
 }
 
@@ -136,22 +136,23 @@ private func download(_ asset: ReleaseAsset, into folder: URL) async throws -> U
 }
 
 /// The app of a release file, for the duration of the body
-func withApp<T>(in file: URL, _ body: (URL) async throws -> T) async throws -> T {
+func withApp<T>(in file: URL, _ kind: ReleaseAsset.Kind, _ body: (URL) async throws -> T) async throws -> T {
     try await withTemporaryFolder { folder in
-        if file.pathExtension == "dmg" {
-            try run(["hdiutil", "attach", "-quiet", "-nobrowse", "-readonly", "-mountpoint", folder.path, file.path])
-            do {
-                let result = try await body(try app(in: folder))
-                try run(["hdiutil", "detach", "-quiet", folder.path])
-                return result
-            } catch {
-                try? run(["hdiutil", "detach", "-quiet", "-force", folder.path])
-                throw error
-            }
-        } else {
-            // The zip of the releases up to 0.0.7, in a folder of their version
-            try run(["ditto", "-x", "-k", file.path, folder.path])
-            return try await body(try app(in: folder))
+        switch kind {
+            case .diskImage:
+                try run(["hdiutil", "attach", "-quiet", "-nobrowse", "-readonly", "-mountpoint", folder.path, file.path])
+                do {
+                    let result = try await body(try app(in: folder))
+                    try run(["hdiutil", "detach", "-quiet", folder.path])
+                    return result
+                } catch {
+                    try? run(["hdiutil", "detach", "-quiet", "-force", folder.path])
+                    throw error
+                }
+            case .legacyZip:
+                // In a folder of their version
+                try run(["ditto", "-x", "-k", file.path, folder.path])
+                return try await body(try app(in: folder))
         }
     }
 }

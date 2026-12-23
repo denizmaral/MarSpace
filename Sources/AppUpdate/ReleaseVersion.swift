@@ -7,6 +7,14 @@ public struct ReleaseVersion: Comparable, Sendable, CustomStringConvertible {
         self.components = components
     }
 
+    /// The tag of the release. Installed versions read it: its format is frozen
+    public var tag: String { "v\(self)" }
+
+    public init?(tag: String) {
+        guard tag.hasPrefix("v") else { return nil }
+        self.init(String(tag.dropFirst()))
+    }
+
     public var description: String { components.map(String.init).joined(separator: ".") }
 
     public static func < (lhs: Self, rhs: Self) -> Bool { lhs.components.lexicographicallyPrecedes(rhs.components) }

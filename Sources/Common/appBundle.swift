@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// Where MarSpace is released
 public let marSpaceRepository = "denizmaral/MarSpace"
@@ -8,17 +8,30 @@ public let appBundleName = "MarSpace.app"
 public let cliPathInBundle = "Contents/Helpers/\(cliName)"
 public let cliName = "aerospace"
 
+/// The bundle of the running server, the one that the CLI talks to
+public func runningAppBundle() -> URL? {
+    NSRunningApplication.runningApplications(withBundleIdentifier: aeroSpaceAppId).first?.bundleURL
+}
+
 /// The message with the advice to replace a copy of the CLI by a link to the one in the app, which is updated with the app
 ///
-/// - Parameter executable: the running binary. No advice for another binary than the CLI, and none for the CLI of the
+/// - Parameter executable: the running binary. No advice for another binary than the CLI, and none for the CLI of an
 ///   app, run directly or through a link
-public func withCliLinkAdvice(_ message: String, executable: URL?) -> String {
+/// - Parameter app: the bundle of the running server. No advice without one, or if it has no CLI (an older app): a link
+///   would replace a CLI that works by one that leads nowhere
+public func withCliLinkAdvice(_ message: String, executable: URL?, app: URL?) -> String {
     guard let executable, executable.lastPathComponent == cliName,
-          !executable.resolvingSymlinksInPath().path.hasSuffix("/" + cliPathInBundle)
+          !executable.resolvingSymlinksInPath().path.hasSuffix("/" + cliPathInBundle),
+          let cli = app?.appending(path: cliPathInBundle), FileManager.default.isExecutableFile(atPath: cli.path)
     else { return message }
     return """
         \(message)
           - If this \(cliName) is a copy, replace it by a link to the one in the app, which is updated with the app:
-            ln -sf '/Applications/\(appBundleName)/\(cliPathInBundle)' '\(executable.path)'
+            ln -sf \(shellQuoted(cli.path)) \(shellQuoted(executable.path))
         """
+}
+
+/// One word for a shell, whatever is in it
+private func shellQuoted(_ string: String) -> String {
+    "'" + string.replacing("'", with: "'\\''") + "'"
 }

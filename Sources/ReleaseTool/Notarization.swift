@@ -1,8 +1,5 @@
+import AppUpdate
 import Foundation
-
-/// How long notarytool waits for Apple. A submission that takes longer is finished by Apple all the same: publish runs
-/// again
-let notarizationTimeout = "30m"
 
 /// What `notarytool submit --output-format json` answers
 private struct NotaryAnswer: Decodable {
@@ -10,11 +7,13 @@ private struct NotaryAnswer: Decodable {
     let status: String?
 }
 
-/// Notarizes the disk image, staples the ticket to it, and only then creates the release
+/// Notarizes the disk image, staples the ticket to it, checks the file that results, and only then creates the release
 ///
+/// - Parameter identity: what the installed MarSpace checks the image against
 /// - Parameter create: the command that creates the release
 func notarizeAndCreateRelease(
     _ image: URL,
+    _ identity: CodeIdentity,
     _ notaryProfile: String,
     _ create: [String],
     _ publication: Publication,
@@ -27,6 +26,12 @@ func notarizeAndCreateRelease(
             let status = try run(command).status
             if status != 0 { throw ReleaseError.commandFailed(command: command.joined(separator: " "), status: status) }
         }
+    }
+    // The file as it's uploaded: stapling has written into it
+    do {
+        try identity.verify(image)
+    } catch {
+        throw ReleaseError.invalidBuild("the app's requirement doesn't accept its disk image. \(error)")
     }
     switch publication {
         case .dryRun:
@@ -43,7 +48,7 @@ private func notarize(_ image: URL, _ profile: String, _ run: CommandRunner) thr
     let credentials = ["--keychain-profile", profile]
     let result = try run(
         ["xcrun", "notarytool", "submit", image.path] + credentials
-            + ["--wait", "--timeout", notarizationTimeout, "--output-format", "json"],
+            + ["--wait", "--output-format", "json"],
     )
     let answer = try? JSONDecoder().decode(NotaryAnswer.self, from: Data(result.output.utf8))
     if result.status == 0, answer?.status == "Accepted" { return }

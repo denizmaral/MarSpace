@@ -153,7 +153,8 @@ The tests use Swift Testing. Patterns to follow:
 ## Rules by area
 
 Read the file of the area before working in it:
-- `docs/rules/testing.md`: `Sources/AppBundleTests`.
+- `docs/rules/testing.md`: `Sources/AppBundleTests`, `Sources/ReleaseToolTests`.
+- `docs/rules/release.md`: `Sources/ReleaseTool`, `Sources/AppUpdate`, messages that tell the user what to run.
 - `docs/rules/performance.md`: new code paths in `Sources/AppBundle`.
 
 ## Contributing conventions

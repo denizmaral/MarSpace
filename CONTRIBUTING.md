@@ -70,7 +70,8 @@ in [dev-docs/development.md](./dev-docs/development.md).
   - `mouse/`: focus follows mouse, mouse moves and resizes
   - `command/`: the commands behind shortcuts and the `aerospace` CLI
 - `Sources/Cli`: the `aerospace` command line client
-- `Sources/AppBundleTests`: the tests
+- `Sources/AppUpdate`, `Sources/ReleaseTool`: what is known about releases, and the tool that makes them
+- `Sources/AppBundleTests`, `Sources/ReleaseToolTests`: the tests
 
 [dev-docs/architecture.md](./dev-docs/architecture.md) explains how the pieces fit together.
 

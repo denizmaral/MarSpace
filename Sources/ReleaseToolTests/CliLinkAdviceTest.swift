@@ -3,25 +3,56 @@ import Foundation
 import Testing
 
 struct CliLinkAdviceTest {
-    @Test func aCopyIsToldToBecomeALink() {
-        let message = withCliLinkAdvice("Versions don't match", executable: URL(filePath: "/Users/somebody/bin/aerospace"))
-        #expect(message.hasPrefix("Versions don't match\n"))
-        #expect(message.contains("ln -sf '/Applications/MarSpace.app/Contents/Helpers/aerospace' '/Users/somebody/bin/aerospace'"))
+    private static let message = "Versions don't match"
+
+    /// An app in a folder that isn't /Applications, and a copy of the CLI somewhere
+    private func fixture(appHasCli: Bool = true) throws -> (Fixture, app: URL, copy: URL) {
+        let fixture = try Fixture()
+        let app = fixture.folder.appending(path: "Another folder/\(appBundleName)")
+        try fixture.write("", "Another folder/\(appBundleName)/Contents/Info.plist")
+        if appHasCli {
+            try fixture.write("", "Another folder/\(appBundleName)/\(cliPathInBundle)")
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: app.appending(path: cliPathInBundle).path)
+        }
+        return (fixture, app, fixture.folder.appending(path: "somebody's bin/\(cliName)"))
+    }
+
+    @Test func aCopyIsToldToBecomeALinkToTheRunningApp() throws {
+        let (fixture, app, copy) = try fixture()
+        defer { fixture.remove() }
+        let message = withCliLinkAdvice(Self.message, executable: copy, app: app)
+        #expect(message.hasPrefix(Self.message + "\n"))
+        let cli = app.appending(path: cliPathInBundle).path
+        let quotedCopy = copy.path.replacing("'", with: "'\\''")
+        #expect(message.contains("ln -sf '\(cli)' '\(quotedCopy)'"))
+    }
+
+    @Test func noAdviceForAnAppWithoutTheCli() throws {
+        let (fixture, app, copy) = try fixture(appHasCli: false)
+        defer { fixture.remove() }
+        #expect(withCliLinkAdvice(Self.message, executable: copy, app: app) == Self.message)
+    }
+
+    @Test func noAdviceWithoutARunningApp() throws {
+        let (fixture, _, copy) = try fixture()
+        defer { fixture.remove() }
+        #expect(withCliLinkAdvice(Self.message, executable: copy, app: nil) == Self.message)
     }
 
     @Test func theCliOfTheAppAlsoThroughALink() throws {
-        let fixture = try Fixture()
+        let (fixture, app, link) = try fixture()
         defer { fixture.remove() }
-        try fixture.write("", "MarSpace.app/\(cliPathInBundle)")
-        let cli = fixture.folder.appending(path: "MarSpace.app/\(cliPathInBundle)")
-        let link = fixture.folder.appending(path: cliName)
+        let cli = app.appending(path: cliPathInBundle)
+        try FileManager.default.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: cli)
-        #expect(withCliLinkAdvice("message", executable: cli) == "message")
-        #expect(withCliLinkAdvice("message", executable: link) == "message")
+        #expect(withCliLinkAdvice(Self.message, executable: cli, app: app) == Self.message)
+        #expect(withCliLinkAdvice(Self.message, executable: link, app: app) == Self.message)
     }
 
-    @Test func notForAnotherBinary() {
-        #expect(withCliLinkAdvice("message", executable: URL(filePath: "/Applications/MarSpace.app/Contents/MacOS/MarSpace")) == "message")
-        #expect(withCliLinkAdvice("message", executable: nil) == "message")
+    @Test func notForAnotherBinary() throws {
+        let (fixture, app, _) = try fixture()
+        defer { fixture.remove() }
+        #expect(withCliLinkAdvice(Self.message, executable: app.appending(path: "Contents/MacOS/MarSpace"), app: app) == Self.message)
+        #expect(withCliLinkAdvice(Self.message, executable: nil, app: app) == Self.message)
     }
 }

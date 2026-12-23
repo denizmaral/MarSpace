@@ -51,6 +51,7 @@ struct Main {
                       - Reinstall and restart MarSpace (corrupted installation)
                     """,
                     executable: Bundle.main.executableURL,
+                    app: runningAppBundle(),
                 ))
             }
             exit(EXIT_CODE_ZERO)
@@ -131,6 +132,7 @@ struct Main {
                   - Reinstall and restart MarSpace (corrupted installation)
                 """,
                 executable: Bundle.main.executableURL,
+                app: runningAppBundle(),
             ))
         }
         exit(ans.exitCode)

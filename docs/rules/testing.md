@@ -1,6 +1,7 @@
 ---
 paths:
   - "Sources/AppBundleTests/**"
+  - "Sources/ReleaseToolTests/**"
 ---
 
 # Tests
@@ -15,3 +16,5 @@ paths:
   was tested with the letters A to T, and W is wider (`MenuBarItemTest.testTheDialIsAlwaysEquallyWideWithNamesOfOneLetter`).
 - A test of something drawn looks at its pixels. That two states differ doesn't show what is drawn. Evidence:
   `MenuBarItemTest.testTheAppInFrontIsOnTopOfTheDeck` compared two states, and stayed green with the cards in the wrong order.
+- A sample that stands for the answer of an outside tool or service says whether it was recorded or written by hand, and
+  no document calls a written one recorded.
