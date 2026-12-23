@@ -19,7 +19,6 @@ var mouseLocation: CGPoint { NSEvent.mouseLocation.withYAxisFlipped }
 /// the windows of other apps doesn't count. The window server lists only the windows above each of them (no accessibility
 /// calls, any thread)
 func isOwnWindowInFront(at location: CGPoint, ownWindowNumbers own: some Sequence<Int>) -> Bool {
-    let ownPid = ProcessInfo.processInfo.processIdentifier
     return own.contains { number in
         // AppKit gives some windows a number that isn't a window of the window server (the button of the menu bar has a
         // negative one): nothing to ask about, as before it's MarSpace's window under the mouse
@@ -29,7 +28,7 @@ func isOwnWindowInFront(at location: CGPoint, ownWindowNumbers own: some Sequenc
             guard let layer = info[kCGWindowLayer as String] as? Int,
                   let bounds = (info[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) })
             else { return nil }
-            return WindowAbove(isOwn: info[kCGWindowOwnerPID as String] as? Int32 == ownPid, layer: layer, bounds: bounds)
+            return WindowAbove(isOwn: info[kCGWindowOwnerPID as String] as? Int32 == myPid, layer: layer, bounds: bounds)
         })
     }
 }
