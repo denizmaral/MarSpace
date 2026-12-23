@@ -1,3 +1,4 @@
+import Common
 import Foundation
 
 /// A list whose elements keep an id for as long as they are in it. The settings window binds, edits, removes and undoes by
@@ -38,6 +39,14 @@ struct IdentifiedList<Element: Sendable>: Sendable {
 
     /// The id of the element that was appended last (e.g. to open its editor)
     var lastId: ID? { ids.last }
+
+    /// An element that comes back with the id that it had. The id isn't in the list
+    mutating func append(_ element: Element, id: ID) {
+        check(positions[id] == nil)
+        positions[id] = elements.endIndex
+        elements.append(element)
+        ids.append(id)
+    }
 
     /// Like SwiftUI's `onMove`: the ids move with their elements
     mutating func move(fromOffsets source: IndexSet, toOffset destination: Int) {
