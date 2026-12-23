@@ -34,13 +34,14 @@ func checkSigningIdentity(of app: URL, updating previous: URL, _ change: Signing
                     If that is wanted: --accept-changed-signing-identity
                     """)
             case .accept:
-                print("WARNING: every installed MarSpace will refuse this update, and macOS will ask for the permission again. \(error)")
+                say("WARNING: every installed MarSpace will refuse this update, and macOS will ask for the permission again. \(error)")
         }
     }
 }
 
 extension Repository {
     func publish(_ options: PublishOptions) async throws {
+        try await step("The signing identity") { try await requireDeveloperIDApplication(options.codesignIdentity) }
         try requireCleanTree()
         let notes = URL(filePath: options.notes, relativeTo: root)
         guard FileManager.default.isReadableFile(atPath: notes.path) else { throw ReleaseError.refused("can't read \(notes.path)") }
@@ -58,7 +59,7 @@ extension Repository {
         if let refusal = publishRefusal(state) { throw ReleaseError.refused(refusal) }
         guard let releaseVersion = ReleaseVersion(version) else { return } // Refused above
 
-        let app = try await build(BuildPlan(codesignIdentity: options.codesignIdentity, version: version, timestamp: .secure))
+        let app = try await build(BuildPlan(codesignIdentity: options.codesignIdentity, version: version, signing: .release))
         try await withTemporaryFolder { folder in
             try await step("The signature of release \(latest.version)") {
                 let download = try await download(latest.asset, into: folder)
@@ -67,17 +68,27 @@ extension Repository {
                 }
             }
             let image = try await step("The disk image") {
-                try await makeDiskImage(of: app, version: releaseVersion, options.codesignIdentity, .secure, into: release)
+                try await makeDiskImage(of: app, version: releaseVersion, options.codesignIdentity, .release, into: release)
             }
             let create = [
                 "gh", "release", "create", "v\(version)", "--repo", marSpaceRepository, "--target", commit,
                 "--title", "MarSpace \(version)", "--notes-file", notes.path, image.path,
             ]
-            if options.isDryRun {
-                print("Dry run, not published: \(create.joined(separator: " "))")
-            } else {
-                try await step("The release on GitHub") { try run(create, in: root) }
-            }
+            try await notarizeAndCreateRelease(image, options.notaryProfile, create, options.publication, commandResult)
+        }
+    }
+}
+
+/// Asks the certificate of the identity, not its name: a throwaway binary is signed with it
+func requireDeveloperIDApplication(_ identity: String) async throws {
+    try await withTemporaryFolder { folder in
+        let probe = folder.appending(path: "probe")
+        try FileManager.default.copyItem(at: URL(filePath: "/usr/bin/true"), to: probe)
+        try codesign(probe, identity, .local, [])
+        do {
+            try CodeIdentity.developerIDApplication().verify(probe)
+        } catch {
+            throw ReleaseError.refused("the identity isn't a Developer ID Application certificate. \(error)")
         }
     }
 }
@@ -88,7 +99,7 @@ func makeDiskImage(
     of app: URL,
     version: ReleaseVersion,
     _ identity: String,
-    _ timestamp: BuildPlan.Timestamp,
+    _ signing: Signing,
     into folder: URL,
 ) async throws -> URL {
     let minimum = try output(["plutil", "-extract", "LSMinimumSystemVersion", "raw", app.appending(path: "Contents/Info.plist").path])
@@ -100,7 +111,7 @@ func makeDiskImage(
         try run(["ditto", app.path, content.appending(path: appBundleName).path])
         try run(["hdiutil", "create", "-quiet", "-volname", "MarSpace", "-srcfolder", content.path, "-fs", "APFS", "-format", "ULFO", image.path])
     }
-    try codesign(image, identity, timestamp, ["--identifier", stableAeroSpaceAppId])
+    try codesign(image, identity, signing, ["--identifier", stableAeroSpaceAppId])
     // What the installed MarSpace checks
     do {
         try CodeIdentity(of: app).verify(image)
@@ -118,7 +129,7 @@ private func download(_ asset: ReleaseAsset, into folder: URL) async throws -> U
     guard status == 200, size == asset.size else {
         throw ReleaseError.download("HTTP status \(status), \(size) of \(asset.size) bytes")
     }
-    print("    \(asset.name): \(size) bytes")
+    say("    \(asset.name): \(size) bytes")
     let destination = folder.appending(path: asset.name)
     try FileManager.default.moveItem(at: file, to: destination)
     return destination

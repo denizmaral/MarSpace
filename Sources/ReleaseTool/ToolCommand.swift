@@ -1,8 +1,8 @@
 let usageText = """
     USAGE, in the root of the repository:
       swift run -c release ReleaseTool build [--codesign-identity <id>] [--build-version <version>]
-      swift run -c release ReleaseTool publish --notes <file> --codesign-identity <id> [--dry-run]
-                                               [--accept-changed-signing-identity]
+      swift run -c release ReleaseTool publish --notes <file> --codesign-identity <id> --notary-profile <name>
+                                               [--dry-run] [--accept-changed-signing-identity]
     """
 
 enum ToolCommand: Equatable {
@@ -33,10 +33,13 @@ enum ToolCommand: Equatable {
                 guard let notes = values[.notes] else { throw .usage("publish needs --notes") }
                 // No default: the certificate that build uses by default is self-signed, no update could be signed by it
                 guard let identity = values[.codesignIdentity] else { throw .usage("publish needs --codesign-identity") }
+                // The name under which `notarytool store-credentials` put the credentials into the keychain
+                guard let profile = values[.notaryProfile] else { throw .usage("publish needs --notary-profile") }
                 self = .publish(PublishOptions(
                     notes: notes,
                     codesignIdentity: identity,
-                    isDryRun: values[.dryRun] != nil,
+                    notaryProfile: profile,
+                    publication: values[.dryRun] != nil ? .dryRun : .create,
                     signingIdentityChange: values[.acceptChangedSigningIdentity] != nil ? .accept : .refuse,
                 ))
             default:
@@ -48,6 +51,7 @@ enum ToolCommand: Equatable {
         case codesignIdentity = "--codesign-identity"
         case buildVersion = "--build-version"
         case notes = "--notes"
+        case notaryProfile = "--notary-profile"
         case dryRun = "--dry-run"
         case acceptChangedSigningIdentity = "--accept-changed-signing-identity"
 
@@ -55,13 +59,13 @@ enum ToolCommand: Equatable {
             switch self {
                 case .codesignIdentity: ["build", "publish"]
                 case .buildVersion: ["build"]
-                case .notes, .dryRun, .acceptChangedSigningIdentity: ["publish"]
+                case .notes, .notaryProfile, .dryRun, .acceptChangedSigningIdentity: ["publish"]
             }
         }
 
         var hasValue: Bool {
             switch self {
-                case .codesignIdentity, .buildVersion, .notes: true
+                case .codesignIdentity, .buildVersion, .notes, .notaryProfile: true
                 case .dryRun, .acceptChangedSigningIdentity: false
             }
         }
@@ -79,8 +83,15 @@ struct BuildOptions: Equatable {
 struct PublishOptions: Equatable {
     var notes: String
     var codesignIdentity: String
-    var isDryRun: Bool
+    var notaryProfile: String
+    var publication: Publication
     var signingIdentityChange: SigningIdentityChange
+}
+
+enum Publication: Equatable {
+    case create
+    /// Everything but the release on GitHub
+    case dryRun
 }
 
 /// What publish does with a build that the latest release wouldn't accept as its update
@@ -96,6 +107,7 @@ enum ReleaseError: Error, CustomStringConvertible {
     case dirtyTree(String)
     case invalidBuild(String)
     case refused(String)
+    case notNotarized(String)
     case download(String)
 
     var description: String {
@@ -106,6 +118,7 @@ enum ReleaseError: Error, CustomStringConvertible {
             case .dirtyTree(let changes): "there are uncommitted files:\n\(changes)"
             case .invalidBuild(let reason): "the build isn't as it should be: \(reason)"
             case .refused(let reason): "not published: \(reason)"
+            case .notNotarized(let reason): "not published, Apple didn't notarize the disk image: \(reason)"
             case .download(let reason): "can't download the latest release: \(reason)"
         }
     }

@@ -4,16 +4,21 @@ import Foundation
 struct BuildPlan {
     var codesignIdentity: String
     var version: String
-    var timestamp: Timestamp
+    var signing: Signing
+}
 
-    /// A secure timestamp is from Apple's server, which may not serve a certificate that Apple didn't issue (the
-    /// self-signed one that build uses by default): only publish asks for it
-    enum Timestamp { case asCodesignDoes, secure }
+enum Signing {
+    /// For this Mac, with any identity
+    case local
+    /// What notarization asks for: the hardened runtime and a timestamp from Apple's server. Not for every identity: the
+    /// server may not serve a certificate that Apple didn't issue, and an app with the hardened runtime loads its own
+    /// library only if both have the same team, which a self-signed certificate doesn't have
+    case release
 }
 
 extension BuildOptions {
     func plan(of repository: Repository) throws -> BuildPlan {
-        BuildPlan(codesignIdentity: codesignIdentity, version: try version ?? repository.version(), timestamp: .asCodesignDoes)
+        BuildPlan(codesignIdentity: codesignIdentity, version: try version ?? repository.version(), signing: .local)
     }
 }
 
@@ -61,7 +66,7 @@ struct Repository {
 
         try await step("Assembly and signature") { try assemble(app, cli: cli, plan) }
         try await step("Validation") { try validate(app, commit: commit) }
-        print("\(app.path): \(plan.version), \(try output(["du", "-sh", app.path]).prefix { $0 != "\t" })")
+        say("\(app.path): \(plan.version), \(try output(["du", "-sh", app.path]).prefix { $0 != "\t" })")
         return app
     }
 
@@ -76,7 +81,7 @@ struct Repository {
     private func buildApp(_ plan: BuildPlan, buildInfo: URL) throws -> URL {
         let xcode = root.appending(path: "xcode")
         let log = release.appending(path: "xcodebuild.log")
-        print("    log: \(log.path)")
+        say("    log: \(log.path)")
         try run([
             "xcrun", "xcodebuild", "clean", "build",
             "-scheme", "AeroSpace",
@@ -84,7 +89,8 @@ struct Repository {
             "-configuration", "Release",
             "-derivedDataPath", ".xcode-build",
             "MARKETING_VERSION=\(plan.version)",
-            "AEROSPACE_CODE_SIGN_IDENTITY=\(plan.codesignIdentity)",
+            // Ad hoc: everything is signed again, once the bundle is complete
+            "AEROSPACE_CODE_SIGN_IDENTITY=-",
             "AEROSPACE_BUILD_INFO_LDFLAGS=-sectcreate __TEXT __aero_build \(buildInfo.path)",
         ], in: xcode, log: log)
         let app = release.appending(path: appBundleName)
@@ -101,31 +107,35 @@ struct Repository {
         for rpath in nonPortableRpaths(try output(["xcrun", "objdump", "--macho", "--rpaths", "--no-leading-headers", "--arch", "all", bundledCli.path])) {
             try run(["install_name_tool", "-delete_rpath", rpath, bundledCli.path])
         }
-        try sign(app, plan)
-    }
-
-    /// Signs what is in the bundle before the bundle, which seals it
-    private func sign(_ app: URL, _ plan: BuildPlan) throws {
-        let frameworks = app.appending(path: "Contents/Frameworks")
-        for library in try FileManager.default.contentsOfDirectory(at: frameworks, includingPropertiesForKeys: nil) {
-            try codesign(library, plan.codesignIdentity, plan.timestamp, ["--preserve-metadata=identifier"])
-        }
-        try codesign(app.appending(path: cliPathInBundle), plan.codesignIdentity, plan.timestamp, ["--identifier", cliName])
-        try codesign(app, plan.codesignIdentity, plan.timestamp, ["--preserve-metadata=identifier,entitlements"])
+        try sign(app, plan.codesignIdentity, plan.signing, entitlements: root.appending(path: "resources/AeroSpace.entitlements"))
     }
 }
 
-func codesign(_ url: URL, _ identity: String, _ timestamp: BuildPlan.Timestamp, _ options: [String]) throws {
-    let timestampOptions = switch timestamp {
-        case .asCodesignDoes: [String]()
-        case .secure: ["--timestamp"]
+/// Signs what is in the bundle before the bundle, which seals it
+///
+/// - Parameter entitlements: of the app. Those that Xcode gave it aren't kept: they may have `get-task-allow`
+func sign(_ app: URL, _ identity: String, _ signing: Signing, entitlements: URL) throws {
+    let frameworks = app.appending(path: "Contents/Frameworks")
+    if FileManager.default.fileExists(atPath: frameworks.path) {
+        for library in try FileManager.default.contentsOfDirectory(at: frameworks, includingPropertiesForKeys: nil) {
+            try codesign(library, identity, signing, ["--preserve-metadata=identifier"])
+        }
     }
-    try run(["codesign", "--force", "--sign", identity] + timestampOptions + options + [url.path])
+    try codesign(app.appending(path: cliPathInBundle), identity, signing, ["--identifier", cliName])
+    try codesign(app, identity, signing, ["--entitlements", entitlements.path])
+}
+
+func codesign(_ url: URL, _ identity: String, _ signing: Signing, _ options: [String]) throws {
+    let signingOptions = switch signing {
+        case .local: [String]()
+        case .release: ["--options", "runtime", "--timestamp"]
+    }
+    try run(["codesign", "--force", "--sign", identity] + signingOptions + options + [url.path])
 }
 
 func marketingVersion(projectYml: String) throws(ReleaseError) -> String {
     let key = "MARKETING_VERSION:"
-    let line = projectYml.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { $0.hasPrefix(key) }
+    let line = projectYml.split(separator: "\n").lazy.map { $0.trimmingCharacters(in: .whitespaces) }.first { $0.hasPrefix(key) }
     guard let version = line?.dropFirst(key.count).trimmingCharacters(in: .whitespaces), !version.isEmpty else {
         throw .invalidBuild("xcode/project.yml has no MARKETING_VERSION")
     }

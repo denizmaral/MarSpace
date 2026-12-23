@@ -1,3 +1,4 @@
+import Common
 import Foundation
 import Security
 
@@ -23,6 +24,20 @@ public enum CodeIdentityError: Error, Equatable, CustomStringConvertible {
 /// windows to it, and only the holder of the signing key can satisfy it
 public struct CodeIdentity {
     private let requirement: SecRequirement
+
+    /// Signed with a Developer ID Application certificate, of any team: Apple's extensions of the intermediate and of
+    /// the certificate say it, not its name
+    public static func developerIDApplication() -> CodeIdentity {
+        CodeIdentity(constant: "anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists "
+            + "and certificate leaf[field.1.2.840.113635.100.6.1.13] exists")
+    }
+
+    private init(constant: String) {
+        var requirement: SecRequirement?
+        let status = unsafe SecRequirementCreateWithString(constant as CFString, [], &requirement)
+        check(status == errSecSuccess, "Invalid requirement: \(constant)")
+        self.requirement = requirement.orDie()
+    }
 
     /// The identity that an app requires of what replaces it
     public init(of app: URL) throws(CodeIdentityError) {

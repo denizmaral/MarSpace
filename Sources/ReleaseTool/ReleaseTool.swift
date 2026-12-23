@@ -12,7 +12,7 @@ struct ReleaseTool {
                 case .publish(let options): try await repository.publish(options)
             }
         } catch {
-            print("ERROR: \(error)")
+            say("ERROR: \(error)")
             exit(1)
         }
     }

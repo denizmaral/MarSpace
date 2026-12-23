@@ -18,14 +18,32 @@ func run(_ command: [String], in directory: URL? = nil, log: URL? = nil) throws 
 
 /// Like ``run(_:in:log:)``, and returns what the command writes to its standard output
 func output(_ command: [String], in directory: URL? = nil) throws -> String {
+    let (process, output) = try capture(command, in: directory)
+    try check(process, command)
+    return output
+}
+
+struct CommandResult {
+    var status: Int32
+    var output: String
+}
+
+/// Runs a command whose failure the caller reads
+typealias CommandRunner = (_ command: [String]) throws -> CommandResult
+
+func commandResult(_ command: [String]) throws -> CommandResult {
+    let (process, output) = try capture(command, in: nil)
+    return CommandResult(status: process.terminationReason == .exit ? process.terminationStatus : -1, output: output)
+}
+
+private func capture(_ command: [String], in directory: URL?) throws -> (Process, String) {
     let process = process(command, in: directory)
     let pipe = Pipe()
     process.standardOutput = pipe
     try process.run()
     let data = try pipe.fileHandleForReading.readToEnd() ?? Data() // Before the wait: a full pipe would block the command
     process.waitUntilExit()
-    try check(process, command)
-    return String(decoding: data, as: UTF8.self).trimmingCharacters(in: .newlines)
+    return (process, String(decoding: data, as: UTF8.self).trimmingCharacters(in: .newlines))
 }
 
 private func process(_ command: [String], in directory: URL?) -> Process {
@@ -44,10 +62,10 @@ private func check(_ process: Process, _ command: [String]) throws(ReleaseError)
 
 /// Runs a step of a release and says how long it took
 func step<T>(_ name: String, _ body: () async throws -> T) async rethrows -> T {
-    print("==> \(name)")
+    say("==> \(name)")
     let start = ContinuousClock.now
     let result = try await body()
-    print("    \(name): \((ContinuousClock.now - start).formatted(.units(allowed: [.seconds], fractionalPart: .show(length: 1))))")
+    say("    \(name): \((ContinuousClock.now - start).formatted(.units(allowed: [.seconds], fractionalPart: .show(length: 1))))")
     return result
 }
 
@@ -57,4 +75,10 @@ func withTemporaryFolder<T>(_ body: (URL) async throws -> T) async throws -> T {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
     defer { try? FileManager.default.removeItem(at: folder) }
     return try await body(folder)
+}
+
+/// Writes to the standard output at once: `print` keeps it back in a buffer when the output is piped, and it would come
+/// after what the commands of the step wrote
+func say(_ text: String) {
+    FileHandle.standardOutput.write(Data((text + "\n").utf8))
 }

@@ -208,7 +208,7 @@ swift run -c release ReleaseTool publish --notes notes.md --codesign-identity <i
 2. Version from `xcode/project.yml`; the build-info file (version, commit, short commit).
 3. CLI: universal, warnings as errors, build info linked in. App: `xcodebuild clean build`, log kept.
 4. Fresh `.release/`; strip the CLI's non-portable rpaths; CLI into `Contents/Helpers`; sign inside out (libraries, CLI,
-   app). The app gets the entitlements of `resources/AeroSpace.entitlements`, not those that Xcode gave it, which may
+   app). The tool does all the signing, `xcodebuild` signs ad hoc. The app gets the entitlements of `resources/AeroSpace.entitlements`, not those that Xcode gave it, which may
    have `get-task-allow` (0.0.7 has it; notarization refuses it).
 5. Validate: bundle layout (with `Helpers`), rpaths, linked libraries, universal, signatures, commit hash in both. The
    former script's library lists were older than the app: they are taken from the 0.0.7 binaries.

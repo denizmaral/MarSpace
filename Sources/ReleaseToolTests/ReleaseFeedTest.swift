@@ -31,7 +31,7 @@ struct ReleaseFeedTest {
         #expect(release.page.absoluteString == "https://github.com/denizmaral/MarSpace/releases/tag/v0.0.8")
         #expect(release.asset.name == "MarSpace-v0.0.8-macos15.0.dmg")
         #expect(release.asset.kind == .diskImage(minimumMacOS: try #require(MacOSVersion("15.0"))))
-        #expect(release.asset.size == 9168265)
+        #expect(release.asset.size == 9_168_265)
     }
 
     @Test func theZipOfTheFirstReleases() async throws {
