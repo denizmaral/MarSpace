@@ -39,6 +39,7 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
             TrayMenuModel.shared.objectWillChange.sink(receiveValue: scheduleUpdate),
             MenuBarAnimator.shared.objectWillChange.sink(receiveValue: scheduleUpdate),
         ]
+        afterEveryChange(of: { _ = (EngineState.shared.isEnabled, EngineState.shared.mayControlWindows) }) { [weak self] in self?.scheduleUpdate() }
         appearanceObservation = item.button?.observe(\.effectiveAppearance) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.scheduleUpdate() }
         }
@@ -65,7 +66,8 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
     private func update() {
         guard let button = statusItem?.button else { return }
         let model = TrayMenuModel.shared
-        let drawn: Drawn = switch (model.mayControlWindows, model.isEnabled) {
+        let engine = EngineState.shared
+        let drawn: Drawn = switch (engine.mayControlWindows, engine.isEnabled) {
             case (true, true):
                 .item(model.menuBarState, MenuBarAnimator.shared.transition, isDark: button.effectiveAppearance.isDark)
             case (true, false): .symbol("pause.circle.fill")
@@ -98,7 +100,6 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
     /// Not by a click: the user is told that MarSpace needs a permission. It doesn't depend on the item, see
     /// ``MenuBarPanelFrame/topLeft(below:width:visibleFrame:)``
     func showPanel() {
-        start()
         if panel == nil, let screen = NSScreen.screens.first { openPanel(below: nil, on: screen) } // The one with the menu bar
     }
 
@@ -155,7 +156,7 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
     }
 
     func windowDidResignKey(_ notification: Notification) {
-        let closes = MenuBarPanelFrame.closesWithoutFocus(mayControlWindows: TrayMenuModel.shared.mayControlWindows, WindowControlPermission.shared.procedure)
+        let closes = MenuBarPanelFrame.closesWithoutFocus(mayControlWindows: EngineState.shared.mayControlWindows, WindowControlPermission.shared.procedure)
         if closes { closePanel() }
     }
 
@@ -213,7 +214,7 @@ final class MenuBarPanelWindow: NSPanel {
     /// views: the panel has no text to type into, and SwiftUI may keep keys that nothing handles
     override func sendEvent(_ event: NSEvent) {
         let model = TrayMenuModel.shared
-        guard event.type == .keyDown, model.isEnabled, model.mayControlWindows,
+        guard event.type == .keyDown, EngineState.shared.isEnabled, EngineState.shared.mayControlWindows,
               let action = PanelKeyAction.of(event, workspaces: model.workspaces.map(\.name))
         else { return super.sendEvent(event) }
         switch action {

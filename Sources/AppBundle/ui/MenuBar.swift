@@ -10,6 +10,7 @@ struct MenuBarPanel: View {
     /// What the screen has under the menu bar item (see ``MenuBarPanelFrame``)
     let maxHeight: CGFloat
     @EnvironmentObject var viewModel: TrayMenuModel
+    private let engine = EngineState.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion: Bool
     @Namespace private var focusNamespace
     @State private var isStylePickerShown: Bool
@@ -56,13 +57,13 @@ struct MenuBarPanel: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: Self.spacing) {
-            if !viewModel.mayControlWindows {
+            if !engine.mayControlWindows {
                 PermissionCallout(procedure: .ofThisMac)
             } else {
                 if viewModel.settingsHaveProblems {
                     configWarnings
                 }
-                if viewModel.isEnabled {
+                if engine.isEnabled {
                     StripWellView(isEditing: $isEditingStrip)
                     // The strip is edited like a toolbar: what can be in it takes the place of the tiles
                     if isEditingStrip {
@@ -83,7 +84,7 @@ struct MenuBarPanel: View {
             Image(systemName: "square.grid.2x2.fill")
                 .font(.title2)
                 .foregroundStyle(.tint)
-                .symbolEffect(.bounce, value: viewModel.isEnabled)
+                .symbolEffect(.bounce, value: engine.isEnabled)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(aeroSpaceAppName).font(.headline)
@@ -101,11 +102,11 @@ struct MenuBarPanel: View {
                 .help("Copy the version")
             }
             Spacer()
-            Toggle("Enabled", isOn: Binding(get: { viewModel.isEnabled }, set: { _ in toggleEnabled() }))
+            Toggle("Enabled", isOn: Binding(get: { engine.isEnabled }, set: { _ in toggleEnabled() }))
                 .toggleStyle(.switch)
                 .controlSize(.small)
                 .labelsHidden()
-                .help(viewModel.isEnabled ? "Disable \(aeroSpaceAppName)" : "Enable \(aeroSpaceAppName)")
+                .help(engine.isEnabled ? "Disable \(aeroSpaceAppName)" : "Enable \(aeroSpaceAppName)")
         }
     }
 

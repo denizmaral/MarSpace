@@ -256,8 +256,8 @@ struct ScrollingLayoutTest {
     @Test func testDisabledShowsEveryColumn() async throws {
         let (workspace, root) = scrollingWorkspace()
         let windows = (1 ... 3).map { TestWindow.new(id: OpaqueWindowId(UInt64($0)), parent: root) }
-        TrayMenuModel.shared.isEnabled = false
-        defer { TrayMenuModel.shared.isEnabled = true }
+        EngineState.shared.isEnabled = false
+        defer { EngineState.shared.isEnabled = true }
         try await workspace.layoutWorkspace()
         assertEquals(windows.map(\.lastAppliedLayoutPhysicalRect?.width), [640, 640, 640])
     }

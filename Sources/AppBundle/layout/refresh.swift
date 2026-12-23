@@ -46,7 +46,7 @@ func runHeavyCompleteRefreshSession(
     let state = signposter.beginInterval(#function, "event: \(event) axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken?.idForDebug)")
     defer { signposter.endInterval(#function, state) }
     defer { if event.isStartup { isStartupSessionOver = true } }
-    if !TrayMenuModel.shared.isEnabled { return }
+    if !EngineState.shared.isEnabled { return }
     // Asked for some apps and asks every app, because the last time is too long ago: what it finds of the other apps
     // wasn't notified (see FullSweeps)
     let plan = fullSweeps.begin(requested, now: .now, blindness: WindowServerBlindness.shared.observeNow)
@@ -158,7 +158,7 @@ enum RunSessionGuard: Sendable {
     case forceRun
 
     @MainActor
-    static var isServerEnabled: Self? { TrayMenuModel.shared.isEnabled ? forceRun : nil }
+    static var isServerEnabled: Self? { EngineState.shared.isEnabled ? forceRun : nil }
     @MainActor
     static func isServerEnabled(orIsEnableCommand command: (any Command)?) -> Self? {
         command is EnableCommand ? .forceRun : .isServerEnabled
@@ -225,7 +225,7 @@ func refreshObs(_: AXObserver, _ ax: AXUIElement, notif: CFString, _: UnsafeMuta
     let pid = ax.pid // The app whose windows may have changed (see RefreshScope)
     Task.startUnstructured { @MainActor in
         FocusBorderController.shared.stackingMayHaveChanged()
-        if !TrayMenuModel.shared.isEnabled { return }
+        if !EngineState.shared.isEnabled { return }
         if let nativeWindowId, let pid { // See normalizeLayoutReason
             Window.get(byNativeId: nativeWindowId, pid: pid)?.isNativeStateCheckRequested = true
         }
@@ -241,7 +241,7 @@ enum OptimalHideCorner {
 @MainActor
 private func layoutWorkspaces() async throws {
     defer { TrackpadColumnScrolling.update() } // The monitors that show a scrolling workspace, also while disabled
-    if !TrayMenuModel.shared.isEnabled {
+    if !EngineState.shared.isEnabled {
         for workspace in Workspace.all {
             workspace.allLeafWindowsRecursive.forEach { ($0 as! MacWindow).unhideFromCorner() } // todo as!
             try await workspace.layoutWorkspace() // Unhide tiling windows from corner

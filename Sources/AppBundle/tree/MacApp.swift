@@ -524,7 +524,7 @@ final class MacApp: AbstractApp {
     private static let framesOfWindowServerBudget: Duration = .milliseconds(16)
 
     private func destroy() async {
-        _ = await Task.startUnstructured { @MainActor [pid] in _ = MacApp.allAppsMap.removeValue(forKey: pid) }.result
+        _ = await Task.startUnstructured { @MainActor [pid] in MacApp.allAppsMap.removeValue(forKey: pid)?.answers.appDidEnd() }.result
         for (_, job) in setFrameJobs {
             job.cancel()
         }
@@ -543,6 +543,8 @@ final class MacApp: AbstractApp {
 
     /// Whether the app answers in time, see ``answer(_:orElse:_:)``
     @MainActor private lazy var answers = AppAnswers(
+        pid: pid,
+        engine: .shared,
         deadline: Self.answerDeadline,
         appName: { [weak self] in self.map { $0.name ?? "pid \($0.pid)" } ?? "an app that quit" },
         probe: { [weak self] pause in self?.startProbe(after: pause) },

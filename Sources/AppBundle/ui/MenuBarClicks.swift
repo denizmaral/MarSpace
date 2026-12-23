@@ -9,11 +9,11 @@ import SwiftUI
 enum MenuBarClicks {
     /// - Returns: the workspace that the item was clicked on. nil: the panel opens
     static func clickedWorkspace(on button: NSStatusBarButton) -> String? {
-        let model = TrayMenuModel.shared
+        let (model, engine) = (TrayMenuModel.shared, EngineState.shared)
         guard model.experimentalUISettings.switchesWorkspaceOnClick,
               NSApp.currentEvent?.type == .leftMouseDown,
               NSEvent.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift]), // Not Caps Lock
-              model.isEnabled, model.mayControlWindows,
+              engine.isEnabled, engine.mayControlWindows,
               let window = unsafe button.window, let content = window.contentView,
               let imageRect = button.cell?.imageRect(forBounds: button.bounds), imageRect.width > 0
         else { return nil }

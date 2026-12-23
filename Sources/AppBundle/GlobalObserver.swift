@@ -16,7 +16,7 @@ enum GlobalObserver {
             // Normally known already: the list of the running apps changes before the notification is posted
             if notifName == NSWorkspace.didLaunchApplicationNotification.rawValue, let app { RunningApps.get(app) }
             FocusBorderController.shared.stackingMayHaveChanged()
-            if !TrayMenuModel.shared.isEnabled { return }
+            if !EngineState.shared.isEnabled { return }
             switch notifName {
                 case NSWorkspace.activeSpaceDidChangeNotification.rawValue:
                     // The border belongs to the previous Space. The refresh session shows it again if needed

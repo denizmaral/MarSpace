@@ -288,7 +288,7 @@ private struct LayoutContext {
         self.sendsNothing = sendsNothing
         let root = workspace.rootTilingContainer
         // While MarSpace is disabled, every window is on the screen: the columns share it like tiles
-        self.scrollingScreen = root.layout == .scrolling && TrayMenuModel.shared.isEnabled
+        self.scrollingScreen = root.layout == .scrolling && EngineState.shared.isEnabled
             ? ScrollingScreen(workspace.workspaceMonitorInfo, root.orientation)
             : nil
     }
