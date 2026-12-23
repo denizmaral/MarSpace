@@ -249,26 +249,41 @@ struct DialogWindowTest {
         assertEquals(TestApp.shared.focusedWindow, nil)
     }
 
-    /// The user is on the desktop of one monitor. The other one shows the Space of a window in macOS fullscreen: the workspace of
-    /// the dialog can't be shown there without leaving it
-    @Test(arguments: [true, false]) func testNotOutOfAFullscreenSpaceOfTheOtherMonitor(isFullscreen: Bool) async throws {
+    /// Its workspace can't be shown on that monitor without leaving the Space
+    @Test func testNotOutOfAFullscreenSpaceOfTheOtherMonitor() async throws {
+        let other = try twoMonitors { $0.macOsNativeFullscreenWindowsContainer }
+        assertEquals(other.space, .macosFullscreen(of: Workspace.get(byName: "c")))
+        TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        _ = await open(2, dialogOf: 1)
+        assertEquals(globalFocus.workspace, b)
+        assertEquals(other.visibleWorkspace, Workspace.get(byName: "c"))
+        assertEquals(TestApp.shared.focusedWindow, nil)
+    }
+
+    @Test func testTheUserGoesToADialogOnTheDesktopOfTheOtherMonitor() async throws {
+        let other = try twoMonitors { $0.rootTilingContainer }
+        assertEquals(other.space, .desktop)
+        TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        let alert = await open(2, dialogOf: 1)
+        assertEquals(globalFocus.windowOrNil, alert)
+        assertEquals(other.visibleWorkspace, a)
+        assertEquals(TestApp.shared.focusedWindow, alert)
+    }
+
+    /// The user is on the desktop of the first monitor, on b. The second one has a, hidden, and shows c
+    /// - Parameter container: of c, where its window is
+    /// - Returns: the second monitor
+    private func twoMonitors(windowOfCIn container: (Workspace) -> NonLeafTreeNodeObject) throws -> MonitorInfo {
         setTestMonitorSizes([CGSize(width: 1920, height: 1080), CGSize(width: 1800, height: 1130)])
         gcMonitors()
         let other = try #require(globalSortedMonitorInfos.getOrNil(atIndex: 1))
         let c = Workspace.get(byName: "c")
         #expect(other.bindWorkspace(a))
         #expect(other.bindWorkspace(c))
-        let window = TestWindow.new(id: 3, parent: isFullscreen ? c.macOsNativeFullscreenWindowsContainer : c.rootTilingContainer)
-        #expect(window.focusWindow())
+        #expect(TestWindow.new(id: 3, parent: container(c)).focusWindow())
         #expect(b.focusWorkspace())
         assertEquals(MonitorSpace(of: globalFocus), .desktop)
-        assertEquals(other.space, isFullscreen ? .macosFullscreen(of: c) : .desktop)
-
-        TestWindow.new(id: 1, parent: a.rootTilingContainer)
-        let alert = await open(2, dialogOf: 1)
-        assertEquals(globalFocus.workspace, isFullscreen ? b : a)
-        assertEquals(other.visibleWorkspace, isFullscreen ? c : a)
-        assertEquals(TestApp.shared.focusedWindow, isFullscreen ? nil : alert)
+        return other
     }
 
     // MARK: Moved together
