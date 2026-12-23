@@ -24,10 +24,12 @@ enum MenuBarPanelFrame {
         return CGRect(x: topLeft.x, y: topLeft.y - height, width: size.width, height: height)
     }
 
-    /// macOS moves a new item in steps, on the way it's below the screen or too low (measured on macOS 27.2.1). In the menu bar it
-    /// reaches the top edge of its screen, or beyond it. Never at the left edge, where the Apple menu is
+    /// macOS moves a new item in steps (measured on macOS 27.2.1). First it hangs from the origin of the coordinates, below the main
+    /// screen, which can be the menu bar of a display there. Then it's too low. In the menu bar it reaches the top edge of its
+    /// screen, or beyond it
     static func isInMenuBar(item: CGRect, screens: [CGRect]) -> Bool {
-        item.height > 0 && screens.contains { $0.intersects(item) && item.maxY >= $0.maxY && item.minX > $0.minX }
+        let isAtTheOrigin = item.minX == 0 && item.maxY == 0
+        return item.height > 0 && !isAtTheOrigin && screens.contains { $0.intersects(item) && item.maxY >= $0.maxY }
     }
 }
 

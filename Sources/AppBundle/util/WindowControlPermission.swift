@@ -24,7 +24,7 @@ struct WindowControlPermission {
         var reported: Answer? = nil
         while answer != .granted {
             if case .unknown(let reason) = answer, answer != reported { // Once, not every second
-                windowsLogger.error("can't ask macOS for the permission to control the windows: \(reason, privacy: .public)")
+                system.report(reason)
                 reported = answer
             }
             await system.pause()
@@ -137,6 +137,8 @@ extension WindowControlPermission {
         /// The panel of the menu bar item says what to do (``PermissionCallout``)
         let showPanel: @MainActor () -> Void
         let closePanel: @MainActor () -> Void
+        /// Why macOS gave no answer
+        let report: @MainActor (_ reason: String) -> Void
         /// Between two questions
         let pause: @MainActor () async -> Void
     }
@@ -158,6 +160,7 @@ extension WindowControlPermission.System {
         },
         showPanel: { MenuBarItem.shared.showPanel() },
         closePanel: { MenuBarItem.shared.closePanel() },
+        report: { windowsLogger.error("can't ask macOS for the permission to control the windows: \($0, privacy: .public)") },
         // The user looks at MarSpace right after they gave the permission: a second isn't felt as waiting
         pause: { try? await Task.sleep(for: .seconds(1)) },
     )
@@ -207,7 +210,7 @@ extension WindowControlPermission {
             case .exited(ExitCode.granted.rawValue): .granted
             case .exited(ExitCode.notGranted.rawValue): .notGranted
             case .exited(ExitCode.unknown.rawValue): .unknown("the new process can't ask either")
-            case .exited, .crashed, .notStarted: .unknown("the new process ended with \(end)")
+            case .exited, .crashed, .notStarted, .tookTooLong: .unknown("the new process ended with \(end)")
         }
     }
 }
@@ -216,14 +219,23 @@ enum ProcessEnd: Equatable {
     case exited(Int32)
     case crashed(signal: Int32)
     case notStarted(String)
+    /// It was stopped: nothing waits for it forever
+    case tookTooLong
 }
 
 extension Process {
-    fileprivate static func run(_ executable: URL, _ arguments: [String]) async -> ProcessEnd {
+    /// - Parameter deadline: AltTab gives its process the same 3 s. It's 8 times the slowest answer here (see `slowAnswerOfNewProcess`)
+    static func run(_ executable: URL, _ arguments: [String], deadline: Duration = .seconds(3)) async -> ProcessEnd {
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
-        return await withCheckedContinuation { continuation in
+        let start = ContinuousClock.now
+        let watchdog = Task.startUnstructured {
+            try await Task.sleep(for: deadline)
+            if process.isRunning { process.terminate() }
+        }
+        defer { watchdog.cancel() }
+        let end: ProcessEnd = await withCheckedContinuation { continuation in
             process.terminationHandler = {
                 continuation.resume(returning: $0.terminationReason == .exit ? .exited($0.terminationStatus) : .crashed(signal: $0.terminationStatus))
             }
@@ -233,6 +245,7 @@ extension Process {
                 continuation.resume(returning: .notStarted(error.localizedDescription))
             }
         }
+        return end == .crashed(signal: SIGTERM) && ContinuousClock.now - start >= deadline ? .tookTooLong : end
     }
 }
 
