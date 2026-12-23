@@ -6,9 +6,9 @@ import Testing
 struct WindowControlPermissionTest {
     /// macOS as the permission sees it, with a user who gives it after a while
     @MainActor
-    private final class MacOs {
-        enum Access { case none, someApps, allApps }
-        enum Event: Equatable { case showsPanel, removesEntry, isRequested, opensSystemSettings, isAskedAgain }
+    final class MacOs {
+        enum Access { case none, someApps, allApps, canNotBeAsked }
+        enum Event: Equatable { case showsPanel, closesPanel, removesEntry, isRequested, opensSystemSettings, isAskedAgain }
 
         var events: [Event] = []
         /// After each pause
@@ -25,15 +25,18 @@ struct WindowControlPermissionTest {
                 isTrusted: { [self] question in
                     if question[WindowControlPermission.promptKey] as? Bool == true { events.append(.isRequested) }
                     return switch access {
-                        case .none: false
+                        case .none, .canNotBeAsked: false
                         case .someApps: question["target"] as? String != "all"
                         case .allApps: true
                     }
                 },
-                isGrantedInNewProcess: { [self] in permission(procedure).isGrantedInThisProcess() },
+                answerOfNewProcess: { [self] in
+                    access == .canNotBeAsked ? .unknown("it crashed") : permission(procedure).answerOfThisProcess()
+                },
                 removeEntry: { [self] in events.append(.removesEntry) },
                 openSystemSettings: { [self] in events.append(.opensSystemSettings) },
                 showPanel: { [self] in events.append(.showsPanel) },
+                closePanel: { [self] in events.append(.closesPanel) },
                 pause: { [self] in
                     events.append(.isAskedAgain)
                     access = accesses.removeFirst()
@@ -54,20 +57,20 @@ struct WindowControlPermissionTest {
     @Test func testTheDialogOfMacOsIsShownAtTheLaunch() async {
         let macOs = MacOs(.none, then: [.none, .allApps])
         await macOs.permission(.dialog).waitUntilGranted_nonCancellable()
-        assertEquals(macOs.events, [.removesEntry, .isRequested, .isAskedAgain, .isAskedAgain])
+        assertEquals(macOs.events, [.removesEntry, .isRequested, .isAskedAgain, .isAskedAgain, .closesPanel])
     }
 
     /// Since macOS 27.3. Nothing is removed before the user goes on: they may have allowed some apps
     @Test func testThePanelTellsWhatToDoWhereMacOsShowsNothing() async {
         let macOs = MacOs(.none, then: [.allApps])
         await macOs.permission(list).waitUntilGranted_nonCancellable()
-        assertEquals(macOs.events, [.showsPanel, .isAskedAgain])
+        assertEquals(macOs.events, [.showsPanel, .isAskedAgain, .closesPanel])
     }
 
     @Test func testAccessToSomeAppsIsNotThePermission() async {
         let macOs = MacOs(.none, then: [.someApps, .someApps, .allApps])
         await macOs.permission(list).waitUntilGranted_nonCancellable()
-        assertEquals(macOs.events, [.showsPanel, .isAskedAgain, .isAskedAgain, .isAskedAgain])
+        assertEquals(macOs.events, [.showsPanel, .isAskedAgain, .isAskedAgain, .isAskedAgain, .closesPanel])
     }
 
     /// macOS offers to add the app only while there is no entry of it
@@ -79,10 +82,26 @@ struct WindowControlPermissionTest {
         assertEquals(macOs.events, [.removesEntry, .isRequested, .opensSystemSettings, .removesEntry, .isRequested, .opensSystemSettings])
     }
 
+    /// E.g. the new process crashes. Nothing is removed or asked for: the user may have given the permission
+    @Test func testNoAnswerIsNotARefusal() async {
+        let macOs = MacOs(.canNotBeAsked, then: [.canNotBeAsked, .allApps])
+        await macOs.permission(list).waitUntilGranted_nonCancellable()
+        assertEquals(macOs.events, [.showsPanel, .isAskedAgain, .isAskedAgain, .closesPanel])
+    }
+
+    @Test func testOnlyAnAnswerOfTheNewProcessCounts() {
+        assertEquals(WindowControlPermission.answer(of: .exited(20)), .granted)
+        assertEquals(WindowControlPermission.answer(of: .exited(21)), .notGranted)
+        for end in [ProcessEnd.exited(0), .exited(2), .exited(22), .crashed(signal: 20), .notStarted("no such file")] {
+            guard case .unknown = WindowControlPermission.answer(of: end) else { Issue.record("\(end) is taken for an answer"); continue }
+        }
+    }
+
     /// Never the question of the older macOS there: one allowed app would do
-    @Test func testAMacOsThatCanNotBeAskedDidNotGiveThePermission() {
-        #expect(!MacOs(.someApps).permission(.list(allApps: nil)).isGrantedInThisProcess())
-        #expect(!MacOs(.allApps).permission(.list(allApps: nil)).isGrantedInThisProcess())
+    @Test(arguments: [MacOs.Access.someApps, .allApps])
+    func testAMacOsThatCanNotBeAskedAboutAllAppsGivesNoAnswer(access: MacOs.Access) {
+        let answer = MacOs(access).permission(.list(allApps: nil)).answerOfThisProcess()
+        assertEquals(answer, .unknown("it doesn't have the question about all apps"))
     }
 
     @Test func testAConstantOfTheAccessibilityApiIsFoundByItsName() {
