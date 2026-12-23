@@ -4,7 +4,10 @@ import Common
 /// Runs `change` on the trees of `workspaces` and takes it back: afterwards the trees are exactly as they were, the same
 /// nodes with the same weights, the same most recent children and binding generations, and the rects of the last layout.
 /// A drop of a dragged window is tried this way to show where the window goes (see `WindowDrop.tiles(of:)`): with the
-/// change, the normalization and the layout that the drop gets, not with something that only looks like them.
+/// change, the normalization and the layout that the drop gets, not with something that only looks like them. The places of the
+/// windows for a picture come from it too (see `Workspace.placesOfTheWindows(pixels:)`).
+///
+/// The layout leaves the window that is dragged or resized with the mouse alone. A try gives it its tile like any other one.
 ///
 /// `change` can't await: no session sees the trees that are tried. It must not send frames (lay out with
 /// `Workspace.tilesOnTheScreen()`, not with `layoutWorkspace()`), and it changes only the nodes of the workspaces and the
@@ -28,7 +31,10 @@ func tryOut<T>(_ workspaces: [Workspace], _ change: () -> T) -> T {
     let trees = nodes.map { ($0, $0.treeState) }
     let shapes = nodes.compactMap { $0 as? TilingContainer }.map { ($0, $0.shapeState) }
     let places = nodes.compactMap { $0 as? Window }.map { ($0, $0.placeState) }
+    let manipulated = currentlyManipulatedWithMouseWindowId
+    currentlyManipulatedWithMouseWindowId = nil
     defer {
+        currentlyManipulatedWithMouseWindowId = manipulated
         // The nodes that the change created aren't referenced by these anymore, and go away
         for (node, state) in trees { node.restore(state) }
         for (container, state) in shapes { container.restore(state) }

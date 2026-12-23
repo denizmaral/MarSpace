@@ -130,10 +130,6 @@ extension WindowDrop {
         guard let to = workspace, let from = window.nodeWorkspace, !to.isFloatingLayout else { return [] }
         let workspaces = to == from ? [to] : [to, from]
         let tiles = tryOut(workspaces) {
-            // The layout leaves the dragged window alone while it's dragged: here it's laid out too
-            let manipulated = currentlyManipulatedWithMouseWindowId
-            currentlyManipulatedWithMouseWindowId = nil
-            defer { currentlyManipulatedWithMouseWindowId = manipulated }
             apply(to: window)
             return workspaces.filter(\.isVisible).reduce(into: [Window: Rect]()) { tiles, workspace in
                 tiles.merge(workspace.tilesOnTheScreen()) { _, new in new }
