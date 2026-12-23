@@ -363,21 +363,6 @@ private struct DraggableWindow: ViewModifier {
     }
 }
 
-/// Moves a window that was dragged onto a workspace in the panel. Nothing happens for a window that was closed
-/// meanwhile, or that is on that workspace already
-@MainActor
-func moveWindowFromPanel(_ windowId: OpaqueWindowId, to workspace: String) {
-    guard let token: RunSessionGuard = .isServerEnabled else { return }
-    Task.startUnstructured {
-        try await runLightSession(.menuBarButton, token) {
-            guard let window = Window.get(byId: windowId), window.nodeWorkspace?.name != workspace,
-                  case .cmd(let command) = parseCommand(["move-node-to-workspace", "--window-id", windowId.description, workspace])
-            else { return }
-            _ = await command.run(.defaultEnv, .emptyStdin)
-        }
-    }
-}
-
 // MARK: - The focus and the favorites of a tile
 
 /// The focused workspace: tinted glass that flows to the next focused tile

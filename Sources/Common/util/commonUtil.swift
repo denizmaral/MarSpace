@@ -75,6 +75,8 @@ public enum RefreshSessionEvent: Sendable, CustomStringConvertible {
     case globalObserver(String)
     case globalObserverLeftMouseUp
     case menuBarButton
+    /// A click, a drop or a key on a picture of the desk
+    case deskAction
     case settingsChanged
     case hotkeyBinding
     case startup
@@ -103,6 +105,7 @@ public enum RefreshSessionEvent: Sendable, CustomStringConvertible {
             case .globalObserverLeftMouseUp: "globalObserverLeftMouseUp"
             case .hotkeyBinding: "hotkeyBinding"
             case .menuBarButton: "menuBarButton"
+            case .deskAction: "deskAction"
             case .settingsChanged: "settingsChanged"
             case .resetManipulatedWithMouse: "resetManipulatedWithMouse"
             case .socketServer(let args): "socketServer: \(args)"
