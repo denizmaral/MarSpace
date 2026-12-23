@@ -15,12 +15,7 @@ struct MoveWorkspaceToMonitorCommand: Command {
                 if targetMonitor.monitorId_oneBased == prevMonitor.monitorId_oneBased {
                     return .succ
                 }
-                if targetMonitor.setVisibleWorkspace(focusedWorkspace) {
-                    let stubWorkspace = getStubWorkspace(for: prevMonitor)
-                    check(
-                        prevMonitor.setVisibleWorkspace(stubWorkspace),
-                        "getStubWorkspace generated incompatible stub workspace (\(stubWorkspace)) for the monitor (\(prevMonitor)",
-                    )
+                if targetMonitor.takeWorkspace(focusedWorkspace) {
                     return .succ
                 } else {
                     return .fail(io.err(
