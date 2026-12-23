@@ -86,14 +86,16 @@ extension NSScreen {
     fileprivate var visibleRect: Rect { visibleFrame.withYAxisFlipped }
 }
 
-/// The monitors of the unit tests, side by side from (0, 0): one of 1920x1080, unless a test changed them (see
-/// `setTestMonitorSizes(_:)`)
-private let testMonitorRects = Mutex([Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080)])
+/// The monitors of the unit tests, side by side from (0, 0): one, unless a test changed them (see `setTestMonitorSizes(_:)`).
+/// Never empty
+private let testMonitorRects = Mutex(defaultTestMonitorRects)
+private let defaultTestMonitorRects = [Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080)]
 private var testMonitorInfos: [MonitorInfoImpl] {
     testMonitorRects.withLock { $0 }.enumerated().map { index, rect in
         MonitorInfoImpl(monitorAppKitNsScreenScreensId: index + 1, name: "Test Monitor \(index + 1)", rect: rect, visibleRect: rect, isMain: index == 0)
     }
 }
+/// Also of MarSpace itself, when macOS lists no screen (see ``mainMonitorInfo``): there is always one
 private var testMonitorInfo: MonitorInfoImpl { testMonitorInfos.first.orDie() }
 
 /// The screens of the unit tests change: e.g. the external display took the place of the built-in one, or came beside it.
@@ -109,6 +111,9 @@ func setTestMonitorSizes(_ sizes: [CGSize]) {
 }
 
 func setTestMonitorSize(_ size: CGSize) { setTestMonitorSizes([size]) }
+
+/// The one screen that a test begins with
+func resetTestMonitors() { testMonitorRects.withLock { $0 = defaultTestMonitorRects } }
 
 var mainMonitorInfo: MonitorInfo {
     if isUnitTest { return testMonitorInfo }
