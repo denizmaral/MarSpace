@@ -179,7 +179,7 @@ at once. The user links it once: `ln -sf /Applications/MarSpace.app/Contents/Hel
 Who keeps the copy that the release notes told them to make: it goes stale at the first update. While
 `SOCKET_PROTOCOL_VERSION` is equal, commands work, and the warning appears only with `--version` or when a command fails.
 After a change of the protocol the CLI refuses everything. From part 1 on, the CLI's messages (both version warnings and
-the protocol error) name the link. A copy of 0.0.7 or older prints its old texts whatever we change, so only the release
+the protocol error) name the link, if the app that is running has the CLI in its bundle, so the link always leads somewhere. A copy of 0.0.7 or older prints its old texts whatever we change, so only the release
 notes of part 1 reach it: they say to replace the copy by the link.
 
 ## Privacy

@@ -5,7 +5,8 @@ import Security
 public enum CodeIdentityError: Error, Equatable, CustomStringConvertible {
     /// Not there, not code, or not signed
     case unreadable(path: String, status: OSStatus)
-    /// Signed and unchanged, but not by the identity that is required
+    /// Signed, but not by the identity that is required. It tells nothing about whether the code was changed after that: macOS can
+    /// answer this for a damaged app too. Only a check against its own identity tells that
     case requirementFailed(path: String)
     /// Not signed, or changed after it was signed
     case invalid(path: String, status: OSStatus)
