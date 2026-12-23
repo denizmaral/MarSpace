@@ -49,7 +49,37 @@ struct SettingsTest {
         guard case .failure = Action.layout([]).command else { Issue.record("A layout command without a layout"); return }
     }
 
-    /// A custom command line is parsed: flags without a typed action, sequences, quoting
+    /// The control never offers it: a damaged file, or limits that became narrower. What is saved stays as it is
+    @Test func testAValueBeyondItsLimitsCompilesToTheLimit() {
+        func compiled(everyNumber value: Int) -> Config {
+            var settings = Settings()
+            settings.general.scrollingColumnWidth = value
+            settings.general.accordionPadding = value
+            settings.general.dragRearrangeDelay = value
+            settings.appearance.gaps = Settings.Appearance.Gaps(
+                innerHorizontal: value, innerVertical: value, outerLeft: value, outerRight: value, outerTop: value, outerBottom: value,
+            )
+            settings.appearance.focusBorder.width = value
+            settings.appearance.focusBorder.radius = value
+            return settings.compile().config
+        }
+        let low = compiled(everyNumber: -1)
+        assertEquals(low.scrollingColumnWidth, 0.2)
+        assertEquals(low.accordionPadding, 0)
+        assertEquals(low.dragRearrangeDelay, .milliseconds(250))
+        assertEquals(low.gaps, Gaps(inner: .init(vertical: 0, horizontal: 0), outer: .init(left: 0, bottom: 0, top: 0, right: 0)))
+        assertEquals(low.focusBorder.width, 1)
+        assertEquals(low.focusBorder.radius, 0)
+
+        let high = compiled(everyNumber: 10000)
+        assertEquals(high.scrollingColumnWidth, 1)
+        assertEquals(high.accordionPadding, 100)
+        assertEquals(high.dragRearrangeDelay, .milliseconds(2000))
+        assertEquals(high.gaps, Gaps(inner: .init(vertical: 60, horizontal: 60), outer: .init(left: 60, bottom: 60, top: 60, right: 60)))
+        assertEquals(high.focusBorder.width, 20)
+        assertEquals(high.focusBorder.radius, 50)
+    }
+
     @Test func testTheTrackpadDirectionCanBeReversed() {
         var settings = Settings()
         assertEquals(settings.compile().config.reversesTrackpadScrollDirection, false)
@@ -57,6 +87,7 @@ struct SettingsTest {
         assertEquals(settings.compile().config.reversesTrackpadScrollDirection, true)
     }
 
+    /// A custom command line is parsed: flags without a typed action, sequences, quoting
     @Test func testCustomCommandLinesAreParsed() {
         for line in ["focus --boundaries workspace left", "exec-and-forget open -a Terminal", "mode main; focus left", "workspace next"] {
             guard case .cmd(let parsed) = parseCommand(line, allowExecAndForget: true, allowEval: false),

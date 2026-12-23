@@ -153,14 +153,10 @@ extension CGFloat {
     func div(_ denominator: Int) -> CGFloat? {
         denominator == 0 ? nil : self / CGFloat(denominator)
     }
+}
 
-    func coerce(in range: ClosedRange<CGFloat>) -> CGFloat {
-        switch true {
-            case self > range.upperBound: range.upperBound
-            case self < range.lowerBound: range.lowerBound
-            default: self
-        }
-    }
+extension Comparable {
+    func coerce(in range: ClosedRange<Self>) -> Self { min(max(self, range.lowerBound), range.upperBound) }
 }
 
 #if DEBUG
