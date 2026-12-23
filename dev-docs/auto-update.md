@@ -1,6 +1,6 @@
 # Automatic updates
 
-Status: proposed (2026-12-23), revised after the plan review.
+Status: proposed (2026-12-23), revised after two plan reviews.
 
 MarSpace notices a new GitHub release, tells the user, installs it on a click (or by itself if the user turned that on)
 and relaunches.
@@ -49,6 +49,8 @@ A library target `AppUpdate` (Foundation, Security, `Common`) holds what the app
           └▶ helper: waits for the old process ─▶ opens the new app
                 opened: deletes the old bundle
                 refused: swaps back, opens the old app with --update-failed, deletes the new bundle
+        verification or swap failed ─▶ start the helper from the installed (old) bundle
+          └▶ helper: waits for the old process ─▶ opens it with --update-failed
 ```
 
 - **The swap is atomic:** `/Applications/MarSpace.app` is always one whole app, also through a power loss.
@@ -76,13 +78,24 @@ it):
 ```swift
 enum SingleJob { case answerPermission, relaunch(RelaunchRequest) }  // parsed from the arguments; run() -> Never
 SingleJob(arguments: CommandLine.arguments)?.run()
+
+struct RelaunchRequest { var parent: pid_t; var app: URL; var options: LaunchOptions; var outcome: Outcome }
+enum Outcome { case swapped(oldBundle: URL), failed }
+struct LaunchOptions { var isReadOnly: Bool }                        // a part of ServerArgs
 ```
 
 - **The helper is old code**, started from the swapped-out bundle. A future release need not understand the arguments, and
   a new app that macOS refuses to open doesn't take the helper with it. An app that opens and then crashes is not noticed.
 - **The old process has usually ended before the helper watches it** (seen in the test below: no exit event ever comes).
   The helper checks `kill(pid, 0)` once its source is registered and goes on at once.
-- **The launch arguments survive:** the helper opens the app with those of the old process (`--read-only` stays read-only).
+- **The user's launch options survive** (`--read-only` stays read-only), as the typed `LaunchOptions` of `ServerArgs`, not
+  as the old process's argument list. **Their flags are frozen, like the asset name:** `initServerArgs` exits on a flag it
+  doesn't know, macOS still reports such an app as opened, and the helper would delete the old bundle with nothing running.
+  `--update-failed` is no launch option: the helper adds it only when it reopens the old app, so it is never passed on.
+- **The helper survives the job of its parent**, which matters for a MarSpace that was started at login. Tried with a
+  throwaway launchd job: a child in the parent's process group (plain `posix_spawn`) is killed when the parent ends;
+  Foundation's `Process`, which gives the child a group of its own, survives, as `setsid` does. So `Process` it is, and a
+  test holds the child to its own group.
 - Tried with a test bundle: the helper run from the swapped-out bundle; a new app with `LSMinimumSystemVersion` 99
   (`NSCocoaErrorDomain` 256), swapped back and the old one reopened with its arguments.
 
@@ -125,12 +138,14 @@ enum UpdateSupport {
 
 Compiled to `Config.updatePolicy`, applied by diff. A check by itself runs after each start and then every 24 h. It
 **waits for the network** (`waitsForConnectivity`, so "Open at login" before the network is up loses nothing), and a
-failed one is retried after 1 h (shorter than a day's session; 1 request an hour is far within GitHub's 60). A release
+failed one is retried after 1 h (shorter than a day's session; 1 request an hour is far within GitHub's 60). A waiting
+check is `.checking`, and "Check now" replaces it. A release
 that was refused after its download isn't fetched again by itself in that run.
 
 ## When it installs
 
-`installWait(conditions, for: trigger) -> InstallWait?`, nil = now.
+`installWait(conditions, for: trigger) -> InstallWait?`, nil = now. Part 2 has it for the click, with the fullscreen
+condition and the row's text; part 4 adds the conditions of "by itself".
 
 | Condition | Blocks a click | Blocks "by itself" |
 |---|---|---|
@@ -176,7 +191,8 @@ A Swift executable target `ReleaseTool` that imports `AppUpdate`:
 
 ```
 swift run -c release ReleaseTool build [--codesign-identity <id>] [--build-version <v>]     # .release/, as build-release.sh
-swift run -c release ReleaseTool publish --notes notes.md [--dry-run] [--accept-changed-signing-identity]
+swift run -c release ReleaseTool publish --notes notes.md --codesign-identity <id> [--dry-run]
+                                         [--accept-changed-signing-identity]
 ```
 
 `build` carries every step of `build-release.sh` and `validate-release-binaries.sh`, which are deleted:
@@ -185,12 +201,13 @@ swift run -c release ReleaseTool publish --notes notes.md [--dry-run] [--accept-
 2. Version from `xcode/project.yml`; the build-info file (version, commit, short commit).
 3. CLI: universal, warnings as errors, build info linked in. App: `xcodebuild clean build`, log kept.
 4. Fresh `.release/`; strip the CLI's non-portable rpaths; CLI into `Contents/Helpers`; sign inside out with the identity
-   (default `aerospace-codesign-certificate`, as today) and `--timestamp`.
+   (`build`'s default: `aerospace-codesign-certificate`, as today).
 5. Validate: bundle layout (now with `Helpers`), rpaths, linked libraries, universal, signatures, commit hash in both, no
    `@rpath` library in the CLI. The script's library lists are older than the app (0.0.7 links 20 and 6, they list fewer):
    they are taken from the 0.0.7 binaries.
 
-`publish` runs `build`, then:
+`publish` runs `build` with its identity, which it has no default for, and signs with `--timestamp`. Only `publish` does:
+Apple's timestamp server may not serve a certificate that Apple didn't issue, like `build`'s self-signed one. Then:
 
 6. Refuses a commit that isn't `origin/main`, an existing tag, a version not newer than the latest release.
 7. **Always** fetches the latest published release with `ReleaseFeed` and refuses a build that doesn't satisfy its app's
@@ -202,6 +219,8 @@ swift run -c release ReleaseTool publish --notes notes.md [--dry-run] [--accept-
 Changed with it: `README.md` (the build command; `wip/permission-27-3` edits the same paragraph), `CLAUDE.md` (the table
 row, the `xcodebuild` recipe), `dev-docs/development.md` (the script table), the comment in
 `Sources/Common/buildInfo.swift`, `script/setup.sh` (`xcodebuild-pretty` and the `xcbeautify` entry, used by nothing else).
+Also `README.md`'s "Compatibility", which says the CLI is `bin/aerospace` in the zip, and in `CLAUDE.md` the target list
+(`AppUpdate`, `ReleaseTool`) and the architecture (part 2: `SingleJob`, the exit action).
 
 **Signing key.** No new one. Back up the existing one and keep file and password outside the Mac:
 `security export -k login.keychain-db -t identities -f pkcs12 -o marspace-signing.p12`. With a renewed certificate of the
@@ -221,7 +240,7 @@ certificate expired (April 2027) is not verified; if it doesn't, the next releas
 | Version not the release's, or not newer | refused: a feed can't bring back an old release |
 | Disk full, mount or copy fails, staging folder purged | staging removed, installed app untouched |
 | App folder not writable, translocated, read-only volume | `.byHand`, before any download |
-| Swap fails | old app stays; the helper opens it with `--update-failed` |
+| The second verification (at exit) or the swap fails | old app stays; MarSpace comes back: the helper opens it with `--update-failed` |
 | macOS refuses to open the new app | swapped back, old app opened with `--update-failed` |
 | The helper can't be started | logged; the new app is in place and starts at the next login or launch |
 | The new app crashes after opening | install an older release by hand |
@@ -245,11 +264,13 @@ Each is a pull request of its own, complete and in use when merged.
 
 1. **Release tool and CLI in the bundle.** `AppUpdate` with `ReleaseFeed`, `ReleaseVersion`, `CodeIdentity`; `ReleaseTool`;
    the CLI messages; documents. Released as usual, installed by hand, the link made.
-2. **The updater, `.manual` and `.notify`.** Installer, controller, `SingleJob`, exit action, notification, `UpdateRow`,
-   the setting, `docs/guide.md`. Also installed by hand: the first release that updates itself.
+2. **The updater, `.manual` and `.notify`.** Installer, controller, `SingleJob`, exit action, `installWait` with the
+   fullscreen condition, notification, `UpdateRow`, the setting, `docs/guide.md`. Also installed by hand: the first
+   release that updates itself.
 3. **A restart keeps what each monitor shows** (`WindowPlacementStore`: the shown workspaces and the focused one). Of use
-   at every restart.
-4. **`.install`:** the case, the conditions, `.swap` at quit.
+   at every restart. **After `wip/layouts-across-reboots`**, which takes file version 6: this part builds on it and takes
+   version 7.
+4. **`.install`:** the case, the other conditions of `installWait`, `.swap` at quit.
 
 ## Tests
 
@@ -264,13 +285,14 @@ given to the check.
 | 1 | `ReleaseCheckTest` | publish refuses a build the previous app's requirement refuses; only the override passes it |
 | 2 | `UpdateInstallerTest` | stages from a local DMG; a wrong DMG is never mounted; older or mismatching version refused; a bundle that needs a newer macOS is a typed failure; a failing swap leaves the installed app; a purged stage is reported |
 | 2 | `UpdateSupportTest` | each reason |
-| 2 | `UpdateControllerTest` | `.manual` never asks by itself; `.notify` downloads on a click only; `.byHand` never downloads; a release for a newer macOS isn't downloaded; a failed check is in the state and is retried; one notification per version; a refused release isn't fetched again |
+| 2 | `UpdateControllerTest` | `.manual` never asks by itself; `.notify` downloads on a click only; `.byHand` never downloads; a release for a newer macOS isn't downloaded; a waiting check is `.checking` and "Check now" replaces it; a failed check is in the state and is retried; one notification per version; a refused release isn't fetched again |
+| 2 | `InstallWaitTest` | a fullscreen Space blocks a click, and the row says why |
 | 2 | `ExitActionTest` | every policy and state: a normal quit while idle, available or ready (`.notify`) doesn't swap |
 | 2 | `TerminationTest` | the exit action runs after `beforeTermination()`, once; `die()`'s path doesn't run it |
-| 2 | `RelaunchTest` | arguments round-trip, `--read-only` kept; a process that already ended; an open error swaps back and opens the old app; who deletes what |
+| 2 | `RelaunchTest` | the request round-trips, `--read-only` kept; a failed update followed by a successful one opens the new app without `--update-failed`; a process that already ended; an open error swaps back and opens the old app; a failed verification at exit reopens the old app; the helper has its own process group; who deletes what |
 | 2 | `SettingsDecodingTest`, `SettingsCharacterizationTest` | old settings load with `.notify` |
 | 3 | `WindowPlacementStoreTest` | the shown workspaces come back |
-| 4 | `InstallWaitTest` | one test per condition and trigger; the idle time for 2 min, 10 min and never |
+| 4 | `InstallWaitTest` | one test per other condition; the idle time for 2 min, 10 min and never |
 | 4 | `ExitActionTest` | a quit with a staged update and `.install` swaps without relaunching |
 
 ## To check live, before the first release with the updater
@@ -286,6 +308,7 @@ With a throwaway build whose feed points at test releases (never released), sign
 6. The notification arrives for this app, which isn't notarized.
 7. Windows, workspaces and layouts afterwards; how long the relaunch takes.
 8. A user who can't write `/Applications` gets `.byHand`.
+9. A MarSpace that was **started at login** updates and comes back (tried with a launchd job, not with a login item).
 
 ## Decisions for the owner
 
