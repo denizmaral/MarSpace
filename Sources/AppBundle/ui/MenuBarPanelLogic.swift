@@ -23,6 +23,12 @@ enum MenuBarPanelFrame {
         let height = min(size.height, maxHeight)
         return CGRect(x: topLeft.x, y: topLeft.y - height, width: size.width, height: height)
     }
+
+    /// macOS moves a new item in steps, on the way it's below the screen or too low (measured on macOS 27.2.1). In the menu bar it
+    /// reaches the top edge of its screen, or beyond it. Never at the left edge, where the Apple menu is
+    static func isInMenuBar(item: CGRect, screens: [CGRect]) -> Bool {
+        item.height > 0 && screens.contains { $0.intersects(item) && item.maxY >= $0.maxY && item.minX > $0.minX }
+    }
 }
 
 /// The strip of the menu bar item, customized in the panel like a toolbar: workspaces are dragged into it, out of it and

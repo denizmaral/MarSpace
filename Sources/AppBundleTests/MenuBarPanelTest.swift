@@ -43,6 +43,19 @@ struct MenuBarPanelTest {
         #expect(frame.minY == below.minY + MenuBarPanelFrame.bottomMargin)
     }
 
+    /// The steps in which macOS 27.2.1 put the new item into the menu bar of a display of 2560×1707, over several launches
+    @Test func testThePanelWaitsUntilTheItemIsInTheMenuBar() {
+        let main = CGRect(x: 0, y: 0, width: 2560, height: 1707)
+        let below = CGRect(x: 0, y: -1080, width: 1920, height: 1080)
+        for screens in [[main], [main, below]] {
+            for (x, y, height) in [(0, 0, 0), (0, -39, 39), (1815, 1692, 0), (1815, 1653, 39), (1850, 1633, 39), (1850, 1653, 39)] {
+                #expect(!MenuBarPanelFrame.isInMenuBar(item: CGRect(x: x, y: y, width: 35, height: height), screens: screens))
+            }
+            #expect(MenuBarPanelFrame.isInMenuBar(item: CGRect(x: 1850, y: 1672, width: 35, height: 39), screens: screens))
+        }
+        #expect(MenuBarPanelFrame.isInMenuBar(item: CGRect(x: 900, y: -24, width: 35, height: 24), screens: [main, below]))
+    }
+
     /// An item that isn't on any screen, or a screen that has nothing under the item: the panel still has a height
     @Test func testThePanelHasAHeightWithoutAScreen() {
         #expect(MenuBarPanelFrame.maxHeight(top: 0, visibleFrame: .zero) == MenuBarPanelFrame.minHeight)

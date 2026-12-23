@@ -206,32 +206,27 @@ struct PermissionCallout: View {
         VStack(alignment: .leading, spacing: 8) {
             Label("\(aeroSpaceAppName) needs your permission to move windows", systemImage: "lock.shield")
                 .font(.callout)
+            ForEach(Array(procedure.steps.enumerated()), id: \.offset) { index, step in
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text("\(index + 1).").monospacedDigit().foregroundStyle(.secondary)
+                    Text(step).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.callout)
+            }
             switch procedure {
                 case .dialog: Button("Grant Permission…", action: request)
                 case .list:
-                    ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text("\(index + 1).").monospacedDigit().foregroundStyle(.secondary)
-                            Text(step).fixedSize(horizontal: false, vertical: true)
-                        }
-                        .font(.callout)
-                    }
                     Button("Open System Settings…", action: request)
+                    Text("Is it in the list already, for some apps only? The button removes it, so that you can add it again.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
             }
         }
         .controlSize(.small)
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-    }
-
-    /// See ``WindowControlPermission/Procedure/list(allApps:)``
-    private var steps: [String] {
-        [
-            "Click + below the apps, and add \(aeroSpaceAppName).",
-            "Choose “\(SystemSettingsLabel.allowAllApps.text)”. Access to some apps isn't enough: the windows of the others wouldn't move.",
-            "Confirm each item, then click “\(SystemSettingsLabel.confirm.text)”.",
-        ]
     }
 
     private func request() {

@@ -9,7 +9,58 @@ import Common
 /// `PermissionGuide.swift`, 2026-12-15) and https://github.com/nikitabobko/AeroSpace/discussions/2403
 @MainActor
 struct WindowControlPermission {
-    /// How the user gives it. A permission that was given before an update of macOS stays
+    static let shared = WindowControlPermission(procedure: .ofThisMac, system: .live)
+
+    let procedure: Procedure
+    let system: System
+
+    func waitUntilGranted_nonCancellable() async {
+        var answer = await ask()
+        if answer == .granted { return }
+        switch procedure {
+            case .dialog: await request()
+            case .list: system.showPanel() // The user has to know what to do there before System Settings is open
+        }
+        var reported: Answer? = nil
+        while answer != .granted {
+            if case .unknown(let reason) = answer, answer != reported { // Once, not every second
+                windowsLogger.error("can't ask macOS for the permission to control the windows: \(reason, privacy: .public)")
+                reported = answer
+            }
+            await system.pause()
+            answer = await ask()
+        }
+        system.closePanel() // It stays open until then, see MenuBarItem.windowDidResignKey(_:)
+    }
+
+    /// At the launch, if macOS shows a dialog, and whenever the user asks for it in the panel
+    func request() async {
+        // macOS asks, and offers to add the app, only while there is no entry of it. One stays when the signature of the app
+        // changes (switched on, but not valid), and when the user allowed only some apps
+        await system.removeEntry()
+        if let question = procedure.question(isRequest: true) { _ = system.isTrusted(question) }
+        switch procedure {
+            case .dialog: break // It leads to System Settings
+            case .list: system.openSystemSettings()
+        }
+    }
+
+    func answerOfThisProcess() -> Answer {
+        guard let question = procedure.question(isRequest: false) else { return .unknown("it doesn't have the question about all apps") }
+        return system.isTrusted(question) ? .granted : .notGranted
+    }
+
+    private func ask() async -> Answer {
+        switch procedure {
+            case .dialog: answerOfThisProcess()
+            // The answer to a process may stay the same after the user allowed some apps, or after the entry was removed (AltTab)
+            case .list: await system.answerOfNewProcess()
+        }
+    }
+}
+
+extension WindowControlPermission {
+    /// How the user gives the permission. One that was given before an update of macOS stays
     enum Procedure {
         /// Before macOS 27.3: macOS shows a dialog when it's asked for the permission, which is about all apps
         case dialog
@@ -17,12 +68,7 @@ struct WindowControlPermission {
         /// - Parameter allApps: nil: macOS doesn't have the question that it should have
         case list(allApps: AllApps?)
 
-        static let ofThisMac: Procedure = {
-            guard #available(macOS 27.3, *) else { return .dialog }
-            let allApps = AllApps.ofThisMac
-            if allApps == nil { windowsLogger.error("macOS can't be asked whether \(aeroSpaceAppName, privacy: .public) may control all apps") }
-            return .list(allApps: allApps)
-        }()
+        static let ofThisMac: Procedure = if #available(macOS 27.3, *) { .list(allApps: .ofThisMac) } else { .dialog }
 
         /// The options of `AXIsProcessTrustedWithOptions`. nil: there is no way to ask. Not the question without the apps: since
         /// macOS 27.3 the answer to it is yes as soon as the user allowed a single app
@@ -33,6 +79,19 @@ struct WindowControlPermission {
                 case .dialog: prompt
                 case .list(let allApps?): prompt.merging([allApps.key: allApps.value]) { _, new in new }
                 case .list(nil): nil
+            }
+        }
+
+        /// What the user does in System Settings. Empty: macOS says it itself
+        var steps: [String] {
+            switch self {
+                case .dialog: []
+                case .list:
+                    [
+                        "Below the apps in System Settings, click + and add \(aeroSpaceAppName).",
+                        "Choose “\(SystemSettingsLabel.allowAllApps.text)”. Access to some apps isn't enough: the windows of the others wouldn't move.",
+                        "Confirm each item, then click “\(SystemSettingsLabel.confirm.text)”.",
+                    ]
             }
         }
     }
@@ -58,109 +117,121 @@ struct WindowControlPermission {
 
     nonisolated static let promptKey: String = unsafe kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String // A constant: not owned
 
+    enum Answer: Equatable {
+        case granted
+        case notGranted
+        /// No answer: MarSpace goes on waiting, and logs the reason
+        case unknown(String)
+    }
+
     /// What macOS does and shows
     @MainActor
     struct System {
         /// `AXIsProcessTrustedWithOptions`
         let isTrusted: @MainActor (_ question: [String: Any]) -> Bool
-        /// ``isGrantedInThisProcess()`` in a process that was just started
-        let isGrantedInNewProcess: @MainActor () async -> Bool
+        /// ``answerOfThisProcess()`` of a process that was just started
+        let answerOfNewProcess: @MainActor () async -> Answer
         /// Removes the app from the list in System Settings
         let removeEntry: @MainActor () async -> Void
         let openSystemSettings: @MainActor () -> Void
         /// The panel of the menu bar item says what to do (``PermissionCallout``)
         let showPanel: @MainActor () -> Void
+        let closePanel: @MainActor () -> Void
         /// Between two questions
         let pause: @MainActor () async -> Void
-    }
-
-    static let shared = WindowControlPermission(procedure: .ofThisMac, system: .live)
-
-    let procedure: Procedure
-    let system: System
-
-    func waitUntilGranted_nonCancellable() async {
-        if await isGranted() { return }
-        switch procedure {
-            case .dialog: await request()
-            case .list: system.showPanel() // The user has to know what to do there before System Settings is open
-        }
-        while await !isGranted() { await system.pause() }
-    }
-
-    /// At the launch, if macOS shows a dialog, and whenever the user asks for it in the panel
-    func request() async {
-        // macOS asks, and offers to add the app, only while there is no entry of it. One stays when the signature of the app
-        // changes (switched on, but not valid), and when the user allowed only some apps
-        await system.removeEntry()
-        if let question = procedure.question(isRequest: true) { _ = system.isTrusted(question) }
-        switch procedure {
-            case .dialog: break // It leads to System Settings
-            case .list: system.openSystemSettings()
-        }
-    }
-
-    func isGrantedInThisProcess() -> Bool {
-        procedure.question(isRequest: false).map(system.isTrusted) ?? false
-    }
-
-    private func isGranted() async -> Bool {
-        switch procedure {
-            case .dialog: isGrantedInThisProcess()
-            // The answer to a process may stay the same after the user allowed some apps, or after the entry was removed (AltTab)
-            case .list: await system.isGrantedInNewProcess()
-        }
     }
 }
 
 extension WindowControlPermission.System {
     fileprivate static let live = Self(
         isTrusted: { AXIsProcessTrustedWithOptions($0 as CFDictionary) },
-        isGrantedInNewProcess: {
-            guard let executable = Bundle.main.executableURL else { return false }
-            let start = ContinuousClock.now
-            let answer = await Process.run(executable, [WindowControlPermission.questionOfNewProcess])
-            let duration = ContinuousClock.now - start
-            let message = "asked in a new process for the permission: ms=\(duration.milliseconds) exitCode=\(answer.map(String.init) ?? "not started")"
-            if duration > WindowControlPermission.pauseBetweenQuestions {
-                perfLogger.error("slow: \(message, privacy: .public)")
-            } else {
-                perfLogger.debug("\(message, privacy: .public)")
+        answerOfNewProcess: { await WindowControlPermission.askNewProcess() },
+        removeEntry: {
+            let end = await Process.run(URL(filePath: "/usr/bin/tccutil"), ["reset", "Accessibility", aeroSpaceAppId])
+            if end != .exited(EXIT_CODE_ZERO) {
+                windowsLogger.error("can't remove the old entry of the permission: tccutil \(String(describing: end), privacy: .public)")
             }
-            return answer == EXIT_CODE_ZERO
         },
-        removeEntry: { _ = await Process.run(URL(filePath: "/usr/bin/tccutil"), ["reset", "Accessibility", aeroSpaceAppId]) },
         openSystemSettings: {
             guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") else { return }
             NSWorkspace.shared.open(url)
         },
         showPanel: { MenuBarItem.shared.showPanel() },
-        pause: { try? await Task.sleep(for: WindowControlPermission.pauseBetweenQuestions) },
+        closePanel: { MenuBarItem.shared.closePanel() },
+        // The user looks at MarSpace right after they gave the permission: a second isn't felt as waiting
+        pause: { try? await Task.sleep(for: .seconds(1)) },
     )
 }
 
-extension WindowControlPermission {
-    fileprivate static let questionOfNewProcess = "--is-window-control-granted"
-    /// While MarSpace waits for the permission. A question that takes longer is reported as slow
-    fileprivate static let pauseBetweenQuestions: Duration = .seconds(1)
+// MARK: - The question of a new process
 
-    /// MarSpace started itself only to ask macOS (see ``System/isGrantedInNewProcess``): it answers with its exit code
+extension WindowControlPermission {
+    private static let argumentOfNewProcess = "--is-window-control-granted"
+    /// Measured on macOS 27.2.1 (2026-12-23): 10 ms, and 360 ms for the first start of a new build, which macOS checks
+    private static let slowAnswerOfNewProcess: Duration = .milliseconds(500)
+
+    /// Not 0, 1 or 2, which a process also ends with when it never came to the question
+    private enum ExitCode: Int32 {
+        case granted = 20
+        case notGranted = 21
+        case unknown = 22
+    }
+
+    /// MarSpace started itself only to ask macOS: it answers with its exit code
     static func answerIfThisProcessIsOnlyAsked() {
-        if CommandLine.arguments.dropFirst() == [questionOfNewProcess] {
-            exit(shared.isGrantedInThisProcess() ? EXIT_CODE_ZERO : EXIT_FAILURE)
+        guard CommandLine.arguments.dropFirst() == [argumentOfNewProcess] else { return }
+        let exitCode: ExitCode = switch shared.answerOfThisProcess() {
+            case .granted: .granted
+            case .notGranted: .notGranted
+            case .unknown: .unknown
+        }
+        exit(exitCode.rawValue)
+    }
+
+    fileprivate static func askNewProcess() async -> Answer {
+        guard let executable = Bundle.main.executableURL else { return .unknown("\(aeroSpaceAppName) doesn't find its own executable") }
+        let start = ContinuousClock.now
+        let end = await Process.run(executable, [argumentOfNewProcess])
+        let duration = ContinuousClock.now - start
+        let message = "asked in a new process for the permission: ms=\(duration.milliseconds) end=\(end)"
+        if duration > slowAnswerOfNewProcess {
+            perfLogger.error("slow: \(message, privacy: .public)")
+        } else {
+            perfLogger.debug("\(message, privacy: .public)")
+        }
+        return answer(of: end)
+    }
+
+    static func answer(of end: ProcessEnd) -> Answer {
+        switch end {
+            case .exited(ExitCode.granted.rawValue): .granted
+            case .exited(ExitCode.notGranted.rawValue): .notGranted
+            case .exited(ExitCode.unknown.rawValue): .unknown("the new process can't ask either")
+            case .exited, .crashed, .notStarted: .unknown("the new process ended with \(end)")
         }
     }
 }
 
+enum ProcessEnd: Equatable {
+    case exited(Int32)
+    case crashed(signal: Int32)
+    case notStarted(String)
+}
+
 extension Process {
-    /// - Returns: the exit code. nil: it can't be started
-    fileprivate static func run(_ executable: URL, _ arguments: [String]) async -> Int32? {
+    fileprivate static func run(_ executable: URL, _ arguments: [String]) async -> ProcessEnd {
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
         return await withCheckedContinuation { continuation in
-            process.terminationHandler = { continuation.resume(returning: $0.terminationStatus) }
-            if (try? process.run()) == nil { continuation.resume(returning: nil) }
+            process.terminationHandler = {
+                continuation.resume(returning: $0.terminationReason == .exit ? .exited($0.terminationStatus) : .crashed(signal: $0.terminationStatus))
+            }
+            do {
+                try process.run()
+            } catch {
+                continuation.resume(returning: .notStarted(error.localizedDescription))
+            }
         }
     }
 }

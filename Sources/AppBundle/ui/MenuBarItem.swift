@@ -97,14 +97,17 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
 
     // MARK: - Clicks and the panel
 
-    /// Not by a click: the user is told that MarSpace needs a permission. At the launch, macOS puts the item into the menu bar
-    /// a moment after it was made: its window has no height before, and the panel would be below the screen
+    /// Not by a click: the user is told that MarSpace needs a permission. At the launch the item isn't in the menu bar yet, the
+    /// panel waits for it: it would be below the screen, or beside the item
     func showPanel() {
         start()
         guard panel == nil, let button = statusItem?.button, let window = unsafe button.window else { return }
-        if window.frame.height > 0 { return openPanel(below: button) }
-        itemPlacement = NotificationCenter.default.publisher(for: NSWindow.didResizeNotification, object: window)
-            .first { _ in window.frame.height > 0 }
+        let isInMenuBar = { MenuBarPanelFrame.isInMenuBar(item: window.frame, screens: NSScreen.screens.map(\.frame)) }
+        if isInMenuBar() { return openPanel(below: button) }
+        windowsLogger.notice("the panel opens when macOS has put the item into the menu bar")
+        itemPlacement = NotificationCenter.default.publisher(for: NSWindow.didMoveNotification, object: window)
+            .merge(with: NotificationCenter.default.publisher(for: NSWindow.didResizeNotification, object: window))
+            .first { _ in isInMenuBar() }
             .sink { [weak self] _ in self?.showPanel() }
     }
 
@@ -138,7 +141,7 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
         panel.makeKeyAndOrderFront(nil)
     }
 
-    private func closePanel() {
+    func closePanel() {
         guard let panel else { return }
         self.panel = nil // Released: nothing of it is kept while it's closed
         TrayMenuModel.shared.previewMenuBarStyle(nil) // The mouse may still be over a style, it doesn't leave it
@@ -169,8 +172,9 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
         return (topLeft, MenuBarPanelFrame.maxHeight(top: topLeft.y, visibleFrame: screen.visibleFrame))
     }
 
+    /// While the permission is missing, the panel stays open: it says what to do in System Settings, which takes the focus
     func windowDidResignKey(_ notification: Notification) {
-        closePanel()
+        if TrayMenuModel.shared.mayControlWindows { closePanel() }
     }
 
     /// Escape in the panel
