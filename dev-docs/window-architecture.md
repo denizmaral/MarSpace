@@ -81,8 +81,8 @@ the places of all 31 workspaces took 1.75 ms, one with those of the focused work
 - A floating window that no session has seen on the screen yet has no place. The stage shows it in the list of the
   workspace, not on the map.
 - No app is asked: no accessibility calls. The titles are apart, see below.
-- The places are rounded to the pixels of the largest stage that is open. An equal picture isn't published (`@Observable`
-  tells about equal values too).
+- The places are rounded to the pixels of the largest stage that is open. An equal picture isn't published:
+  `@Observable` compares it with the one before.
 - Budget: 2 ms for a picture, logged with its duration and its numbers, an error above it. With 31 workspaces and 51 windows, in a debug build:
   0.15 ms without the places, 0.27 ms with those of the focused workspace. What was there before took 0.26 ms.
 
