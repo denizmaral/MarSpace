@@ -13,7 +13,7 @@ enum MenuBarClicks {
         guard model.experimentalUISettings.switchesWorkspaceOnClick,
               NSApp.currentEvent?.type == .leftMouseDown,
               NSEvent.modifierFlags.isDisjoint(with: [.command, .option, .control, .shift]), // Not Caps Lock
-              model.isEnabled, model.axPermissionStatus == .granted,
+              model.isEnabled, model.mayControlWindows,
               let window = unsafe button.window, let content = window.contentView,
               let imageRect = button.cell?.imageRect(forBounds: button.bounds), imageRect.width > 0
         else { return nil }

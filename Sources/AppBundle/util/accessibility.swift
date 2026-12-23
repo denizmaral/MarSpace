@@ -2,36 +2,6 @@ import AppKit
 import Common
 import PrivateApi
 
-@MainActor
-func waitForAccessibilityPermission_nonCancellable() async {
-    var isFirstRequest = true
-    while !WindowControlPermission.isGranted() {
-        // At first, and again from the panel of the menu bar item
-        if TrayMenuModel.shared.axPermissionStatus == .waitingWithPrompt {
-            // macOS asks, and offers to allow all apps, only while the list has no entry of the app. An entry stays when
-            // the signature of the app changes (switched on, but not valid), or when only some apps were allowed
-            await resetAccessibility()
-            WindowControlPermission.request()
-            TrayMenuModel.shared.axPermissionStatus = .waiting
-            let list = WindowControlPermission.List.ofThisMac
-            if isFirstRequest, let instructions = list.instructions { WindowControlPermission.explain(list, instructions: instructions) }
-            isFirstRequest = false
-        }
-        try? await Task.sleep(for: .seconds(1))
-    }
-    TrayMenuModel.shared.axPermissionStatus = .granted
-}
-
-private func resetAccessibility() async {
-    let process = Process()
-    process.executableURL = URL(filePath: "/usr/bin/tccutil")
-    process.arguments = ["reset", "Accessibility", aeroSpaceAppId]
-    await withCheckedContinuation { continuation in
-        process.terminationHandler = { _ in continuation.resume() }
-        if (try? process.run()) == nil { continuation.resume() }
-    }
-}
-
 protocol ReadableAttr: Sendable {
     associatedtype T
     var getter: @Sendable (AnyObject) -> T? { get }

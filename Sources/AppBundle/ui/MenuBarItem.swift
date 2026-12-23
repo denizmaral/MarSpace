@@ -20,6 +20,8 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
     private var isUpdateScheduled = false
     private var drawn: Drawn? = nil
     private var panel: MenuBarPanelWindow? = nil
+    /// See ``showPanel()``
+    private var itemPlacement: AnyCancellable? = nil
     /// A click on the item closes the open panel: it loses the focus first (see ``windowDidResignKey(_:)``)
     private var panelClosedAt: ContinuousClock.Instant? = nil
 
@@ -65,10 +67,10 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
     private func update() {
         guard let button = statusItem?.button else { return }
         let model = TrayMenuModel.shared
-        let drawn: Drawn = switch (model.axPermissionStatus, model.isEnabled) {
-            case (.granted, true):
+        let drawn: Drawn = switch (model.mayControlWindows, model.isEnabled) {
+            case (true, true):
                 .item(model.menuBarState, MenuBarAnimator.shared.transition, isDark: button.effectiveAppearance.isDark)
-            case (.granted, false): .symbol("pause.circle.fill")
+            case (true, false): .symbol("pause.circle.fill")
             case (_, _): .symbol("exclamationmark.triangle.fill")
         }
         if drawn == self.drawn { return }
@@ -94,6 +96,17 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
     }
 
     // MARK: - Clicks and the panel
+
+    /// Not by a click: the user is told that MarSpace needs a permission. At the launch, macOS puts the item into the menu bar
+    /// a moment after it was made: its window has no height before, and the panel would be below the screen
+    func showPanel() {
+        start()
+        guard panel == nil, let button = statusItem?.button, let window = unsafe button.window else { return }
+        if window.frame.height > 0 { return openPanel(below: button) }
+        itemPlacement = NotificationCenter.default.publisher(for: NSWindow.didResizeNotification, object: window)
+            .first { _ in window.frame.height > 0 }
+            .sink { [weak self] _ in self?.showPanel() }
+    }
 
     @objc private func clicked(_ button: NSStatusBarButton) {
         if let workspace = MenuBarClicks.clickedWorkspace(on: button), let token: RunSessionGuard = .isServerEnabled {
@@ -214,7 +227,7 @@ final class MenuBarPanelWindow: NSPanel {
     /// views: the panel has no text to type into, and SwiftUI may keep keys that nothing handles
     override func sendEvent(_ event: NSEvent) {
         let model = TrayMenuModel.shared
-        guard event.type == .keyDown, model.isEnabled, model.axPermissionStatus == .granted,
+        guard event.type == .keyDown, model.isEnabled, model.mayControlWindows,
               let action = PanelKeyAction.of(event, workspaces: model.workspaces.map(\.name))
         else { return super.sendEvent(event) }
         switch action {

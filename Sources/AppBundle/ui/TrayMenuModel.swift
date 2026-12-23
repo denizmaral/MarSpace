@@ -13,7 +13,8 @@ public final class TrayMenuModel: ObservableObject {
     @Published var workspaces: [WorkspaceViewModel] = []
     @Published var experimentalUISettings: ExperimentalUISettings = ExperimentalUISettings()
     @Published var settingsHaveProblems: Bool = false
-    @Published var axPermissionStatus: AxPermissionStatus = .waitingWithPrompt
+    /// See ``WindowControlPermission``
+    @Published var mayControlWindows: Bool = false
     /// See ``previewMenuBarStyle(_:)``. Never saved
     @Published private(set) var previewStyle: MenuBarStyle? = nil
 
@@ -93,12 +94,6 @@ public final class TrayMenuModel: ObservableObject {
     @MainActor func clearFavorites() {
         setFavorites([])
     }
-}
-
-enum AxPermissionStatus: Equatable {
-    case granted
-    case waiting
-    case waitingWithPrompt
 }
 
 @MainActor func updateTrayText() {
