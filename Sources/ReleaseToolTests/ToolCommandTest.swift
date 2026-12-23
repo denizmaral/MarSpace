@@ -9,23 +9,32 @@ struct ToolCommandTest {
     }
 
     @Test func publish() throws {
-        #expect(try ToolCommand(["publish", "--notes", "notes.md", "--codesign-identity", "id"]) == .publish(PublishOptions(
+        let publish = ["publish", "--notes", "notes.md", "--codesign-identity", "id", "--notary-profile", "profile"]
+        #expect(try ToolCommand(publish) == .publish(PublishOptions(
             notes: "notes.md",
             codesignIdentity: "id",
-            isDryRun: false,
+            notaryProfile: "profile",
+            publication: .create,
             signingIdentityChange: .refuse,
         )))
-        let all = ["publish", "--dry-run", "--notes", "notes.md", "--codesign-identity", "id", "--accept-changed-signing-identity"]
-        #expect(try ToolCommand(all) == .publish(PublishOptions(notes: "notes.md", codesignIdentity: "id", isDryRun: true, signingIdentityChange: .accept)))
+        let all = publish + ["--dry-run", "--accept-changed-signing-identity"]
+        #expect(try ToolCommand(all) == .publish(PublishOptions(
+            notes: "notes.md",
+            codesignIdentity: "id",
+            notaryProfile: "profile",
+            publication: .dryRun,
+            signingIdentityChange: .accept,
+        )))
     }
 
     @Test(arguments: [
         [],
         ["release"],
-        ["publish", "--notes", "notes.md"],
-        ["publish", "--codesign-identity", "id"],
-        ["publish", "--notes", "--dry-run", "--codesign-identity", "id"],
-        ["publish", "--notes", "notes.md", "--codesign-identity", "id", "--build-version", "1.0.0"],
+        ["publish", "--notes", "notes.md", "--notary-profile", "profile"],
+        ["publish", "--codesign-identity", "id", "--notary-profile", "profile"],
+        ["publish", "--notes", "notes.md", "--codesign-identity", "id"],
+        ["publish", "--notes", "--dry-run", "--codesign-identity", "id", "--notary-profile", "profile"],
+        ["publish", "--notes", "notes.md", "--codesign-identity", "id", "--notary-profile", "profile", "--build-version", "1.0.0"],
         ["build", "--dry-run"],
         ["build", "--codesign-identity"],
     ])

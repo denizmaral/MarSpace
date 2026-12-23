@@ -43,9 +43,9 @@ struct Fixture {
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
             try FileManager.default.copyItem(at: URL(filePath: "/usr/bin/true"), to: file)
         }
-        try codesign(app.appending(path: cliPathInBundle), "-", .asCodesignDoes, ["--identifier", cliName])
+        try codesign(app.appending(path: cliPathInBundle), "-", .local, ["--identifier", cliName])
         let requirements = requirement.map { ["--requirements", "=designated => \($0)"] } ?? []
-        try codesign(app, "-", .asCodesignDoes, ["--identifier", identifier] + requirements)
+        try codesign(app, "-", .local, ["--identifier", identifier] + requirements)
         return app
     }
 }

@@ -31,14 +31,18 @@ The release tool is a Swift program (`Sources/ReleaseTool`), run in the root of 
 
 ```
 swift run -c release ReleaseTool build [--codesign-identity <id>] [--build-version <version>]
-swift run -c release ReleaseTool publish --notes <file> --codesign-identity <id> [--dry-run]
-                                         [--accept-changed-signing-identity]
+swift run -c release ReleaseTool publish --notes <file> --codesign-identity <id> --notary-profile <name>
+                                         [--dry-run] [--accept-changed-signing-identity]
 ```
 
 `build` makes the signed `.release/MarSpace.app`, with the `aerospace` CLI in `Contents/Helpers`, and checks what is in
 it. It needs what `generate.sh` needs, and a committed tree. `publish` builds and makes the GitHub release with the disk
 image: only of `origin/main`, only a newer version (`MARKETING_VERSION` in `xcode/project.yml`), and only signed so that
-the latest release accepts it as its update. `--dry-run` does everything but create the release.
+the latest release accepts it as its update. The identity must be a Developer ID Application certificate: the release has
+the hardened runtime and is notarized. `--dry-run` does everything but create the release.
+
+`--notary-profile` names credentials in the keychain, stored once with
+`xcrun notarytool store-credentials <name>`.
 
 The app needs the permission to control other apps (`WindowControlPermission`; "System & App Protection Override" since macOS
 27.3). Open the bundle (`open .release/MarSpace.app`) rather than running its binary: otherwise macOS asks for the permission for the parent process.

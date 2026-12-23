@@ -10,7 +10,7 @@ struct DiskImageTest {
 
     private func makeImage(_ fixture: Fixture, requirement: String?) async throws -> (app: URL, image: URL) {
         let app = try fixture.app("app", identifier: stableAeroSpaceAppId, requirement: requirement)
-        let image = try await makeDiskImage(of: app, version: try #require(ReleaseVersion("1.2.3")), "-", .asCodesignDoes, into: fixture.folder)
+        let image = try await makeDiskImage(of: app, version: try #require(ReleaseVersion("1.2.3")), "-", .local, into: fixture.folder)
         return (app, image)
     }
 

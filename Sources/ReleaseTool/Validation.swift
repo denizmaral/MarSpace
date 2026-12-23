@@ -72,7 +72,7 @@ func validate(_ app: URL, commit: String) throws {
                 "the libraries of \(path) (\(architecture))",
             )
         }
-        guard try Data(contentsOf: binary).range(of: Data(commit.utf8)) != nil else {
+        guard try Data(contentsOf: binary).contains(Data(commit.utf8)) else {
             throw ReleaseError.invalidBuild("\(path) doesn't contain the commit \(commit)")
         }
     }
