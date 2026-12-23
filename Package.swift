@@ -51,6 +51,23 @@ let package = Package(
             ],
             swiftSettings: swiftSettings,
         ),
+        // What the app and the release tool both know about releases
+        .target(
+            name: "AppUpdate",
+            dependencies: [
+                .target(name: "Common"),
+            ],
+            swiftSettings: swiftSettings,
+        ),
+        // Builds and publishes the releases: swift run -c release ReleaseTool
+        .executableTarget(
+            name: "ReleaseTool",
+            dependencies: [
+                .target(name: "AppUpdate"),
+                .target(name: "Common"),
+            ],
+            swiftSettings: swiftSettings,
+        ),
         .target(
             name: "AppBundle",
             dependencies: [
@@ -78,6 +95,16 @@ let package = Package(
                 .target(name: "Common"),
                 .target(name: "Macros"),
             ],
+            swiftSettings: swiftSettings,
+        ),
+        .testTarget(
+            name: "ReleaseToolTests",
+            dependencies: [
+                .target(name: "AppUpdate"),
+                .target(name: "Common"),
+                .target(name: "ReleaseTool"),
+            ],
+            path: "Sources/ReleaseToolTests",
             swiftSettings: swiftSettings,
         ),
         .testTarget(

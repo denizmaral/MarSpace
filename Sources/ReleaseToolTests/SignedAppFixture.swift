@@ -1,0 +1,51 @@
+import Common
+import Foundation
+@testable import ReleaseTool
+
+/// Folders and ad hoc signed apps for the tests
+struct Fixture {
+    let folder: URL
+
+    init() throws {
+        folder = FileManager.default.temporaryDirectory.appending(path: "ReleaseToolTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    func remove() { try? FileManager.default.removeItem(at: folder) }
+
+    func write(_ content: String, _ path: String) throws {
+        let file = folder.appending(path: path)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try content.write(to: file, atomically: true, encoding: .utf8)
+    }
+
+    /// A small app bundle in a folder of its own
+    ///
+    /// - Parameter requirement: what the app requires of its updates. nil: the one that codesign gives an ad hoc signature
+    ///   (the hash of this very build)
+    func app(_ name: String, identifier: String, requirement: String? = nil) throws -> URL {
+        let app = folder.appending(path: "\(name)/\(appBundleName)")
+        try write(
+            """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <plist version="1.0"><dict>
+                <key>CFBundleIdentifier</key><string>\(identifier)</string>
+                <key>CFBundleExecutable</key><string>MarSpace</string>
+                <key>CFBundlePackageType</key><string>APPL</string>
+                <key>LSMinimumSystemVersion</key><string>15.0</string>
+            </dict></plist>
+            """,
+            "\(name)/\(appBundleName)/Contents/Info.plist",
+        )
+        try write("resource", "\(name)/\(appBundleName)/Contents/Resources/file")
+        for executable in ["Contents/MacOS/MarSpace", cliPathInBundle] {
+            let file = app.appending(path: executable)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.copyItem(at: URL(filePath: "/usr/bin/true"), to: file)
+        }
+        try codesign(app.appending(path: cliPathInBundle), "-", .asCodesignDoes, ["--identifier", cliName])
+        let requirements = requirement.map { ["--requirements", "=designated => \($0)"] } ?? []
+        try codesign(app, "-", .asCodesignDoes, ["--identifier", identifier] + requirements)
+        return app
+    }
+}

@@ -1,6 +1,6 @@
 # Automatic updates
 
-Status: proposed (2026-12-23), revised after two plan reviews.
+Status: approved (2026-12-23, after two plan reviews), with the owner's decisions below. Part 1 is implemented.
 
 MarSpace notices a new GitHub release, tells the user, installs it on a click (or by itself if the user turned that on)
 and relaunches.
@@ -196,27 +196,28 @@ Nothing about the user or the Mac is sent; GitHub sees the IP address and the ti
 A Swift executable target `ReleaseTool` that imports `AppUpdate`:
 
 ```
-swift run -c release ReleaseTool build [--codesign-identity <id>] [--build-version <v>]     # .release/, as build-release.sh
+swift run -c release ReleaseTool build [--codesign-identity <id>] [--build-version <v>]     # .release/
 swift run -c release ReleaseTool publish --notes notes.md --codesign-identity <id> [--dry-run]
                                          [--accept-changed-signing-identity]
 ```
 
-`build` carries every step of `build-release.sh` and `validate-release-binaries.sh`, which are deleted:
+`build` carries every step of the former `build-release.sh` and `validate-release-binaries.sh`:
 
 1. `./generate.sh`, then refuse uncommitted files. `generate.sh` needs bash 5 and swiftly, as today.
 2. Version from `xcode/project.yml`; the build-info file (version, commit, short commit).
 3. CLI: universal, warnings as errors, build info linked in. App: `xcodebuild clean build`, log kept.
 4. Fresh `.release/`; strip the CLI's non-portable rpaths; CLI into `Contents/Helpers`; sign inside out with the identity
-   (`build`'s default: `aerospace-codesign-certificate`, as today).
+   (`build`'s default: `aerospace-codesign-certificate`).
 5. Validate: bundle layout (now with `Helpers`), rpaths, linked libraries, universal, signatures, commit hash in both, no
    `@rpath` library in the CLI. The script's library lists are older than the app (0.0.7 links 20 and 6, they list fewer):
    they are taken from the 0.0.7 binaries.
 
 `publish` runs `build` with its identity, which it has no default for, and signs with `--timestamp`. Only `publish` does:
-Apple's timestamp server may not serve a certificate that Apple didn't issue, like `build`'s self-signed one. Then:
+Apple's timestamp server may not serve a certificate that Apple didn't issue, like `build`'s self-signed one.
 
-6. Refuses a commit that isn't `origin/main`, an existing tag, a version not newer than the latest release.
-7. **Always** fetches the latest published release with `ReleaseFeed` and refuses a build that doesn't satisfy its app's
+6. **Before the build**, which takes minutes: refuses uncommitted files, a commit that isn't `origin/main`, an existing
+   tag, a version not newer than the latest release.
+7. After the build, **always** downloads the latest published release and refuses a build that doesn't satisfy its app's
    requirement. Only `--accept-changed-signing-identity` overrides, and says that every installed MarSpace will refuse the
    update. (0.0.7 has only a zip: the tool reads it for the first publish; that reader goes in part 2.)
 8. Makes the DMG, signs it with the app's identifier, so the same requirement verifies it.
@@ -317,14 +318,21 @@ With a throwaway build whose feed points at test releases (never released), sign
 8. A user who can't write `/Applications` gets `.byHand`.
 9. A MarSpace that was **started at login** updates and comes back (tried with a launchd job, not with a login item).
 
-## Decisions for the owner
+## Decisions
 
-1. **Own updater or Sparkle.** Recommended: own.
-2. **How a user hears of an update.** Vorssaint posts a system notification once per new version (again after each of its
-   restarts) and shows a banner in its panel. Recommended: the same two, the notification once per version. A dot on the
-   menu bar item instead would need no permission, but touches the styles that are being replaced.
-3. **Default policy.** Recommended: `.notify`: it asks GitHub without asking first, and installs only on a click.
-4. **Developer ID and notarization.** The app is not notarized, so each first install needs "Open Anyway". If there is or
-   will be a paid membership: switch before part 2 is released. Later, every user gives the permission again once.
-5. **The release tool replaces `build-release.sh`**, and needs bash 5 and swiftly on the releasing Mac for `generate.sh`
-   (`brew install bash swiftly`). Recommended: yes to both.
+Decided by the owner (2026-12-23):
+
+1. **An updater of our own**, no Sparkle.
+3. **The default policy is `.notify`:** it looks by itself, and installs only on a click.
+5. **The release tool replaces `build-release.sh`.** It needs bash 5 and swiftly on the releasing Mac for `generate.sh`
+   (`brew install bash swiftly`).
+
+Open:
+
+2. **How a user hears of an update** (part 2). Vorssaint posts a system notification once per new version (again after
+   each of its restarts) and shows a banner in its panel. Recommended: the same two, the notification once per version.
+   A dot on the menu bar item instead would need no permission, but touches the styles that are being replaced.
+4. **Developer ID and notarization** (being clarified). This Mac has only an "Apple Development" identity, and the app is
+   not notarized, so each first install needs "Open Anyway". If there is or will be a paid membership: switch before
+   part 2 is released. Later, every user gives the permission again once. Nothing in the release tool assumes either:
+   the identity is a parameter.

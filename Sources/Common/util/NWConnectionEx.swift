@@ -51,7 +51,7 @@ extension NWConnection {
 
                     The client and server versions are incompatible. (Potential fix: restart MarSpace)
                     """
-                return ((), .customError(msg))
+                return ((), .customError(withCliLinkAdvice(msg, executable: Bundle.main.executableURL)))
             case .success:
                 return ((), nil)
             case .failure(let error):

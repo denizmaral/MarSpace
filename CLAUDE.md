@@ -21,12 +21,12 @@ Entry point scripts are in the repo root. All of them source `script/setup.sh`, 
 | Single suite / test | `swift test --filter DwindleTest` or `swift test --filter 'DwindleTest/testParseConfig'` |
 | Format / lint | `./format.sh` (swiftformat) and `./lint.sh` (format + swiftlint + periphery dead-code scan). Tools are downloaded into `.deps/` |
 | Regenerate generated files | `./generate.sh` |
-| Signed release `.app` → `.release/` | `./build-release.sh [--codesign-identity <id>]`. Needs a code-signing cert (default name `aerospace-codesign-certificate`) |
+| Signed release `.app` → `.release/` | `swift run -c release ReleaseTool build [--codesign-identity <id>]` (`publish` releases it, `dev-docs/development.md`). Needs swiftly, bash 5 and a code-signing cert (default name `aerospace-codesign-certificate`) |
 
 **Without swiftly or bash 5**, plain `swift build --build-tests` and `swift test` from the repo root still work, as long as Xcode's Swift matches `.swift-version`. The generated `xcode/AeroSpace.xcodeproj` pins `TOOLCHAINS` to a swiftly toolchain id. When building the app bundle with `xcodebuild` directly (from `xcode/`, scheme `AeroSpace`):
 - pass `TOOLCHAINS=com.apple.dt.toolchain.XcodeDefault`;
 - pass `AEROSPACE_CODE_SIGN_IDENTITY=<identity>`;
-- for Release, also pass `AEROSPACE_BUILD_INFO_LDFLAGS="-sectcreate __TEXT __aero_build <file>"`. See the `xcodebuild` step in `build-release.sh`.
+- for Release, also pass `AEROSPACE_BUILD_INFO_LDFLAGS="-sectcreate __TEXT __aero_build <file>"`. See `buildApp` in `Sources/ReleaseTool/Build.swift`.
 
 Release builds use `SWIFT_TREAT_WARNINGS_AS_ERRORS`, so keep debug builds warning-free (`-Xswiftc -warnings-as-errors`).
 
@@ -43,12 +43,14 @@ The app must be granted the permission to control other apps to do anything (`Wi
 
 ### SPM targets (`Package.swift`)
 - **`Common`**: shared by the client and server, mostly command-line argument parsing (`Sources/Common/cmdArgs`).
-- **`Cli`**: the `aerospace` client.
+- **`Cli`**: the `aerospace` client. The release has it in the app bundle (`cliPathInBundle`).
+- **`AppUpdate`**: what the app and the release tool know about releases: `ReleaseFeed`, `ReleaseVersion`, `CodeIdentity` (which code may replace which). Design: `dev-docs/auto-update.md`.
+- **`ReleaseTool`**: builds and publishes the releases.
 - **`AppBundle`**: the server. Nearly all logic lives here, as a library.
 - **`AeroSpaceApp`**: a tiny executable entry point that Xcode wraps into `AeroSpace.app`.
 - **`PrivateApi`**: wraps `_AXUIElementGetWindow`, the only private API used. The project avoids private APIs and never requires disabling SIP.
 - **`Macros`**.
-- **`AppBundleTests`**.
+- **`AppBundleTests`**, **`ReleaseToolTests`** (also the tests of `AppUpdate`).
 
 Swift settings: Swift 6 language mode, `NonisolatedNonsendingByDefault`, and `strictMemorySafety`. Unsafe calls therefore need explicit `unsafe` expressions.
 
