@@ -6,7 +6,8 @@ import SwiftUI
 /// change is all it takes to animate the change
 struct MenuBarState: Equatable {
     let style: MenuBarStyle
-    /// With the favorites, and without what the style doesn't show: the item isn't drawn again for that
+    /// With the favorites, and without the order and the places of the windows if the style doesn't show them: the item isn't drawn
+    /// again for another window in front, or for one that moved
     let desk: DeskPicture
     let settingsHaveProblems: Bool
     /// See ``ExperimentalUISettings/favoriteWorkspaces``

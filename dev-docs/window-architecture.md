@@ -83,8 +83,9 @@ the places of all 31 workspaces took 1.75 ms, one with those of the focused work
 - No app is asked: no accessibility calls. The titles are apart, see below.
 - The places are rounded to the pixels of the largest stage that is open. An equal picture isn't published:
   `@Observable` compares it with the one before.
-- Budget: 2 ms for a picture, logged with its duration and its numbers, an error above it. With 31 workspaces and 51 windows, in a debug build:
-  0.15 ms without the places, 0.27 ms with those of the focused workspace. What was there before took 0.26 ms.
+- Budget: 2 ms for a picture, logged with its duration and its numbers, an error above it: the two pictures of a session take at most a quarter of a
+  frame of the animations (16 ms). With 31 workspaces and 51 windows, in a debug build: 0.15 ms without the places, 0.27 ms with those of the
+  focused workspace.
 
 **When it is taken.** After the normalization and before `layoutWorkspaces()`, in the light and in the heavy session: the
 layout asks the app of every floating window for its frame, and the menu bar item must not wait for that. The model steps of
@@ -103,14 +104,31 @@ the switch that turns it on. Nothing on them can be dragged.
 ### The menu bar item
 
 `MenuBarState` holds the picture, with what is about the item: the favorites, of which an empty one isn't on the desk, and without
-what its style doesn't draw. `MenuBarStyle.facts` says what it draws beyond the numbers and the apps: the order (Deck and Map) and the places
-(Map). The item holds a watch for the same style. So a change of the focus within a workspace, or a window that moves, leaves the state of
+the order and the places if its style doesn't draw them. `MenuBarStyle.facts` says which ones it draws: the order (Deck and Map) and the places
+(Map). `TrayMenuModel.menuBarStateToDraw()` holds the watch for the same style, for the item. So a change of the focus within a workspace, or a window that moves, leaves the state of
 the other styles equal, and nothing is drawn. `looksAnimatedTheSame` compares names, focus, shown, empty, count buckets and
 monitor, and not the places and the order: they redraw the item without a transition, like a new app icon. `==`
 decides whether it is drawn at all. `TrayMenuModel` keeps only what is about the item: its style, its preview, its favorites.
 
 A session publishes to `Desk`, which doesn't know the item. The item follows the picture, the settings of its style and `EngineState`, and
 `MenuBarAnimator.follow(_:)` gets every state that the item shows: the transition comes from the state before it, whatever made the change.
+
+Map tells "nobody watches" (nothing is drawn) from "empty" (an outline). Dial is always equally wide if each name is a letter from A to Z or a
+digit: its places have room for the widest one. A wider name (a longer one, an emoji) widens it as long as it is in the strip.
+
+Measured on 2026-12-23, from the change of the focus to the item drawn, with the real status item (not visible), in debug builds, 31 workspaces and 57 windows, 41
+switches per style, on a Mac under load (90 to 160), so the fastest and the median one. Without the layout between the picture and the drawing, which
+this part doesn't change:
+
+| Style | Before (5cadd011) | Now, two runs |
+|---|---|---|
+| Workspace and apps | 11.9 ms, 16.9 ms | 12.0 ms, 16.1 ms; 10.7 ms, 12.9 ms |
+| Pills | 12.4 ms, 22.6 ms | 12.0 ms, 13.9 ms; 13.0 ms, 15.6 ms |
+| Deck | | 11.3 ms, 14.5 ms; 12.2 ms, 14.3 ms |
+| Map | | 11.7 ms, 14.3 ms; 12.0 ms, 14.5 ms |
+| Dial | | 12.6 ms, 16.2 ms; 11.8 ms, 17.6 ms |
+
+The item follows as fast as before, and the places cost Map nothing that can be seen.
 
 ### The titles
 
@@ -293,7 +311,7 @@ Each test fails without its change.
 | 2 | `DeskPictureTest`, `WindowLifeStatusTest` | the windows are exactly those of `windowsOfThePanel`; which window is in front; no watch, no places; a floating window that the layout found somewhere else; an equal picture isn't published; the text has its brackets for a window in the fullscreen of MarSpace |
 | 2 | `PlacesOfTheWindowsTest` | the places are those of the layout for tiling, scrolling, accordion, floating and hidden workspaces; a tree with nested containers whose windows are all on a hidden Space has the same places as when they are alive; the window that is resized has its place; taking a picture changes nothing |
 | 2 | `MenuBarStyleTest` | each of the six saved strings, an unknown one and none are read as in the table above, one argument each |
-| 2 | `MenuBarItemTest` | a change of the focus within a workspace leaves the state of “Workspace and apps” equal, and its icons where they are; a moved window changes the state of Map only, without a transition; Map draws the windows where they are; Dial is as wide with 3 workspaces as with 20, also while it turns |
+| 2 | `MenuBarItemTest` | a change of the focus within a workspace leaves the state of “Workspace and apps” equal, and its icons where they are; a moved window changes the state of Map only, without a transition; Map draws the windows where they are; the card in front of Deck covers the next one; Dial is equally wide with every letter, also while it turns, and wider with a longer name; the item has the places while its style is Map, and gives them back |
 | 3 | `DeskActionTest` | each action does what its command does, and resets the closed windows cache; nothing if its window or monitor is gone; the right one of two equal monitors; refused while MarSpace is disabled |
 | 3 | `DeskPreviewTest` | the place shown while dragging is the place where the window lands: with a dialog, on a floating and on a scrolling workspace, on one with nested containers. It changes nothing, also not a window that the user tiled on a floating workspace (`testPreviewsChangeNothing`) |
 | 3 | `DeskTitlesTest` | a window that joins the picture gets its title; a watch of the menu bar item asks for none |
@@ -304,6 +322,6 @@ Each test fails without its change.
 - The characterization test of the user's settings stays unchanged: the new window changes no setting by being there.
 - Measured and compared with today's window, in the perf log: time until the window is there, memory while it is open and
   after it is closed, frame times of the zoom, time of the picture. For part 2, how long the menu bar item takes to follow a
-  switch of the workspace, before and after.
+  switch of the workspace, before and after: see “The menu bar item”.
 - By hand, on the owner's Mac: what the tests can't see (hovering, dragging, clicks in the menu bar), before a build is
   installed.

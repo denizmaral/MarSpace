@@ -113,17 +113,22 @@ struct MenuBarItemTest {
 
     /// A click in the middle of a workspace focuses it, a click on the focused one opens the panel. The workspaces end
     /// where the drawing ends
-    @Test(arguments: MenuBarStyle.allCases.filter(\.showsStrip), [nil, "R", "É"])
+    @Test(arguments: MenuBarStyle.allCases.filter(\.showsStrip), [nil, "R", "X\u{302}"])
     func testAClickOnAWorkspaceFindsIt(style: MenuBarStyle, mode: String?) throws {
         let item = state([workspace("1"), workspace("C"), workspace("T", focused: true), workspace("X"), workspace("Z")], style: style, mode: mode)
         let slots = MenuBarItemContent.workspaceSlots(item, .white)
         let width = try CGFloat(#require(MenuBarItemContent(state: item, transition: nil, color: .white).cgImage).width)
         #expect(slots.map(\.name) == ["1", "C", "T", "X", "Z"])
         #expect(abs((slots.last?.maxX ?? 0) - width) <= 1)
-        for slot in slots {
-            let clicked = MenuBarClicks.clickedWorkspace(item, atFraction: (slot.minX + slot.maxX) / 2 / width)
-            #expect(clicked == (slot.name == "T" ? nil : slot.name))
-        }
+        #expect(slots.map { MenuBarClicks.clickedWorkspace(item, atFraction: ($0.minX + $0.maxX) / 2 / width) } == ["1", "C", nil, "X", "Z"])
+    }
+
+    /// There is no symbol for it, and an image without its symbol is an empty space
+    @Test func testABindingModeWithAMarkOnItsLetterIsShown() throws {
+        let item = state([workspace("T", focused: true)], mode: "X\u{302}")
+        let ink = try pixels(item)
+        let mode = Int(MenuBarItemContent.workspaceSlots(item, .white)[0].minX)
+        #expect((0 ..< mode).contains { x in (0 ..< Int(MenuBarItemContent.height)).contains { ink(CGFloat(x), CGFloat($0)).alphaComponent > 0.5 } })
     }
 
     /// The other styles have no workspaces to click on: the panel opens
@@ -213,25 +218,78 @@ struct MenuBarItemTest {
         return workspace
     }
 
-    /// The deck is dealt again for another app in front only. The row of “Workspace and apps” never changes with the focus
-    @Test func testTheAppInFrontIsOnTopOfTheDeck() {
-        #expect(AppDeck(focused(front: 1)) != AppDeck(focused(front: 2)))
-        #expect(AppDeck(focused(front: 1)) == AppDeck(focused(front: 1)))
+    /// Of the item at rest, in the pixels of its drawing
+    private func pixels(_ state: MenuBarState) throws -> (CGFloat, CGFloat) -> NSColor {
+        let image = try #require(MenuBarItemContent(state: state, transition: nil, color: .white).cgImage)
+        let bitmap = NSBitmapImageRep(cgImage: image)
+        return { x, y in bitmap.colorAt(x: Int(x), y: Int(y)) ?? .clear }
+    }
+
+    /// The card in front covers a part of the next one, whichever app is in front. The other ones keep their order
+    @Test func testTheAppInFrontIsOnTopOfTheDeck() throws {
+        for (path, color) in [("/a.app", NSColor.red), ("/b.app", .green), ("/c.app", .blue)] {
+            let icon = NSImage(size: NSSize(width: 32, height: 32), flipped: false) { rect in
+                color.setFill()
+                rect.fill()
+                return true
+            }
+            AppIconCache.setIconForTest(icon, of: URL(fileURLWithPath: path))
+        }
+        // In the middle of what each card shows, and where the first one lies on the second one
+        func cards(front: OpaqueWindowId) throws -> [String] {
+            let state = state([focused(front: front)], style: .deck)
+            let color = try pixels(state)
+            let left = NameTile.width("T") + AppDeck.gap
+            return [9, 25, 41, 59].map { x in
+                let color = color(left + x, MenuBarItemContent.height / 2)
+                return [("red", color.redComponent), ("green", color.greenComponent), ("blue", color.blueComponent)].max { $0.1 < $1.1 }?.0 ?? ""
+            }
+        }
+        #expect(try cards(front: 1) == ["red", "red", "green", "blue"])
+        #expect(try cards(front: 2) == ["green", "green", "red", "blue"])
+        #expect(try cards(front: 3) == ["blue", "blue", "red", "green"])
+    }
+
+    /// The row of “Workspace and apps” never changes with the focus, the deck does. Its icons are bigger, but it's narrower
+    @Test func testTheDeckAndTheRowOfTheApps() {
         #expect(AppRow(focused(front: 1)) == AppRow(focused(front: 2)))
-        #expect(AppDeck(focused(front: 1)).width < AppRow(focused(front: 1)).width) // Though its icons are bigger
+        #expect(AppDeck(focused(front: 1)) != AppDeck(focused(front: 2)))
+        #expect(AppDeck(focused(front: 1)).width < AppRow(focused(front: 1)).width)
         #expect(AppDeck(nil).width == 0)
     }
 
     /// How much of the color of the item is at a place of the map, from 0 to 1
     private func inkOfTheMap(_ workspace: WorkspacePicture) throws -> (CGPoint) -> CGFloat {
-        let image = try #require(MenuBarItemContent(state: state([workspace], style: .map), transition: nil, color: .white).cgImage)
-        let bitmap = NSBitmapImageRep(cgImage: image)
-        let left = CGFloat(image.width) - WindowMap.size.width
+        let color = try pixels(state([workspace], style: .map))
+        let left = NameTile.width(workspace.name) + WindowMap.gap
         return { place in
-            let x = left + place.x * WindowMap.size.width
             let y = (MenuBarItemContent.height - WindowMap.size.height) / 2 + place.y * WindowMap.size.height
-            return bitmap.colorAt(x: Int(x), y: Int(y))?.alphaComponent ?? -1
+            return color(left + place.x * WindowMap.size.width, y).alphaComponent
         }
+    }
+
+    /// The item watches where the windows are while its style is Map, from the first drawing on
+    @Test func testTheItemHasThePlacesOfTheWindowsForTheStyleMap() {
+        let model = TrayMenuModel.shared
+        let workspace = Workspace.get(byName: name)
+        #expect(workspace.focusWorkspace())
+        TestWindow.new(id: 1, parent: workspace.rootTilingContainer)
+        Desk.shared.takePicture()
+        defer {
+            model.previewMenuBarStyle(nil)
+            _ = model.menuBarStateToDraw()
+        }
+        func places() -> [OpaqueWindowId: CGRect]? { model.menuBarStateToDraw().focusedWorkspace?.places }
+        model.previewMenuBarStyle(.pills)
+        #expect(places() == nil)
+        model.previewMenuBarStyle(.map)
+        #expect(places() == [1: CGRect(x: 0, y: 0, width: 1, height: 1)])
+        Desk.shared.takePicture() // The next session finds the watch of the item: it isn't a new one for every drawing
+        #expect(Desk.shared.picture.focusedWorkspace?.places == [1: CGRect(x: 0, y: 0, width: 1, height: 1)])
+        model.previewMenuBarStyle(.pills)
+        #expect(places() == nil)
+        Desk.shared.takePicture()
+        #expect(Desk.shared.picture.focusedWorkspace?.places == nil) // And nobody pays for them any more
     }
 
     /// The left half, and two windows on the right. The one in front is lit
@@ -256,23 +314,39 @@ struct MenuBarItemTest {
         let empty = try inkOfTheMap(workspace("T", focused: true, empty: true))
         #expect(empty(CGPoint(x: 0.5, y: 0.5)) < 0.05)
         #expect(empty(CGPoint(x: 0.5, y: 0)) > 0.3)
+        let unknown = try inkOfTheMap(focused(front: 1)) // Nobody watches: that isn't an empty workspace
+        #expect(unknown(CGPoint(x: 0.5, y: 0)) < 0.05)
     }
 
-    /// Nothing next to the item moves when the dial turns, or when there are more workspaces
-    @Test func testTheDialIsAlwaysEquallyWide() throws {
-        let names = (0 ..< 20).map { String(UnicodeScalar(UInt8(65 + $0))) } // A … T
-        func dial(_ count: Int, focused: Int) -> MenuBarState {
-            state(names.prefix(count).enumerated().map { workspace($0.element, focused: $0.offset == focused) }, style: .dial)
-        }
-        func width(_ state: MenuBarState, _ transition: MenuBarTransition? = nil) throws -> Int {
-            try #require(MenuBarItemContent(state: state, transition: transition, color: .white).cgImage).width
-        }
-        let three = dial(3, focused: 0)
-        let twenty = dial(20, focused: 10)
-        #expect(try width(three) == width(twenty))
-        #expect(try width(three) == width(dial(3, focused: 2), MenuBarTransition(from: three, progress: 0.4, reduceMotion: false)))
-        #expect(MenuBarItemContent.workspaceSlots(three, .white).map(\.name) == ["A", "B", "C"])
-        #expect(MenuBarItemContent.workspaceSlots(twenty, .white).map(\.name) == ["I", "J", "K", "L", "M"])
+    private func width(_ state: MenuBarState, _ transition: MenuBarTransition? = nil) throws -> Int {
+        try #require(MenuBarItemContent(state: state, transition: transition, color: .white).cgImage).width
+    }
+
+    private func dial(_ names: [String], focused: Int) -> MenuBarState {
+        state(names.enumerated().map { workspace($0.element, focused: $0.offset == focused) }, style: .dial)
+    }
+
+    /// Nothing next to the item moves when the dial turns, or when there are more workspaces, whichever letters they have
+    @Test func testTheDialIsAlwaysEquallyWideWithNamesOfOneLetter() throws {
+        let all = "123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ".map(String.init)
+        let narrow = dial(["1", "I", "J"], focused: 0)
+        let expected = try width(narrow)
+        for focused in all.indices { #expect(try width(dial(all, focused: focused)) == expected, "\(all[focused])") }
+        #expect(try width(dial(["M", "W"], focused: 1)) == expected)
+        #expect(try width(dial(["1", "I", "J"], focused: 2), MenuBarTransition(from: narrow, progress: 0.4, reduceMotion: false)) == expected)
+    }
+
+    /// The limit of that: a longer name needs its room. The dial has it from the start, so it doesn't grow while it turns
+    @Test func testTheDialHasRoomForLongerNames() throws {
+        let names = ["1", "2", "web", "3", "4", "5", "6"]
+        let expected = try width(dial(names, focused: 2))
+        #expect(try expected > width(dial(["1", "2", "3"], focused: 1)))
+        for focused in names.indices { #expect(try width(dial(names, focused: focused)) == expected) }
+    }
+
+    @Test func testTheNeighborsOnTheDialAreClicked() {
+        #expect(MenuBarItemContent.workspaceSlots(dial(["A", "B", "C"], focused: 0), .white).map(\.name) == ["A", "B", "C"])
+        #expect(MenuBarItemContent.workspaceSlots(dial("ABCDEFGHIJ".map(String.init), focused: 5), .white).map(\.name) == ["D", "E", "F", "G", "H"])
     }
 
     /// The focus mark stretches on its way like a drop, and is a little flatter halfway

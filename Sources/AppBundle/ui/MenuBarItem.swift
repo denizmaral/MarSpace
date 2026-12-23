@@ -19,8 +19,6 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
     private var appearanceObservation: NSKeyValueObservation? = nil
     private var isUpdateScheduled = false
     private var drawn: Drawn? = nil
-    /// While the style of the item shows where the windows are
-    private var watch: DeskWatch? = nil
     private var panel: MenuBarPanelWindow? = nil
     /// A click on the item closes the open panel: it loses the focus first (see ``windowDidResignKey(_:)``)
     private var panelClosedAt: ContinuousClock.Instant? = nil
@@ -71,8 +69,7 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
         let drawn: Drawn
         switch (engine.mayControlWindows, engine.isEnabled) {
             case (true, true):
-                watch = TrayMenuModel.shared.menuBarState.style.facts.contains(.places) ? watch ?? Desk.shared.watchFocusedWorkspace(pixels: WindowMap.size) : nil
-                let state = TrayMenuModel.shared.menuBarState // With the places: the first watch takes a picture
+                let state = TrayMenuModel.shared.menuBarStateToDraw()
                 MenuBarAnimator.shared.follow(state)
                 drawn = .item(state, MenuBarAnimator.shared.transition, isDark: button.effectiveAppearance.isDark)
             case (true, false): drawn = .symbol("pause.circle.fill")

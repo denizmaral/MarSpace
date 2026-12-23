@@ -11,9 +11,19 @@ public final class TrayMenuModel: ObservableObject {
     /// See ``previewMenuBarStyle(_:)``. Never saved
     @Published private(set) var previewStyle: MenuBarStyle? = nil
 
+    /// While the style of the item shows where the windows are
+    @MainActor private var watch: DeskWatch? = nil
+
+    @MainActor private var shownStyle: MenuBarStyle { previewStyle ?? experimentalUISettings.displayStyle }
+
     /// What the menu bar item shows. A change of it is animated by the item (see ``MenuBarAnimator/follow(_:)``)
-    @MainActor var menuBarState: MenuBarState {
-        menuBarState(in: previewStyle ?? experimentalUISettings.displayStyle, settingsHaveProblems: settingsHaveProblems)
+    @MainActor var menuBarState: MenuBarState { menuBarState(in: shownStyle, settingsHaveProblems: settingsHaveProblems) }
+
+    /// The state for the item itself, which draws it now: what its style shows is watched from here on, and not any more after the
+    /// style changed to one that doesn't show it
+    @MainActor func menuBarStateToDraw() -> MenuBarState {
+        watch = shownStyle.facts.contains(.places) ? watch ?? Desk.shared.watchFocusedWorkspace(pixels: WindowMap.size) : nil
+        return menuBarState
     }
 
     /// The item in a style, for the panel: without the warning about the settings, which every style shows

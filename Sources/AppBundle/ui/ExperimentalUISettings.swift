@@ -114,7 +114,7 @@ enum MenuBarStyle: String, CaseIterable, Identifiable, Equatable, Hashable {
             case .systemText: "The workspace that each monitor shows, as text"
             case .pills: "The workspaces with windows, the focused one filled, one shown on another monitor outlined"
             case .dots: "A dot for each workspace with windows, the focused one with its name"
-            case .dial: "The focused workspace between its neighbors, as wide with three workspaces as with twenty"
+            case .dial: "The focused workspace between its neighbors, always equally wide if each name is a letter from A to Z or a digit"
             case .shelf: "Each workspace as the icon of its app, the focused one with its apps"
             case .panes: "Each workspace as a small screen, split into its windows"
             case .skyline: "A bar for each workspace, as high as it has windows"

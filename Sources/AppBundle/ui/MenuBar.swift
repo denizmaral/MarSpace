@@ -536,6 +536,12 @@ enum AppIconCache {
         let side: Int
     }
 
+    static func setIconForTest(_ icon: NSImage, of url: URL) {
+        check(isUnitTest)
+        icons[url] = icon
+        bitmaps = bitmaps.filter { $0.key.url != url }
+    }
+
     static func icon(_ url: URL) -> NSImage {
         if let icon = icons[url] { return icon }
         if icons.count >= 64 { icons.removeAll() } // Apps that were used once. Rebuilding is cheap

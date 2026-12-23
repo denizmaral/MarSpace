@@ -177,10 +177,18 @@ private func appIcons(_ apps: [URL], side: CGFloat) -> [Image] {
 
 // MARK: - The windows
 
-/// The windows where they are on the screen, the one in front lit. An empty workspace is an outline
+/// The windows where they are on the screen, the one in front lit
 struct WindowMap: BesideTheName {
-    /// From the back to the front
-    private let windows: [CGRect]
+    private let content: Content
+
+    private enum Content: Equatable {
+        /// Nobody watches where the windows are (see ``Desk/watchFocusedWorkspace(pixels:)``): not the same as an empty workspace
+        case unknown
+        /// Drawn as an outline
+        case empty
+        /// From the back to the front
+        case windows([CGRect])
+    }
 
     static let gap: CGFloat = 8
     /// Also in pixels: the item is drawn at twice its size in points
@@ -192,8 +200,11 @@ struct WindowMap: BesideTheName {
 
     @MainActor
     init(_ workspace: WorkspacePicture?) {
-        let places = workspace?.places ?? [:]
-        windows = (workspace?.frontToBack ?? []).reversed().compactMap { places[$0].map(Self.rect) }
+        content = if let workspace, !workspace.windows.isEmpty {
+            if let places = workspace.places { .windows(workspace.frontToBack.reversed().compactMap { places[$0].map(Self.rect) }) } else { .unknown }
+        } else {
+            .empty
+        }
     }
 
     var width: CGFloat { Self.size.width }
@@ -216,13 +227,14 @@ struct WindowMap: BesideTheName {
             case .arriving(let t): t
         }
         context.drawLayer { layer in
-            let outline = Path(roundedRect: screen, cornerRadius: 6, style: .continuous)
-            if windows.isEmpty {
-                layer.opacity = 0.5
-                layer.stroke(Path(roundedRect: screen.insetBy(dx: 1, dy: 1), cornerRadius: 5, style: .continuous), with: .foreground, lineWidth: 2)
+            guard case .windows(let windows) = content else {
+                if content == .empty {
+                    layer.opacity = 0.5
+                    layer.stroke(Path(roundedRect: screen.insetBy(dx: 1, dy: 1), cornerRadius: 5, style: .continuous), with: .foreground, lineWidth: 2)
+                }
                 return
             }
-            layer.clip(to: outline) // A column that is partly on the screen
+            layer.clip(to: Path(roundedRect: screen, cornerRadius: 6, style: .continuous)) // A column that is partly on the screen
             for (index, window) in windows.enumerated() {
                 let rect = window.offsetBy(dx: screen.minX, dy: screen.minY)
                 let radius = min(Self.maxCornerRadius, rect.width / 2, rect.height / 2)
