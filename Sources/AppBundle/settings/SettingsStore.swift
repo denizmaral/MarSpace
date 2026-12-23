@@ -43,7 +43,26 @@ final class SettingsStore {
     }
 
     /// The undo manager of the settings window: ⌘Z, ⇧⌘Z and the Edit menu
-    @ObservationIgnored weak var undoManager: UndoManager?
+    @ObservationIgnored weak var undoManager: UndoManager? {
+        didSet { assignments = [] } // The steps that knew them were of the window before
+    }
+    /// What shortcuts assigned while the settings window is open, in the order they came. An undo step restores the settings
+    /// from before its edit, and the later ones of these are made again: they aren't a part of the edit (see ``UndoStep``)
+    @ObservationIgnored private var assignments: [Assignment] = []
+
+    fileprivate struct Assignment {
+        let bundleId: String
+        let workspace: String
+        /// Of the rule, if the assignment makes one. The same each time it's made again: an open editor keeps its rule
+        let newRuleId = IdentifiedList<Settings.WindowRule>.ID()
+    }
+
+    private struct UndoStep {
+        let settings: Settings
+        /// How many of the assignments are in the settings
+        let assignmentCount: Int
+        let actionName: String
+    }
 
     private var current: Settings
     private let repository: SettingsRepository?
@@ -102,9 +121,9 @@ final class SettingsStore {
         let before = current
         set(value)
         if let actionName {
-            registerUndo(restoring: before, actionName)
+            registerUndo(before, actionName)
         } else {
-            if editBurst == nil { registerUndo(restoring: before, "Change") }
+            if editBurst == nil { registerUndo(before, "Change") }
             editBurst?.cancel()
             editBurst = Task.startUnstructured { @MainActor in
                 try await Task.sleep(for: .seconds(1))
@@ -142,23 +161,29 @@ final class SettingsStore {
         scheduleCommit()
     }
 
-    private func restore(_ value: Settings, _ actionName: String) {
+    private func restore(_ step: UndoStep) {
         let undone = current
+        var value = step.settings
+        for assignment in assignments.dropFirst(step.assignmentCount) { value.make(assignment) }
         set(value)
         removal = nil
-        registerUndo(restoring: undone, actionName) // The redo, while undoing
+        registerUndo(undone, step.actionName) // The redo, while undoing
     }
 
-    private func registerUndo(restoring value: Settings, _ actionName: String) {
-        undoManager?.registerUndo(withTarget: self) { store in store.restore(value, actionName) }
+    /// - Parameter settings: from before the edit
+    private func registerUndo(_ settings: Settings, _ actionName: String) {
+        let step = UndoStep(settings: settings, assignmentCount: assignments.count, actionName: actionName)
+        undoManager?.registerUndo(withTarget: self) { store in store.restore(step) }
         undoManager?.setActionName(actionName)
     }
 
-    /// The user moved a window of the app to a workspace with a shortcut: see ``Settings/assign(_:toWorkspace:)``. Not an
-    /// edit of the settings window: not undoable there
+    /// The user moved a window of the app to a workspace with a shortcut: see ``Settings/assign(_:toWorkspace:newRuleId:)``. Not
+    /// an edit of the settings window: ⌘Z there doesn't take it back
     func assign(_ bundleId: String, toWorkspace workspace: String) {
+        let assignment = Assignment(bundleId: bundleId, workspace: workspace)
+        if undoManager != nil { assignments.append(assignment) }
         var value = current
-        value.assign(bundleId, toWorkspace: workspace)
+        value.make(assignment)
         if value != current { set(value) }
     }
 
@@ -217,6 +242,7 @@ final class SettingsStore {
         problems = loadedProblems
         removal = nil
         undoManager?.removeAllActions() // Nothing of the window is meaningful for the settings of the disk
+        assignments = []
         await applyToEngine(current)
         return (loadedProblems, loaded.notices)
     }
@@ -225,6 +251,12 @@ final class SettingsStore {
     func reapply() async {
         problems = current.compile().problems
         await applyToEngine(current)
+    }
+}
+
+extension Settings {
+    fileprivate mutating func make(_ assignment: SettingsStore.Assignment) {
+        assign(assignment.bundleId, toWorkspace: assignment.workspace, newRuleId: assignment.newRuleId)
     }
 }
 

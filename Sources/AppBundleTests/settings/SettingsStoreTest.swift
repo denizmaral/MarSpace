@@ -153,6 +153,93 @@ struct SettingsStoreTest {
         #expect(!undoManager.canUndo)
     }
 
+    /// Every edit is an undo step of its own, like in the window, where each event has a group
+    private func storeWithUndo(_ settings: Settings) -> (SettingsStore, UndoManager, (_ edit: (inout Settings) -> Void) -> Void) {
+        let store = SettingsStore(settings: settings, repository: nil, applyToEngine: { _ in })
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+        store.undoManager = undoManager
+        return (store, undoManager, { edit in
+            undoManager.beginUndoGrouping()
+            store.update("Edit", edit)
+            undoManager.endUndoGrouping()
+        })
+    }
+
+    private func workspaces(_ settings: Settings) -> [String?: [Action]] {
+        Dictionary(uniqueKeysWithValues: settings.windowRules.map { ($0.condition.appBundleId, Array($0.actions)) })
+    }
+
+    /// A window that is moved with a shortcut while the settings are open: ⌘Z takes back what was edited in the window, not the
+    /// rule of the app
+    @Test func testUndoKeepsTheRulesMadeByShortcutsMeanwhile() {
+        let (store, undoManager, edit) = storeWithUndo(settings())
+        edit { $0.appearance.gaps.innerHorizontal = 9 }
+        store.assign("com.apple.mail", toWorkspace: "M")
+        store.assign("com.apple.mail", toWorkspace: "N")
+        let rules = store.settings.windowRules.ids
+
+        undoManager.undo()
+        assertEquals(store.settings.appearance.gaps.innerHorizontal, 0)
+        assertEquals(workspaces(store.settings), ["com.apple.mail": [.moveWindowToWorkspace("N")]])
+        assertEquals(store.settings.windowRules.ids, rules) // An open editor keeps its rule
+
+        store.assign("com.apple.Notes", toWorkspace: "O")
+        undoManager.redo()
+        assertEquals(store.settings.appearance.gaps.innerHorizontal, 9)
+        assertEquals(workspaces(store.settings), ["com.apple.mail": [.moveWindowToWorkspace("N")], "com.apple.Notes": [.moveWindowToWorkspace("O")]])
+        assertEquals(store.settings.windowRules.ids.first, rules.first)
+    }
+
+    /// What was assigned before an edit is a part of what the edit changed
+    @Test func testUndoOfARuleThatAShortcutMadeAndTheUserDeleted() {
+        let (store, undoManager, edit) = storeWithUndo(settings())
+        edit { $0.appearance.gaps.innerHorizontal = 9 }
+        store.assign("com.apple.mail", toWorkspace: "M")
+        let rules = store.settings.windowRules.ids
+        edit { $0.windowRules = [] }
+
+        undoManager.undo()
+        assertEquals(store.settings.windowRules.ids, rules)
+        undoManager.undo()
+        assertEquals(store.settings.appearance.gaps.innerHorizontal, 0)
+        assertEquals(store.settings.windowRules.ids, rules)
+        undoManager.redo()
+        undoManager.redo()
+        assertEquals(store.settings.windowRules.count, 0) // Deleted again
+        assertEquals(store.settings.appearance.gaps.innerHorizontal, 9)
+    }
+
+    /// The rule comes back with the workspace that the shortcut gave to the app meanwhile, not as a second rule
+    @Test func testUndoOfADeletedRuleWhoseAppWasAssignedMeanwhile() {
+        var before = settings()
+        before.assign("com.apple.mail", toWorkspace: "C")
+        let (store, undoManager, edit) = storeWithUndo(before)
+        edit { $0.windowRules = [] }
+        store.assign("com.apple.mail", toWorkspace: "M")
+        undoManager.undo()
+        assertEquals(store.settings.windowRules.ids, before.windowRules.ids)
+        assertEquals(workspaces(store.settings), ["com.apple.mail": [.moveWindowToWorkspace("M")]])
+    }
+
+    /// `reload-config`: the settings of the disk count, not what happened in the window before
+    @Test func testNoAssignmentComesBackAfterALoad() async throws {
+        let repository = repository()
+        try repository.save(settings())
+        let store = SettingsStore(settings: settings(), repository: repository, applyToEngine: { _ in })
+        let undoManager = UndoManager()
+        store.undoManager = undoManager
+        store.update("Edit") { $0.appearance.gaps.innerHorizontal = 9 }
+        store.assign("com.apple.mail", toWorkspace: "M")
+        try await Task.sleep(for: .milliseconds(600)) // Saved
+        try repository.save(settings())
+        _ = await store.load(dryRun: false)
+        #expect(!undoManager.canUndo)
+        store.update("Edit") { $0.appearance.gaps.innerHorizontal = 5 }
+        undoManager.undo()
+        assertEquals(store.settings, settings())
+    }
+
     @Test func testShortcutsStayPausedWhenTheConfigIsAppliedMeanwhile() async {
         var settings = Settings()
         settings.workspaceShortcuts = .init(goTo: nil, moveWindowTo: nil)

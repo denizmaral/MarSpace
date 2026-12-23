@@ -253,10 +253,11 @@ extension Settings.Shortcut {
 extension Settings {
     /// The user moved a window of the app to a workspace with a shortcut: the window rule of the app moves its windows
     /// there, like a rule made in the settings window. Its existing rule (the one for the app alone) gets the workspace
-    mutating func assign(_ bundleId: String, toWorkspace workspace: String) {
+    /// - Parameter newRuleId: of the rule, if the app has none yet
+    mutating func assign(_ bundleId: String, toWorkspace workspace: String, newRuleId: IdentifiedList<WindowRule>.ID = .init()) {
         let move = Action.moveWindowToWorkspace(workspace)
         guard let rule = windowRules.firstIndex(where: { $0.condition == WindowCondition(appBundleId: bundleId) }) else {
-            windowRules.append(WindowRule(condition: WindowCondition(appBundleId: bundleId), actions: [move]))
+            windowRules.append(WindowRule(condition: WindowCondition(appBundleId: bundleId), actions: [move]), id: newRuleId)
             return
         }
         if let action = windowRules[rule].actions.firstIndex(where: { if case .moveWindowToWorkspace = $0 { true } else { false } }) {
