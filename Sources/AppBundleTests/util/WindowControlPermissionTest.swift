@@ -81,7 +81,7 @@ struct WindowControlPermissionTest {
         let permission = macOs.permission(list)
         await permission.request()
         await permission.request()
-        assertEquals(macOs.events, [.removesEntry, .isRequested, .opensSystemSettings, .removesEntry, .isRequested, .opensSystemSettings])
+        assertEquals(macOs.events, [.removesEntry, .opensSystemSettings, .removesEntry, .opensSystemSettings])
     }
 
     /// E.g. the new process crashes. Nothing is removed or asked for: the user may have given the permission
@@ -99,12 +99,22 @@ struct WindowControlPermissionTest {
         }
     }
 
+    /// What the new process says is what MarSpace hears
+    @Test func testTheExitCodeCarriesTheAnswer() {
+        for answer in [WindowControlPermission.Answer.granted, .notGranted] {
+            assertEquals(WindowControlPermission.answer(of: .exited(WindowControlPermission.ExitCode(answer).rawValue)), answer)
+        }
+        let unknown = WindowControlPermission.answer(of: .exited(WindowControlPermission.ExitCode(.unknown("no question")).rawValue))
+        assertEquals(unknown, .unknown("the new process can't ask either"))
+    }
+
     @Test func testTheEndOfAProcess() async {
-        assertEquals(await Process.run(URL(filePath: "/usr/bin/true"), []), .exited(0))
-        assertEquals(await Process.run(URL(filePath: "/bin/sh"), ["-c", "exit 21"]), .exited(21))
-        assertEquals(await Process.run(URL(filePath: "/bin/sh"), ["-c", "kill -TERM $$"]), .crashed(signal: SIGTERM))
+        let deadline = Duration.seconds(30) // Never reached
+        assertEquals(await Process.run(URL(filePath: "/usr/bin/true"), [], deadline: deadline), .exited(0))
+        assertEquals(await Process.run(URL(filePath: "/bin/sh"), ["-c", "exit 21"], deadline: deadline), .exited(21))
+        assertEquals(await Process.run(URL(filePath: "/bin/sh"), ["-c", "kill -TERM $$"], deadline: deadline), .crashed(signal: SIGTERM))
         assertEquals(await Process.run(URL(filePath: "/bin/sleep"), ["60"], deadline: .milliseconds(100)), .tookTooLong)
-        guard case .notStarted = await Process.run(URL(filePath: "/no/such/file"), []) else {
+        guard case .notStarted = await Process.run(URL(filePath: "/no/such/file"), [], deadline: deadline) else {
             Issue.record("There is no such file, but it started")
             return
         }

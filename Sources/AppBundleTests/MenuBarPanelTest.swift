@@ -43,18 +43,34 @@ struct MenuBarPanelTest {
         #expect(frame.minY == below.minY + MenuBarPanelFrame.bottomMargin)
     }
 
-    /// The steps in which macOS 27.2.1 put the new item into the menu bar of a display of 2560×1707, over several launches
-    @Test func testThePanelWaitsUntilTheItemIsInTheMenuBar() {
-        let main = CGRect(x: 0, y: 0, width: 2560, height: 1707)
-        let below = CGRect(x: 0, y: -1080, width: 1920, height: 1080)
-        let belowAndLeft = CGRect(x: -380, y: -1080, width: 1920, height: 1080)
-        for screens in [[main], [main, below], [main, belowAndLeft]] {
-            for (x, y, height) in [(0, 0, 0), (0, -39, 39), (1815, 1692, 0), (1815, 1653, 39), (1850, 1633, 39), (1850, 1653, 39)] {
-                #expect(!MenuBarPanelFrame.isInMenuBar(item: CGRect(x: x, y: y, width: 35, height: height), screens: screens))
-            }
-            #expect(MenuBarPanelFrame.isInMenuBar(item: CGRect(x: 1850, y: 1672, width: 35, height: 39), screens: screens))
+    // MARK: - The place, and when it closes
+
+    @Test func testThePanelHangsFromTheItemAndStaysOnItsScreen() {
+        func x(_ itemMinX: CGFloat) -> CGPoint {
+            MenuBarPanelFrame.topLeft(below: CGRect(x: itemMinX, y: 1129, width: 35, height: 40), width: 312, visibleFrame: builtIn.visibleFrame)
         }
-        #expect(MenuBarPanelFrame.isInMenuBar(item: CGRect(x: 900, y: -24, width: 35, height: 24), screens: [main, below]))
+        assertEquals(x(1215), CGPoint(x: 1215, y: 1127))
+        assertEquals(x(1700), CGPoint(x: 1482, y: 1127)) // 6 points beside the right edge
+        assertEquals(x(0), CGPoint(x: 6, y: 1127))
+    }
+
+    /// At the launch: whatever macOS does with the item, the panel is on the screen
+    @Test func testThePanelThatOpensByItselfIsUnderTheRightEndOfTheMenuBar() {
+        for screen in [builtIn.visibleFrame, CGRect(x: -380, y: -1707, width: 2560, height: 1667)] {
+            let topLeft = MenuBarPanelFrame.topLeft(below: nil, width: 312, visibleFrame: screen)
+            assertEquals(topLeft, CGPoint(x: screen.maxX - 318, y: screen.maxY - 2))
+            let maxHeight = MenuBarPanelFrame.maxHeight(top: topLeft.y, visibleFrame: screen)
+            #expect(screen.contains(MenuBarPanelFrame.frame(size: CGSize(width: 312, height: 379), topLeft: topLeft, maxHeight: maxHeight)))
+        }
+    }
+
+    /// System Settings takes the focus while the user follows the steps
+    @Test func testThePanelStaysOnlyWhileItHasStepsToFollow() {
+        let list = WindowControlPermission.Procedure.list(allApps: nil)
+        assertEquals(MenuBarPanelFrame.closesWithoutFocus(mayControlWindows: false, list), false)
+        assertEquals(MenuBarPanelFrame.closesWithoutFocus(mayControlWindows: true, list), true)
+        assertEquals(MenuBarPanelFrame.closesWithoutFocus(mayControlWindows: false, .dialog), true)
+        assertEquals(MenuBarPanelFrame.closesWithoutFocus(mayControlWindows: true, .dialog), true)
     }
 
     /// An item that isn't on any screen, or a screen that has nothing under the item: the panel still has a height

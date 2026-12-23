@@ -20,8 +20,6 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
     private var isUpdateScheduled = false
     private var drawn: Drawn? = nil
     private var panel: MenuBarPanelWindow? = nil
-    /// See ``showPanel()``
-    private var itemPlacement: AnyCancellable? = nil
     /// A click on the item closes the open panel: it loses the focus first (see ``windowDidResignKey(_:)``)
     private var panelClosedAt: ContinuousClock.Instant? = nil
 
@@ -97,18 +95,11 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
 
     // MARK: - Clicks and the panel
 
-    /// Not by a click: the user is told that MarSpace needs a permission. At the launch the item isn't in the menu bar yet, the
-    /// panel waits for it: it would be below the screen, or beside the item
+    /// Not by a click: the user is told that MarSpace needs a permission. It doesn't depend on the item, see
+    /// ``MenuBarPanelFrame/topLeft(below:width:visibleFrame:)``
     func showPanel() {
         start()
-        guard panel == nil, let button = statusItem?.button, let window = unsafe button.window else { return }
-        let isInMenuBar = { MenuBarPanelFrame.isInMenuBar(item: window.frame, screens: NSScreen.screens.map(\.frame)) }
-        if isInMenuBar() { return openPanel(below: button) }
-        windowsLogger.notice("the panel opens when macOS has put the item into the menu bar")
-        itemPlacement = NotificationCenter.default.publisher(for: NSWindow.didMoveNotification, object: window)
-            .merge(with: NotificationCenter.default.publisher(for: NSWindow.didResizeNotification, object: window))
-            .first { _ in isInMenuBar() }
-            .sink { [weak self] _ in self?.showPanel() }
+        if panel == nil, let screen = NSScreen.screens.first { openPanel(below: nil, on: screen) } // The one with the menu bar
     }
 
     @objc private func clicked(_ button: NSStatusBarButton) {
@@ -121,12 +112,16 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
         if panel != nil {
             closePanel()
         } else if panelClosedAt.map({ .now - $0 > .milliseconds(300) }) ?? true {
-            openPanel(below: button)
+            guard let window = unsafe button.window, let screen = window.screen ?? NSScreen.screens.first else { return }
+            openPanel(below: window.frame, on: screen)
+            button.highlight(true)
         }
     }
 
-    private func openPanel(below button: NSStatusBarButton) {
-        let (anchor, maxHeight) = Self.panelAnchor(below: button)
+    /// - Parameter item: the frame of the menu bar item
+    private func openPanel(below item: CGRect?, on screen: NSScreen) {
+        let anchor = MenuBarPanelFrame.topLeft(below: item, width: MenuBarPanel.width, visibleFrame: screen.visibleFrame)
+        let maxHeight = MenuBarPanelFrame.maxHeight(top: anchor.y, visibleFrame: screen.visibleFrame)
         let panel = MenuBarPanelWindow(maxHeight: maxHeight)
         panel.delegate = self
         // The window follows the size of the content (the style picker opens and closes)
@@ -136,13 +131,11 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
         panel.contentView = host
         self.panel = panel
         resizePanel(to: host.fittingSize, anchor: anchor)
-        button.highlight(true)
         NSApp.activate()
         panel.makeKeyAndOrderFront(nil)
     }
 
     func closePanel() {
-        itemPlacement = nil // It may still wait for the item
         guard let panel else { return }
         self.panel = nil // Released: nothing of it is kept while it's closed
         TrayMenuModel.shared.previewMenuBarStyle(nil) // The mouse may still be over a style, it doesn't leave it
@@ -161,22 +154,9 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
         panel.invalidateShadow()
     }
 
-    /// Under the left edge of the item, like the menus of the menu bar, and inside the screen
-    /// - Returns: the top left corner of the panel, and how high it can be on the screen of the item
-    private static func panelAnchor(below button: NSStatusBarButton) -> (topLeft: CGPoint, maxHeight: CGFloat) {
-        guard let window = unsafe button.window, let screen = window.screen ?? NSScreen.main else {
-            return (.zero, MenuBarPanelFrame.minHeight)
-        }
-        let width = MenuBarPanel.width
-        let x = min(window.frame.minX, screen.visibleFrame.maxX - width - 6)
-        let topLeft = CGPoint(x: max(screen.visibleFrame.minX + 6, x), y: window.frame.minY - 2)
-        return (topLeft, MenuBarPanelFrame.maxHeight(top: topLeft.y, visibleFrame: screen.visibleFrame))
-    }
-
-    /// While the permission is missing, the panel stays open if it says what to do in System Settings, which takes the focus
     func windowDidResignKey(_ notification: Notification) {
-        let hasSteps = !TrayMenuModel.shared.mayControlWindows && !WindowControlPermission.shared.procedure.steps.isEmpty
-        if !hasSteps { closePanel() }
+        let closes = MenuBarPanelFrame.closesWithoutFocus(mayControlWindows: TrayMenuModel.shared.mayControlWindows, WindowControlPermission.shared.procedure)
+        if closes { closePanel() }
     }
 
     /// Escape in the panel
