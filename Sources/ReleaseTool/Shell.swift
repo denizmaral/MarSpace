@@ -46,10 +46,18 @@ private func capture(_ command: [String], in directory: URL?) throws -> (Process
     return (process, String(decoding: data, as: UTF8.self).trimmingCharacters(in: .newlines))
 }
 
-private func process(_ command: [String], in directory: URL?) -> Process {
+/// What `swift run` sets for the tool, by the toolchain that it comes from: Xcode's or swiftly's. A command of the tool finds its own
+/// one. With the `TOOLCHAINS` of swiftly, Xcode can't even read the package
+private let variablesOfTheToolchain: Set = ["TOOLCHAINS", "SDKROOT"]
+
+/// Every command of the tool
+///
+/// - Parameter environment: the one of the tool
+func process(_ command: [String], in directory: URL?, environment: [String: String] = ProcessInfo.processInfo.environment) -> Process {
     let process = Process()
     process.executableURL = URL(filePath: "/usr/bin/env")
     process.arguments = command
+    process.environment = environment.filter { !variablesOfTheToolchain.contains($0.key) }
     if let directory { process.currentDirectoryURL = directory }
     return process
 }

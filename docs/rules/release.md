@@ -10,3 +10,5 @@ paths:
 - A release file is checked as it's uploaded: after the last step that writes into it.
 - A command that a message tells the user to run names only what was found to exist.
 - An override waives the one failure that it's named for, an error case of its own, never every error of a check.
+- The tool is tried by the command that the documentation names, `swift run` of swiftly. Evidence: started by Xcode's swift it
+  worked, and with the `TOOLCHAINS` that swiftly sets, `xcodebuild` couldn't read the package.
