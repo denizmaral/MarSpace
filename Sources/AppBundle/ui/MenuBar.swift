@@ -528,9 +528,10 @@ private struct MenuBarStyleDetails: View {
 enum AppIconCache {
     static let size: CGFloat = 14
     private static var icons: [URL: NSImage] = [:]
-    private static var bitmaps: [Bitmap: CGImage] = [:]
+    private static var bitmaps: [BitmapKey: CGImage] = [:]
 
-    private struct Bitmap: Hashable {
+    // periphery:ignore - the properties are only hashed
+    private struct BitmapKey: Hashable {
         let url: URL
         let side: Int
     }
@@ -548,7 +549,7 @@ enum AppIconCache {
     /// it all in an HDR color space for an HDR icon (macOS 26), in which its transparent parts came out black. Drawn once
     /// per app and size, the frames of an animation only copy it
     static func bitmap(_ url: URL, side: Int) -> CGImage? {
-        let key = Bitmap(url: url, side: side)
+        let key = BitmapKey(url: url, side: side)
         if let bitmap = bitmaps[key] { return bitmap }
         if bitmaps.count >= 64 { bitmaps.removeAll() }
         guard let srgb = CGColorSpace(name: CGColorSpace.sRGB),

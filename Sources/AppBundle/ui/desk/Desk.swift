@@ -40,15 +40,14 @@ final class Desk {
     }
 
     /// After the last step of the model in every session, before the layout: that one asks the apps, and the UI must not wait for
-    /// them. Asks no app itself
+    /// them. Asks no app itself. An equal picture isn't published: `@Observable` compares it
     func takePicture() {
         watches.removeAll { $0.watch == nil }
         let sizes = watches.compactMap { $0.watch?.pixels }
         let pixels = sizes.isEmpty ? nil : CGSize(width: sizes.map(\.width).max() ?? 0, height: sizes.map(\.height).max() ?? 0)
         let start = ContinuousClock.now
-        let taken = DeskPicture.now(pixels: pixels)
-        log(taken, ContinuousClock.now - start)
-        if taken != picture { picture = taken } // An equal value would be published too
+        picture = DeskPicture.now(pixels: pixels)
+        log(ContinuousClock.now - start)
     }
 
     /// The layout reads the frames of the floating windows. If one moved, its place is another one now
@@ -60,7 +59,7 @@ final class Desk {
     /// build, on a Mac that was busy with other builds (2026-12-23)
     private static let budget: Duration = .milliseconds(2)
 
-    private func log(_ picture: DeskPicture, _ duration: Duration) {
+    private func log(_ duration: Duration) {
         let windows = picture.workspaces.map(\.windows.count).reduce(0, +)
         let places = picture.workspaces.lazy.map { $0.places?.count ?? 0 }.reduce(0, +)
         let message = "picture of the desk: us=\(Int(duration / .microseconds(1))) workspaces=\(picture.workspaces.count) windows=\(windows) places=\(places) watches=\(watches.count)"
