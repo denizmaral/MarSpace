@@ -107,6 +107,21 @@ extension MonitorInfo {
         return container.setVisibleWorkspace(workspace)
     }
 
+    /// The workspace comes from the monitor that it's on, which shows another one if it showed this one
+    /// - Returns: false if the settings assign the workspace to another monitor: nothing changes
+    @MainActor func takeWorkspace(_ workspace: Workspace) -> Bool {
+        let source = workspace.isVisible ? workspace.workspaceMonitorInfo : nil
+        guard setVisibleWorkspace(workspace) else { return false }
+        if let source, source.rect.topLeftCorner != rect.topLeftCorner {
+            let stubWorkspace = getStubWorkspace(for: source)
+            check(
+                source.setVisibleWorkspace(stubWorkspace),
+                "getStubWorkspace generated incompatible stub workspace (\(stubWorkspace)) for the monitor (\(source))",
+            )
+        }
+        return true
+    }
+
     @MainActor func bindWorkspace(_ workspace: Workspace) -> Bool {
         return toMonitorOrRearrangeMonitors().getWorkspacesContainerOrCreate().bindWorkspace(workspace)
     }
