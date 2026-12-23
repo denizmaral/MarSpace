@@ -123,7 +123,7 @@ struct MenuBarPanel: View {
 
     @ViewBuilder
     private var workspaces: some View {
-        let workspaces = viewModel.workspaces.filter(\.isListed)
+        let workspaces = Desk.shared.picture.workspaces.filter(\.isListed)
         VStack(alignment: .leading, spacing: 6) {
             Text("Workspaces")
                 .font(.caption.weight(.semibold))
@@ -237,7 +237,7 @@ struct PermissionCallout: View {
 
 @MainActor
 private struct WorkspaceTile: View {
-    let workspace: WorkspaceViewModel
+    let workspace: WorkspacePicture
     let focusNamespace: Namespace.ID
     @EnvironmentObject private var viewModel: TrayMenuModel
     @State private var isHovered = false
@@ -279,8 +279,8 @@ private struct WorkspaceTile: View {
                 }
             }
             .overlay(alignment: .topLeading) {
-                if workspace.windowCount > 1 {
-                    Text("\(workspace.windowCount)")
+                if workspace.windows.count > 1 {
+                    Text("\(workspace.windows.count)")
                         .font(.system(size: 9, weight: .semibold, design: .rounded).monospacedDigit())
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 6)
@@ -289,7 +289,7 @@ private struct WorkspaceTile: View {
             }
             .overlay(alignment: .topTrailing) {
                 HStack(spacing: 2) {
-                    if workspace.monitorName != nil {
+                    if monitorName != nil {
                         Image(systemName: "display")
                     }
                     if workspace.hasFullscreenWindows {
@@ -323,31 +323,34 @@ private struct WorkspaceTile: View {
         // A window dragged from another workspace moves here
         .dropDestination(for: String.self) { items, _ in
             guard case .window(let windowId)? = items.first.flatMap(PanelDrag.init),
-                  !workspace.windows.contains(where: { $0.windowId == windowId })
+                  !workspace.windows.contains(where: { $0.id == windowId })
             else { return false }
             moveWindowFromPanel(windowId, to: workspace.name)
             return true
         } isTargeted: { isTargeted = $0 }
     }
 
+    private var monitorName: String? { Desk.shared.picture.nameOfMonitor(showing: workspace) }
+
     private var windowsText: String? {
-        switch workspace.windowCount {
+        switch workspace.windows.count {
             case 0: nil
             case 1: "1 window"
-            default: "\(workspace.windowCount) windows"
+            default: "\(workspace.windows.count) windows"
         }
     }
 
     private var help: String {
-        var lines = [workspace.name + workspace.suffix]
-        lines.append([windowsText, workspace.monitorName.map { "on \($0)" }].compactMap(\.self).joined(separator: " "))
+        let apps = Set(workspace.windows.compactMap(\.appName).filter { !$0.isEmpty }).sorted().joinTruncating(separator: ", ", length: 25)
+        var lines = [[workspace.name, apps].filter { !$0.isEmpty }.joined(separator: " - ")]
+        lines.append([windowsText, monitorName.map { "on \($0)" }].compactMap(\.self).joined(separator: " "))
         return lines.filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     private func accessibilityValue(isFavorite: Bool) -> String {
         [
             windowsText ?? "empty",
-            workspace.monitorName.map { "on \($0)" },
+            monitorName.map { "on \($0)" },
             workspace.hasFullscreenWindows ? "fullscreen" : nil,
             isFavorite ? "kept in the menu bar" : nil,
         ].compactMap(\.self).joined(separator: ", ")
@@ -379,25 +382,29 @@ private struct MenuBarStylePicker: View {
     @EnvironmentObject var viewModel: TrayMenuModel
     @Environment(\.colorScheme) private var colorScheme: ColorScheme
     @State private var previews = MenuBarStylePreviews()
+    /// For the preview of the style Map
+    @State private var watch: DeskWatch? = nil
 
     var body: some View {
-        let state = viewModel.menuBarState
         let selected = viewModel.experimentalUISettings.displayStyle // Not the one that is previewed
         let detailed = viewModel.previewStyle ?? selected
         let isDark = colorScheme == .dark
         VStack(alignment: .leading, spacing: 8) {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 2), spacing: 6) {
                 ForEach(MenuBarStyle.allCases) { style in
-                    let image = previews.image(state.with(style: style), isDark: isDark)
+                    let image = previews.image(viewModel.menuBarStateForPreview(in: style), isDark: isDark)
                     MenuBarStyleCard(style: style, isSelected: style == selected, image: image) {
-                        viewModel.setMenuBarStyle(style)
+                        viewModel.experimentalUISettings.displayStyle = style
                     }
                 }
             }
-            MenuBarStyleDetails(style: detailed, image: previews.image(state.with(style: detailed), isDark: isDark))
+            MenuBarStyleDetails(style: detailed, image: previews.image(viewModel.menuBarStateForPreview(in: detailed), isDark: isDark))
         }
-        // The mouse leaves the cards with the picker: the menu bar shows the chosen style again
-        .onDisappear { viewModel.previewMenuBarStyle(nil) }
+        .onAppear { watch = Desk.shared.watchFocusedWorkspace(pixels: WindowMap.size) }
+        .onDisappear {
+            watch = nil
+            viewModel.previewMenuBarStyle(nil) // The mouse leaves the cards with the picker: the menu bar shows the chosen style again
+        }
     }
 }
 
@@ -514,16 +521,6 @@ private struct MenuBarStyleDetails: View {
     }
 }
 
-extension MenuBarState {
-    /// The state in another style, for a preview: without the warning about the settings, which every style shows
-    fileprivate func with(style: MenuBarStyle) -> MenuBarState {
-        var result = self
-        result.style = style
-        result.settingsHaveProblems = false
-        return result
-    }
-}
-
 /// The icons of the apps in the workspace tiles and in the menu bar item. The body of the tiles is evaluated on every
 /// update of the tray model, the icon lookup (file system, IconServices) runs once per app. The system icon is lazy and
 /// multi resolution: only the representation for the size that it's drawn at is ever rendered
@@ -531,7 +528,12 @@ extension MenuBarState {
 enum AppIconCache {
     static let size: CGFloat = 14
     private static var icons: [URL: NSImage] = [:]
-    private static var bitmaps: [URL: CGImage] = [:]
+    private static var bitmaps: [Bitmap: CGImage] = [:]
+
+    private struct Bitmap: Hashable {
+        let url: URL
+        let side: Int
+    }
 
     static func icon(_ url: URL) -> NSImage {
         if let icon = icons[url] { return icon }
@@ -544,9 +546,10 @@ enum AppIconCache {
 
     /// The icon for the menu bar item, `side` pixels wide, in the standard dynamic range: the renderer of the item drew
     /// it all in an HDR color space for an HDR icon (macOS 26), in which its transparent parts came out black. Drawn once
-    /// per app, the frames of an animation only copy it
+    /// per app and size, the frames of an animation only copy it
     static func bitmap(_ url: URL, side: Int) -> CGImage? {
-        if let bitmap = bitmaps[url], bitmap.width == side { return bitmap }
+        let key = Bitmap(url: url, side: side)
+        if let bitmap = bitmaps[key] { return bitmap }
         if bitmaps.count >= 64 { bitmaps.removeAll() }
         guard let srgb = CGColorSpace(name: CGColorSpace.sRGB),
               let context = unsafe CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: srgb, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
@@ -556,7 +559,7 @@ enum AppIconCache {
         icon(url).draw(in: NSRect(x: 0, y: 0, width: side, height: side))
         NSGraphicsContext.restoreGraphicsState()
         let bitmap = context.makeImage()
-        bitmaps[url] = bitmap
+        bitmaps[key] = bitmap
         return bitmap
     }
 }

@@ -24,11 +24,11 @@ struct WorkspaceTest {
         #expect(container.children.filterIsInstance(of: Workspace.self).count { $0.name == "a" } == 1)
     }
 
-    @Test func testUpdateTrayTextAfterGarbageCollection() {
+    @Test func testPictureOfTheDeskAfterGarbageCollection() {
         _ = Workspace.get(byName: "a")
         Workspace.garbageCollectUnusedWorkspaces()
         #expect(Workspace.get(byName: "a").focusWorkspace())
-        updateTrayText()
+        Desk.shared.takePicture()
         #expect(mainMonitorInfo.visibleWorkspace === globalFocus.workspace)
     }
 

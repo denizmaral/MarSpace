@@ -44,13 +44,16 @@ struct MenuBarItemContent: View {
     @ViewBuilder
     private func style(_ state: MenuBarState, from: MenuBarState?, progress: Double) -> some View {
         switch state.style {
-            case .systemText: PushedText(text: state.trayText, from: from?.trayText, progress: progress.easedOut, color: color)
+            case .systemText: PushedText(text: state.desk.text, from: from?.desk.text, progress: progress.easedOut, color: color)
             case .pills: withMode(state) { WorkspacePills(state: state, from: from, progress: progress, color: color) }
             case .dots: withMode(state) { WorkspaceDots(state: state, from: from, progress: progress.easedInOut, color: color) }
             case .panes: withMode(state) { WorkspacePanes(state: state, from: from, progress: progress.easedInOut, color: color) }
             case .skyline: withMode(state) { WorkspaceSkyline(state: state, from: from, progress: progress.easedInOut, color: color) }
             case .shelf: withMode(state) { WorkspaceShelf(state: state, from: from, progress: progress.easedOut, color: color) }
-            case .workspaceApps: withMode(state) { WorkspaceWithApps(state: state, from: from, progress: progress.easedOut, color: color) }
+            case .dial: withMode(state) { WorkspaceDial(state: state, from: from, progress: progress.easedInOut, color: color) }
+            case .workspaceApps: withMode(state) { FocusedWorkspace<AppRow>(state: state, from: from, progress: progress.easedOut, color: color) }
+            case .deck: withMode(state) { FocusedWorkspace<AppDeck>(state: state, from: from, progress: progress.easedOut, color: color) }
+            case .map: withMode(state) { FocusedWorkspace<WindowMap>(state: state, from: from, progress: progress.easedOut, color: color) }
         }
     }
 
@@ -59,7 +62,7 @@ struct MenuBarItemContent: View {
     /// The binding mode (other than the main one) in a circle, before the workspaces
     private func withMode(_ state: MenuBarState, @ViewBuilder _ workspaces: () -> some View) -> some View {
         HStack(spacing: Self.spacing) {
-            if let mode = state.mode { Self.modeView(mode, color) }
+            if let mode = state.desk.mode { Self.modeView(mode, color) }
             workspaces()
         }
     }
@@ -85,14 +88,15 @@ struct MenuBarItemContent: View {
         let slots = switch state.style {
             case .pills: WorkspacePills.slots(state)
             case .dots: WorkspaceDots.slots(state.strip)
+            case .dial: WorkspaceDial.slots(state.strip)
             case .shelf: WorkspaceShelf.slots(state.strip)
             case .panes: WorkspacePanes.slots(state.strip)
             case .skyline: WorkspaceSkyline.slots(state.strip)
-            case .workspaceApps, .systemText: [WorkspaceSlot]()
+            case .workspaceApps, .deck, .map, .systemText: [WorkspaceSlot]()
         }
         if slots.isEmpty { return [] }
         var x: CGFloat = state.settingsHaveProblems ? height + spacing : 0
-        if let mode = state.mode { x += width(of: modeView(mode, color)) + spacing }
+        if let mode = state.desk.mode { x += width(of: modeView(mode, color)) + spacing }
         return slots.map { WorkspaceSlot(name: $0.name, minX: $0.minX + x, maxX: $0.maxX + x) }
     }
 
@@ -173,7 +177,7 @@ private struct WorkspacePills: View {
     /// workspace of another monitor than the one before it
     static func slots(_ state: MenuBarState) -> [WorkspaceSlot] {
         var x: CGFloat = 0
-        var previous: WorkspaceViewModel? = nil
+        var previous: WorkspacePicture? = nil
         return state.strip.map { workspace in
             if state.groupsByMonitor, let previous, previous.monitorIndex != workspace.monitorIndex { x += bayGap }
             previous = workspace
@@ -271,12 +275,12 @@ private struct WorkspacePills: View {
         .frame(width: max(x, 1), height: MenuBarItemContent.height)
     }
 
-    private static func letterOpacity(_ workspace: WorkspaceViewModel) -> CGFloat {
+    private static func letterOpacity(_ workspace: WorkspacePicture) -> CGFloat {
         workspace.isEffectivelyEmpty && !workspace.isFocused ? 0.45 : 1
     }
 
     /// Shown on another monitor
-    private static func outlineOpacity(_ workspace: WorkspaceViewModel) -> CGFloat {
+    private static func outlineOpacity(_ workspace: WorkspacePicture) -> CGFloat {
         workspace.isVisible && !workspace.isFocused ? 0.9 : 0
     }
 }
@@ -315,7 +319,7 @@ private struct WorkspaceDots: View {
         }
     }
 
-    private static func look(_ workspace: WorkspaceViewModel?) -> Look {
+    private static func look(_ workspace: WorkspacePicture?) -> Look {
         guard let workspace else { return Look() }
         return switch true {
             case workspace.isFocused:
@@ -328,7 +332,7 @@ private struct WorkspaceDots: View {
     }
 
     /// Each dot and the gap after it (see ``MenuBarItemContent/workspaceSlots(_:_:)``)
-    static func slots(_ strip: [WorkspaceViewModel]) -> [WorkspaceSlot] {
+    static func slots(_ strip: [WorkspacePicture]) -> [WorkspaceSlot] {
         var x: CGFloat = 0
         return strip.map { workspace in
             let width = look(workspace).width + gap
@@ -376,112 +380,19 @@ private struct WorkspaceDots: View {
     }
 }
 
-// MARK: - Workspace with its apps
-
-/// The name of the focused workspace on a tile, and the icons of its apps. The new name pushes the old one up, and the
-/// new icons come in one after the other
-private struct WorkspaceWithApps: View {
-    let state: MenuBarState
-    let from: MenuBarState?
-    let progress: Double
-    let color: Color
-
-    private static let tileHeight: CGFloat = 32
-    /// The old name is still partly on the tile while it fades
-    private static let pushDistance: CGFloat = 22
-    private static let cornerRadius: CGFloat = 9
-    private static let fontSize: CGFloat = 22
-    private static let font = Font.system(size: fontSize, weight: .bold, design: .rounded)
-    private static let iconSize: CGFloat = 30
-    private static let iconGap: CGFloat = 3
-    private static let tileGap: CGFloat = 6
-    private static let maxIcons = 3
-
-    var body: some View {
-        let t = CGFloat(progress)
-        let newWorkspace = state.focusedWorkspace
-        let oldWorkspace = from.map { $0.focusedWorkspace } ?? newWorkspace
-        let newName = newWorkspace?.name ?? ""
-        let oldName = oldWorkspace?.name ?? ""
-        let newIcons = Self.icons(newWorkspace)
-        let oldIcons = Self.icons(oldWorkspace)
-        let iconsChange = newWorkspace?.appBundleUrls.prefix(Self.maxIcons) != oldWorkspace?.appBundleUrls.prefix(Self.maxIcons)
-        let tileWidth = lerp(Self.tileWidth(oldName), Self.tileWidth(newName), t)
-        let iconsWidth = lerp(Self.iconsWidth(oldIcons.count), Self.iconsWidth(newIcons.count), iconsChange ? t : 1)
-        let midY = MenuBarItemContent.height / 2
-        let tile = CGRect(x: 0, y: midY - Self.tileHeight / 2, width: tileWidth, height: Self.tileHeight)
-        return Canvas { context, _ in
-            context.drawLayer { layer in
-                let path = Path(roundedRect: tile, cornerRadius: Self.cornerRadius, style: .continuous)
-                layer.fill(path, with: .color(color))
-                layer.clip(to: path)
-                layer.blendMode = .destinationOut
-                let center = CGPoint(x: tile.midX, y: tile.midY)
-                if oldName != newName {
-                    var old = layer
-                    old.opacity = 1 - t
-                    old.draw(Text(oldName).font(Self.font).foregroundStyle(.black), at: CGPoint(x: center.x, y: center.y - Self.pushDistance * t), anchor: .center)
-                    layer.opacity = t
-                    layer.draw(Text(newName).font(Self.font).foregroundStyle(.black), at: CGPoint(x: center.x, y: center.y + Self.pushDistance * (1 - t)), anchor: .center)
-                } else {
-                    layer.draw(Text(newName).font(Self.font).foregroundStyle(.black), at: center, anchor: .center)
-                }
-            }
-            let iconsX = tile.maxX + Self.tileGap
-            if iconsChange {
-                for (index, icon) in oldIcons.enumerated() {
-                    var old = context
-                    old.opacity = 1 - t
-                    old.draw(icon, in: Self.iconRect(index, x: iconsX, midY: midY).offsetBy(dx: 0, dy: -8 * t))
-                }
-                for (index, icon) in newIcons.enumerated() {
-                    // One after the other
-                    let local = min(1, max(0, (t - 0.12 * CGFloat(index)) / 0.7))
-                    var new = context
-                    new.opacity = local
-                    new.draw(icon, in: Self.iconRect(index, x: iconsX, midY: midY).offsetBy(dx: 0, dy: 10 * (1 - local)))
-                }
-            } else {
-                for (index, icon) in newIcons.enumerated() {
-                    context.draw(icon, in: Self.iconRect(index, x: iconsX, midY: midY))
-                }
-            }
-        }
-        .frame(width: tileWidth + (iconsWidth > 0 ? Self.tileGap + iconsWidth : 0), height: MenuBarItemContent.height)
-    }
-
-    private static func icons(_ workspace: WorkspaceViewModel?) -> [Image] {
-        (workspace?.appBundleUrls.prefix(maxIcons) ?? []).compactMap {
-            AppIconCache.bitmap($0, side: Int(iconSize)).map { Image(decorative: $0, scale: 1) }
-        }
-    }
-
-    private static func tileWidth(_ name: String) -> CGFloat {
-        max(tileHeight, textWidth(name, size: fontSize, weight: .bold) + 16)
-    }
-
-    private static func iconsWidth(_ count: Int) -> CGFloat {
-        count == 0 ? 0 : CGFloat(count) * iconSize + CGFloat(count - 1) * iconGap
-    }
-
-    private static func iconRect(_ index: Int, x: CGFloat, midY: CGFloat) -> CGRect {
-        CGRect(x: x + CGFloat(index) * (iconSize + iconGap), y: midY - iconSize / 2, width: iconSize, height: iconSize)
-    }
-}
-
 // MARK: - Helpers
 
 /// A workspace in a strip of the menu bar item (pills, dots) during a change: how it's listed before and after it. nil:
 /// not listed
 struct StripEntry {
     let name: String
-    let from: WorkspaceViewModel?
-    let to: WorkspaceViewModel?
+    let from: WorkspacePicture?
+    let to: WorkspacePicture?
 }
 
 /// The workspaces of the strip before or after the change (see ``MenuBarState/strip``), in the order of the workspaces.
 /// A workspace that is gone (an empty workspace that was left) stays where it was, until it has shrunk away
-func stripEntries(from fromListed: [WorkspaceViewModel], to toListed: [WorkspaceViewModel]) -> [StripEntry] {
+func stripEntries(from fromListed: [WorkspacePicture], to toListed: [WorkspacePicture]) -> [StripEntry] {
     let fromByName = Dictionary(fromListed.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
     // Where each name is in the strip before, in order: a favorite that is listed twice is there twice. `fromIndex` only
     // grows: the cursor of a name only moves on, past the indices before it, so each index is passed once
@@ -515,7 +426,7 @@ func stripEntries(from fromListed: [WorkspaceViewModel], to toListed: [Workspace
     return result
 }
 
-extension [WorkspaceViewModel] {
+extension [WorkspacePicture] {
     /// The first index of each name, as `firstIndex` finds it
     var firstIndexByName: [String: Int] {
         Dictionary(zip(map(\.name), indices), uniquingKeysWith: { first, _ in first })

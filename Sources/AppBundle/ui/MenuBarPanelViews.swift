@@ -197,10 +197,7 @@ struct StripEditorView: View {
                 option(
                     "Group by monitor",
                     hint: "With more than one monitor",
-                    isOn: Binding(
-                        get: { viewModel.experimentalUISettings.groupsWorkspacesByMonitor },
-                        set: { viewModel.setGroupsWorkspacesByMonitor($0) },
-                    ),
+                    isOn: $viewModel.experimentalUISettings.groupsWorkspacesByMonitor,
                 )
             }
         }
@@ -296,7 +293,7 @@ private struct LiveMenuBarItem: View, Equatable {
         if let cgImage = MenuBarItemContent(state: state, transition: nil, color: isDark ? .white : .black).cgImage {
             let size = CGSize(width: CGFloat(cgImage.width) / 2 * Self.scale, height: CGFloat(cgImage.height) / 2 * Self.scale)
             let fit = min(1, Self.maxWidth / max(size.width, 1))
-            Image(cgImage, scale: 2, label: Text("The menu bar item: \(state.trayText)"))
+            Image(cgImage, scale: 2, label: Text("The menu bar item: \(state.desk.text)"))
                 .resizable()
                 .frame(width: size.width * fit, height: size.height * fit)
         }
@@ -309,7 +306,7 @@ private struct LiveMenuBarItem: View, Equatable {
 /// dragged by its icon to another workspace
 @MainActor
 struct PaneMapView: View {
-    let windows: [WindowSummary]
+    let windows: [WindowPicture]
 
     static let size = CGSize(width: 40, height: 24)
     private static let gap: CGFloat = 2
@@ -336,7 +333,7 @@ struct PaneMapView: View {
                     }
                     .frame(width: pane.width, height: pane.height)
                     .offset(x: pane.minX, y: pane.minY)
-                    .modifier(DraggableWindow(windowId: window.windowId, isEnabled: !isLastOfMore, appBundleUrl: window.appBundleUrl))
+                    .modifier(DraggableWindow(windowId: window.id, isEnabled: !isLastOfMore, appBundleUrl: window.appBundleUrl))
             }
         }
         .frame(width: Self.size.width, height: Self.size.height, alignment: .topLeading)

@@ -192,9 +192,15 @@ to it. The menu bar shows the current workspace.
 
 Choose how in the menu bar panel, under "Menu bar style", which shows each style as it would look now:
 - **Workspace and apps**: the focused workspace and the icons of its apps.
+- **Deck**: the focused workspace and its apps as a deck of cards, the app that you use on top: five apps in about the
+  room of three.
+- **Map**: the focused workspace and where its windows are on the screen, the one that you use lit. An empty workspace is
+  an outline.
 - **System font**: the workspace that each monitor shows, as text.
 - **Pills**: all workspaces with windows, the focused one filled, one shown on another monitor outlined.
 - **Dots**: a dot for each workspace with windows, the focused one with its name: the narrowest style that shows them all.
+- **Dial**: the focused workspace between its two neighbors on each side. It turns when you go to another one, and is always
+  equally wide, so nothing next to it in the menu bar moves.
 - **Shelf**: each workspace as the icon of its first app, the focused one with the icons of its apps.
 - **Panes**: each workspace as a tiny screen split into its windows (one, two, three side by side, four and more in a
   grid); the screens that the monitors show stand on a foot.
@@ -203,8 +209,8 @@ Choose how in the menu bar panel, under "Menu bar style", which shows each style
 The menu bar shows a style while the mouse is over it in the panel. The lines under the styles tell what that style
 shows of the workspaces (names, windows, apps, monitors) and how wide it is in the menu bar now.
 
-When the focus goes to another workspace, the menu bar follows it: the fill of the pills slides over, the focused dot
-moves, the name is pushed up. With "Reduce motion" (System Settings › Accessibility › Display), it fades instead.
+When the focus goes to another workspace, the menu bar follows it: the fill of the pills slides over, the dial
+turns, the name is pushed up. With "Reduce motion" (System Settings › Accessibility › Display), it fades instead.
 
 The panel shows the menu bar item at the top, half again as big, and a tile for every workspace with its windows as
 panes, each one with the icon of its app (a display when a monitor shows the workspace). It is never higher than the
@@ -214,7 +220,7 @@ screen has under the menu bar: what doesn't fit scrolls under its header. In the
 - Click the star of a tile (shown while the mouse is over it), right click the tile, or type Option and the workspace's
   key, to keep the workspace in the menu bar, or not any more.
 
-All the styles but "Workspace and apps" and "System font" show a row of workspaces. The row works like the workspace
+All the styles but "Workspace and apps", "Deck", "Map" and "System font" show a row of workspaces. The row works like the workspace
 buttons of a bar: click a workspace to go there. A right click, or a click on the workspace that you're on, opens the
 panel.
 

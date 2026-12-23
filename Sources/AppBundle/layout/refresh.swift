@@ -74,6 +74,7 @@ func runHeavyCompleteRefreshSession(
             try await settleModel(scope, missed: missed)
             SecureInputPanel.shared.refresh()
             if shouldLayoutWorkspaces { try await layoutWorkspaces() }
+            Desk.shared.layoutDidFinish()
             FocusBorderController.shared.update()
             WindowPlacementStore.persistIfChanged()
         } }
@@ -94,7 +95,7 @@ func settleModel(_ scope: RefreshScope, missed: MissedChanges) async throws {
     // New windows (after the window rules) and windows back from macOS native states
     Workspace.applyFloatingLayouts()
     normalizeContainers()
-    updateTrayText()
+    Desk.shared.takePicture()
 }
 
 /// - Parameter readOnly: The body doesn't change the model (e.g. list-* queries that status bars poll every second).
@@ -136,12 +137,13 @@ private func lightSession<T>(_ event: RefreshSessionEvent, readOnly: Bool, body:
 
         let focusAfter = globalFocus.windowOrNil
 
-        updateTrayText()
+        Desk.shared.takePicture()
         SecureInputPanel.shared.refresh()
         if !event.isFocusFollowsMouse { try await layoutWorkspaces() }
         if focusBefore != focusAfter {
             focusAfter?.nativeFocus() // syncFocusToMacOs
         }
+        Desk.shared.layoutDidFinish()
         FocusBorderController.shared.update()
         MoveFlash.shared.flashPending()
         movePointerAlongWithMovedWindow()

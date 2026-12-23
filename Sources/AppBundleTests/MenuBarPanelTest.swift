@@ -84,8 +84,12 @@ struct MenuBarPanelTest {
     ///   it's edited, which makes the panel higher
     private func withWorkspaces<T>(style: MenuBarStyle = .workspaceApps, favorites: [String] = [], _ body: () -> T) -> T {
         let (model, engine) = (TrayMenuModel.shared, EngineState.shared)
-        let before = (model.workspaces, model.trayText, model.mode, engine.isEnabled, engine.mayControlWindows, model.experimentalUISettings)
-        defer { (model.workspaces, model.trayText, model.mode, engine.isEnabled, engine.mayControlWindows, model.experimentalUISettings) = before }
+        let before = (engine.isEnabled, engine.mayControlWindows, model.experimentalUISettings)
+        let desk = Desk.shared.picture
+        defer {
+            (engine.isEnabled, engine.mayControlWindows, model.experimentalUISettings) = before
+            Desk.shared.setPictureForTest(desk)
+        }
         // Read from defaults of its own, and nothing is written: the settings are saved only when one of them is set
         let suite = "MenuBarPanelTest"
         let defaults = UserDefaults(suiteName: suite).orDie()
@@ -95,23 +99,16 @@ struct MenuBarPanelTest {
         model.experimentalUISettings = ExperimentalUISettings(defaults)
         defaults.removePersistentDomain(forName: suite)
         let windows = ["1": 2, "C": 1, "F": 4, "G": 1, "I": 1, "M": 1, "P": 1, "T": 4, "X": 1]
-        model.workspaces = "123456789ABCDEFGIMNOPQRSTUVWXYZ".map { name in
+        Desk.shared.setPictureForTest(DeskPicture(monitors: [MonitorPicture(name: "Built-in")], workspaces: "123456789ABCDEFGIMNOPQRSTUVWXYZ".map { name in
             let count = windows[String(name)] ?? 0
-            return WorkspaceViewModel(
+            return WorkspacePicture(
                 name: String(name),
-                suffix: "",
-                appBundleUrls: [],
-                windowCount: count,
-                monitorName: nil,
                 isFocused: name == "T",
-                isEffectivelyEmpty: count == 0,
                 isVisible: name == "T",
-                hasFullscreenWindows: false,
-                windows: (0 ..< count).map { WindowSummary(windowId: OpaqueWindowId(UInt64(name.unicodeScalars.first.orDie().value) * 10 + UInt64($0)), appBundleUrl: nil) },
+                isEffectivelyEmpty: count == 0,
+                windows: (0 ..< count).map { WindowPicture(id: OpaqueWindowId(UInt64(name.unicodeScalars.first.orDie().value) * 10 + UInt64($0))) },
             )
-        }
-        model.trayText = "T"
-        model.mode = nil
+        }))
         engine.isEnabled = true
         engine.mayControlWindows = true
         return body()
