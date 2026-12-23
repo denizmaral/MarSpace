@@ -131,3 +131,18 @@ public struct Message: Hashable, Equatable {
         self.body = body
     }
 }
+
+@MainActor
+private func openSettingsButton() -> some View {
+    Button("Open Settings") { SettingsWindowController.shared.show() }
+}
+
+private func shortcutGroup(label: some View, content: some View) -> some View {
+    GroupBox {
+        VStack(alignment: .trailing, spacing: 6) {
+            label
+                .foregroundStyle(Color.secondary)
+            content
+        }
+    }
+}

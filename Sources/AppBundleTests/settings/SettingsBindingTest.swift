@@ -66,11 +66,12 @@ struct SettingsBindingTest {
 
     /// Esc cancels the recording of a shortcut, also with Caps Lock on (it was recorded as the shortcut then)
     @Test func testEscCancelsTheRecordingOfAShortcut() {
-        assertEquals(KeyChordRecorder.cancelsRecording(keyCode: 53, []), true)
-        assertEquals(KeyChordRecorder.cancelsRecording(keyCode: 53, [.capsLock]), true)
-        assertEquals(KeyChordRecorder.cancelsRecording(keyCode: 53, [.capsLock, .function, .numericPad]), true)
-        assertEquals(KeyChordRecorder.cancelsRecording(keyCode: 53, [.control]), false) // ⌃Esc is a shortcut
-        assertEquals(KeyChordRecorder.cancelsRecording(keyCode: 53, [.capsLock, .shift]), false)
-        assertEquals(KeyChordRecorder.cancelsRecording(keyCode: 0, []), false) // A
+        assertEquals(RecordedKeys(keyCode: 53, []), .cancel)
+        assertEquals(RecordedKeys(keyCode: 53, [.capsLock]), .cancel)
+        assertEquals(RecordedKeys(keyCode: 53, [.capsLock, .function, .numericPad]), .cancel)
+        assertEquals(RecordedKeys(keyCode: 53, [.control]), .chord(KeyChord(.control, .escape))) // ⌃Esc is a shortcut
+        assertEquals(RecordedKeys(keyCode: 53, [.capsLock, .shift]), .chord(KeyChord(.shift, .escape)))
+        assertEquals(RecordedKeys(keyCode: 0, [.capsLock]), .chord(KeyChord([], .a)))
+        assertEquals(RecordedKeys(keyCode: 200, [.control]), .unknown) // No key that a shortcut can have
     }
 }
