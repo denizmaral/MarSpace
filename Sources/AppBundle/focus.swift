@@ -21,7 +21,7 @@ struct LiveFocus: AeroAny, Equatable {
         return FrozenFocus(
             windowId: windowOrNil?.windowId,
             workspaceName: workspace.name,
-            monitor: workspace.workspaceMonitorInfo.position,
+            monitor: workspace.nodeMonitor.orDie(),
         )
     }
 }
@@ -30,12 +30,13 @@ struct LiveFocus: AeroAny, Equatable {
 /// It's safe to keep a hard reference to this object.
 /// Unlike in LiveFocus, information inside FrozenFocus isn't guaranteed to be self-consistent.
 /// window - workspace - monitor relation could change since the moment object was created
-private struct FrozenFocus: AeroAny, Equatable, Sendable {
+private struct FrozenFocus: AeroAny, Equatable {
     let windowId: OpaqueWindowId?
     let workspaceName: String
-    // The monitor is not part of the focus. We keep it here only for 'on-focused-monitor-changed' to work. Not its number: that
-    // changes when a monitor joins on its left, and the focus is where it was
-    let monitor: MonitorPosition
+    // The monitor is not part of the focus. We keep it here only for 'on-focused-monitor-changed' to work. The node stays the same
+    // when the displays are arranged anew. Its number and its position don't: a monitor joined on the left, or the one there got
+    // another resolution, and the focus is where it was
+    let monitor: Monitor
 
     @MainActor var live: LiveFocus { // Important: don't access focus.monitor here. The monitor is not part of the focus. Always prefer workspace
         let window: Window? = windowId.flatMap { Window.get(byId: $0) }
@@ -52,7 +53,7 @@ private struct FrozenFocus: AeroAny, Equatable, Sendable {
 
 @MainActor private var _focus: FrozenFocus = {
     let monitor = mainMonitorInfo
-    return FrozenFocus(windowId: nil, workspaceName: monitor.visibleWorkspace.name, monitor: monitor.position)
+    return FrozenFocus(windowId: nil, workspaceName: monitor.visibleWorkspace.name, monitor: monitor.toMonitorOrRearrangeMonitors())
 }()
 
 /// Global focus.

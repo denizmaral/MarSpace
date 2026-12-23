@@ -44,18 +44,9 @@ struct MonitorTest {
     /// The number of a monitor counts from the left. The focus is where it was: no callback runs, and `focus-back-and-forth` knows
     /// where it came from
     @Test func testAMonitorThatJoinsOnTheLeftIsNoChangeOfTheFocus() async {
-        defer {
-            resetTestMonitors()
-            gcMonitors()
-        }
         let workspace = globalFocus.workspace
-        let windows = [1, 2].map { TestWindow.new(id: $0, parent: workspace.rootTilingContainer) }
-        for window in windows {
-            #expect(window.focusWindow())
-            await checkOnFocusChangedCallbacks_nonCancellable()
-        }
-        config.onFocusChanged = parseCommand("workspace focus-changed").cmdOrDie
-        config.onFocusedMonitorChanged = parseCommand("workspace monitor-changed").cmdOrDie
+        let windows = await focusTwoWindows(of: workspace)
+        moveTheFocusOnEveryCallback()
 
         setTestMonitors([
             Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080),
@@ -66,6 +57,38 @@ struct MonitorTest {
         await checkOnFocusChangedCallbacks_nonCancellable()
         assertEquals(globalFocus.workspace, workspace)
         assertEquals(prevFocus?.windowOrNil, windows[0])
+    }
+
+    /// The position of a monitor depends on its neighbor: the second one moves when the first one gets another resolution
+    @Test func testANeighborThatGetsNarrowerIsNoChangeOfTheFocus() async {
+        setTestMonitorSizes([CGSize(width: 1920, height: 1080), CGSize(width: 1920, height: 1080)])
+        gcMonitors()
+        let second = Workspace.get(byName: "second")
+        #expect(globalSortedMonitorInfos[1].takeWorkspace(second))
+        let windows = await focusTwoWindows(of: second)
+        moveTheFocusOnEveryCallback()
+
+        setTestMonitorSizes([CGSize(width: 1512, height: 982), CGSize(width: 1920, height: 1080)])
+        gcMonitors()
+        assertEquals(second.workspaceMonitorInfo.position.topLeftCorner, CGPoint(x: 1512, y: 0))
+        await checkOnFocusChangedCallbacks_nonCancellable()
+        assertEquals(globalFocus.workspace, second)
+        assertEquals(prevFocus?.windowOrNil, windows[0])
+    }
+
+    /// The second one has the focus at the end
+    private func focusTwoWindows(of workspace: Workspace) async -> [TestWindow] {
+        let windows = [1, 2].map { TestWindow.new(id: $0, parent: workspace.rootTilingContainer) }
+        for window in windows {
+            #expect(window.focusWindow())
+            await checkOnFocusChangedCallbacks_nonCancellable()
+        }
+        return windows
+    }
+
+    private func moveTheFocusOnEveryCallback() {
+        config.onFocusChanged = parseCommand("workspace focus-changed").cmdOrDie
+        config.onFocusedMonitorChanged = parseCommand("workspace monitor-changed").cmdOrDie
     }
 
     /// The Dock settles after the screen
