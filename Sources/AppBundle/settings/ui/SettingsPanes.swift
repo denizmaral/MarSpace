@@ -492,52 +492,6 @@ extension Action {
     }
 }
 
-extension Action {
-    /// For a list: e.g. "Focus left", "Go to workspace T"
-    var summary: String {
-        switch self {
-            case .focus(let direction): "Focus \(direction.rawValue)"
-            case .cycleFocus(let step): step == .next ? "Focus the next window" : "Focus the previous window"
-            case .focusBackAndForth: "Focus the last focused window"
-            case .move(let direction): "Move \(direction.rawValue)"
-            case .swap(let direction): "Swap with the window \(direction == .left || direction == .right ? "on the \(direction.rawValue)" : direction == .up ? "above" : "below")"
-            case .joinWith(let direction): "Join with \(direction.rawValue)"
-            case .resize(let dimension, .add(let value)): "Grow \(dimension.rawValue) by \(value)"
-            case .resize(let dimension, .subtract(let value)): "Shrink \(dimension.rawValue) by \(value)"
-            case .resize(let dimension, .set(let value)): "Set \(dimension.rawValue) to \(value)"
-            case .workspace(let name): "Go to workspace \(name)"
-            case .toggleWorkspace(let name): "Go to workspace \(name), or back"
-            case .workspaceBackAndForth: "Previous workspace"
-            case .moveWindowToWorkspace(let name): "Move the window to workspace \(name)"
-            case .moveWindowToWorkspaceAndFollow(let name): "Move the window to workspace \(name) and go there"
-            case .moveWorkspaceToMonitor(let step, _): step == .next ? "Move the workspace to the next monitor" : "Move the workspace to the previous monitor"
-            case .layout(let options): "Layout: " + options.map(\.rawValue).joined(separator: " / ")
-            case .workspaceLayout(let layouts): "Workspace layout: " + layouts.map(\.rawValue).joined(separator: " / ")
-            case .fullscreen(.marSpace): "Fullscreen"
-            case .fullscreen(.macOSNative): "macOS fullscreen"
-            case .enterFullscreen(.marSpace): "Enter fullscreen"
-            case .enterFullscreen(.macOSNative): "Enter macOS fullscreen"
-            case .exitFullscreen(.marSpace): "Exit fullscreen"
-            case .exitFullscreen(.macOSNative): "Exit macOS fullscreen"
-            case .pin(.toggle): "Pin or unpin the floating window"
-            case .pin(.on): "Pin the floating window: on every workspace"
-            case .pin(.off): "Unpin the window"
-            case .popOut(.toggle): "Pop the window out or back in"
-            case .popOut(.on): "Pop the window out: floating in the middle of the screen"
-            case .popOut(.off): "Pop the window back into its tile"
-            case .tileFloatingWindows: "Tile all floating windows"
-            case .flattenWorkspaceTree: "Reset the layout"
-            case .balanceSizes: "Balance the sizes"
-            case .closeWindow: "Close the window"
-            case .closeAllWindowsButCurrent: "Close the other windows"
-            case .enterMode(let name): "Switch to the \(name) mode"
-            case .reloadSettings: "Reload the settings"
-            case .moveMouse: "Move the mouse"
-            case .custom(let line): line
-        }
-    }
-}
-
 // MARK: - Window rules
 
 struct WindowRulesPane: View {
