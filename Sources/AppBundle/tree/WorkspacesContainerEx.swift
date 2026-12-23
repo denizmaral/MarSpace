@@ -16,14 +16,14 @@ extension WorkspacesContainer {
             .takeIf { $0.parent === self }
         if let workspace { return workspace }
 
-        let stub = getStubWorkspace(forPoint: parent.info.rect.topLeftCorner)
+        let stub = getStubWorkspace(at: parent.info.position)
         check(setVisibleWorkspace(stub))
         return stub
     }
 
     @MainActor func bindWorkspace(_ workspace: Workspace) -> Bool {
         guard let parent = parent as? Monitor else { return false }
-        if !isValidAssignment(workspace: workspace, point: parent.info.rect.topLeftCorner) { return false }
+        if !isValidAssignment(workspace: workspace, position: parent.info.position) { return false }
         workspace.bind(to: self, adaptiveWeight: 1, index: INDEX_BIND_LAST)
         return true
     }
@@ -31,14 +31,13 @@ extension WorkspacesContainer {
 
 // The returned workspace must be invisible and it must belong to the requested monitor
 @MainActor func getStubWorkspace(for monitor: MonitorInfo) -> Workspace { // todo revisit this API
-    getStubWorkspace(forPoint: monitor.rect.topLeftCorner)
+    getStubWorkspace(at: monitor.position)
 }
 
-// todo accepting point parameter looks suboptimal
-@MainActor private func getStubWorkspace(forPoint point: CGPoint) -> Workspace {
-    let container = point.monitorApproximation.toMonitorOrRearrangeMonitors().getWorkspacesContainerOrCreate()
+@MainActor private func getStubWorkspace(at position: MonitorPosition) -> Workspace {
+    let container = position.topLeftCorner.monitorApproximation.toMonitorOrRearrangeMonitors().getWorkspacesContainerOrCreate()
     if let prev = container.prevVisibleWorkspaceName.map({ Workspace.get(byName: $0) }),
-       !prev.isVisible && prev.workspaceMonitorInfo.rect.topLeftCorner == point && prev.forceAssignedMonitorInfo == nil
+       !prev.isVisible && prev.workspaceMonitorInfo.position == position && prev.forceAssignedMonitorInfo == nil
     {
         return prev
     }
@@ -51,9 +50,9 @@ extension WorkspacesContainer {
         .orDie("Can't create empty workspace")
 }
 
-@MainActor private func isValidAssignment(workspace: Workspace, point: CGPoint) -> Bool {
+@MainActor private func isValidAssignment(workspace: Workspace, position: MonitorPosition) -> Bool {
     switch workspace.forceAssignedMonitorInfo {
-        case let forceAssigned? where forceAssigned.rect.topLeftCorner != point: false
+        case let forceAssigned? where forceAssigned.position != position: false
         default: true
     }
 }

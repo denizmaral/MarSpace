@@ -12,9 +12,9 @@ struct ListWorkspacesCommand: Command {
             result = result.filter { $0.isVisible == visible }
         }
         if !args.filteringFlags.onMonitors.isEmpty {
-            let monitors: Set<CGPoint> = args.filteringFlags.onMonitors.resolveMonitors(io)
+            let monitors: Set<MonitorPosition> = args.filteringFlags.onMonitors.resolveMonitors(io)
             if monitors.isEmpty { return .fail }
-            result = result.filter { monitors.contains($0.workspaceMonitorInfo.rect.topLeftCorner) }
+            result = result.filter { monitors.contains($0.workspaceMonitorInfo.position) }
         }
         if let empty = args.filteringFlags.empty {
             result = result.filter { $0.isEffectivelyEmpty == empty }
@@ -39,8 +39,8 @@ struct ListWorkspacesCommand: Command {
 }
 
 extension [MonitorId] {
-    @MainActor func resolveMonitors(_ io: CmdIo) -> Set<CGPoint> {
-        var requested: Set<CGPoint> = []
+    @MainActor func resolveMonitors(_ io: CmdIo) -> Set<MonitorPosition> {
+        var requested: Set<MonitorPosition> = []
         let sortedMonitors = globalSortedMonitorInfos
         for id in self {
             let resolved = id.resolve(io, sortedMonitors: sortedMonitors)
@@ -48,7 +48,7 @@ extension [MonitorId] {
                 return []
             }
             for monitor in resolved {
-                requested.insert(monitor.rect.topLeftCorner)
+                requested.insert(monitor.position)
             }
         }
         return requested

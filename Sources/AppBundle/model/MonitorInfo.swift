@@ -27,6 +27,23 @@ protocol MonitorInfo: AeroAny {
     var isMain: Bool { get }
 }
 
+/// Which monitor it is: where the top left corner of its screen is. It tells two equal displays apart, which have the same name and
+/// size. Another arrangement of the displays gives a monitor another position (see `gcMonitors`)
+struct MonitorPosition: Hashable {
+    static let ofMainMonitor = MonitorPosition(topLeftCorner: .zero)
+
+    let topLeftCorner: CGPoint
+
+    /// nil: there is no screen anymore at this position
+    var monitorInfo: MonitorInfo? { globalUnsortedMonitorInfos.first { $0.position == self } }
+
+    func distance(to other: MonitorPosition) -> CGFloat { (topLeftCorner - other.topLeftCorner).vectorLength }
+}
+
+extension MonitorInfo {
+    var position: MonitorPosition { MonitorPosition(topLeftCorner: rect.topLeftCorner) }
+}
+
 final class LazyMonitorInfo: MonitorInfo {
     private let screen: NSScreen
     let monitorAppKitNsScreenScreensId: Int

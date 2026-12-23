@@ -26,6 +26,21 @@ struct MonitorTest {
         assertEquals(windows.map { $0.lastAppliedLayoutPhysicalRect?.minY }, [40, 40])
     }
 
+    @Test func testTwoEqualMonitorsHaveTwoPositions() throws {
+        let size = CGSize(width: 1920, height: 1080)
+        setTestMonitorSizes([size, size])
+        gcMonitors()
+        let positions = globalSortedMonitorInfos.map(\.position)
+        assertEquals(positions.map(\.topLeftCorner), [.zero, CGPoint(x: 1920, y: 0)])
+        let second = try #require(positions.last)
+        assertEquals(second.monitorInfo?.monitorId_oneBased, 2)
+
+        resetTestMonitors() // It's unplugged
+        gcMonitors()
+        assertEquals(second.monitorInfo?.monitorId_oneBased, nil)
+        assertEquals(MonitorPosition.ofMainMonitor.monitorInfo?.monitorId_oneBased, 1)
+    }
+
     /// The Dock settles after the screen
     @Test func testMonitorFollowsTheDock() async throws {
         defer { gcMonitors() }

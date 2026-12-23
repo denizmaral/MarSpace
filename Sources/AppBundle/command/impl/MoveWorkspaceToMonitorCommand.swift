@@ -12,7 +12,7 @@ struct MoveWorkspaceToMonitorCommand: Command {
 
         switch args.target.val.resolve(target.workspace.workspaceMonitorInfo, wrapAround: args.wrapAround) {
             case .success(let targetMonitor):
-                if targetMonitor.monitorId_oneBased == prevMonitor.monitorId_oneBased {
+                if targetMonitor.position == prevMonitor.position {
                     return .succ
                 }
                 if targetMonitor.takeWorkspace(focusedWorkspace) {

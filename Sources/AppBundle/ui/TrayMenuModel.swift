@@ -138,7 +138,7 @@ public final class TrayMenuModel: ObservableObject {
             isVisible: $0.isVisible,
             hasFullscreenWindows: windows.contains { $0.isFullscreen },
             windows: shown.map { WindowSummary(windowId: $0.windowId, appBundleUrl: ($0.app as? MacApp)?.bundleUrl) },
-            monitorIndex: sortedMonitors.firstIndex { $0.rect == monitor.rect } ?? 0,
+            monitorIndex: sortedMonitors.firstIndex { $0.position == monitor.position } ?? 0,
         )
     }
     // An empty workspace is kept only if it's persistent: a favorite one is in the strips of the menu bar item anyway

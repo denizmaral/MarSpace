@@ -319,7 +319,7 @@ private struct ScrollingScreen {
         hideCorner = optimalHideCorner(of: monitor, among: monitors)
         func isFree(_ band: Rect) -> Bool {
             !monitors.contains { other in
-                other.rect.topLeftCorner != rect.topLeftCorner &&
+                other.position != monitor.position &&
                     other.rect.minX < band.maxX && band.minX < other.rect.maxX &&
                     other.rect.minY < band.maxY && band.minY < other.rect.maxY
             }

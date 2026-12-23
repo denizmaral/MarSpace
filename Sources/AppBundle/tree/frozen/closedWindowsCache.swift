@@ -11,11 +11,11 @@ import Common
 
 struct FrozenMonitor {
     let visibleWorkspace: String
-    let topLeftCorner: CGPoint
+    let position: MonitorPosition
     let workspaces: [FrozenWorkspace]
 
     @MainActor init(_ monitor: Monitor) {
-        self.topLeftCorner = monitor.info.rect.topLeftCorner
+        self.position = monitor.info.position
         self.workspaces = monitor.getWorkspacesContainerOrCreate().children.map { FrozenWorkspace($0 as! Workspace) }
         self.visibleWorkspace = monitor.getWorkspacesContainerOrCreate().getVisibleWorkspaceOrCreate(parent: monitor).name
     }
@@ -85,17 +85,14 @@ struct FrozenWindow {
     if !closedWindowsCache.windowIds.contains(newlyDetectedWindow.windowId) {
         return false
     }
-    let monitors = globalUnsortedMonitorInfos
-    let topLeftCornerToMonitorInfo = monitors.grouped { $0.rect.topLeftCorner }
 
     // The floating windows first: the tree of a workspace has the places of floating windows of the others too (a pinned
     // window came along to another workspace)
     for monitor in closedWindowsCache.monitors {
+        let monitorInfo = monitor.position.monitorInfo
         for frozenWorkspace in monitor.workspaces {
             let workspace = Workspace.get(byName: frozenWorkspace.name)
-            _ = topLeftCornerToMonitorInfo[monitor.topLeftCorner]?
-                .singleOrNil()?
-                .bindWorkspace(workspace)
+            _ = monitorInfo?.bindWorkspace(workspace)
             for frozenWindow in frozenWorkspace.floatingWindows {
                 frozenWindow.restoredWindow()?.bindAsFloatingWindow(to: workspace)
             }
@@ -118,9 +115,7 @@ struct FrozenWindow {
             }
         }
 
-        _ = topLeftCornerToMonitorInfo[monitor.topLeftCorner]?
-            .singleOrNil()?
-            .setVisibleWorkspace(Workspace.get(byName: monitor.visibleWorkspace))
+        _ = monitor.position.monitorInfo?.setVisibleWorkspace(Workspace.get(byName: monitor.visibleWorkspace))
     }
     return true
 }

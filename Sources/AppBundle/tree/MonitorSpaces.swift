@@ -20,7 +20,7 @@ extension MonitorInfo {
     /// (see ``setFocus(to:)``), until MarSpace shows another workspace there
     @MainActor var space: MonitorSpace {
         let focus = globalFocus
-        return focus.workspace.workspaceMonitorInfo.rect.topLeftCorner == rect.topLeftCorner
+        return focus.workspace.workspaceMonitorInfo.position == position
             ? MonitorSpace(of: focus)
             : toMonitorOrRearrangeMonitors().getWorkspacesContainerOrCreate().spaceWhenTheFocusLeft
     }

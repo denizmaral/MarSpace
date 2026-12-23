@@ -50,7 +50,7 @@ struct WorkspaceCommand: Command {
         let currentMonitor = current.workspaceMonitorInfo
         let workspaces: [Workspace] = stdin != nil
             ? stdinWorkspaces.map { Workspace.get(byName: $0.raw) }
-            : Workspace.all.filter { $0.workspaceMonitorInfo.rect.topLeftCorner == currentMonitor.rect.topLeftCorner }
+            : Workspace.all.filter { $0.workspaceMonitorInfo.position == currentMonitor.position }
                 .toSet()
                 .union([current])
                 .sorted()
