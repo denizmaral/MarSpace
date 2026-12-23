@@ -1,0 +1,49 @@
+@testable import AppBundle
+import Common
+import Testing
+
+/// What a heavy session publishes for the menu bar item and the panel
+@MainActor
+@Suite(.serializedGlobally)
+struct SettleModelTest {
+    private let workspace: Workspace
+    private let window: TestWindow
+
+    init() {
+        setUpWorkspacesForTests()
+        workspace = Workspace.get(byName: "a")
+        config.automaticallyUnhideMacosHiddenApps = true // The hidden app check needs MacApp
+        TestWindow.new(id: 1, parent: workspace.rootTilingContainer)
+        window = TestWindow.new(id: 2, parent: workspace.rootTilingContainer)
+        #expect(workspace.focusWorkspace())
+    }
+
+    private var published: [OpaqueWindowId]? {
+        TrayMenuModel.shared.workspaces.first { $0.name == workspace.name }?.windows.map(\.windowId)
+    }
+
+    @Test func testAWindowThatWasJustMinimizedIsNotPublished() async throws {
+        updateTrayText()
+        assertEquals(published, [1, 2])
+        window.isMacosMinimizedForTest = true
+        try await settleModel(.everything, missed: MissedChanges.notCollected)
+        #expect(window.parent === macosMinimizedWindowsContainer)
+        assertEquals(published, [1])
+    }
+
+    @Test func testAWindowIsPublishedInTheSessionInWhichItComesBack() async throws {
+        window.isMacosMinimizedForTest = true
+        try await settleModel(.everything, missed: MissedChanges.notCollected)
+        window.isMacosMinimizedForTest = false
+        try await settleModel(.everything, missed: MissedChanges.notCollected)
+        assertEquals(published, [1, 2])
+    }
+
+    /// A session that only lays out asks no app
+    @Test func testALayoutSessionPublishesWithoutAsking() async throws {
+        window.onNativeStateReadForTest = { Issue.record("The window was asked for its native state") }
+        TestWindow.new(id: 3, parent: workspace.rootTilingContainer)
+        try await settleModel(.layout, missed: MissedChanges.notCollected)
+        assertEquals(published, [1, 2, 3])
+    }
+}

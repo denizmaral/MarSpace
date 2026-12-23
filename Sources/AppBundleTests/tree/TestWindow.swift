@@ -19,6 +19,7 @@ final class TestWindow: Window, CustomStringConvertible {
     /// When the frames are read back. nil: now
     var readBackInstantForTest: ContinuousClock.Instant? = nil
     var isMacosFullscreenForTest = false
+    var isMacosMinimizedForTest = false
 
     @MainActor
     private init(_ id: OpaqueWindowId, _ parent: NonLeafTreeNodeObject, _ adaptiveWeight: CGFloat, _ rect: Rect?) {
@@ -130,6 +131,8 @@ final class TestWindow: Window, CustomStringConvertible {
         }
         return isMacosFullscreenForTest
     }
+
+    override func isMacosMinimized(_ cm: CancellationMode) async throws -> Bool { isMacosMinimizedForTest }
 }
 
 extension OpaqueWindowId: ExpressibleByIntegerLiteral {
