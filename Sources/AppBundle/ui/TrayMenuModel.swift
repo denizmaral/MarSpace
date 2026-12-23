@@ -22,7 +22,7 @@ public final class TrayMenuModel: ObservableObject {
     /// The state for the item itself, which draws it now: what its style shows is watched from here on, and not any more after the
     /// style changed to one that doesn't show it
     @MainActor func menuBarStateToDraw() -> MenuBarState {
-        watch = shownStyle.facts.contains(.places) ? watch ?? Desk.shared.watchFocusedWorkspace(pixels: WindowMap.size) : nil
+        watch = shownStyle.facts.contains(.places) ? watch ?? Desk.shared.watch(.focused, pixels: WindowMap.size) : nil
         return menuBarState
     }
 

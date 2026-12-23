@@ -182,7 +182,7 @@ struct WindowMap: BesideTheName {
     private let content: Content
 
     private enum Content: Equatable {
-        /// Nobody watches where the windows are (see ``Desk/watchFocusedWorkspace(pixels:)``): not the same as an empty workspace
+        /// Nobody watches where the windows are (see ``Desk/watch(_:pixels:)``): not the same as an empty workspace
         case unknown
         /// Drawn as an outline
         case empty

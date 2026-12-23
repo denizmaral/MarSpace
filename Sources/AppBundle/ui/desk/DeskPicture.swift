@@ -31,6 +31,9 @@ struct DeskPicture: Equatable {
 
 struct MonitorPicture: Equatable {
     let name: String
+    var position = MonitorPosition.ofMainMonitor
+    /// Of the part without the menu bar and the Dock, in which the places are
+    var size = CGSize.zero
 }
 
 struct WorkspacePicture: Equatable {
@@ -40,12 +43,12 @@ struct WorkspacePicture: Equatable {
     var isFocused: Bool = false
     var isVisible: Bool = false
     let isEffectivelyEmpty: Bool
+    var layout = WorkspaceLayout.tiling
     /// See ``Workspace/windowsOfThePanel``, in this order: that of the layout. A change of the focus moves nothing
     var windows: [WindowPicture] = []
-    /// See ``Workspace/windowsFrontToBack``. Of the focused workspace only: nothing shows it of another one
+    /// See ``Workspace/windowsFrontToBack``. Of the focused workspace, and of those that have the places
     var frontToBack: [OpaqueWindowId] = []
-    /// See ``Workspace/placesOfTheWindows(pixels:)``. nil: nobody asked for them (``Desk/watchFocusedWorkspace(pixels:)``), or
-    /// another workspace has the focus
+    /// See ``Workspace/placesOfTheWindows(pixels:)``. nil: nobody asked for them (``Desk/watch(_:pixels:)``)
     var places: [OpaqueWindowId: CGRect]? = nil
 
     /// The apps of the windows, each one once
@@ -70,31 +73,55 @@ struct WindowPicture: Equatable {
     var appBundleUrl: URL? = nil
     /// The fullscreen of MarSpace, not the one of macOS
     var isFullscreen: Bool = false
+    /// On a Space of its own
+    var isNativeFullscreen: Bool = false
+}
+
+/// Of which workspaces the picture has the places of the windows, and how exactly
+struct PlacesOfThePicture: Equatable {
+    enum Workspaces { case focused, all }
+
+    var workspaces: Workspaces
+    /// Of the largest workspace that is drawn somewhere
+    var pixels: CGSize
+}
+
+extension PlacesOfThePicture {
+    /// What serves all of them. nil: nobody asks
+    init?(all: [Self]) {
+        guard let width = all.map(\.pixels.width).max(), let height = all.map(\.pixels.height).max() else { return nil }
+        self.init(workspaces: all.contains { $0.workspaces == .all } ? .all : .focused, pixels: CGSize(width: width, height: height))
+    }
 }
 
 extension DeskPicture {
-    /// - Parameter pixels: of the largest map of the focused workspace that is shown somewhere. nil: the places aren't needed
+    /// - Parameter places: nil: they aren't needed
     @MainActor
-    static func now(pixels: CGSize?) -> DeskPicture {
+    static func now(places: PlacesOfThePicture?) -> DeskPicture {
         let monitors = globalSortedMonitorInfos
         let focused = globalFocus.workspace
         return DeskPicture(
             mode: activeMode?.takeIf { $0 != mainModeId }?.first.map { $0.uppercased() },
-            monitors: monitors.map { MonitorPicture(name: $0.name) },
+            monitors: monitors.map { MonitorPicture(name: $0.name, position: $0.position, size: $0.visibleRect.size) },
             workspaces: Workspace.all.map { workspace in
                 let position = workspace.workspaceMonitorInfo.position
                 let isFocused = workspace == focused
+                let isWatched = places.map { $0.workspaces == .all || isFocused } ?? false
                 return WorkspacePicture(
                     name: workspace.name,
                     monitorIndex: monitors.firstIndex { $0.position == position } ?? 0,
                     isFocused: isFocused,
                     isVisible: workspace.isVisible,
                     isEffectivelyEmpty: workspace.isEffectivelyEmpty,
+                    layout: workspace.workspaceLayout,
                     windows: workspace.windowsOfThePanel.map {
-                        WindowPicture(id: $0.windowId, appName: $0.app.name, appBundleUrl: ($0.app as? MacApp)?.bundleUrl, isFullscreen: $0.isFullscreen)
+                        WindowPicture(
+                            id: $0.windowId, appName: $0.app.name, appBundleUrl: ($0.app as? MacApp)?.bundleUrl,
+                            isFullscreen: $0.isFullscreen, isNativeFullscreen: $0.parent is MacosFullscreenWindowsContainer,
+                        )
                     },
-                    frontToBack: isFocused ? workspace.windowsFrontToBack.map(\.windowId) : [],
-                    places: isFocused ? pixels.map(workspace.placesOfTheWindows) : nil,
+                    frontToBack: isFocused || isWatched ? workspace.windowsFrontToBack.map(\.windowId) : [],
+                    places: isWatched ? places.map { workspace.placesOfTheWindows(pixels: $0.pixels) } : nil,
                 )
             },
         )
