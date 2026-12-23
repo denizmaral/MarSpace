@@ -41,6 +41,33 @@ struct MonitorTest {
         assertEquals(MonitorPosition.ofMainMonitor.monitorInfo?.monitorId_oneBased, 1)
     }
 
+    /// The number of a monitor counts from the left. The focus is where it was: no callback runs, and `focus-back-and-forth` knows
+    /// where it came from
+    @Test func testAMonitorThatJoinsOnTheLeftIsNoChangeOfTheFocus() async {
+        defer {
+            resetTestMonitors()
+            gcMonitors()
+        }
+        let workspace = globalFocus.workspace
+        let windows = [1, 2].map { TestWindow.new(id: $0, parent: workspace.rootTilingContainer) }
+        for window in windows {
+            #expect(window.focusWindow())
+            await checkOnFocusChangedCallbacks_nonCancellable()
+        }
+        config.onFocusChanged = parseCommand("workspace focus-changed").cmdOrDie
+        config.onFocusedMonitorChanged = parseCommand("workspace monitor-changed").cmdOrDie
+
+        setTestMonitors([
+            Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080),
+            Rect(topLeftX: -1920, topLeftY: 0, width: 1920, height: 1080),
+        ])
+        gcMonitors()
+        assertEquals(workspace.workspaceMonitorInfo.monitorId_oneBased, 2)
+        await checkOnFocusChangedCallbacks_nonCancellable()
+        assertEquals(globalFocus.workspace, workspace)
+        assertEquals(prevFocus?.windowOrNil, windows[0])
+    }
+
     /// The Dock settles after the screen
     @Test func testMonitorFollowsTheDock() async throws {
         defer { gcMonitors() }

@@ -71,11 +71,9 @@ import AppKit
         let popup = (node as! MacWindow)
         if let pids, !pids.contains(popup.macApp.pid) { continue }
         let windowLevel = try await popup.getWindowLevel(.cancellable)
-        if try await popup.isWindowHeuristic(windowLevel, .cancellable) {
+        if try await popup.macApp.isPopupAWindowByNow(popup.windowId, windowLevel, .cancellable) {
             let dwindleSplit = try await popup.relayoutWindowDeferringDwindleSplit(on: globalFocus.workspace, .cancellable)
-            await runOnWindowDetected(ifConventional: popup)
-            // After the callbacks, because they may move the window to another workspace
-            popup.applyDwindleSplit(dwindleSplit)
+            await popup.runWindowRules(thenSplitting: dwindleSplit)
         }
     }
 }

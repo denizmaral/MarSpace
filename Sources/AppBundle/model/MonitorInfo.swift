@@ -103,8 +103,7 @@ extension NSScreen {
     fileprivate var visibleRect: Rect { visibleFrame.withYAxisFlipped }
 }
 
-/// The monitors of the unit tests, side by side from (0, 0): one, unless a test changed them (see `setTestMonitorSizes(_:)`).
-/// Never empty
+/// The monitors of the unit tests: one, unless a test changed them (see `setTestMonitors(_:)`). Never empty
 private let testMonitorRects = Mutex(defaultTestMonitorRects)
 private let defaultTestMonitorRects = [Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080)]
 private var testMonitorInfos: [MonitorInfoImpl] {
@@ -117,14 +116,17 @@ private var testMonitorInfo: MonitorInfoImpl { testMonitorInfos.first.orDie() }
 
 /// The screens of the unit tests change: e.g. the external display took the place of the built-in one, or came beside it.
 /// The monitors follow when a session refreshes them (`gcMonitors`)
+/// - Parameter rects: the first one is the main monitor, at (0, 0)
+func setTestMonitors(_ rects: [Rect]) {
+    check(rects.first?.topLeftCorner == .zero)
+    testMonitorRects.withLock { $0 = rects }
+}
+
+/// Side by side, from the left to the right
 func setTestMonitorSizes(_ sizes: [CGSize]) {
-    check(!sizes.isEmpty)
-    testMonitorRects.withLock { rects in
-        rects = []
-        for size in sizes {
-            rects.append(Rect(topLeftX: rects.last?.maxX ?? 0, topLeftY: 0, width: size.width, height: size.height))
-        }
-    }
+    setTestMonitors(sizes.reduce(into: []) { rects, size in
+        rects.append(Rect(topLeftX: rects.last?.maxX ?? 0, topLeftY: 0, width: size.width, height: size.height))
+    })
 }
 
 func setTestMonitorSize(_ size: CGSize) { setTestMonitorSizes([size]) }

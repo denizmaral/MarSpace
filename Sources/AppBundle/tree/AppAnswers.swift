@@ -88,12 +88,11 @@ final class AppAnswers {
     /// the rest: the deadline is about one question, an app with many windows isn't taken for a hung one
     func answerEach<Question: Hashable & Sendable, T: Sendable>(
         of questions: [Question],
-        _ cm: CancellationMode,
         _ ask: @escaping @MainActor @Sendable (Question) async throws -> T,
     ) async throws -> [Question: T] {
         var result: [Question: T] = [:]
         for question in questions {
-            guard let answer = try await answer(cm, orElse: { T?.none }, { try await ask(question) }) else { break }
+            guard let answer = try await answer(.cancellable, orElse: { T?.none }, { try await ask(question) }) else { break }
             result[question] = answer
         }
         return result

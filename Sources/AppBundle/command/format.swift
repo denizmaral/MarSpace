@@ -10,10 +10,12 @@ struct WindowWithPrefetchedTitle {
         self.title = title
     }
 
+    @MainActor
     static func resolveWindow(_ window: Window, for formatVar: FormatVar, _ cm: CancellationMode) async throws -> Self {
         try await resolveWindow(window, needsTitle: formatVar == .window(.windowTitle), cm)
     }
 
+    @MainActor
     static func resolveWindow(_ window: Window, for format: [InterToken<InterVar>], _ cm: CancellationMode) async throws -> Self {
         try await resolveWindow(window, needsTitle: needsTitle(format), cm)
     }
@@ -23,7 +25,7 @@ struct WindowWithPrefetchedTitle {
     static func resolveWindows(_ windows: [Window], for format: [InterToken<InterVar>]) async throws -> [Self] {
         if !needsTitle(format) { return windows.map { .init(window: $0, title: nil) } }
         let titles = try await Array(windows.grouped(by: \.app.pid).values).mapConcurrently { windows in
-            try await windows.first?.app.titles(of: windows.map(\.windowId), .cancellable) ?? [:]
+            try await windows.first?.app.titles(of: windows.map(\.windowId)) ?? [:]
         }
         let titleOf = titles.reduce(into: [:]) { $0.merge($1) { title, _ in title } }
         return windows.map { .init(window: $0, title: titleOf[$0.windowId] ?? "") }
@@ -33,6 +35,7 @@ struct WindowWithPrefetchedTitle {
         format.contains { $0 == .interVar(.formatVar(.window(.windowTitle))) }
     }
 
+    @MainActor
     private static func resolveWindow(_ window: Window, needsTitle: Bool, _ cm: CancellationMode) async throws -> Self {
         let title = needsTitle ? try await window.getTitle(cm) : nil
         return .init(window: window, title: title)

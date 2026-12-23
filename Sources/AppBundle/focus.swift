@@ -21,7 +21,7 @@ struct LiveFocus: AeroAny, Equatable {
         return FrozenFocus(
             windowId: windowOrNil?.windowId,
             workspaceName: workspace.name,
-            monitorId_oneBased: workspace.workspaceMonitorInfo.monitorId_oneBased ?? 0,
+            monitor: workspace.workspaceMonitorInfo.position,
         )
     }
 }
@@ -33,10 +33,11 @@ struct LiveFocus: AeroAny, Equatable {
 private struct FrozenFocus: AeroAny, Equatable, Sendable {
     let windowId: OpaqueWindowId?
     let workspaceName: String
-    // monitorId is not part of the focus. We keep it here only for 'on-focused-monitor-changed' to work
-    let monitorId_oneBased: Int
+    // The monitor is not part of the focus. We keep it here only for 'on-focused-monitor-changed' to work. Not its number: that
+    // changes when a monitor joins on its left, and the focus is where it was
+    let monitor: MonitorPosition
 
-    @MainActor var live: LiveFocus { // Important: don't access focus.monitorId here. monitorId is not part of the focus. Always prefer workspace
+    @MainActor var live: LiveFocus { // Important: don't access focus.monitor here. The monitor is not part of the focus. Always prefer workspace
         let window: Window? = windowId.flatMap { Window.get(byId: $0) }
         let workspace = Workspace.get(byName: workspaceName)
 
@@ -51,7 +52,7 @@ private struct FrozenFocus: AeroAny, Equatable, Sendable {
 
 @MainActor private var _focus: FrozenFocus = {
     let monitor = mainMonitorInfo
-    return FrozenFocus(windowId: nil, workspaceName: monitor.visibleWorkspace.name, monitorId_oneBased: monitor.monitorId_oneBased ?? 0)
+    return FrozenFocus(windowId: nil, workspaceName: monitor.visibleWorkspace.name, monitor: monitor.position)
 }()
 
 /// Global focus.
@@ -171,7 +172,7 @@ extension Workspace {
             resetFocusFollowsMouse(because: "another workspace is shown") // Other windows under the mouse, the mouse didn't move
         }
     }
-    if frozenFocus.monitorId_oneBased != _lastKnownFocus.monitorId_oneBased {
+    if frozenFocus.monitor != _lastKnownFocus.monitor {
         hasFocusedMonitorChanged = true
     }
     _lastKnownFocus = frozenFocus
