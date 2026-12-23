@@ -199,8 +199,8 @@ Choose how in the menu bar panel, under "Menu bar style", which shows each style
 - **System font**: the workspace that each monitor shows, as text.
 - **Pills**: all workspaces with windows, the focused one filled, one shown on another monitor outlined.
 - **Dots**: a dot for each workspace with windows, the focused one with its name: the narrowest style that shows them all.
-- **Dial**: the focused workspace between its two neighbors on each side. It turns when you go to another one, and is always
-  equally wide, so nothing next to it in the menu bar moves.
+- **Dial**: the focused workspace between its two neighbors on each side. It turns when you go to another one. If each
+  workspace is named with a letter from A to Z or a digit, it's always equally wide, so nothing next to it in the menu bar moves.
 - **Shelf**: each workspace as the icon of its first app, the focused one with the icons of its apps.
 - **Panes**: each workspace as a tiny screen split into its windows (one, two, three side by side, four and more in a
   grid); the screens that the monitors show stand on a foot.

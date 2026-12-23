@@ -11,3 +11,7 @@ paths:
   `TrackpadColumnScrolling.Outcome.deliver(_:)`; it was rebuilt in the test twice, and two bugs were in the part that wasn't
   tested.
 - An expectation has no special case in a loop: the case gets a test of its own.
+- The values of a test are those that could break the claim, not those that confirm it. Evidence: "Dial is always equally wide"
+  was tested with the letters A to T, and W is wider (`MenuBarItemTest.testTheDialIsAlwaysEquallyWideWithNamesOfOneLetter`).
+- A test of something drawn looks at its pixels. That two states differ doesn't show what is drawn. Evidence:
+  `MenuBarItemTest.testTheAppInFrontIsOnTopOfTheDeck` compared two states, and stayed green with the cards in the wrong order.

@@ -55,8 +55,8 @@ final class Desk {
         if watches.contains(where: { $0.watch != nil }) { takePicture() }
     }
 
-    /// Every session takes one or two pictures, on the main actor. A picture took 0.3 ms with 31 workspaces and 51 windows in a debug
-    /// build, on a Mac that was busy with other builds (2026-12-23)
+    /// A session takes up to two pictures, on the main actor, which draws the frames of the animations too, one every 16 ms: together they
+    /// take at most a quarter of a frame. A picture took 0.3 ms with 31 workspaces and 51 windows in a debug build (2026-12-23)
     private static let budget: Duration = .milliseconds(2)
 
     private func log(_ duration: Duration) {

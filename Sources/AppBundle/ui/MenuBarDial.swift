@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 /// The focused workspace in the middle of a dial, two neighbors of the strip on each side. It turns to the next one: the tile stays, and
-/// the names that pass it are cut out of it. It's as wide with three workspaces as with twenty, so nothing next to it in the menu bar
-/// moves
+/// the names that pass it are cut out of it. If each name is a letter from A to Z or a digit, it's always equally wide, so nothing next to it
+/// in the menu bar moves. Wider names get the room that the widest one in the strip needs
 @MainActor
 struct WorkspaceDial: View {
     let state: MenuBarState
@@ -16,20 +16,28 @@ struct WorkspaceDial: View {
 
     /// The look of a name by its distance from the middle: in the middle, a neighbor, the last one, gone
     private struct Look {
-        /// Of its place, for a name of one letter
-        let width: CGFloat
         let fontSize: CGFloat
         let opacity: CGFloat
     }
 
     private static let looks = [
-        Look(width: 40, fontSize: NameTile.fontSize, opacity: 1),
-        Look(width: 28, fontSize: 21, opacity: 0.65),
-        Look(width: 22, fontSize: 18, opacity: 0.3),
-        Look(width: 0, fontSize: 18, opacity: 0),
+        Look(fontSize: NameTile.fontSize, opacity: 1), Look(fontSize: 21, opacity: 0.65), Look(fontSize: 18, opacity: 0.3), Look(fontSize: 18, opacity: 0),
     ]
 
-    /// Where the places are. They have room for the widest name of the strip: which workspace is in the middle doesn't change them
+    /// Between two names
+    private static let gap: CGFloat = 6
+
+    /// Without the gap. In the middle the name is on the tile
+    private static func width(_ name: String, at distance: Int) -> CGFloat {
+        distance == 0 ? NameTile.width(name) : textWidth(name, size: looks[distance].fontSize, weight: .semibold)
+    }
+
+    /// The widest letter or digit at each distance
+    private static let widestLetters: [CGFloat] = looks.indices.map { distance in
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".lazy.map { width(String($0), at: distance) }.max() ?? 0
+    }
+
+    /// Where the places are. Each one has room for the widest letter and for the widest name of the strip, whichever of them is there
     private struct Places {
         /// From the middle of the dial to the middle of each look's place
         let distances: [CGFloat]
@@ -37,10 +45,9 @@ struct WorkspaceDial: View {
 
         @MainActor
         init(_ strip: [WorkspacePicture]) {
-            widths = looks.enumerated().map { index, look in
-                if index > reach { return look.width }
-                let widest = strip.lazy.map { textWidth($0.name, size: look.fontSize, weight: .semibold) }.max() ?? 0
-                return max(look.width, index == 0 ? (strip.lazy.map { NameTile.width($0.name) }.max() ?? 0) + 4 : widest + 6)
+            widths = looks.indices.map { distance in
+                if distance > reach { return 0 }
+                return strip.lazy.map { WorkspaceDial.width($0.name, at: distance) }.reduce(widestLetters[distance], max) + gap
             }
             var distances: [CGFloat] = [0]
             for index in widths.indices.dropFirst() { distances.append(distances[index - 1] + (widths[index - 1] + widths[index]) / 2) }
