@@ -142,6 +142,7 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
     }
 
     func closePanel() {
+        itemPlacement = nil // It may still wait for the item
         guard let panel else { return }
         self.panel = nil // Released: nothing of it is kept while it's closed
         TrayMenuModel.shared.previewMenuBarStyle(nil) // The mouse may still be over a style, it doesn't leave it
@@ -172,9 +173,10 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
         return (topLeft, MenuBarPanelFrame.maxHeight(top: topLeft.y, visibleFrame: screen.visibleFrame))
     }
 
-    /// While the permission is missing, the panel stays open: it says what to do in System Settings, which takes the focus
+    /// While the permission is missing, the panel stays open if it says what to do in System Settings, which takes the focus
     func windowDidResignKey(_ notification: Notification) {
-        if TrayMenuModel.shared.mayControlWindows { closePanel() }
+        let hasSteps = !TrayMenuModel.shared.mayControlWindows && !WindowControlPermission.shared.procedure.steps.isEmpty
+        if !hasSteps { closePanel() }
     }
 
     /// Escape in the panel

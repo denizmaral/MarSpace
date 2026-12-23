@@ -47,7 +47,8 @@ struct MenuBarPanelTest {
     @Test func testThePanelWaitsUntilTheItemIsInTheMenuBar() {
         let main = CGRect(x: 0, y: 0, width: 2560, height: 1707)
         let below = CGRect(x: 0, y: -1080, width: 1920, height: 1080)
-        for screens in [[main], [main, below]] {
+        let belowAndLeft = CGRect(x: -380, y: -1080, width: 1920, height: 1080)
+        for screens in [[main], [main, below], [main, belowAndLeft]] {
             for (x, y, height) in [(0, 0, 0), (0, -39, 39), (1815, 1692, 0), (1815, 1653, 39), (1850, 1633, 39), (1850, 1653, 39)] {
                 #expect(!MenuBarPanelFrame.isInMenuBar(item: CGRect(x: x, y: y, width: 35, height: height), screens: screens))
             }

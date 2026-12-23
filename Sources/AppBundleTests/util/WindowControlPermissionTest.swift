@@ -1,5 +1,6 @@
 @testable import AppBundle
 import Common
+import Foundation
 import Testing
 
 @MainActor
@@ -8,7 +9,7 @@ struct WindowControlPermissionTest {
     @MainActor
     final class MacOs {
         enum Access { case none, someApps, allApps, canNotBeAsked }
-        enum Event: Equatable { case showsPanel, closesPanel, removesEntry, isRequested, opensSystemSettings, isAskedAgain }
+        enum Event: Equatable { case showsPanel, closesPanel, removesEntry, isRequested, opensSystemSettings, isAskedAgain, reports(String) }
 
         var events: [Event] = []
         /// After each pause
@@ -37,6 +38,7 @@ struct WindowControlPermissionTest {
                 openSystemSettings: { [self] in events.append(.opensSystemSettings) },
                 showPanel: { [self] in events.append(.showsPanel) },
                 closePanel: { [self] in events.append(.closesPanel) },
+                report: { [self] in events.append(.reports($0)) },
                 pause: { [self] in
                     events.append(.isAskedAgain)
                     access = accesses.removeFirst()
@@ -86,14 +88,25 @@ struct WindowControlPermissionTest {
     @Test func testNoAnswerIsNotARefusal() async {
         let macOs = MacOs(.canNotBeAsked, then: [.canNotBeAsked, .allApps])
         await macOs.permission(list).waitUntilGranted_nonCancellable()
-        assertEquals(macOs.events, [.showsPanel, .isAskedAgain, .isAskedAgain, .closesPanel])
+        assertEquals(macOs.events, [.showsPanel, .reports("it crashed"), .isAskedAgain, .isAskedAgain, .closesPanel])
     }
 
     @Test func testOnlyAnAnswerOfTheNewProcessCounts() {
         assertEquals(WindowControlPermission.answer(of: .exited(20)), .granted)
         assertEquals(WindowControlPermission.answer(of: .exited(21)), .notGranted)
-        for end in [ProcessEnd.exited(0), .exited(2), .exited(22), .crashed(signal: 20), .notStarted("no such file")] {
+        for end in [ProcessEnd.exited(0), .exited(2), .exited(22), .crashed(signal: 20), .notStarted("no such file"), .tookTooLong] {
             guard case .unknown = WindowControlPermission.answer(of: end) else { Issue.record("\(end) is taken for an answer"); continue }
+        }
+    }
+
+    @Test func testTheEndOfAProcess() async {
+        assertEquals(await Process.run(URL(filePath: "/usr/bin/true"), []), .exited(0))
+        assertEquals(await Process.run(URL(filePath: "/bin/sh"), ["-c", "exit 21"]), .exited(21))
+        assertEquals(await Process.run(URL(filePath: "/bin/sh"), ["-c", "kill -TERM $$"]), .crashed(signal: SIGTERM))
+        assertEquals(await Process.run(URL(filePath: "/bin/sleep"), ["60"], deadline: .milliseconds(100)), .tookTooLong)
+        guard case .notStarted = await Process.run(URL(filePath: "/no/such/file"), []) else {
+            Issue.record("There is no such file, but it started")
+            return
         }
     }
 
