@@ -328,9 +328,8 @@ private nonisolated func axWindowUnderMouse(_ location: CGPoint) async -> AxElem
 /// than AeroSpace (the focus border) in the normal layer. The window server knows the z-order, no accessibility calls
 nonisolated func topmostWindow(at location: CGPoint, of pid: pid_t? = nil) -> (id: CGWindowID, pid: pid_t, layer: Int)? {
     let infos = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-    let ownPid = ProcessInfo.processInfo.processIdentifier
     for info in infos { // Front to back
-        guard let owner = info[kCGWindowOwnerPID as String] as? Int32, owner != ownPid,
+        guard let owner = info[kCGWindowOwnerPID as String] as? Int32, owner != myPid,
               let layer = info[kCGWindowLayer as String] as? Int,
               let id = info[kCGWindowNumber as String] as? Int,
               let bounds = (info[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) }),

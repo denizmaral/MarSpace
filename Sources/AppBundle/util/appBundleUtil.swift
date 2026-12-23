@@ -5,7 +5,9 @@ import os
 
 let signposter = OSSignposter(subsystem: aeroSpaceAppId, category: .pointsOfInterest)
 
-let myPid = NSRunningApplication.current.processIdentifier
+/// From the process, not from `NSRunningApplication.current`: Launch Services says -1 until macOS knows the process as an app,
+/// and MarSpace would take itself for one of the apps that it manages
+let myPid = ProcessInfo.processInfo.processIdentifier
 let lockScreenAppBundleId = "com.apple.loginwindow"
 
 func interceptTermination(_ _signal: Int32) {
