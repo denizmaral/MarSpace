@@ -1,267 +1,300 @@
 # Automatic updates
 
-Status: proposed (2026-12-23), waiting for the plan review.
+Status: proposed (2026-12-23), revised after the plan review.
 
-MarSpace notices a new GitHub release, says so in its own UI, installs it on a click (or by itself if the user turned
-that on) and relaunches.
+MarSpace notices a new GitHub release, tells the user, installs it on a click (or by itself if the user turned that on)
+and relaunches.
 
 ## Recommendation: an updater of our own, not Sparkle
 
-The one property that must hold is: **an update is accepted only if it satisfies the designated requirement of the
-running app**. macOS keys the Accessibility permission to that requirement (bundle id, Apple anchor, the name of the
-signing certificate, Apple's intermediate), and only the holder of the owner's private key can satisfy it. So this one
-check is both the authentication of the download and the guarantee that the permission survives. It needs no new key, no
-feed file and no third-party code, and it fits the strict memory safety of the package
-(`SecStaticCodeCheckValidity` needs no `unsafe`).
+**An update is accepted only if it satisfies the designated requirement of the running app.** macOS keys the
+Accessibility permission to that requirement (bundle id, Apple anchor, name of the signing certificate, Apple's
+intermediate), and only the holder of the owner's private key can satisfy it. So one check authenticates the download and
+keeps what the permission is keyed to. No new key, no feed file, no third-party code, no `unsafe`.
 
-**The alternative, Sparkle 2.11.1.** It compiles clean against Swift 6 with strict memory safety, its
-`SPUUserDriver` is `@MainActor` and can draw our UI, and its installer is well tested (authorization for users who
-can't write the app, translocation, deltas). Against it: it accepts an update when *either* the EdDSA signature *or* the
-code signature matches (`SUUpdateValidator.validateUpdateForHost`), so a build signed by another identity with a good
-EdDSA signature is installed and loses the permission, and no delegate can veto it; it adds a second private key that
-must never be lost; it embeds a framework with a helper, an app and XPC services into an app of one binary; the plain SPM
-debug binary doesn't even load without an extra rpath (`dyld: Library not loaded: @rpath/Sparkle.framework`); and we would
-write the user driver and the delegate anyway.
+The alternative, Sparkle 2.11.1, compiles clean under strict memory safety, has a `@MainActor` user driver and a well
+tested installer. But it accepts an update when *either* the EdDSA signature *or* the code signature matches
+(`SUUpdateValidator`), and no delegate can veto that, so a build signed by another identity is installed. It also adds a
+second private key, a framework with helpers, and an rpath without which the plain SPM binary doesn't load.
 
 ## Who owns what
 
-A new library target `AppUpdate` (Foundation, Security, `Common`) holds what the app and the release tool both need to
-know. `AppBundle/update/` holds what needs the window manager.
+A library target `AppUpdate` (Foundation, Security, `Common`) holds what the app and the release tool both know.
 
 | Knowledge | Owner |
 |---|---|
-| Where releases are, the name of the asset | `ReleaseFeed` (`AppUpdate`) |
-| What a version is and which one is newer (`X.Y.Z` only) | `ReleaseVersion` (`AppUpdate`) |
-| Which code may replace which (the requirement check) | `CodeIdentity` (`AppUpdate`) |
-| Where the CLI is in the bundle | `BundleLayout` (`AppUpdate`) |
+| Where releases are, the name of the asset and what it says | `ReleaseFeed` (`AppUpdate`) |
+| What a version is, which one is newer (`X.Y.Z` only) | `ReleaseVersion` (`AppUpdate`) |
+| Which code may replace which | `CodeIdentity` (`AppUpdate`) |
 | Download, verify, stage, swap | `UpdateInstaller` (`AppUpdate`) |
-| Whether this copy of MarSpace can update itself | `UpdateSupport`, decided once at launch |
-| The state the UI shows, when to check, what a click does | `UpdateController` (`AppBundle`, `@MainActor @Observable`, one) |
-| Whether now is a good moment | `installWait(_:for:)`, a pure function (`AppBundle`) |
-| The relaunch | `Relaunch` (`AppUpdate`): the request and the waiting helper |
+| Where the CLI is in the bundle | a constant in `Common` (the release tool puts it there, the CLI's messages name it) |
+| What a process with only one job does | `SingleJob` (`AppBundle`), see "Relaunch" |
+| Whether this copy can update itself | `UpdateSupport`, decided once at launch |
+| The state, when to check, what a click does, what happens at exit | `UpdateController` (`AppBundle`, `@MainActor @Observable`, one) |
+| Whether now is a good moment | `installWait(_:for:)`, a pure function |
 | The user's choice | `Settings.General.updates` |
-
-The views read `UpdateController` and call `check()` and `install()`. The old and the new window and panel only show it.
 
 ## Data flow
 
 ```
- start, every 24 h, "Check now"
-   └▶ ReleaseFeed: GET releases/latest ─▶ Release(version, asset url, size, page url)
-        └▶ newer than the running version?
-             └▶ download the DMG ─▶ verify the DMG against the requirement (before anything mounts it)
-                  └▶ mount read-only, copy the app into a staging folder on the app's volume
-                       └▶ verify the app (strict, all architectures, nested code); bundle version == release version
-                            └▶ .ready
- click, or a quiet moment
-   └▶ NSApp.terminate ─▶ termination handler (windows come on screen, as at every quit)
-        └▶ verify the staged app again ─▶ renamex_np(RENAME_SWAP) staged <-> installed ─▶ start the helper ─▶ exit
-             └▶ helper: waits for the old process to end ─▶ opens the app (without activating it)
-                  └▶ startup restores workspaces and layouts (`WindowPlacementStore`), as after every restart
+ check ─▶ ReleaseFeed: GET releases/latest ─▶ Release(version, asset url, size, minimum macOS, page url)
+   newer, and the running macOS is enough
+     └▶ download the DMG ─▶ verify the DMG against the requirement (before anything mounts it)
+          └▶ mount read-only, copy the app into a staging folder on the app's volume
+               └▶ verify the app (strict, all architectures, nested code); version == release; LSMinimumSystemVersion
+                    └▶ .ready
+ click, or a quiet moment ─▶ .installing ─▶ NSApp.terminate
+   └▶ runTerminationHandlerOnce: beforeTermination() (windows come on screen), then UpdateController's exit action:
+        verify the staged app again ─▶ renamex_np(RENAME_SWAP) ─▶ start the helper from the swapped-out (old) bundle
+          └▶ helper: waits for the old process ─▶ opens the new app
+                opened: deletes the old bundle
+                refused: swaps back, opens the old app with --update-failed, deletes the new bundle
 ```
 
-- **The swap is atomic.** At every instant `/Applications/MarSpace.app` is the whole old or the whole new app, also
-  through a power loss. There is no moment without an app, and no installer script.
-- **The swap comes after the termination handler**, not before: the windows are brought on screen through the
-  accessibility API by a process whose code on disk hasn't changed yet.
-- **The helper** is the app's own executable with a `--relaunch-after <pid>` argument, handled at the top of
-  `initAppBundle()` before anything else. It only waits and calls `NSWorkspace.openApplication`. Tried with a test bundle:
-  a plain `Process` child survives its parent and opens the swapped bundle.
-- **One install path.** A quit of any kind (menu, logout, `kill`) with a staged update and the policy "install" swaps too,
-  without relaunching: `enum QuitPurpose { case quit, relaunch }`.
+- **The swap is atomic:** `/Applications/MarSpace.app` is always one whole app, also through a power loss.
+- **The minimum macOS** (owned by `MACOS_MIN_DEPLOYMENT_TARGET` in `generate.sh`) is in the asset name,
+  `MarSpace-vX.Y.Z-macos15.0.dmg`, which the release tool takes from the built app's `LSMinimumSystemVersion`. A release
+  that needs a newer macOS is never downloaded. The staged bundle's value is compared again (the sealed truth). Installed
+  versions parse this name, so its format is frozen.
+
+## Exit and relaunch
+
+One question, asked by `runTerminationHandlerOnce()` after `beforeTermination()`:
+
+```swift
+enum ExitAction { case nothing, swap(StagedUpdate), swapAndRelaunch(StagedUpdate) }
+// .installing → .swapAndRelaunch; .ready with the policy .install → .swap; everything else → .nothing
+```
+
+`die()` calls `beforeTermination()` directly, so a crash never swaps. `.swap` (a quit with the policy "install") deletes
+the swapped-out bundle itself.
+
+`wip/permission-27-3`, which reaches `main` first, starts MarSpace's own binary to ask for the permission, dispatched on
+the first line of `initAppBundle()`. Both jobs become one typed dispatch there (read that branch again before building on
+it):
+
+```swift
+enum SingleJob { case answerPermission, relaunch(RelaunchRequest) }  // parsed from the arguments; run() -> Never
+SingleJob(arguments: CommandLine.arguments)?.run()
+```
+
+- **The helper is old code**, started from the swapped-out bundle. A future release need not understand the arguments, and
+  a new app that macOS refuses to open doesn't take the helper with it. An app that opens and then crashes is not noticed.
+- **The old process has usually ended before the helper watches it** (seen in the test below: no exit event ever comes).
+  The helper checks `kill(pid, 0)` once its source is registered and goes on at once.
+- **The launch arguments survive:** the helper opens the app with those of the old process (`--read-only` stays read-only).
+- Tried with a test bundle: the helper run from the swapped-out bundle; a new app with `LSMinimumSystemVersion` 99
+  (`NSCocoaErrorDomain` 256), swapped back and the old one reopened with its arguments.
 
 ## What the user sees
 
 ```swift
 enum UpdateState {
-    case idle(LastCheck)                // .never, .upToDate(at:)
+    case idle(LastCheck)
     case checking
-    case available(Release)             // found, not downloaded
-    case downloading(Release, Double?)  // nil: size unknown
+    case available(Release)
+    case downloading(Release, Double?)          // nil: size unknown
     case ready(StagedUpdate)
     case installing(StagedUpdate)
-    case failed(UpdateFailure, Release?)
+    case failed(InstallFailure, Release)
 }
+enum LastCheck { case never, upToDate(Date), failed(CheckFailure, Date), needsNewerMacOS(Release) }
 enum UpdateSupport {
     case installs(UpdateInstaller)
-    case byHand(ByHandReason)   // .notWritable, .translocated, .readOnlyVolume
-    case developmentBuild       // no bundle, the debug id, or a version that isn't X.Y.Z
+    case byHand(ByHandReason)   // .notWritable, .translocated, .readOnlyVolume: stops at .available, opens the release page
+    case developmentBuild       // no bundle, debug id, or a version that isn't X.Y.Z: never asks the network
 }
 ```
 
-Only `.installs` has an installer, so the other two can't reach `.downloading`. `.byHand` stops at `.available`, with a
-button that opens the release page. `.developmentBuild` never asks the network and shows nothing. (A local build with
-`MARKETING_VERSION=0.0.0-SNAPSHOT` is one: a release never overwrites the owner's own build of that kind.)
+- One view, `UpdateRow`: in the menu panel only when a release waits or an install failed, and in Settings > General,
+  which also shows the last check (also a failed one), the picker and "Check now". The new window and panel use
+  `UpdateController` the same way.
+- **A system notification once per new version**, for the policies that check by themselves, so that someone who never
+  opens the panel hears of it. The permission is asked for when there is first something to say; a click on it opens the
+  settings. The notified version is kept in the user defaults (state, not a setting).
 
-The UI part is one view, `UpdateRow` (text, button, progress), used by the menu panel (only when there is something to
-say) and by Settings > General, which also has the picker and "Check now". It links to the release page for the notes.
-The new window and panel (`window-architecture.md`) use `UpdateController` the same way; an update is not part of
-`Health`. No notification and no new permission.
+## Settings and checking
 
-## Settings
-
-One field: `Settings.General.updates: UpdatePolicy`.
+`Settings.General.updates: UpdatePolicy`, an enum, so that "install without checking" can't be written:
 
 | Case | Checks by itself | Downloads | Installs |
 |---|---|---|---|
-| `.manual` | no ("Check now" only) | on a click | on a click |
+| `.manual` | no | on a click | on a click |
 | `.notify` (default) | yes | on a click | on a click |
-| `.install` | yes | at once | at a quiet moment, or at the next quit |
+| `.install` (part 4) | yes | at once | at a quiet moment, or at the next quit |
 
-An enum, so that "install without checking" can't be written. Compiled to `Config.updatePolicy`, applied by diff; the
-recorded result in `SettingsCharacterizationTest` changes deliberately. Nothing else is stored: no "last checked", no
-"skipped version". A check happens at every start and then every 24 h, and the state is in memory.
+Compiled to `Config.updatePolicy`, applied by diff. A check by itself runs after each start and then every 24 h. It
+**waits for the network** (`waitsForConnectivity`, so "Open at login" before the network is up loses nothing), and a
+failed one is retried after 1 h (shorter than a day's session; 1 request an hour is far within GitHub's 60). A release
+that was refused after its download isn't fetched again by itself in that run.
 
 ## When it installs
 
 `installWait(conditions, for: trigger) -> InstallWait?`, nil = now.
 
-| Condition | Blocks a click | Blocks "install by itself" |
+| Condition | Blocks a click | Blocks "by itself" |
 |---|---|---|
 | A monitor shows a macOS fullscreen Space (`MonitorSpace`) | yes | yes |
 | A window is dragged with the mouse | no | yes |
-| Screen locked, displays asleep, session off the console (`WindowServerBlindness`) | no | yes |
-| Input idle less than 120 s | no | yes |
-| An app keeps the display awake (video, call, presentation: IOPM assertion) | no | yes |
+| `WindowServerBlindness`: locked, displays asleep, session off the console | no | yes |
+| Input idle for less than half the display sleep time | no | yes |
+| An app keeps the display awake (video, call: IOPM assertion) | no | yes |
 | The settings window is open | no | yes |
 
-- A click in a blocked moment does not install later by surprise: the row says why ("Leave the fullscreen app to
-  install") and the button stays.
-- "By itself" asks again every minute while it is `.ready`. 120 s: longer than a pause to read, short of the few minutes
-  after which the screen may lock (a restart behind the lock sees no window). A lock in the 2 s of a relaunch is covered
-  by the deferred restore of the trees.
-- What a restart loses today, and so does an update: which workspace each monitor shows (except the focused one),
-  MarSpace fullscreen, the binding mode. The known swap of two columns after a restart applies too. See "Decisions".
+- A blocked click doesn't install later by surprise: the row says why, the button stays.
+- **The idle time follows the Mac.** The display's sleep time is read with `IOPMGetAggressiveness(kPMMinutesToDim)` (public;
+  10 on this Mac on power, as `pmset` says; on battery, 2 min here, it is not tried). Half of it: the user has left, and
+  as long again remains before the display sleeps and blocks. Never sleeping: 5 min
+  (`idleWhenTheDisplayNeverSleeps`, half of the 10 min above). The next look is scheduled for when the idle time would be
+  reached, not polled.
+- After part 3 a relaunch still loses MarSpace fullscreen and the binding mode.
 
 ## The `aerospace` CLI
 
-Today the zip has it in `bin/`, the user copies it onto `PATH` once, and it goes stale with the next app.
+The release puts it into the bundle, `Contents/Helpers/aerospace`, sealed by the app's signature; an update replaces both
+at once. The user links it once: `ln -sf /Applications/MarSpace.app/Contents/Helpers/aerospace <where the copy is>`.
 
-The release puts it into the bundle, `Contents/Helpers/aerospace`, sealed by the app's signature, so one check covers
-both and an update replaces both at once. The user makes a symlink once (in the release notes and the guide):
-`ln -sf /Applications/MarSpace.app/Contents/Helpers/aerospace ~/.local/bin/aerospace`. An update then needs nothing.
-Someone who keeps a copy gets the CLI's existing version warning. The updater knows nothing about the CLI.
+Who keeps the copy that the release notes told them to make: it goes stale at the first update. While
+`SOCKET_PROTOCOL_VERSION` is equal, commands work, and the warning appears only with `--version` or when a command fails.
+After a change of the protocol the CLI refuses everything. From part 1 on, the CLI's messages (both version warnings and
+the protocol error) name the link. A copy of 0.0.7 or older prints its old texts whatever we change, so only the release
+notes of part 1 reach it: they say to replace the copy by the link.
 
-## Feed, privacy
+## Privacy
 
-The feed is the releases API: `GET https://api.github.com/repos/denizmaral/MarSpace/releases/latest`. It leaves out drafts
-and prereleases, and there is no feed file that can disagree with the release.
+- `GET https://api.github.com/repos/denizmaral/MarSpace/releases/latest` (drafts and prereleases are left out): after each
+  start, every 24 h, the retry, and "Check now". Headers: `Accept`, `User-Agent: MarSpace` (the default carries the app's
+  build and the OS version), `Accept-Language: en` (the default is the user's languages). Ephemeral session: no cookies,
+  no cache.
+- The DMG (https, GitHub redirects to its file host), once per new version.
 
-Requests, all with an ephemeral `URLSession` (no cookies, no cache):
-- that GET, once after each start and every 24 h while the policy checks, and on "Check now". Headers: `Accept`,
-  `User-Agent: MarSpace` (set, because the default one carries the app's build and the OS version), `Accept-Language: en`
-  (set, the default is the user's languages);
-- the DMG of the release (https, GitHub redirects to its file host), once per new version.
-
-Nothing about the user or the Mac is sent. GitHub sees the IP address and the time, as for any download. The limit of the
-API without a login, 60 requests an hour, is far away. macOS itself may check certificates online when the new app starts.
+Nothing about the user or the Mac is sent; GitHub sees the IP address and the time.
 
 ## Releasing
 
-One command, in Swift (an executable target `ReleaseTool` that imports `AppUpdate`, so the asset name, the bundle layout
-and the requirement check exist once):
+A Swift executable target `ReleaseTool` that imports `AppUpdate`:
 
 ```
-swift run -c release ReleaseTool publish --notes notes.md [--compatible-with /Applications/MarSpace.app]
+swift run -c release ReleaseTool build [--codesign-identity <id>] [--build-version <v>]     # .release/, as build-release.sh
+swift run -c release ReleaseTool publish --notes notes.md [--dry-run] [--accept-changed-signing-identity]
 ```
 
-It takes over `build-release.sh` and `script/validate-release-binaries.sh`, which are deleted (they need bash 5 and
-swiftly, which the owner's Mac doesn't have, and a second release script beside them would know the build twice):
+`build` carries every step of `build-release.sh` and `validate-release-binaries.sh`, which are deleted:
 
-1. Refuses a dirty tree, a commit that isn't `origin/main`, a tag that exists, a version that isn't newer than the latest
-   release.
-2. Builds the CLI (universal) and the app (`xcodebuild`), puts the CLI into `Contents/Helpers`, signs inside out with a
-   **secure timestamp** (`--timestamp`), so that the signature stays valid after the certificate expires (the current one:
-   April 2027).
-3. Validates what `validate-release-binaries.sh` validates today.
-4. **Refuses a build that the installed MarSpace would not accept** (`--compatible-with`): the guard against a changed
-   certificate or bundle id, before anyone has the release.
-5. Makes `MarSpace-vX.Y.Z.dmg` and signs it with the app's identifier, so that the same requirement verifies it.
-6. `gh release create vX.Y.Z --repo denizmaral/MarSpace --target <commit> --notes-file notes.md <dmg>`.
+1. `./generate.sh`, then refuse uncommitted files. `generate.sh` needs bash 5 and swiftly, as today.
+2. Version from `xcode/project.yml`; the build-info file (version, commit, short commit).
+3. CLI: universal, warnings as errors, build info linked in. App: `xcodebuild clean build`, log kept.
+4. Fresh `.release/`; strip the CLI's non-portable rpaths; CLI into `Contents/Helpers`; sign inside out with the identity
+   (default `aerospace-codesign-certificate`, as today) and `--timestamp`.
+5. Validate: bundle layout (now with `Helpers`), rpaths, linked libraries, universal, signatures, commit hash in both, no
+   `@rpath` library in the CLI. The script's library lists are older than the app (0.0.7 links 20 and 6, they list fewer):
+   they are taken from the 0.0.7 binaries.
 
-`publish --dry-run` stops before step 6. The version stays in `xcode/project.yml`, bumped in a pull request as today. The
-first release with the updater is installed by hand, like every release so far.
+`publish` runs `build`, then:
 
-**Signing key.** No new one. The key that exists is now the only way to ship an update that keeps the permission: back up
-certificate and private key once, `security export -k login.keychain-db -t identities -f pkcs12 -o
-marspace-signing.p12` (asks for a password), and keep the file and the password outside the Mac.
+6. Refuses a commit that isn't `origin/main`, an existing tag, a version not newer than the latest release.
+7. **Always** fetches the latest published release with `ReleaseFeed` and refuses a build that doesn't satisfy its app's
+   requirement. Only `--accept-changed-signing-identity` overrides, and says that every installed MarSpace will refuse the
+   update. (0.0.7 has only a zip: the tool reads it for the first publish; that reader goes in part 2.)
+8. Makes the DMG, signs it with the app's identifier, so the same requirement verifies it.
+9. `gh release create vX.Y.Z --repo denizmaral/MarSpace --target <commit> --notes-file notes.md <dmg>`.
 
-**Changing the identity** (e.g. to a Developer ID) makes the old app refuse the new one, and macOS ask for the permission
-again. So decide about it before the first release with the updater.
+Changed with it: `README.md` (the build command; `wip/permission-27-3` edits the same paragraph), `CLAUDE.md` (the table
+row, the `xcodebuild` recipe), `dev-docs/development.md` (the script table), the comment in
+`Sources/Common/buildInfo.swift`, `script/setup.sh` (`xcodebuild-pretty` and the `xcbeautify` entry, used by nothing else).
+
+**Signing key.** No new one. Back up the existing one and keep file and password outside the Mac:
+`security export -k login.keychain-db -t identities -f pkcs12 -o marspace-signing.p12`. With a renewed certificate of the
+same name the requirement still holds; step 7 catches another name. Whether a signature passes the check after its
+certificate expired (April 2027) is not verified; if it doesn't, the next release, signed with the new one, does.
 
 ## Failure cases
 
 | Case | What happens |
 |---|---|
-| Offline, HTTP error, rate limit, unknown JSON | `.failed` after "Check now"; a check by itself stays quiet, logs, and tries again in 24 h |
-| No DMG asset in the release | `.failed`: "install by hand" with the release page |
-| Declared size over 100 MB (releases are 9 MB), or more or fewer bytes than declared | download canceled, file removed |
-| DMG or app signed differently, damaged, or tampered with | nothing is mounted or swapped; `.failed(.wrongSigner)`; error log with the status of the check |
-| Bundle version not the release's, or not newer | refused, so a feed can't bring back an old release |
-| Disk full, mount or copy fails | staging folder removed, installed app untouched |
-| Staged folder purged before the install | the second verification fails, download again |
-| App folder not writable, translocated, on a read-only volume | `.byHand`, decided before any download |
-| Swap fails | the old app stays; the helper opens it with `--update-failed`, the row says so |
-| Power loss at any point | whole old or whole new app; a left-over staging folder is in the temporary folder, which macOS empties |
-| The new version crashes at its start | install an older release by hand. No automatic rollback |
-| MarSpace quits while downloading | nothing was changed; the next start checks again |
-| The certificate is renewed with another name | the release tool refuses (step 4) |
+| Offline at a check | a check by itself waits; "Check now" shows the failure |
+| HTTP error, rate limit, unknown JSON | `LastCheck.failed`: Settings shows it, the panel stays quiet |
+| No DMG in the release | `LastCheck.failed`, with the release page |
+| Newer release needs a newer macOS | `LastCheck.needsNewerMacOS`, no download |
+| More or fewer bytes than the API declares | download canceled, file removed |
+| Signed differently, damaged, tampered with | nothing mounted or swapped; `.failed(.wrongSigner)` |
+| Version not the release's, or not newer | refused: a feed can't bring back an old release |
+| Disk full, mount or copy fails, staging folder purged | staging removed, installed app untouched |
+| App folder not writable, translocated, read-only volume | `.byHand`, before any download |
+| Swap fails | old app stays; the helper opens it with `--update-failed` |
+| macOS refuses to open the new app | swapped back, old app opened with `--update-failed` |
+| The helper can't be started | logged; the new app is in place and starts at the next login or launch |
+| The new app crashes after opening | install an older release by hand |
 
 ## Instrumentation
 
-A log category `update`, and a signpost around each step:
+Log category `update`, a signpost per step. Each step logs its duration (the download its bytes and the footprint, the
+check its HTTP status). Errors above named constants:
 
-| Step | Logged | Error when |
+| Constant | Value | Source |
 |---|---|---|
-| check | duration, HTTP status, version found | it takes more than 30 s (the request's timeout) |
-| download | bytes, duration, footprint | size mismatch, or over 100 MB |
-| verify (DMG, app) | duration, status | over 2 s (the app of 0.0.7 takes 82 ms) |
-| mount and copy | duration, bytes | over 10 s |
-| swap | duration | over 1 s (it is one rename), or it fails |
-| relaunch | the new process logs the version it came from and the time since the swap | — |
+| `slowVerification` | 1 s | 82 ms measured for the app of 0.0.7 |
+| `slowStaging` (mount, copy, detach) | 30 s | 0.8 to 3.4 s measured, 10.9 s for the first mount of an image |
+| `slowSwap` | 100 ms | 0.4 to 0.6 ms measured |
+
+The relaunched app logs the time since the swap; its limit comes from the live measurement.
+
+## Parts
+
+Each is a pull request of its own, complete and in use when merged.
+
+1. **Release tool and CLI in the bundle.** `AppUpdate` with `ReleaseFeed`, `ReleaseVersion`, `CodeIdentity`; `ReleaseTool`;
+   the CLI messages; documents. Released as usual, installed by hand, the link made.
+2. **The updater, `.manual` and `.notify`.** Installer, controller, `SingleJob`, exit action, notification, `UpdateRow`,
+   the setting, `docs/guide.md`. Also installed by hand: the first release that updates itself.
+3. **A restart keeps what each monitor shows** (`WindowPlacementStore`: the shown workspaces and the focused one). Of use
+   at every restart.
+4. **`.install`:** the case, the conditions, `.swap` at quit.
 
 ## Tests
 
-Each fails without its code. The network, the idle time and the swap's target are parameters; the signatures in the tests
-are ad hoc, with a requirement given to the check.
+Each fails without its code. Network, idle time, swap and open are parameters; signatures are ad hoc, with a requirement
+given to the check.
 
-| Test | Shows |
-|---|---|
-| `ReleaseVersionTest` | 0.0.10 is newer than 0.0.9; `0.0.0-SNAPSHOT`, `v1`, empty don't parse |
-| `ReleaseFeedTest` | a recorded API answer gives version and asset; no asset, a draft-like or broken answer is a typed failure; the request has exactly the three headers |
-| `CodeIdentityTest` | a signed bundle passes its requirement; another identifier, a changed resource, a changed helper in `Contents/Helpers` fail; unsigned fails |
-| `UpdateInstallerTest` | from a local DMG: stages the app; a wrong DMG is never mounted; an older or mismatching version is refused; the swap exchanges the two folders; a failing swap leaves the installed one; a purged stage is reported |
-| `UpdateSupportTest` | each reason: no bundle, debug id, snapshot version, not writable, translocated, read-only |
-| `UpdateControllerTest` | with a fake feed: every policy to its end state; a click in `.notify` downloads and installs; `.manual` never asks by itself; `.byHand` never downloads; a failed check by itself is quiet |
-| `InstallWaitTest` | one test per condition and trigger |
-| `RelaunchTest` | the arguments round-trip; the helper opens only after the process has ended |
-| `TerminationTest` | the swap happens after the windows are on screen, with `.quit` and `.relaunch` |
-| `SettingsDecodingTest`, `SettingsCharacterizationTest` | old settings load with `.notify`; the compiled policy |
+| Part | Test | Shows |
+|---|---|---|
+| 1 | `ReleaseVersionTest` | 0.0.10 is newer than 0.0.9; `0.0.0-SNAPSHOT`, `v1`, empty don't parse |
+| 1 | `ReleaseFeedTest` | version, asset and minimum macOS from a recorded answer; no DMG and broken answers are typed failures; exactly the three headers; the session waits for connectivity |
+| 1 | `CodeIdentityTest` | a signed bundle passes; other identifier, changed resource, changed helper, unsigned fail |
+| 1 | `ReleaseCheckTest` | publish refuses a build the previous app's requirement refuses; only the override passes it |
+| 2 | `UpdateInstallerTest` | stages from a local DMG; a wrong DMG is never mounted; older or mismatching version refused; a bundle that needs a newer macOS is a typed failure; a failing swap leaves the installed app; a purged stage is reported |
+| 2 | `UpdateSupportTest` | each reason |
+| 2 | `UpdateControllerTest` | `.manual` never asks by itself; `.notify` downloads on a click only; `.byHand` never downloads; a release for a newer macOS isn't downloaded; a failed check is in the state and is retried; one notification per version; a refused release isn't fetched again |
+| 2 | `ExitActionTest` | every policy and state: a normal quit while idle, available or ready (`.notify`) doesn't swap |
+| 2 | `TerminationTest` | the exit action runs after `beforeTermination()`, once; `die()`'s path doesn't run it |
+| 2 | `RelaunchTest` | arguments round-trip, `--read-only` kept; a process that already ended; an open error swaps back and opens the old app; who deletes what |
+| 2 | `SettingsDecodingTest`, `SettingsCharacterizationTest` | old settings load with `.notify` |
+| 3 | `WindowPlacementStoreTest` | the shown workspaces come back |
+| 4 | `InstallWaitTest` | one test per condition and trigger; the idle time for 2 min, 10 min and never |
+| 4 | `ExitActionTest` | a quit with a staged update and `.install` swaps without relaunching |
 
 ## To check live, before the first release with the updater
 
-Two releases signed with the real certificate, served from a test feed (a parameter of `ReleaseFeed`, not a setting), in a
-copy of the app with the owner's agreement:
+With a throwaway build whose feed points at test releases (never released), signed with the real certificate:
 
-1. The DMG signed with the app's identifier passes the installed app's requirement (tried only ad hoc so far).
-2. After the update the Accessibility permission is still granted, without a prompt.
-3. macOS does not block the swap ("App Management"): an app may update itself when the team is the same.
-4. No Gatekeeper dialog at the relaunch (the download carries no quarantine attribute).
+1. The DMG signed with the app's identifier passes the installed app's requirement (tried ad hoc only).
+2. After the update the permission is still granted, without a prompt. On **27.2.1** (this Mac). **27.3, whose permission
+   works differently, is unverified** and needs a Mac that has it; so is macOS 15.
+3. macOS doesn't block the swap ("App Management"): an app may update itself when the team is the same.
+4. No Gatekeeper dialog at the relaunch (a `URLSession` download from a probe had no quarantine attribute).
 5. "Open at login" still works after an update and a reboot.
-6. Windows, workspaces and layouts are as before; what moves on screen during the 2 s.
-7. A user who can't write `/Applications` gets `.byHand`.
-8. A timestamped signature is made by `codesign --timestamp` with this certificate.
+6. The notification arrives for this app, which isn't notarized.
+7. Windows, workspaces and layouts afterwards; how long the relaunch takes.
+8. A user who can't write `/Applications` gets `.byHand`.
 
 ## Decisions for the owner
 
-1. **Own updater or Sparkle.** Recommended: own (above).
-2. **Default of the policy.** Recommended: `.notify`: one request a day to GitHub without asking first, nothing is
-   installed without a click.
-3. **Developer ID and notarization.** The app is not notarized (`spctl`: rejected), so each first install needs "Open
-   Anyway". Recommended: if a paid developer membership is there or wanted, switch before the first release with the
-   updater, in the release tool. Later costs every user the permission once.
-4. **The release tool replaces `build-release.sh`.** Recommended: yes.
-5. **A dot on the menu bar item when an update waits.** Without it, only who opens the panel or the settings sees it.
-   Recommended: with the new menu bar styles, not in this change.
-6. **Remember the shown workspace of each monitor across restarts** (`WindowPlacementStore`). Recommended: yes, as its own
-   change before "install by itself" is offered.
+1. **Own updater or Sparkle.** Recommended: own.
+2. **How a user hears of an update.** Vorssaint posts a system notification once per new version (again after each of its
+   restarts) and shows a banner in its panel. Recommended: the same two, the notification once per version. A dot on the
+   menu bar item instead would need no permission, but touches the styles that are being replaced.
+3. **Default policy.** Recommended: `.notify`: it asks GitHub without asking first, and installs only on a click.
+4. **Developer ID and notarization.** The app is not notarized, so each first install needs "Open Anyway". If there is or
+   will be a paid membership: switch before part 2 is released. Later, every user gives the permission again once.
+5. **The release tool replaces `build-release.sh`**, and needs bash 5 and swiftly on the releasing Mac for `generate.sh`
+   (`brew install bash swiftly`). Recommended: yes to both.
