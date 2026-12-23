@@ -1,8 +1,17 @@
-import Common
-
 extension String {
     public func shellLexerTokens() -> ResOrStr<[LexerToken]> {
         Result { () throws(String) in try _shellLexerTokens(self) }
+    }
+
+    /// How the string is written as one word of a command line: ``shellLexerTokens()`` reads the same string back. Unlike in a Unix shell, `\`
+    /// escapes nothing: an apostrophe is in the other quotes. The limit is a string whose first or last character merges with the
+    /// quote or the space next to it (e.g. a combining mark at its start): Swift makes one character of both
+    public var asShellWord: String {
+        let needsQuotes = isEmpty || contains { $0.isWhitespace || reservedChars.contains($0) }
+        if !needsQuotes { return self }
+        if !contains("'") { return singleQuoted }
+        if !contains("\"") { return doubleQuoted }
+        return replacing("'", with: "'\"'\"'").singleQuoted // Both: three quoted parts of one word for each apostrophe
     }
 }
 
@@ -15,11 +24,12 @@ private func _shellLexerTokens(_ str: String) throws(String) -> [LexerToken] {
     var wordLocation = Location(line: 1, column: 1)
     let array: [Char] = locateChars(Array(str + " ")) // synthetic trailing space to flush the last word
 
-    func flushWord(_ wordKind: WordKind) throws(String) {
-        if wordKind == .bare, word != "~=", let reservedChar = word.first(where: { reservedChars.contains($0) }) {
+    func flushWord() throws(String) {
+        let isQuoted = state == .rightAfterQuotedWord
+        if !isQuoted, word != "~=", let reservedChar = word.first(where: { reservedChars.contains($0) }) {
             throw "\(wordLocation): Bare word '\(word)' contains reserved character: \(reservedChar). Please quote the bare word if you want to use the character."
         }
-        if wordKind == .quoted || !word.isEmpty {
+        if isQuoted || !word.isEmpty {
             result.append(.init(wordLocation, .word(word)))
             word = ""
         }
@@ -35,7 +45,6 @@ private func _shellLexerTokens(_ str: String) throws(String) -> [LexerToken] {
             case (.comment, _): break // Skip comment
 
             case (.quotedWord(quoteChar: char.value), _): // Close quotes
-                try flushWord(.quoted)
                 state = .rightAfterQuotedWord
             case (.quotedWord, _): // Yet another character of a quoted word
                 word.append(char.value)
@@ -49,38 +58,40 @@ private func _shellLexerTokens(_ str: String) throws(String) -> [LexerToken] {
             // All the remaining states below: .skipWhitespaces, .bareWord, or .rightAfterQuotedWord
 
             case (_, "\n"):
-                try flushWord(.bare)
+                try flushWord()
                 result.append(.init(char.location, .newline))
             case (.rightAfterQuotedWord, _) where char.value.isWhitespace:
-                state = .skipWhitespaces
+                try flushWord()
+            case (.rightAfterQuotedWord, _) where char.value.isQuote: // Another part of the same word
+                state = .quotedWord(quoteChar: char.value)
 
             case (_, "&") where array.getOrNil(atIndex: index)?.value == "&":
-                try flushWord(.bare)
+                try flushWord()
                 result.append(.init(char.location, .and))
                 index += 1
             case (_, "|") where array.getOrNil(atIndex: index)?.value == "|":
-                try flushWord(.bare)
+                try flushWord()
                 result.append(.init(char.location, .or))
                 index += 1
             case (_, "|"):
-                try flushWord(.bare)
+                try flushWord()
                 result.append(.init(char.location, .pipe))
             case (_, "\\") where array.getOrNil(atIndex: index)?.value == "#":
                 throw "\(char.location): Please put a space between backslash and a comment start"
             case (_, "\\"):
-                try flushWord(.bare)
+                try flushWord()
                 state = .backslash
             case (_, "#"): // Start comment
-                try flushWord(.bare)
+                try flushWord()
                 state = .comment
             case (_, ";"):
-                try flushWord(.bare)
+                try flushWord()
                 result.append(.init(char.location, .semicolon))
             case (_, "("):
-                try flushWord(.bare)
+                try flushWord()
                 result.append(.init(char.location, .lParen))
             case (_, ")"):
-                try flushWord(.bare)
+                try flushWord()
                 result.append(.init(char.location, .rParen))
 
             case (.skipWhitespaces, _) where char.value.isQuote: // Open quotes
@@ -98,7 +109,7 @@ private func _shellLexerTokens(_ str: String) throws(String) -> [LexerToken] {
             case (.skipWhitespaces, _): break // Skip whitespaces
 
             case (.bareWord, _) where char.value.isWhitespace: // End bare word
-                try flushWord(.bare)
+                try flushWord()
             case (.bareWord, _): // Yet another character of a bare word
                 word.append(char.value)
         }
@@ -138,11 +149,11 @@ private func locateChars(_ chars: [Character]) -> [Char] {
     return result
 }
 
-private let reservedChars: Set<Character> = ["(", ")", "$", "~", "&", "?", "*", "!", "\\", "|", "<", ">", "`", "'", "\"", "#", "\n"]
+private let reservedChars: Set<Character> = ["(", ")", ";", "$", "~", "&", "?", "*", "!", "\\", "|", "<", ">", "`", "'", "\"", "#", "\n"]
 
 public struct LexerToken: Equatable {
-    let location: Location
-    let payload: Payload
+    public let location: Location
+    public let payload: Payload
 
     public init(_ location: Location, _ payload: Payload) {
         self.location = location
@@ -196,7 +207,7 @@ extension Character {
     fileprivate var isQuote: Bool { self == "'" || self == "\"" }
 }
 
-private enum State {
+private enum State: Equatable {
     case comment
     case quotedWord(quoteChar: Character)
 
@@ -205,9 +216,4 @@ private enum State {
     case bareWord
     case skipWhitespaces
     case rightAfterQuotedWord
-}
-
-private enum WordKind: Equatable {
-    case bare
-    case quoted
 }

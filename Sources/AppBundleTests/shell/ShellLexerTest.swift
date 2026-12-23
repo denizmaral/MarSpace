@@ -16,6 +16,27 @@ struct ShellLexerTest {
         assertSucc("echo ''".shellLexerTokens(), [.word(l: 1, c: 1, "echo"), .word(l: 1, c: 6, ""), .end(l: 1, c: 8)])
     }
 
+    @Test func testAStringAsAWord() {
+        let strings = [
+            "T", "A+B", "", "two words", "1#main", "dev's", "27\"", "a\\b", "a && b", "a;b", "a&&b", "a||b", "a|b", "(a)", "$a", "~=", "a\nb", "'", "\"", "'\"",
+            "dev's 27\"", "a'\"#b", "a'\";\"b", "it's\" || \"x", "\"'\"'", "''\"\"",
+        ]
+        for string in strings {
+            assertSucc(string.asShellWord.shellLexerTokens().map { $0.map(\.payload) }, [.word(string), .end])
+        }
+        assertEquals("A+B".asShellWord, "A+B")
+        assertEquals("1#main".asShellWord, "'1#main'")
+        assertEquals("dev's".asShellWord, "\"dev's\"")
+    }
+
+    /// Like in a Unix shell
+    @Test func testQuotedPartsOfOneWord() {
+        assertSucc("echo 'a'\"b\"'' c".shellLexerTokens(), [.word(l: 1, c: 1, "echo"), .word(l: 1, c: 6, "ab"), .word(l: 1, c: 15, "c"), .end(l: 1, c: 16)])
+        assertSucc("'a'\"b\";'c'".shellLexerTokens().map { $0.map(\.payload) }, [.word("ab"), .semicolon, .word("c"), .end])
+        assertSucc("'a'\n'b'".shellLexerTokens().map { $0.map(\.payload) }, [.word("a"), .newline, .word("b"), .end])
+        assertFail("echo 'a'\"b".shellLexerTokens(), "Line 1 Column 11: Last quote \" isn't closed.")
+    }
+
     @Test func testLexerEmpty() {
         assertSucc("".shellLexerTokens(), [.end(l: 1, c: 1)])
         assertSucc("   ".shellLexerTokens(), [.end(l: 1, c: 4)])
