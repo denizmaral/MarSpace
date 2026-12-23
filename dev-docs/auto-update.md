@@ -71,9 +71,8 @@ enum ExitAction { case nothing, swap(StagedUpdate), swapAndRelaunch(StagedUpdate
 `die()` calls `beforeTermination()` directly, so a crash never swaps. `.swap` (a quit with the policy "install") deletes
 the swapped-out bundle itself.
 
-`wip/permission-27-3`, which reaches `main` first, starts MarSpace's own binary to ask for the permission, dispatched on
-the first line of `initAppBundle()`. Both jobs become one typed dispatch there (read that branch again before building on
-it):
+`WindowControlPermission` already starts MarSpace's own binary to ask for the permission, dispatched on the first line of
+`initAppBundle()` (`answerIfThisProcessIsOnlyAsked()`). Both jobs become one typed dispatch there:
 
 ```swift
 enum SingleJob { case answerPermission, relaunch(RelaunchRequest) }  // parsed from the arguments; run() -> Never
@@ -138,9 +137,14 @@ enum UpdateSupport {
 
 Compiled to `Config.updatePolicy`, applied by diff. A check by itself runs after each start and then every 24 h. It
 **waits for the network** (`waitsForConnectivity`, so "Open at login" before the network is up loses nothing), and a
-failed one is retried after 1 h (shorter than a day's session; 1 request an hour is far within GitHub's 60). A waiting
-check is `.checking`, and "Check now" replaces it. A release
+failed one is retried after 1 h (shorter than a day's session; 1 request an hour is far within GitHub's 60). A release
 that was refused after its download isn't fetched again by itself in that run.
+
+**`.checking` is only "Check now".** A check by itself leaves the state as it is (the last result) until it has an answer:
+it may wait for hours, and URLSession tells when a task starts to wait
+(`URLSessionTaskDelegate.urlSession(_:taskIsWaitingForConnectivity:)`, once per task) but not when its request then goes
+out. The controller uses that signal for the log only, so that a check's duration doesn't count the wait. "Check now"
+cancels a check by itself and sends its own, which doesn't wait: offline, it fails at once.
 
 ## When it installs
 
@@ -216,7 +220,7 @@ Apple's timestamp server may not serve a certificate that Apple didn't issue, li
 8. Makes the DMG, signs it with the app's identifier, so the same requirement verifies it.
 9. `gh release create vX.Y.Z --repo denizmaral/MarSpace --target <commit> --notes-file notes.md <dmg>`.
 
-Changed with it: `README.md` (the build command; `wip/permission-27-3` edits the same paragraph), `CLAUDE.md` (the table
+Changed with it: `README.md` (the build command), `CLAUDE.md` (the table
 row, the `xcodebuild` recipe), `dev-docs/development.md` (the script table), the comment in
 `Sources/Common/buildInfo.swift`, `script/setup.sh` (`xcodebuild-pretty` and the `xcbeautify` entry, used by nothing else).
 Also `README.md`'s "Compatibility", which says the CLI is `bin/aerospace` in the zip, and in `CLAUDE.md` the target list
@@ -280,12 +284,12 @@ given to the check.
 | Part | Test | Shows |
 |---|---|---|
 | 1 | `ReleaseVersionTest` | 0.0.10 is newer than 0.0.9; `0.0.0-SNAPSHOT`, `v1`, empty don't parse |
-| 1 | `ReleaseFeedTest` | version, asset and minimum macOS from a recorded answer; no DMG and broken answers are typed failures; exactly the three headers; the session waits for connectivity |
+| 1 | `ReleaseFeedTest` | version, asset and minimum macOS from a recorded answer; no DMG and broken answers are typed failures; exactly the three headers; only a check by itself waits for connectivity |
 | 1 | `CodeIdentityTest` | a signed bundle passes; other identifier, changed resource, changed helper, unsigned fail |
 | 1 | `ReleaseCheckTest` | publish refuses a build the previous app's requirement refuses; only the override passes it |
 | 2 | `UpdateInstallerTest` | stages from a local DMG; a wrong DMG is never mounted; older or mismatching version refused; a bundle that needs a newer macOS is a typed failure; a failing swap leaves the installed app; a purged stage is reported |
 | 2 | `UpdateSupportTest` | each reason |
-| 2 | `UpdateControllerTest` | `.manual` never asks by itself; `.notify` downloads on a click only; `.byHand` never downloads; a release for a newer macOS isn't downloaded; a waiting check is `.checking` and "Check now" replaces it; a failed check is in the state and is retried; one notification per version; a refused release isn't fetched again |
+| 2 | `UpdateControllerTest` | `.manual` never asks by itself; `.notify` downloads on a click only; `.byHand` never downloads; a release for a newer macOS isn't downloaded; a check by itself leaves the state as it is while it waits and until it answers; "Check now" is `.checking` and replaces it; a failed check is in the state and is retried; one notification per version; a refused release isn't fetched again |
 | 2 | `InstallWaitTest` | a fullscreen Space blocks a click, and the row says why |
 | 2 | `ExitActionTest` | every policy and state: a normal quit while idle, available or ready (`.notify`) doesn't swap |
 | 2 | `TerminationTest` | the exit action runs after `beforeTermination()`, once; `die()`'s path doesn't run it |
