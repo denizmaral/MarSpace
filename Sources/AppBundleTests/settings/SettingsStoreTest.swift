@@ -54,6 +54,21 @@ struct SettingsStoreTest {
         assertEquals(applied, 0)
     }
 
+    /// What is on the disk replaces the settings: a step back would bring back what was there before
+    @Test func testLoadForgetsTheStepsOfUndo() async {
+        let store = SettingsStore(settings: settings(), repository: repository(), applyToEngine: { _ in })
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+        store.undoManager = undoManager
+        undoManager.beginUndoGrouping()
+        store.update("Change Gap") { $0.appearance.gaps.innerHorizontal = 9 }
+        undoManager.endUndoGrouping()
+        #expect(undoManager.canUndo)
+        _ = await store.load(dryRun: false)
+        #expect(!undoManager.canUndo)
+        assertEquals(store.settings.appearance.gaps.innerHorizontal, 9) // The load saved the edit that was waiting
+    }
+
     /// The startup and `reload-config`: the settings on the disk replace the current ones and are applied right away
     @Test func testLoadReplacesTheSettingsAndAppliesThemNow() async throws {
         let repository = repository()
