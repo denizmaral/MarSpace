@@ -61,16 +61,18 @@ extension TreeNode {
     /// Also see: nodeWorkspace
     @MainActor var visualWorkspace: Workspace? { nodeWorkspace ?? nodeMonitorInfo?.visibleWorkspace }
 
-    @MainActor var nodeMonitorInfo: MonitorInfo? {
+    @MainActor var nodeMonitorInfo: MonitorInfo? { nodeMonitor?.info }
+
+    @MainActor var nodeMonitor: Monitor? {
         switch self.nodeCases {
-            case .monitor(let it): it.info
+            case .monitor(let it): it
             case .window,
                  .workspace,
                  .workspacesContainer,
                  .tilingContainer,
                  .macosFullscreenWindowsContainer,
                  .macosHiddenAppsWindowsContainer,
-                 .floatingWindowsContainer: parent?.nodeMonitorInfo
+                 .floatingWindowsContainer: parent?.nodeMonitor
             case .macosMinimizedWindowsContainer, .macosPopupWindowsContainer: nil
         }
     }

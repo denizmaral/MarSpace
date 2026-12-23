@@ -555,8 +555,8 @@ final class MacApp: AbstractApp {
 
     /// What a session asks the app for, through ``AppAnswers``: every request that a session waits for goes through
     /// here, except what is asked once about a new window (``askNewWindow(_:_:_:)``) and the titles of a list
-    /// (``AbstractApp/titles(of:)``). A new one that every complete refresh session asks is asked by the probe too, see
-    /// `askLikeASession`.
+    /// (``AbstractApp/titles(of:)``). A new one that every complete refresh session asks each app is asked by the probe
+    /// too, see `askLikeASession`.
     /// `fallback`: what MarSpace knows without asking, the answer while the app doesn't answer in time
     @MainActor
     private func answer<T: Sendable>(
@@ -698,6 +698,10 @@ private func readWindows(
 /// What a complete refresh session asks an app, for the probe (see `AppAnswers`): the same reads, by the functions that the
 /// session calls. Every one has a deadline of its own in a session, but the native states are asked for at once, and they
 /// wait for each other on the thread of the app. The answers are dropped: what they change is up to the session that follows
+///
+/// Two questions are left out, because most apps are never asked them: the frames of floating windows, and whether a popup is a
+/// window by now. An app that is too slow only for these passes the probe and misses the deadline again: the pauses before it's
+/// asked again grow, so it can't hold the sessions up more than any other app (see `AppAnswers`)
 ///
 /// - Parameter isInTime: false: it's too late for a session already, the app isn't kept busy with the rest
 private func askLikeASession(_ axApp: AXUIElement, _ windows: [UInt32: AxWindow], isInTime: () -> Bool) {
