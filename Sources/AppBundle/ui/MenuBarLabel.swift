@@ -27,7 +27,7 @@ struct MenuBarItemContent: View {
                     .frame(width: Self.height, height: Self.height)
             }
             if let transition {
-                if !transition.reduceMotion, transition.from.style == state.style, state.style.movesOnChange {
+                if !transition.reduceMotion, transition.from.style == state.style {
                     style(state, from: transition.from, progress: transition.progress)
                 } else { // Fades
                     ZStack {
@@ -44,16 +44,12 @@ struct MenuBarItemContent: View {
     @ViewBuilder
     private func style(_ state: MenuBarState, from: MenuBarState?, progress: Double) -> some View {
         switch state.style {
-            case .monospacedText: PushedText(text: state.trayText, from: from?.trayText, progress: progress.easedOut, design: .monospaced, color: color)
-            case .systemText: PushedText(text: state.trayText, from: from?.trayText, progress: progress.easedOut, design: .default, color: color)
-            case .squares, .i3, .i3Ordered: ClassicMenuBarItem(state: state, color: color)
+            case .systemText: PushedText(text: state.trayText, from: from?.trayText, progress: progress.easedOut, color: color)
             case .pills: withMode(state) { WorkspacePills(state: state, from: from, progress: progress, color: color) }
             case .dots: withMode(state) { WorkspaceDots(state: state, from: from, progress: progress.easedInOut, color: color) }
             case .panes: withMode(state) { WorkspacePanes(state: state, from: from, progress: progress.easedInOut, color: color) }
             case .skyline: withMode(state) { WorkspaceSkyline(state: state, from: from, progress: progress.easedInOut, color: color) }
             case .shelf: withMode(state) { WorkspaceShelf(state: state, from: from, progress: progress.easedOut, color: color) }
-            case .matrix: withMode(state) { WorkspaceMatrix(state: state, from: from, progress: progress, color: color) }
-            case .heft: withMode(state) { WorkspaceHeft(state: state, from: from, progress: progress, color: color) }
             case .workspaceApps: withMode(state) { WorkspaceWithApps(state: state, from: from, progress: progress.easedOut, color: color) }
         }
     }
@@ -69,48 +65,35 @@ struct MenuBarItemContent: View {
     }
 
     @ViewBuilder
-    private static func modeView(_ mode: TrayItem, _ color: Color) -> some View {
-        if let symbol = mode.systemImageName {
-            Image(systemName: symbol)
+    private static func modeView(_ mode: String, _ color: Color) -> some View {
+        // The symbols are there for one digit or one letter without an accent
+        if mode.count == 1, mode.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) {
+            Image(systemName: "\(mode.lowercased()).circle")
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .fontWeight(.semibold)
                 .foregroundStyle(color)
                 .frame(width: 30, height: 30)
         } else {
-            Text("(\(mode.name))").font(.system(.largeTitle)).foregroundStyle(color)
+            Text("(\(mode))").font(.system(.largeTitle)).foregroundStyle(color)
         }
     }
 
     /// Where the workspaces are in the item at rest, from its left edge, in the units of the drawing (twice the
-    /// points). A click there focuses the workspace (see ``MenuBarClicks``). Measured when the item is clicked: the
-    /// classic styles are laid out by SwiftUI
+    /// points). A click there focuses the workspace (see ``MenuBarClicks``)
     static func workspaceSlots(_ state: MenuBarState, _ color: Color) -> [WorkspaceSlot] {
-        var x: CGFloat = state.settingsHaveProblems ? height + spacing : 0
-        let slots: [WorkspaceSlot]
-        switch state.style {
-            case .pills, .dots, .panes, .skyline, .shelf, .matrix, .heft:
-                if let mode = state.mode { x += width(of: modeView(mode, color)) + spacing }
-                slots = switch state.style {
-                    case .dots: WorkspaceDots.slots(state.strip)
-                    case .panes: WorkspacePanes.slots(state.strip)
-                    case .skyline: WorkspaceSkyline.slots(state.strip)
-                    case .shelf: WorkspaceShelf.slots(state.strip)
-                    case .matrix: WorkspaceMatrix.slots(state.strip)
-                    case .heft: WorkspaceHeft.slots(state.strip)
-                    default: WorkspacePills.slots(state)
-                }
-            case .squares, .i3, .i3Ordered:
-                var elementX: CGFloat = 0
-                slots = ClassicMenuBarItem(state: state, color: color).elements.compactMap { element in
-                    let width = width(of: element.view)
-                    defer { elementX += width + spacing }
-                    return element.workspace.map { WorkspaceSlot(name: $0, minX: elementX, maxX: elementX + width) }
-                }
-            case .monospacedText, .systemText, .workspaceApps:
-                slots = []
+        let slots = switch state.style {
+            case .pills: WorkspacePills.slots(state)
+            case .dots: WorkspaceDots.slots(state.strip)
+            case .shelf: WorkspaceShelf.slots(state.strip)
+            case .panes: WorkspacePanes.slots(state.strip)
+            case .skyline: WorkspaceSkyline.slots(state.strip)
+            case .workspaceApps, .systemText: [WorkspaceSlot]()
         }
-        return slots.map { WorkspaceSlot(name: $0.name, minX: $0.minX + x, maxX: $0.maxX + x, minY: $0.minY, maxY: $0.maxY) }
+        if slots.isEmpty { return [] }
+        var x: CGFloat = state.settingsHaveProblems ? height + spacing : 0
+        if let mode = state.mode { x += width(of: modeView(mode, color)) + spacing }
+        return slots.map { WorkspaceSlot(name: $0.name, minX: $0.minX + x, maxX: $0.maxX + x) }
     }
 
     private static func width(of view: some View) -> CGFloat {
@@ -118,23 +101,11 @@ struct MenuBarItemContent: View {
     }
 }
 
-/// Where a workspace is in the menu bar item: along its width, and in the height of the drawing (only Matrix has rows)
+/// Where a workspace is in the menu bar item, along its width
 struct WorkspaceSlot: Equatable {
     let name: String
     let minX: CGFloat
     let maxX: CGFloat
-    var minY: CGFloat = 0
-    var maxY: CGFloat = .infinity
-}
-
-extension MenuBarStyle {
-    /// The styles that move from the old state to the new one. The others fade
-    fileprivate var movesOnChange: Bool {
-        switch self {
-            case .monospacedText, .systemText, .pills, .dots, .panes, .skyline, .shelf, .matrix, .heft, .workspaceApps: true
-            case .squares, .i3, .i3Ordered: false
-        }
-    }
 }
 
 // MARK: - Text
@@ -144,11 +115,10 @@ private struct PushedText: View {
     let text: String
     let from: String?
     let progress: Double
-    let design: Font.Design
     let color: Color
 
     var body: some View {
-        let font = Font.system(.largeTitle, design: design)
+        let font = Font.system(.largeTitle)
         ZStack {
             if let from, from != text {
                 Text(from).font(font).offset(y: -pushDistance * progress).opacity(1 - progress)
@@ -499,136 +469,6 @@ private struct WorkspaceWithApps: View {
     }
 }
 
-// MARK: - Squares, i3
-
-/// The styles of AeroSpace
-private struct ClassicMenuBarItem: View {
-    let state: MenuBarState
-    let color: Color
-
-    private let itemSize = CGFloat(40)
-    private let itemBorderSize = CGFloat(3)
-    private let itemCornerRadius = CGFloat(6)
-
-    /// A part of the item, side by side with the others
-    struct Element: Identifiable {
-        let id: String
-        /// A click on it focuses this workspace
-        let workspace: String?
-        let view: AnyView
-    }
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(elements) { $0.view }
-        }
-    }
-
-    /// Drawn side by side, and measured to find the workspace that is clicked (see
-    /// ``MenuBarItemContent/workspaceSlots(_:_:)``)
-    var elements: [Element] {
-        var result: [Element] = []
-        func workspace(_ workspace: WorkspaceViewModel, isActive: Bool, opacity: Double) {
-            let item = TrayItem(type: .workspace, name: workspace.name, isActive: isActive, hasFullscreenWindows: workspace.hasFullscreenWindows)
-            result.append(Element(id: "workspace \(workspace.name)", workspace: workspace.name, view: AnyView(itemView(for: item).opacity(opacity))))
-        }
-        func trayItems() {
-            for item in state.trayItems {
-                result.append(Element(id: item.id, workspace: item.type == .workspace ? item.name : nil, view: AnyView(itemView(for: item))))
-                if item.type == .mode {
-                    result.append(Element(id: "mode separator", workspace: nil, view: AnyView(modeSeparator(with: .monospaced))))
-                }
-            }
-        }
-        switch state.style {
-            case .i3:
-                trayItems()
-                let others = state.strip.filter { !$0.isVisible }
-                if !others.isEmpty {
-                    let separator = Text("|").font(.system(.largeTitle)).foregroundStyle(color).bold().padding(.bottom, 6).opacity(0.6)
-                    result.append(Element(id: "separator", workspace: nil, view: AnyView(separator)))
-                    for other in others { workspace(other, isActive: false, opacity: 0.6) }
-                }
-            case .i3Ordered:
-                if let mode = state.mode {
-                    result.append(Element(id: mode.id, workspace: nil, view: AnyView(itemView(for: mode))))
-                    result.append(Element(id: "mode separator", workspace: nil, view: AnyView(modeSeparator(with: .monospaced))))
-                }
-                for item in state.strip { workspace(item, isActive: item.isFocused, opacity: item.isVisible ? 1 : 0.5) }
-            default:
-                trayItems()
-        }
-        return result
-    }
-
-    private func modeSeparator(with design: Font.Design) -> some View {
-        Text(":")
-            .font(.system(.largeTitle, design: design))
-            .foregroundStyle(color)
-            .bold()
-    }
-
-    @ViewBuilder
-    private func itemView(for item: TrayItem) -> some View {
-        let view = itemSubView(for: item)
-        if item.hasFullscreenWindows {
-            let strokeStyle = StrokeStyle(lineWidth: 2, lineCap: .square, lineJoin: .miter, miterLimit: 10, dash: [10, 5], dashPhase: 3)
-            view
-                .padding(4)
-                .overlay {
-                    RoundedRectangle(cornerRadius: itemCornerRadius, style: .continuous)
-                        .strokeBorder(color, style: strokeStyle)
-                }
-        } else {
-            view
-        }
-    }
-
-    @ViewBuilder
-    private func itemSubView(for item: TrayItem) -> some View {
-        // If workspace name contains emojis we use the plain emoji in text to avoid visibility issues scaling the emoji to fit the squares
-        if item.name.containsEmoji() {
-            Text(item.name)
-                .font(.system(.largeTitle))
-                .foregroundStyle(color)
-                .frame(height: itemSize)
-        } else {
-            if let imageName = item.systemImageName {
-                Image(systemName: imageName)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
-                    .symbolRenderingMode(.monochrome)
-                    .foregroundStyle(color)
-                    .frame(width: itemSize, height: itemSize)
-            } else {
-                let text = Text(item.name)
-                    .font(.system(.largeTitle))
-                    .bold()
-                    .padding(.horizontal, itemBorderSize * 2)
-                    .frame(height: itemSize)
-                if item.isActive {
-                    ZStack {
-                        text.background {
-                            RoundedRectangle(cornerRadius: itemCornerRadius, style: .circular)
-                        }
-                        text.blendMode(.destinationOut)
-                    }
-                    .compositingGroup()
-                    .foregroundStyle(color)
-                    .frame(height: itemSize)
-                } else {
-                    text.background {
-                        RoundedRectangle(cornerRadius: itemCornerRadius, style: .continuous)
-                            .strokeBorder(lineWidth: itemBorderSize)
-                    }
-                    .foregroundStyle(color)
-                    .frame(height: itemSize)
-                }
-            }
-        }
-    }
-}
-
 // MARK: - Helpers
 
 /// A workspace in a strip of the menu bar item (pills, dots) during a change: how it's listed before and after it. nil:
@@ -729,10 +569,4 @@ func lerp(_ a: CGRect, _ b: CGRect, _ t: CGFloat) -> CGRect {
 extension Double {
     var easedOut: Double { 1 - pow(1 - self, 3) }
     var easedInOut: Double { self < 0.5 ? 4 * self * self * self : 1 - pow(-2 * self + 2, 3) / 2 }
-}
-
-extension String {
-    fileprivate func containsEmoji() -> Bool {
-        unicodeScalars.contains { $0.properties.isEmoji && $0.properties.isEmojiPresentation }
-    }
 }

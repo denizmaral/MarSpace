@@ -7,7 +7,8 @@ public final class TrayMenuModel: ObservableObject {
     private init() {}
 
     @Published var trayText: String = ""
-    @Published var trayItems: [TrayItem] = []
+    /// See ``MenuBarState/mode``
+    @Published var mode: String? = nil
     @Published var workspaces: [WorkspaceViewModel] = []
     @Published var experimentalUISettings: ExperimentalUISettings = ExperimentalUISettings()
     @Published var settingsHaveProblems: Bool = false
@@ -19,7 +20,7 @@ public final class TrayMenuModel: ObservableObject {
         MenuBarState(
             style: previewStyle ?? experimentalUISettings.displayStyle,
             trayText: trayText,
-            trayItems: trayItems,
+            mode: mode,
             workspaces: workspaces,
             settingsHaveProblems: settingsHaveProblems,
             favorites: experimentalUISettings.favoriteWorkspaces,
@@ -97,7 +98,9 @@ public final class TrayMenuModel: ObservableObject {
     let focus = globalFocus
     let model = TrayMenuModel.shared
     let before = model.menuBarState
-    model.update(\.trayText, (activeMode?.takeIf { $0 != mainModeId }?.first.map { "(\($0.uppercased())) " } ?? "") +
+    let mode = activeMode?.takeIf { $0 != mainModeId }?.first.map { $0.uppercased() }
+    model.update(\.mode, mode)
+    model.update(\.trayText, (mode.map { "(\($0)) " } ?? "") +
         sortedMonitors
         .lazy
         .map {
@@ -158,22 +161,6 @@ public final class TrayMenuModel: ObservableObject {
         workspaces = workspaces.map { ($0.name.toLogicalSegments(), $0) }.sorted { $0.0 < $1.0 }.map(\.1)
     }
     model.update(\.workspaces, workspaces)
-    var items = sortedMonitors.map {
-        let hasFullscreenWindows = $0.visibleWorkspace.allLeafWindowsRecursive.contains { $0.isFullscreen }
-        return TrayItem(
-            type: .workspace,
-            name: $0.visibleWorkspace.name,
-            isActive: $0.visibleWorkspace == focus.workspace,
-            hasFullscreenWindows: hasFullscreenWindows,
-        )
-    }
-    let mode = activeMode?.takeIf { $0 != mainModeId }?.first.map {
-        TrayItem(type: .mode, name: $0.uppercased(), isActive: true, hasFullscreenWindows: false)
-    }
-    if let mode {
-        items.insert(mode, at: 0)
-    }
-    model.update(\.trayItems, items)
     MenuBarAnimator.shared.stateDidChange(from: before, to: model.menuBarState)
 }
 
@@ -214,35 +201,4 @@ struct WorkspaceViewModel: Hashable {
 struct WindowSummary: Hashable {
     let windowId: OpaqueWindowId
     let appBundleUrl: URL?
-}
-
-enum TrayItemType: String, Hashable {
-    case mode
-    case workspace
-}
-
-private let validLetters = "A" ... "Z"
-
-struct TrayItem: Hashable, Identifiable {
-    let type: TrayItemType
-    let name: String
-    let isActive: Bool
-    let hasFullscreenWindows: Bool
-    var systemImageName: String? {
-        // System image type is only valid for numbers 0 to 50 and single capital char workspace name
-        switch Int(name) {
-            case let number?: if !(0 ... 50).contains(number) { return nil }
-            case nil where name.count == 1: if !validLetters.contains(name) { return nil }
-            default: return nil
-        }
-        let lowercasedName = name.lowercased()
-        return switch type {
-            case .mode: "\(lowercasedName).circle"
-            case .workspace where isActive: "\(lowercasedName).square.fill"
-            case .workspace: "\(lowercasedName).square"
-        }
-    }
-    var id: String {
-        return type.rawValue + name
-    }
 }

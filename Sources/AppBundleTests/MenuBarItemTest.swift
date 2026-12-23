@@ -22,12 +22,12 @@ struct MenuBarItemTest {
         )
     }
 
-    private func state(_ workspaces: [WorkspaceViewModel], style: MenuBarStyle = .pills, favorites: [String] = [], groupsByMonitor: Bool = false) -> MenuBarState {
+    private func state(_ workspaces: [WorkspaceViewModel], style: MenuBarStyle = .pills, favorites: [String] = [], groupsByMonitor: Bool = false, mode: String? = nil) -> MenuBarState {
         let focused = workspaces.first(where: \.isFocused)?.name ?? ""
         return MenuBarState(
             style: style,
             trayText: focused,
-            trayItems: [TrayItem(type: .workspace, name: focused, isActive: true, hasFullscreenWindows: false)],
+            mode: mode,
             workspaces: workspaces,
             settingsHaveProblems: false,
             favorites: favorites,
@@ -115,33 +115,25 @@ struct MenuBarItemTest {
 
     /// A click in the middle of a workspace focuses it, a click on the focused one opens the panel. The workspaces end
     /// where the drawing ends
-    @Test(arguments: [MenuBarStyle.pills, .dots, .panes, .skyline, .shelf, .matrix, .heft, .i3, .i3Ordered])
-    func testAClickOnAWorkspaceFindsIt(style: MenuBarStyle) throws {
-        let item = state([workspace("1"), workspace("C"), workspace("T", focused: true), workspace("X")], style: style)
+    @Test(arguments: MenuBarStyle.allCases.filter(\.showsStrip), [nil, "R", "É"])
+    func testAClickOnAWorkspaceFindsIt(style: MenuBarStyle, mode: String?) throws {
+        let item = state([workspace("1"), workspace("C"), workspace("T", focused: true), workspace("X")], style: style, mode: mode)
         let slots = MenuBarItemContent.workspaceSlots(item, .white)
-        let image = try #require(MenuBarItemContent(state: item, transition: nil, color: .white).cgImage)
-        let (width, height) = (CGFloat(image.width), CGFloat(image.height))
-        #expect(slots.map(\.name) == (style == .i3 ? ["T", "1", "C", "X"] : ["1", "C", "T", "X"]))
-        if style == .matrix { // The name tile of the focused workspace comes after the grid: not a slot
-            #expect(slots.map(\.maxX).max() ?? 0 < width - 8)
-        } else {
-            #expect(abs((slots.last?.maxX ?? 0) - width) <= 1)
-        }
+        let width = try CGFloat(#require(MenuBarItemContent(state: item, transition: nil, color: .white).cgImage).width)
+        #expect(slots.map(\.name) == ["1", "C", "T", "X"])
+        #expect(abs((slots.last?.maxX ?? 0) - width) <= 1)
         for slot in slots {
-            let fromTop = min((slot.minY + min(slot.maxY, height)) / 2 / height, 0.999)
-            let clicked = MenuBarClicks.clickedWorkspace(item, atFraction: (slot.minX + slot.maxX) / 2 / width, fromTop: fromTop)
+            let clicked = MenuBarClicks.clickedWorkspace(item, atFraction: (slot.minX + slot.maxX) / 2 / width)
             #expect(clicked == (slot.name == "T" ? nil : slot.name))
         }
     }
 
-    /// Matrix: two rows, like a keypad. A click on the top edge of the screen is a click on the top row
-    @Test func testMatrixHasTwoRows() throws {
-        let item = state([workspace("1"), workspace("C"), workspace("T", focused: true), workspace("X")], style: .matrix)
-        let width = try CGFloat(#require(MenuBarItemContent(state: item, transition: nil, color: .white).cgImage).width)
-        let secondColumn = 30 / width // The cells are 20 wide
-        #expect(MenuBarClicks.clickedWorkspace(item, atFraction: secondColumn, fromTop: 0) == "C")
-        #expect(MenuBarClicks.clickedWorkspace(item, atFraction: secondColumn, fromTop: 0.9) == "X")
-        #expect(MenuBarClicks.clickedWorkspace(item, atFraction: 10 / width, fromTop: 0.9) == nil) // T, focused
+    /// The other styles have no workspaces to click on: the panel opens
+    @Test(arguments: MenuBarStyle.allCases.filter { !$0.showsStrip })
+    func testAStyleWithoutARowHasNoWorkspacesToClickOn(style: MenuBarStyle) {
+        let item = state([workspace("1"), workspace("T", focused: true)], style: style)
+        #expect(MenuBarItemContent.workspaceSlots(item, .white).isEmpty)
+        #expect(MenuBarClicks.clickedWorkspace(item, atFraction: 0.1) == nil)
     }
 
     /// A window that comes or goes is animated only where it changes the look of the style
@@ -149,10 +141,7 @@ struct MenuBarItemTest {
         func animates(_ style: MenuBarStyle, _ from: Int, _ to: Int) -> Bool {
             !state([workspace("T", focused: true, windows: from)], style: style).looksAnimatedTheSame(as: state([workspace("T", focused: true, windows: to)], style: style))
         }
-        #expect(!animates(.heft, 1, 2))
-        #expect(animates(.heft, 2, 3))
-        #expect(!animates(.matrix, 2, 3))
-        #expect(animates(.matrix, 3, 4))
+        #expect(animates(.panes, 3, 4))
         #expect(!animates(.panes, 4, 5))
         #expect(!animates(.dots, 1, 2))
     }

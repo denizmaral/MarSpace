@@ -7,7 +7,8 @@ import SwiftUI
 struct MenuBarState: Equatable {
     var style: MenuBarStyle
     var trayText: String
-    var trayItems: [TrayItem]
+    /// The letter of the binding mode, if it isn't the main one
+    var mode: String?
     var workspaces: [WorkspaceViewModel]
     var settingsHaveProblems: Bool
     /// See ``ExperimentalUISettings/favoriteWorkspaces``
@@ -16,9 +17,8 @@ struct MenuBarState: Equatable {
     var groupsByMonitor: Bool = false
 
     var focusedWorkspace: WorkspaceViewModel? { workspaces.first(where: \.isFocused) }
-    var mode: TrayItem? { trayItems.first { $0.type == .mode } }
 
-    /// The workspaces that the strips (pills, dots, i3, …) show: the favorite ones in the order of the user, also when
+    /// The workspaces that the strips (pills, dots, …) show: the favorite ones in the order of the user, also when
     /// they are empty, then the other ones that the monitors show. The favorites stay where they are, under the mouse.
     /// Without favorites, all workspaces with windows, in the order of the workspaces
     /// Grouped by monitor, if asked for

@@ -191,18 +191,14 @@ instead: the windows of a workspace that isn't shown are moved to a corner of th
 to it. The menu bar shows the current workspace.
 
 Choose how in the menu bar panel, under "Menu bar style", which shows each style as it would look now:
-- **Monospaced font**, **System font**: the workspace that each monitor shows, as text.
+- **Workspace and apps**: the focused workspace and the icons of its apps.
+- **System font**: the workspace that each monitor shows, as text.
 - **Pills**: all workspaces with windows, the focused one filled, one shown on another monitor outlined.
 - **Dots**: a dot for each workspace with windows, the focused one with its name: the narrowest style that shows them all.
+- **Shelf**: each workspace as the icon of its first app, the focused one with the icons of its apps.
 - **Panes**: each workspace as a tiny screen split into its windows (one, two, three side by side, four and more in a
   grid); the screens that the monitors show stand on a foot.
 - **Skyline**: a bar for each workspace, as high as it has windows: the crowded ones and the free ones at a glance.
-- **Shelf**: each workspace as the icon of its first app, the focused one with the icons of its apps.
-- **Matrix**: the workspaces in two rows of small cells, like a keypad (ten of them in 35 points); a mark as big as its
-  workspace has windows, the focused one with its name on a tile after the grid.
-- **Heft**: the names, as heavy as their workspaces are full (light, regular, black).
-- **Workspace and apps**: the focused workspace and the icons of its apps.
-- **Square images**, **i3 style grouped**, **i3 style ordered**: the styles of AeroSpace.
 
 The menu bar shows a style while the mouse is over it in the panel. The lines under the styles tell what that style
 shows of the workspaces (names, windows, apps, monitors) and how wide it is in the menu bar now.
@@ -218,9 +214,9 @@ screen has under the menu bar: what doesn't fit scrolls under its header. In the
 - Click the star of a tile (shown while the mouse is over it), right click the tile, or type Option and the workspace's
   key, to keep the workspace in the menu bar, or not any more.
 
-All the styles but the text ones, "Workspace and apps" and "Square images" show a row of workspaces. The row works like
-the workspace buttons of a bar: click a workspace to go there. A right click, or a click on the workspace that you're
-on, opens the panel.
+All the styles but "Workspace and apps" and "System font" show a row of workspaces. The row works like the workspace
+buttons of a bar: click a workspace to go there. A right click, or a click on the workspace that you're on, opens the
+panel.
 
 "Edit" next to the menu bar item in the panel is for everything about the row, like customizing a toolbar: the row is
 at the top, and all the workspaces are under it, in place of the tiles, also the empty ones:
