@@ -27,8 +27,8 @@ Without swiftly or bash 5, `swift build --build-tests` and `swift test` still wo
 | `build-release.sh` | Signed release build of `MarSpace.app` and the `aerospace` CLI into `.release` |
 | `script/clean-project.sh` | Cleans the build when something went wrong |
 
-The app needs the Accessibility permission. Open the bundle (`open .release/MarSpace.app`) rather than running its
-binary: otherwise macOS asks for the permission for the parent process.
+The app needs the Accessibility permission ("System & App Protection Override" since macOS 27.3). Open the bundle
+(`open .release/MarSpace.app`) rather than running its binary: otherwise macOS asks for the permission for the parent process.
 
 ## Editors
 
