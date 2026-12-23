@@ -137,7 +137,8 @@ extension WindowLifeStatuses.TabSwap {
     /// that is gone: the next layout sends it to the one that is there now, which can have another one. Terminal takes the
     /// height of the tab bar off its window when the last tab but one is closed, and that is notified for the tab that
     /// stays, before it's this window
-    /// - Parameter window: the window of the tab that went away
+    /// - Parameter window: the window of the tab that went away. The caller looks it up: a `die` while the ids are being
+    ///   changed would keep the rescue of the windows before the termination from reading them
     /// - Parameter nativeIds: the native windows of the app, by the ids of their windows
     @MainActor
     func handOver(_ window: Window, in nativeIds: inout BiDictionary<OpaqueWindowId, UInt32>) {
