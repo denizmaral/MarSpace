@@ -196,7 +196,7 @@ private struct GeneralPane: View {
                 }
                 .pickerStyle(.segmented)
                 LabeledContent("Scrolling column width") {
-                    ValueSlider(value: $general.scrollingColumnWidth, range: 20 ... 100, unit: "%")
+                    ValueSlider(value: $general.scrollingColumnWidth, limits: Settings.General.scrollingColumnWidthLimits)
                 }
                 Toggle(isOn: $general.animateScrolling) {
                     Text("Animate scrolling")
@@ -226,7 +226,7 @@ private struct GeneralPane: View {
                     Text("Vertical").tag(DefaultContainerOrientation.vertical)
                 }
                 LabeledContent("Accordion padding") {
-                    ValueSlider(value: $general.accordionPadding, range: 0 ... 100, unit: "pt")
+                    ValueSlider(value: $general.accordionPadding, limits: Settings.General.accordionPaddingLimits)
                 }
                 DisclosureGroup(isExpanded: $showsNormalization) {
                     Toggle("Merge containers with a single window", isOn: $general.flattenContainers)
@@ -242,7 +242,7 @@ private struct GeneralPane: View {
 
             Section("Dragging a window") {
                 LabeledContent {
-                    ValueSlider(value: $general.dragRearrangeDelay, range: 250 ... 2000, step: 50, unit: "ms")
+                    ValueSlider(value: $general.dragRearrangeDelay, limits: Settings.General.dragRearrangeDelayLimits)
                 } label: {
                     Text("Hold to rearrange")
                     Text("A quick drag swaps two windows. Hold the mouse still this long while dragging to put the window next to another one, or along an edge of the screen")
@@ -393,7 +393,7 @@ private struct AppearancePane: View {
                             (gaps.innerHorizontal, gaps.innerVertical) = (value, value)
                             appearance.gaps = gaps
                         },
-                    ), range: 0 ... 60, unit: "pt")
+                    ), limits: Settings.Appearance.Gaps.limits)
                 }
                 Toggle("Same gap at every screen edge", isOn: $linksScreenEdges)
                 if linksScreenEdges {
@@ -405,13 +405,13 @@ private struct AppearancePane: View {
                                 (gaps.outerTop, gaps.outerBottom, gaps.outerLeft, gaps.outerRight) = (value, value, value, value)
                                 appearance.gaps = gaps
                             },
-                        ), range: 0 ... 60, unit: "pt")
+                        ), limits: Settings.Appearance.Gaps.limits)
                     }
                 } else {
-                    LabeledContent("Top") { ValueSlider(value: $appearance.gaps.outerTop, range: 0 ... 60, unit: "pt") }
-                    LabeledContent("Bottom") { ValueSlider(value: $appearance.gaps.outerBottom, range: 0 ... 60, unit: "pt") }
-                    LabeledContent("Left") { ValueSlider(value: $appearance.gaps.outerLeft, range: 0 ... 60, unit: "pt") }
-                    LabeledContent("Right") { ValueSlider(value: $appearance.gaps.outerRight, range: 0 ... 60, unit: "pt") }
+                    LabeledContent("Top") { ValueSlider(value: $appearance.gaps.outerTop, limits: Settings.Appearance.Gaps.limits) }
+                    LabeledContent("Bottom") { ValueSlider(value: $appearance.gaps.outerBottom, limits: Settings.Appearance.Gaps.limits) }
+                    LabeledContent("Left") { ValueSlider(value: $appearance.gaps.outerLeft, limits: Settings.Appearance.Gaps.limits) }
+                    LabeledContent("Right") { ValueSlider(value: $appearance.gaps.outerRight, limits: Settings.Appearance.Gaps.limits) }
                 }
                 Toggle("No gaps around a single window", isOn: $appearance.gaps.noneAroundSingleWindow)
                     .help("A workspace with one tiling window: the window fills the screen")
@@ -421,8 +421,8 @@ private struct AppearancePane: View {
                 Toggle("Show a border around the focused window", isOn: $appearance.focusBorder.isEnabled)
                 if appearance.focusBorder.isEnabled {
                     BorderColorEditor(color: $appearance.focusBorder.color)
-                    LabeledContent("Width") { ValueSlider(value: $appearance.focusBorder.width, range: 1 ... 20, unit: "pt") }
-                    LabeledContent("Corner radius") { ValueSlider(value: $appearance.focusBorder.radius, range: 0 ... 50, unit: "pt") }
+                    LabeledContent("Width") { ValueSlider(value: $appearance.focusBorder.width, limits: Settings.Appearance.FocusBorder.widthLimits) }
+                    LabeledContent("Corner radius") { ValueSlider(value: $appearance.focusBorder.radius, limits: Settings.Appearance.FocusBorder.radiusLimits) }
                 }
             }
         }
@@ -569,19 +569,16 @@ extension ARGB {
 /// A slider with its value next to it
 struct ValueSlider: View {
     @Binding var value: Int
-    let range: ClosedRange<Int>
-    /// The values are multiples of it
-    var step = 1
-    let unit: String
+    let limits: SettingLimits
 
     var body: some View {
         HStack(spacing: 10) {
             Slider(
-                value: Binding(get: { Double(value) }, set: { value = Int(($0 / Double(step)).rounded()) * step }),
-                in: Double(range.lowerBound) ... Double(range.upperBound),
+                value: Binding(get: { Double(value) }, set: { value = Int(($0 / Double(limits.step)).rounded()) * limits.step }),
+                in: Double(limits.range.lowerBound) ... Double(limits.range.upperBound),
             )
-                .frame(minWidth: 160)
-            Text("\(value) \(unit)")
+            .frame(minWidth: 160)
+            Text("\(value) \(limits.unit.rawValue)")
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
                 .frame(width: 52, alignment: .trailing)

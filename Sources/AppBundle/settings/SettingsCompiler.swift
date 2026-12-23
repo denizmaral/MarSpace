@@ -29,7 +29,7 @@ extension Settings {
         config.newDialogOnHiddenWorkspace = general.newDialogOnHiddenWorkspace
         config.defaultWorkspaceLayout = general.defaultWorkspaceLayout
         config.defaultRootContainerLayout = general.defaultRootLayout == .scrolling ? .tiles : general.defaultRootLayout
-        config.scrollingColumnWidth = CGFloat(min(max(general.scrollingColumnWidth, 10), 100)) / 100
+        config.scrollingColumnWidth = CGFloat(general.scrollingColumnWidth.coerce(in: General.scrollingColumnWidthLimits.range)) / 100
         config.animatesScrolling = general.animateScrolling
         config.trackpadScrollsColumns = general.trackpadScrollsColumns
         config.trackpadScrollModifiers = switch general.trackpadScrollModifier {
@@ -43,18 +43,24 @@ extension Settings {
         config.defaultRootContainerOrientation = general.defaultRootOrientation
         config.enableNormalizationFlattenContainers = general.flattenContainers
         config.enableNormalizationOppositeOrientationForNestedContainers = general.oppositeOrientationForNestedContainers
-        config.accordionPadding = general.accordionPadding
+        config.accordionPadding = general.accordionPadding.coerce(in: General.accordionPaddingLimits.range)
         config.automaticallyUnhideMacosHiddenApps = general.automaticallyUnhideMacosHiddenApps
-        config.dragRearrangeDelay = .milliseconds(min(max(general.dragRearrangeDelay, 250), 2000))
+        config.dragRearrangeDelay = .milliseconds(general.dragRearrangeDelay.coerce(in: General.dragRearrangeDelayLimits.range))
 
         let gaps = appearance.gaps
+        func gap(_ value: Int) -> Int { value.coerce(in: Appearance.Gaps.limits.range) }
         config.gaps = Gaps(
-            inner: .init(vertical: gaps.innerVertical, horizontal: gaps.innerHorizontal),
-            outer: .init(left: gaps.outerLeft, bottom: gaps.outerBottom, top: gaps.outerTop, right: gaps.outerRight),
+            inner: .init(vertical: gap(gaps.innerVertical), horizontal: gap(gaps.innerHorizontal)),
+            outer: .init(left: gap(gaps.outerLeft), bottom: gap(gaps.outerBottom), top: gap(gaps.outerTop), right: gap(gaps.outerRight)),
         )
         config.smartGaps = gaps.noneAroundSingleWindow
         let border = appearance.focusBorder
-        config.focusBorder = FocusBorder(enabled: border.isEnabled, color: border.color.runtimeColor, width: border.width, radius: border.radius)
+        config.focusBorder = FocusBorder(
+            enabled: border.isEnabled,
+            color: border.color.runtimeColor,
+            width: border.width.coerce(in: Appearance.FocusBorder.widthLimits.range),
+            radius: border.radius.coerce(in: Appearance.FocusBorder.radiusLimits.range),
+        )
 
         config.persistentWorkspaces = OrderedSet(workspaces.persistent.filter { name in
             guard case .failure(let message) = WorkspaceName.parse(name) else { return true }
