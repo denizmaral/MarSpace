@@ -1,0 +1,154 @@
+import Common
+import SwiftUI
+
+/// The map of all workspaces, one picture that a camera moves over
+struct WorkspaceMap: View {
+    let picture: DeskPicture
+    let size: CGSize
+    /// The part of `size` that the whole map fits into
+    let area: CGRect
+    /// The workspace that the camera is close to, and where its screen stands then. nil: the whole map
+    let closeUp: CloseUp?
+    let border: Settings.Appearance.FocusBorder
+    let choose: (WorkspacePicture) -> Void
+
+    struct CloseUp: Equatable {
+        let workspace: String
+        let place: CGRect
+    }
+
+    var body: some View {
+        let plan = MapPlan(picture, in: area)
+        let camera = closeUp.flatMap { closeUp in plan.screens[closeUp.workspace].map { Camera(showing: $0, in: closeUp.place) } } ?? Camera()
+        ZStack(alignment: .topLeading) {
+            Dots(scale: camera.scale, x: camera.offset.x, y: camera.offset.y).opacity(closeUp == nil ? 1 : 0)
+            ForEach(picture.monitors, id: \.position) { monitor in
+                let point = camera.apply(plan.heads[monitor.position] ?? .zero)
+                Text(monitor.name).font(.subtitle).foregroundStyle(.text).fixedSize().background(.ground).offset(x: point.x, y: point.y)
+                    .opacity(closeUp == nil ? 1 : 0)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            ForEach(picture.workspaces, id: \.name) { workspace in
+                if let screen = plan.screens[workspace.name], let monitor = picture.monitors.getOrNil(atIndex: workspace.monitorIndex) {
+                    let rect = camera.apply(screen)
+                    let isClose = closeUp?.workspace == workspace.name
+                    WorkspaceCard(
+                        workspace: workspace, size: rect.size, labelWidth: screen.width, isLabeled: closeUp == nil,
+                        corners: MapCorners(radius: border.radius, scale: rect.width / monitor.size.width),
+                    ) { choose(workspace) }
+                        .offset(x: rect.minX, y: rect.minY)
+                        .opacity(closeUp == nil || isClose ? 1 : 0)
+                        .zIndex(isClose ? 1 : 0)
+                        .allowsHitTesting(closeUp == nil)
+                }
+            }
+            if let focused = picture.focusedWorkspace, let screen = plan.screens[focused.name], let monitor = picture.monitors.getOrNil(atIndex: focused.monitorIndex) {
+                let rect = camera.apply(screen)
+                let scale = rect.width / monitor.size.width
+                FocusRing(rect: focused.focusFrame(on: rect), corner: MapCorners(radius: border.radius, scale: scale).ofAWindow, scale: scale, border: border)
+                    .opacity(closeUp == nil || closeUp?.workspace == focused.name ? 1 : 0)
+                    .zIndex(1)
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .clipped()
+    }
+}
+
+extension WorkspacePicture {
+    /// The window that has the focus, or the whole screen of an empty workspace
+    fileprivate func focusFrame(on screen: CGRect) -> CGRect {
+        guard let front = tiles(in: screen.size).last else { return screen }
+        let visible = front.rect.offsetBy(dx: screen.minX, dy: screen.minY).intersection(screen)
+        return visible.isNull ? screen : visible
+    }
+}
+
+/// A workspace on the map: its screen, and under it its name and its apps, or the app of the window under the mouse
+private struct WorkspaceCard: View {
+    let workspace: WorkspacePicture
+    let size: CGSize
+    /// The line under it doesn't grow with the camera
+    let labelWidth: CGFloat
+    let isLabeled: Bool
+    let corners: MapCorners
+    let choose: () -> Void
+    @State private var isPointed = false
+    @State private var pointedWindow: OpaqueWindowId? = nil
+
+    /// Too small for a line under it: its name stands on it
+    private static let narrow: CGFloat = 90
+
+    private var apps: String {
+        workspace.windows.compactMap(\.appName).reduce(into: []) { names, name in if !names.contains(name) { names.append(name) } }.joined(separator: ", ")
+    }
+
+    var body: some View {
+        let isSmall = labelWidth < Self.narrow
+        let shape = RoundedRectangle(cornerRadius: corners.ofTheScreen, style: .continuous)
+        let pointedApp = workspace.windows.first { $0.id == pointedWindow }?.appName
+        WorkspaceScreen(workspace: workspace, size: size, corners: corners, pointed: $pointedWindow)
+            .overlay {
+                if isSmall {
+                    Text(workspace.name).font(.caption13.weight(.medium)).foregroundStyle(isPointed ? .text : .faint).lineLimit(1).opacity(isLabeled ? 1 : 0)
+                }
+            }
+            .overlay { shape.strokeBorder(isPointed ? .lineStrong : .line, lineWidth: 1) }
+            .background { shape.fill(.desktop).shadow(color: .black.opacity(isPointed && isLabeled ? 0.28 : 0), radius: 18, y: 10) }
+            .overlay(alignment: .bottomLeading) {
+                if !isSmall {
+                    HStack(spacing: 8) {
+                        Text(workspace.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(.text).lineLimit(1)
+                        Text(pointedApp ?? apps).font(.caption13).foregroundStyle(pointedApp == nil ? .faint : .text).lineLimit(1)
+                            .contentTransition(.opacity).animation(Motion.press.allowed, value: pointedApp)
+                    }
+                    .background(.ground)
+                    .frame(width: labelWidth, height: MapPlan.label, alignment: .leading)
+                    .offset(y: MapPlan.label)
+                    .opacity(isLabeled ? 1 : 0)
+                }
+            }
+            .contentShape(.rect)
+            .onPointer { inside in Motion.press.run { isPointed = inside } }
+            .onTapGesture(perform: choose)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Workspace \(workspace.name)")
+            .accessibilityValue(apps)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { choose() }
+    }
+}
+
+/// The dots of the ground. They move with the camera
+private struct Dots: View, Animatable {
+    var scale: CGFloat
+    var x: CGFloat
+    var y: CGFloat
+    private static let step: CGFloat = 28
+
+    nonisolated var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
+        get { AnimatablePair(scale, AnimatablePair(x, y)) }
+        set { (scale, x, y) = (newValue.first, newValue.second.first, newValue.second.second) }
+    }
+
+    var body: some View {
+        Canvas { context, size in
+            let step = Self.step * scale
+            guard step < 400 else { return } // Close by, there is at most a dot or two
+            let radius = 0.9 * min(scale, 2)
+            var dots = Path()
+            var dotX = x.truncatingRemainder(dividingBy: step)
+            while dotX < size.width {
+                var dotY = y.truncatingRemainder(dividingBy: step)
+                while dotY < size.height {
+                    dots.addEllipse(in: CGRect(x: dotX - radius, y: dotY - radius, width: 2 * radius, height: 2 * radius))
+                    dotY += step
+                }
+                dotX += step
+            }
+            context.fill(dots, with: .style(.dots))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
