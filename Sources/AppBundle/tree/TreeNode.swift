@@ -132,6 +132,15 @@ open class TreeNode: Equatable, AeroAny {
 
     var mostRecentChild: TreeNode? { _mruChildren.mostRecent ?? children.last }
 
+    /// The windows of the node, the most recently used one first: the order in which they cover each other, as far as
+    /// MarSpace knows it (the window server isn't asked)
+    @MainActor
+    var windowsMostRecentFirst: [Window] {
+        if let window = self as? Window { return [window] }
+        let recent = Array(_mruChildren)
+        return (recent + children.filter { !recent.contains($0) }).flatMap(\.windowsMostRecentFirst)
+    }
+
     var mostRecentInhabitedChild: TreeNode? {
         _mruChildren.first { $0.tilingTreeNodeCasesOrDie().isInhabited } ?? inhabitedChildren.last
     }

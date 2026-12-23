@@ -17,25 +17,27 @@ extension Workspace {
     /// Sends nothing
     @MainActor
     func tileSizesWhileHidden() -> [Window: CGSize] {
-        if isEffectivelyEmpty { return [:] }
-        let rect = rootTilingRect
-        var frames: [TiledWindowFrame] = []
-        _ = rootTilingContainer.layoutTiling(
-            rect.topLeftCorner,
-            width: rect.width,
-            height: rect.height,
-            virtual: tilingRectPaddedByOuterGaps,
-            LayoutContext(self, sendsNothing: true),
-            &frames,
-        )
-        return Dictionary(frames.map { ($0.window, $0.size) }, uniquingKeysWith: { _, last in last })
+        Dictionary(framesOfTheLayout().map { ($0.window, $0.size) }, uniquingKeysWith: { _, last in last })
     }
 
     /// The tiles of the tiling windows that are on the screen, as a layout gives them now: for a change of the tree that is
     /// tried (see `tryOut`). Sends nothing, but records the rects like a layout
     @MainActor
     func tilesOnTheScreen() -> [Window: Rect] {
-        if isEffectivelyEmpty { return [:] }
+        Dictionary(framesOfTheLayout().lazy.filter { !$0.isParked }.map { ($0.window, $0.tile) }, uniquingKeysWith: { _, last in last })
+    }
+
+    /// The tiles of all tiling windows, on the screen or not. A column that is off the screen of a scrolling workspace is at its
+    /// place on the strip, beyond the edge of the screen. To be tried (see `tryOut`), like ``tilesOnTheScreen()``
+    @MainActor
+    func tilesOnTheStrip() -> [Window: Rect] {
+        Dictionary(framesOfTheLayout().map { ($0.window, $0.tile) }, uniquingKeysWith: { _, last in last })
+    }
+
+    /// Lays out the tiling tree as if the workspace was shown. Sends nothing, but records the rects like a layout
+    @MainActor
+    private func framesOfTheLayout() -> [TiledWindowFrame] {
+        if isEffectivelyEmpty { return [] }
         let rect = rootTilingRect
         var frames: [TiledWindowFrame] = []
         _ = rootTilingContainer.layoutTiling(
@@ -46,12 +48,7 @@ extension Workspace {
             LayoutContext(self, sendsNothing: true),
             &frames,
         )
-        return Dictionary(
-            frames.lazy.filter { !$0.isParked }.map { frame in
-                (frame.window, Rect(topLeftX: frame.topLeft.x, topLeftY: frame.topLeft.y, width: frame.size.width, height: frame.size.height))
-            },
-            uniquingKeysWith: { _, last in last },
-        )
+        return frames
     }
 
     /// The part of the monitor for the tiling windows: without the gaps at the screen edges. A single tiling window gets
@@ -193,6 +190,7 @@ private struct TiledWindowFrame {
     let window: Window
     let topLeft: CGPoint
     let size: CGSize
+    var tile: Rect { Rect(topLeftX: topLeft.x, topLeftY: topLeft.y, width: size.width, height: size.height) }
     /// What the window makes of its tile, as far as it's known (see ``SizeFit``)
     let fit: SizeFit
     /// nil if nothing is known: `fit` assumes that the window takes its tile

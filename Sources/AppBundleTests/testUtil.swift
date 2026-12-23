@@ -144,3 +144,28 @@ extension HotkeyBinding {
 }
 
 func parseCommand(_ raw: String) -> ParsedCmd<Shell<any Command>> { parseCommand(raw, allowExecAndForget: true, allowEval: true) }
+
+/// Everything of the tree that a drop, the normalization and the layout can change
+@MainActor
+func fingerprint(_ node: TreeNode, idOffset: UInt64 = 0, ignoringRects: Bool = false) -> String {
+    var parts: [String] = []
+    switch node {
+        case let window as Window:
+            parts.append("window \(window.windowId.rawId - idOffset) \(window.lifeStatus)")
+            parts.append("anchor \((window.dwindleSplitAnchor as? Window).map { $0.windowId.rawId - idOffset }.map(String.init) ?? "-")")
+            parts.append("fullscreen \(window.isFullscreen) parked \(window.isParkedOffTheScreen)")
+        case let container as TilingContainer:
+            parts.append("\(container.orientation) \(container.layout) \(container.lifeStatus)")
+            parts.append("scroll \(container.scrollOffset) \(container.lastLayoutLength.map(String.init(describing:)) ?? "-")")
+        default:
+            parts.append("\(type(of: node))")
+    }
+    if let parent = node.parent as? TilingContainer { parts.append("weight \(node.getWeight(parent.orientation))") }
+    parts.append("generation \(node.bindingGeneration)")
+    parts.append("most recent \(node._mruChildren.map { child in node.children.firstIndex(of: child) ?? -1 })")
+    if !ignoringRects {
+        parts.append("rects \(String(describing: node.lastAppliedLayoutPhysicalRect)) \(String(describing: node.lastAppliedLayoutVirtualRect))")
+    }
+    let children = node.children.map { fingerprint($0, idOffset: idOffset, ignoringRects: ignoringRects) }
+    return "(" + parts.joined(separator: ", ") + (children.isEmpty ? "" : " [" + children.joined(separator: " ") + "]") + ")"
+}
