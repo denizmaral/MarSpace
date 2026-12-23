@@ -38,15 +38,16 @@ struct WindowControlPermission {
         // macOS asks, and offers to add the app, only while there is no entry of it. One stays when the signature of the app
         // changes (switched on, but not valid), and when the user allowed only some apps
         await system.removeEntry()
-        if let question = procedure.question(isRequest: true) { _ = system.isTrusted(question) }
         switch procedure {
-            case .dialog: break // It leads to System Settings
+            case .dialog: _ = system.isTrusted([Self.promptKey: true]) // The dialog leads to System Settings
+            // Nothing is asked: it shows no dialog, but would list the app under "Recently Requested" (discussion 2403). The
+            // steps are those without it, AltTab doesn't ask either
             case .list: system.openSystemSettings()
         }
     }
 
     func answerOfThisProcess() -> Answer {
-        guard let question = procedure.question(isRequest: false) else { return .unknown("it doesn't have the question about all apps") }
+        guard let question = procedure.question else { return .unknown("it doesn't have the question about all apps") }
         return system.isTrusted(question) ? .granted : .notGranted
     }
 
@@ -72,12 +73,10 @@ extension WindowControlPermission {
 
         /// The options of `AXIsProcessTrustedWithOptions`. nil: there is no way to ask. Not the question without the apps: since
         /// macOS 27.3 the answer to it is yes as soon as the user allowed a single app
-        /// - Parameter isRequest: macOS lists the app in System Settings
-        func question(isRequest: Bool) -> [String: Any]? {
-            let prompt = [WindowControlPermission.promptKey: isRequest as Any]
-            return switch self {
-                case .dialog: prompt
-                case .list(let allApps?): prompt.merging([allApps.key: allApps.value]) { _, new in new }
+        var question: [String: Any]? {
+            switch self {
+                case .dialog: [:]
+                case .list(let allApps?): [allApps.key: allApps.value]
                 case .list(nil): nil
             }
         }
@@ -149,7 +148,7 @@ extension WindowControlPermission.System {
         isTrusted: { AXIsProcessTrustedWithOptions($0 as CFDictionary) },
         answerOfNewProcess: { await WindowControlPermission.askNewProcess() },
         removeEntry: {
-            let end = await Process.run(URL(filePath: "/usr/bin/tccutil"), ["reset", "Accessibility", aeroSpaceAppId])
+            let end = await Process.run(URL(filePath: "/usr/bin/tccutil"), ["reset", "Accessibility", aeroSpaceAppId], deadline: WindowControlPermission.deadlineOfRemoval)
             if end != .exited(EXIT_CODE_ZERO) {
                 windowsLogger.error("can't remove the old entry of the permission: tccutil \(String(describing: end), privacy: .public)")
             }
@@ -172,29 +171,45 @@ extension WindowControlPermission {
     private static let argumentOfNewProcess = "--is-window-control-granted"
     /// Measured on macOS 27.2.1 (2026-12-23): 10 ms, and 360 ms for the first start of a new build, which macOS checks
     private static let slowAnswerOfNewProcess: Duration = .milliseconds(500)
+    /// Longer than the slowest answer above by far. AltTab stops its process after the same time
+    private static let deadlineOfNewProcess: Duration = .seconds(3)
+    /// The user clicked and waits for System Settings. `tccutil` answers for an unknown app in 20 to 70 ms. A removal wasn't measured,
+    /// it takes the permission away
+    fileprivate static let deadlineOfRemoval: Duration = .seconds(3)
 
     /// Not 0, 1 or 2, which a process also ends with when it never came to the question
-    private enum ExitCode: Int32 {
+    enum ExitCode: Int32 {
         case granted = 20
         case notGranted = 21
         case unknown = 22
+
+        init(_ answer: Answer) {
+            self = switch answer {
+                case .granted: .granted
+                case .notGranted: .notGranted
+                case .unknown: .unknown
+            }
+        }
+
+        var answer: Answer {
+            switch self {
+                case .granted: .granted
+                case .notGranted: .notGranted
+                case .unknown: .unknown("the new process can't ask either")
+            }
+        }
     }
 
     /// MarSpace started itself only to ask macOS: it answers with its exit code
     static func answerIfThisProcessIsOnlyAsked() {
         guard CommandLine.arguments.dropFirst() == [argumentOfNewProcess] else { return }
-        let exitCode: ExitCode = switch shared.answerOfThisProcess() {
-            case .granted: .granted
-            case .notGranted: .notGranted
-            case .unknown: .unknown
-        }
-        exit(exitCode.rawValue)
+        exit(ExitCode(shared.answerOfThisProcess()).rawValue)
     }
 
     fileprivate static func askNewProcess() async -> Answer {
         guard let executable = Bundle.main.executableURL else { return .unknown("\(aeroSpaceAppName) doesn't find its own executable") }
         let start = ContinuousClock.now
-        let end = await Process.run(executable, [argumentOfNewProcess])
+        let end = await Process.run(executable, [argumentOfNewProcess], deadline: deadlineOfNewProcess)
         let duration = ContinuousClock.now - start
         let message = "asked in a new process for the permission: ms=\(duration.milliseconds) end=\(end)"
         if duration > slowAnswerOfNewProcess {
@@ -206,12 +221,8 @@ extension WindowControlPermission {
     }
 
     static func answer(of end: ProcessEnd) -> Answer {
-        switch end {
-            case .exited(ExitCode.granted.rawValue): .granted
-            case .exited(ExitCode.notGranted.rawValue): .notGranted
-            case .exited(ExitCode.unknown.rawValue): .unknown("the new process can't ask either")
-            case .exited, .crashed, .notStarted, .tookTooLong: .unknown("the new process ended with \(end)")
-        }
+        if case .exited(let status) = end, let exitCode = ExitCode(rawValue: status) { return exitCode.answer }
+        return .unknown("the new process ended with \(end)")
     }
 }
 
@@ -224,8 +235,8 @@ enum ProcessEnd: Equatable {
 }
 
 extension Process {
-    /// - Parameter deadline: AltTab gives its process the same 3 s. It's 8 times the slowest answer here (see `slowAnswerOfNewProcess`)
-    static func run(_ executable: URL, _ arguments: [String], deadline: Duration = .seconds(3)) async -> ProcessEnd {
+    /// - Parameter deadline: the process is stopped after it
+    static func run(_ executable: URL, _ arguments: [String], deadline: Duration) async -> ProcessEnd {
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments

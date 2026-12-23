@@ -1,12 +1,15 @@
 import AppKit
 import Common
 
-/// Where the panel is: under the menu bar item, as high as its content, and never higher than what the screen has under
+/// When and where the panel is: under the menu bar item, as high as its content, and never higher than what the screen has under
 /// the item (what doesn't fit scrolls: see `MenuBarPanel`). In the coordinates of the screens: y goes up, and a screen
 /// below or left of the main one has negative coordinates
 enum MenuBarPanelFrame {
     /// Between the panel and the bottom of the visible area of its screen (the Dock, or the edge of the screen)
     static let bottomMargin: CGFloat = 8
+    /// Between the panel and the left or right edge of the visible area
+    static let sideMargin: CGFloat = 6
+    static let gapUnderTheMenuBar: CGFloat = 2
     /// The header and a few lines of the rest: for a screen that has less under the item (it doesn't happen), and for
     /// an item that isn't on any screen
     static let minHeight: CGFloat = 200
@@ -24,12 +27,19 @@ enum MenuBarPanelFrame {
         return CGRect(x: topLeft.x, y: topLeft.y - height, width: size.width, height: height)
     }
 
-    /// macOS moves a new item in steps (measured on macOS 27.2.1). First it hangs from the origin of the coordinates, below the main
-    /// screen, which can be the menu bar of a display there. Then it's too low. In the menu bar it reaches the top edge of its
-    /// screen, or beyond it
-    static func isInMenuBar(item: CGRect, screens: [CGRect]) -> Bool {
-        let isAtTheOrigin = item.minX == 0 && item.maxY == 0
-        return item.height > 0 && !isAtTheOrigin && screens.contains { $0.intersects(item) && item.maxY >= $0.maxY }
+    /// Under the left edge of the item, like the menus of the menu bar, and inside the screen
+    /// - Parameter item: nil: the panel opens by itself, at the launch. macOS may not have put the item into the menu bar yet, or
+    ///   hide it: the panel opens under the right end of the menu bar
+    static func topLeft(below item: CGRect?, width: CGFloat, visibleFrame: CGRect) -> CGPoint {
+        let rightmost = visibleFrame.maxX - width - sideMargin
+        let x = min(item?.minX ?? rightmost, rightmost)
+        return CGPoint(x: max(visibleFrame.minX + sideMargin, x), y: (item?.minY ?? visibleFrame.maxY) - gapUnderTheMenuBar)
+    }
+
+    /// Whether the panel closes when another window gets the focus. Not while it has steps for the user to follow: System Settings,
+    /// where they follow them, takes the focus
+    static func closesWithoutFocus(mayControlWindows: Bool, _ procedure: WindowControlPermission.Procedure) -> Bool {
+        mayControlWindows || procedure.steps.isEmpty
     }
 }
 
