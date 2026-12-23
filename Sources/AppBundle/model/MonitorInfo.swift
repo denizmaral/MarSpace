@@ -86,18 +86,29 @@ extension NSScreen {
     fileprivate var visibleRect: Rect { visibleFrame.withYAxisFlipped }
 }
 
-/// The monitor of the unit tests, at (0, 0): 1920x1080, unless a test changed its size (see `setTestMonitorSize(_:)`)
-private let testMonitorInfoRect = Mutex(Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080))
-private var testMonitorInfo: MonitorInfoImpl {
-    let rect = testMonitorInfoRect.withLock { $0 }
-    return MonitorInfoImpl(monitorAppKitNsScreenScreensId: 1, name: "Test Monitor", rect: rect, visibleRect: rect, isMain: true)
+/// The monitors of the unit tests, side by side from (0, 0): one of 1920x1080, unless a test changed them (see
+/// `setTestMonitorSizes(_:)`)
+private let testMonitorRects = Mutex([Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080)])
+private var testMonitorInfos: [MonitorInfoImpl] {
+    testMonitorRects.withLock { $0 }.enumerated().map { index, rect in
+        MonitorInfoImpl(monitorAppKitNsScreenScreensId: index + 1, name: "Test Monitor \(index + 1)", rect: rect, visibleRect: rect, isMain: index == 0)
+    }
+}
+private var testMonitorInfo: MonitorInfoImpl { testMonitorInfos.first.orDie() }
+
+/// The screens of the unit tests change: e.g. the external display took the place of the built-in one, or came beside it.
+/// The monitors follow when a session refreshes them (`gcMonitors`)
+func setTestMonitorSizes(_ sizes: [CGSize]) {
+    check(!sizes.isEmpty)
+    testMonitorRects.withLock { rects in
+        rects = []
+        for size in sizes {
+            rects.append(Rect(topLeftX: rects.last?.maxX ?? 0, topLeftY: 0, width: size.width, height: size.height))
+        }
+    }
 }
 
-/// The screen of the unit tests changes its size: e.g. the external display took the place of the built-in one. The
-/// monitors follow when a session refreshes them (`gcMonitors`)
-func setTestMonitorSize(_ size: CGSize) {
-    testMonitorInfoRect.withLock { $0 = Rect(topLeftX: 0, topLeftY: 0, width: size.width, height: size.height) }
-}
+func setTestMonitorSize(_ size: CGSize) { setTestMonitorSizes([size]) }
 
 var mainMonitorInfo: MonitorInfo {
     if isUnitTest { return testMonitorInfo }
@@ -111,7 +122,7 @@ var mainMonitorInfo: MonitorInfo {
 
 var globalUnsortedMonitorInfos: [MonitorInfo] {
     isUnitTest
-        ? [testMonitorInfo]
+        ? testMonitorInfos
         : NSScreen.screens.enumerated().map { $0.element.toMonitorInfo(monitorAppKitNsScreenScreensId: $0.offset + 1) }
 }
 
