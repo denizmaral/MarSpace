@@ -4,11 +4,10 @@
 
 1. Install Xcode with Swift 6.4 (the version in `.swift-version`).
 2. For the scripts in the repo root, install [swiftly](https://github.com/swiftlang/swiftly) (it uses exactly the Swift
-   version of `.swift-version`) and bash 5: `brew install swiftly bash`. Optional: `brew install xcbeautify` for
-   readable Xcode logs.
+   version of `.swift-version`) and bash 5: `brew install swiftly bash`.
 3. For the app bundle, create a code signing certificate in Keychain Access: Keychain Access › Certificate Assistant ›
    Create a Certificate…, name `aerospace-codesign-certificate`, identity type Self-Signed Root, certificate type Code
-   Signing. Or pass your own identity with `--codesign-identity`. Not needed for debug builds.
+   Signing. Or pass your own identity to the release tool with `--codesign-identity`. Not needed for debug builds.
 
 Without swiftly or bash 5, `swift build --build-tests` and `swift test` still work, as long as Xcode's Swift matches
 `.swift-version`.
@@ -24,8 +23,22 @@ Without swiftly or bash 5, `swift build --build-tests` and `swift test` still wo
 | `test.sh` | Everything a review checks: a build with warnings as errors, the tests, `lint.sh`, `generate.sh`, and no uncommitted generated files |
 | `format.sh`, `lint.sh` | swiftformat; swiftformat + swiftlint + periphery (unused code). The tools are downloaded into `.deps` |
 | `generate.sh` | Regenerates the generated files: the CLI help from `docs/aerospace-*.adoc`, `xcode/AeroSpace.xcodeproj` from `xcode/project.yml` |
-| `build-release.sh` | Signed release build of `MarSpace.app` and the `aerospace` CLI into `.release` |
 | `script/clean-project.sh` | Cleans the build when something went wrong |
+
+## Releases
+
+The release tool is a Swift program (`Sources/ReleaseTool`), run in the root of the repository:
+
+```
+swift run -c release ReleaseTool build [--codesign-identity <id>] [--build-version <version>]
+swift run -c release ReleaseTool publish --notes <file> --codesign-identity <id> [--dry-run]
+                                         [--accept-changed-signing-identity]
+```
+
+`build` makes the signed `.release/MarSpace.app`, with the `aerospace` CLI in `Contents/Helpers`, and checks what is in
+it. It needs what `generate.sh` needs, and a committed tree. `publish` builds and makes the GitHub release with the disk
+image: only of `origin/main`, only a newer version (`MARKETING_VERSION` in `xcode/project.yml`), and only signed so that
+the latest release accepts it as its update. `--dry-run` does everything but create the release.
 
 The app needs the permission to control other apps (`WindowControlPermission`; "System & App Protection Override" since macOS
 27.3). Open the bundle (`open .release/MarSpace.app`) rather than running its binary: otherwise macOS asks for the permission for the parent process.

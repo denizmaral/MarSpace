@@ -52,18 +52,24 @@ Open it from the menu bar panel, or open MarSpace again while it runs.
 MarSpace is built from source, with Xcode and Swift 6.4:
 
 ```
-./build-release.sh --codesign-identity <your code signing identity>
+swift run -c release ReleaseTool build --codesign-identity <your code signing identity>
 ```
 
-This builds `.release/MarSpace.app` and the `aerospace` CLI in `.release/aerospace`: move the app to `/Applications`
-and the CLI to a folder in your `PATH`. On the first launch, MarSpace asks for the permission to move windows,
+This builds `.release/MarSpace.app`: move it to `/Applications`. The `aerospace` CLI is in the app; link it into a
+folder in your `PATH`, for example:
+
+```
+ln -sf /Applications/MarSpace.app/Contents/Helpers/aerospace /usr/local/bin/aerospace
+```
+
+On the first launch, MarSpace asks for the permission to move windows,
 and on macOS 27.3 or later it tells you how to give it: in System Settings › Privacy & Security › System & App Protection
 Override, for all apps. See [dev-docs/development.md](./dev-docs/development.md) for the development setup.
 
 ## Compatibility
 
 MarSpace has its own bundle id (`com.denizmaral.MarSpace`). Its CLI keeps AeroSpace's name and commands (`aerospace`),
-so scripts keep working with MarSpace's CLI (`bin/aerospace` in the release zip); AeroSpace's own CLI doesn't reach
+so scripts keep working with MarSpace's CLI (`Contents/Helpers/aerospace` in the app); AeroSpace's own CLI doesn't reach
 MarSpace. Every command is documented in [docs](./docs) (`aerospace-<command>.adoc`) and has `--help`. Don't run
 MarSpace and AeroSpace at the same time.
 

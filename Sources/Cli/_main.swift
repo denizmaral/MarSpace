@@ -44,13 +44,14 @@ struct Main {
                 """,
             )
             if serverVersionAndHash != nil && cliClientVersionAndHash != serverVersionAndHash {
-                eprint(
+                eprint(withCliLinkAdvice(
                     """
                     Warning: the versions of the aerospace client and the MarSpace server don't match. Possible fixes:
                       - Restart MarSpace.app (server restart is required after each update)
                       - Reinstall and restart MarSpace (corrupted installation)
                     """,
-                )
+                    executable: Bundle.main.executableURL,
+                ))
             }
             exit(EXIT_CODE_ZERO)
         }
@@ -120,7 +121,7 @@ struct Main {
         if !ans.stdout.isEmpty { print(ans.stdout) }
         if !ans.stderr.isEmpty { eprint(ans.stderr) }
         if ans.exitCode != EXIT_CODE_ZERO && ans.serverVersionAndHash != cliClientVersionAndHash {
-            eprint(
+            eprint(withCliLinkAdvice(
                 """
                 Warning: the versions of the aerospace client and the MarSpace server don't match
                   - aerospace CLI client version: \(cliClientVersionAndHash)
@@ -129,7 +130,8 @@ struct Main {
                   - Restart MarSpace.app (server restart is required after each update)
                   - Reinstall and restart MarSpace (corrupted installation)
                 """,
-            )
+                executable: Bundle.main.executableURL,
+            ))
         }
         exit(ans.exitCode)
     }

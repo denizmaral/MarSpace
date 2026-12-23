@@ -1,6 +1,6 @@
 import MachO
 
-// build-release.sh embeds the section with `ld -sectcreate`
+// The release tool (Sources/ReleaseTool) embeds the section with `ld -sectcreate`
 private let buildInfo: [String] = {
     var size: UInt = 0
     guard let data = unsafe getsectiondata(#dsohandle.assumingMemoryBound(to: mach_header_64.self), "__TEXT", "__aero_build", &size) else { return [] }
