@@ -1,0 +1,30 @@
+import CoreGraphics
+
+/// Where the parts of the window stand
+struct WindowGeometry: Equatable {
+    let size: CGSize
+
+    static let bar: CGFloat = 52
+    /// What stands beside a workspace once one is close to it
+    static let column: CGFloat = 340
+    static let margin: CGFloat = 40
+    private static let overTheMap: CGFloat = 14
+    private static let underTheMap: CGFloat = 34
+
+    var map: CGRect {
+        CGRect(
+            x: Self.margin, y: Self.bar + Self.overTheMap,
+            width: size.width - 2 * Self.margin, height: size.height - Self.bar - Self.overTheMap - Self.underTheMap,
+        )
+    }
+
+    /// The screen of a workspace from close by: beside its column, both in the middle of the window. nil: the monitor has no size yet
+    func closeUp(of monitor: MonitorPicture) -> CGRect? {
+        guard monitor.size.width > 0, monitor.size.height > 0 else { return nil }
+        let aspect = monitor.size.width / monitor.size.height
+        let room = CGSize(width: size.width - 3 * Self.margin - Self.column, height: size.height - Self.bar - 2 * Self.margin)
+        let width = min(room.width, room.height * aspect)
+        let height = width / aspect
+        return CGRect(x: (size.width - width - Self.margin - Self.column) / 2, y: Self.bar + (size.height - Self.bar - height) / 2, width: width, height: height)
+    }
+}

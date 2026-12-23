@@ -44,6 +44,8 @@ struct WorkspacePicture: Equatable {
     var isVisible: Bool = false
     let isEffectivelyEmpty: Bool
     var layout = WorkspaceLayout.tiling
+    /// The settings keep it on its monitor: it can't be moved to another one
+    var isAssignedToMonitor: Bool = false
     /// See ``Workspace/windowsOfThePanel``, in this order: that of the layout. A change of the focus moves nothing
     var windows: [WindowPicture] = []
     /// See ``Workspace/windowsFrontToBack``. Of the focused workspace, and of those that have the places
@@ -114,6 +116,7 @@ extension DeskPicture {
                     isVisible: workspace.isVisible,
                     isEffectivelyEmpty: workspace.isEffectivelyEmpty,
                     layout: workspace.workspaceLayout,
+                    isAssignedToMonitor: workspace.forceAssignedMonitorInfo != nil,
                     windows: workspace.windowsOfThePanel.map {
                         WindowPicture(
                             id: $0.windowId, appName: $0.app.name, appBundleUrl: ($0.app as? MacApp)?.bundleUrl,

@@ -11,30 +11,32 @@ enum AppCatalog {
     }
 
     /// nil: not installed
-    private static var names: [String: String?] = [:]
+    private static var installed: [String: (name: String, url: URL)?] = [:]
     private static var icons: [String: NSImage] = [:]
     private static var running: (date: Date, apps: [App])? = nil
 
     /// The bundle id if the app isn't installed (e.g. a window rule that came with the config of another Mac)
     static func name(of bundleId: String) -> String {
-        installedName(of: bundleId) ?? bundleId
+        installedApp(bundleId)?.name ?? bundleId
     }
 
     static func isInstalled(_ bundleId: String) -> Bool {
-        installedName(of: bundleId) != nil
+        installedApp(bundleId) != nil
     }
 
-    private static func installedName(of bundleId: String) -> String? {
-        if let name = names[bundleId] { return name }
-        let name = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId)
-            .map { FileManager.default.displayName(atPath: $0.path).replacing(".app", with: "") }
-        names[bundleId] = name
-        return name
+    static func url(of bundleId: String) -> URL? { installedApp(bundleId)?.url }
+
+    private static func installedApp(_ bundleId: String) -> (name: String, url: URL)? {
+        if let app = installed[bundleId] { return app }
+        let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId)
+            .map { (name: FileManager.default.displayName(atPath: $0.path).replacing(".app", with: ""), url: $0) }
+        installed[bundleId] = .some(app)
+        return app
     }
 
     static func icon(of bundleId: String) -> NSImage {
         if let icon = icons[bundleId] { return icon }
-        let source = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId).map { NSWorkspace.shared.icon(forFile: $0.path) }
+        let source = url(of: bundleId).map { NSWorkspace.shared.icon(forFile: $0.path) }
         let icon = thumbnail(source ?? NSImage(systemSymbolName: "app.dashed", accessibilityDescription: nil) ?? NSImage())
         icons[bundleId] = icon
         return icon
