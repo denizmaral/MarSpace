@@ -1,6 +1,6 @@
 @testable import AppBundle
+import AppKit
 import Common
-import CoreGraphics
 import Testing
 
 /// Focus follows the mouse into the window that is really on top. The windows under the mouse come from the observed
@@ -13,6 +13,13 @@ struct FocusFollowsMouseTrackerTest {
         setUpWorkspacesForTests()
         // The mouse is over the workspace that is shown: the windows of the others aren't focused
         check(Workspace.get(byName: name).focusWorkspace())
+    }
+
+    /// The search over all apps is open: the mouse moves over a window on the way to it, and what is typed still goes into the search
+    @Test func testAPanelKeepsTheKeyboardWhileTheMouseMoves() {
+        #expect(!focusMayFollowTheMouse(keyWindow: SearchPanelWindow()))
+        #expect(focusMayFollowTheMouse(keyWindow: NSWindow()))
+        #expect(focusMayFollowTheMouse(keyWindow: nil))
     }
 
     private let start = ContinuousClock.now

@@ -170,7 +170,7 @@ struct LayoutFrameCacheTest {
         let readBack = try #require(appStore.observedFrame)
         assertEquals(readBack.width, 1000)
 
-        appStore.setAxFrame(CGPoint(x: 1919, y: 1079), nil, readBack: false) // MacWindow.hideInCorner
+        appStore.setAxFrame(CGPoint(x: 1919, y: 1079), nil, readBack: false) // Window.hideInCorner
         appStore.heldReadBacksForTest = []
         try await workspace.layoutWorkspace()
         assertEquals(appStore.observedFrame, readBack)

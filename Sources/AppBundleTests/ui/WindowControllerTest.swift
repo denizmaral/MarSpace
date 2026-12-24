@@ -101,6 +101,20 @@ struct WindowControllerTest {
         #expect(model.open(Desk.shared.picture) == nil)
     }
 
+    /// macOS goes back to the window that had the keyboard before. That one was moved away meanwhile: the one that has the focus gets it
+    @Test(arguments: [(true, true, 2), (true, false, 1), (false, true, 1)] as [(Bool, Bool, OpaqueWindowId)])
+    func testWhoGetsTheKeyboardWhenItCloses(hasIt: Bool, focusMoves: Bool, _ expected: OpaqueWindowId) {
+        let root = Workspace.get(byName: "a").rootTilingContainer
+        let windows = [TestWindow.new(id: 1, parent: root), TestWindow.new(id: 2, parent: root)]
+        #expect(windows[0].focusWindow())
+        windows[0].nativeFocus()
+        let controller = controller()
+        controller.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))
+        if focusMoves { #expect(windows[1].focusWindow()) }
+        controller.giveTheKeyboardBack(hasIt: hasIt)
+        assertEquals(TestApp.shared.focusedWindow?.windowId, expected)
+    }
+
     /// The Edit menu and ⌘Z
     @Test func testAChangeInTheWindowCanBeUndone() throws {
         let controller = controller()

@@ -64,7 +64,7 @@ final class SearchPanel: NSObject, NSWindowDelegate {
     func windowDidResignKey(_ notification: Notification) { close() }
 }
 
-private final class SearchPanelWindow: NSPanel {
+final class SearchPanelWindow: NSPanel {
     /// Room for the shadow
     static let shadow: CGFloat = 60
     static let size = CGSize(width: SearchView.width + 2 * shadow, height: 520)

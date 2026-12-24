@@ -80,8 +80,7 @@ final class WindowController: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        // Another window got it meanwhile, e.g. since that one was dropped on another workspace: macOS would go there
-        if window?.isKeyWindow == true, let focus = globalFocus.windowOrNil, focus.windowId != focusBefore { focus.nativeFocus() }
+        giveTheKeyboardBack(hasIt: window?.isKeyWindow == true)
         if let model {
             model.close()
             defaults.set(model.place.rawValue, forKey: Self.lastPlace)
@@ -89,6 +88,13 @@ final class WindowController: NSObject, NSWindowDelegate {
         NSApp.setActivationPolicy(.accessory)
         // Not in the middle of its closing
         Task.startUnstructured { @MainActor in self.releaseWindowIfClosed() } // The singleton
+    }
+
+    /// macOS gives it to the window that had it before. If another one got the focus of MarSpace meanwhile, e.g. since that one was dropped on
+    /// another workspace, macOS would go there
+    /// - Parameter hasIt: this window. Otherwise the user is somewhere else already
+    func giveTheKeyboardBack(hasIt: Bool) {
+        if hasIt, let focus = globalFocus.windowOrNil, focus.windowId != focusBefore { focus.nativeFocus() }
     }
 
     private func releaseWindowIfClosed() {

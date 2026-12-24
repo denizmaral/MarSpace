@@ -160,11 +160,19 @@ struct Settings: Codable, Sendable, Equatable {
         var onFocusChanged: IdentifiedList<Action> = []
         var onFocusedMonitorChanged: IdentifiedList<Action> = []
         var onModeChanged: IdentifiedList<Action> = []
-    }
 }
 
 /// 0xAARRGGBB
 struct ARGB: Codable, Sendable, Equatable, Hashable {
+        /// The others stay: they count while this one isn't connected. An index that is gone changes nothing, a menu may still be open
+        mutating func replaceMonitor(at index: Int, with monitor: MonitorSelector) {
+            if monitors.indices.contains(index) { monitors[index] = monitor }
+        }
+
+        mutating func removeMonitor(at index: Int) {
+            if monitors.indices.contains(index) { monitors.remove(at: index) }
+        }
+    }
     var value: UInt32
 
     init(_ value: UInt32) { self.value = value }

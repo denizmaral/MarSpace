@@ -58,7 +58,7 @@ open class Window: TreeNode, Hashable {
     /// The frame that the floating layout gives the window when its workspace is shown, see ``floatByWorkspaceLayout(on:)``
     var floatingFrameToApply: Rect? = nil
     /// Where the top left corner was before the window was hidden in a corner of the screen, in parts of the width and the
-    /// height of the monitor (see `MacWindow.hideInCorner`). nil: it isn't hidden
+    /// height of the monitor (see `Window.hideInCorner`). nil: it isn't hidden
     var placeBeforeCorner: CGPoint? = nil
     /// Where the window was when its workspace stopped floating: it goes back there when the workspace floats again
     var floatingFrameOfWorkspaceLayout: Rect? = nil
@@ -149,6 +149,39 @@ open class Window: TreeNode, Hashable {
         return unhiddenFrame(placeBeforeCorner, size: size, in: nodeWorkspace.workspaceMonitorInfo.rect)
     }
 
+    /// The workspace of the window isn't shown: it waits in a corner of the screen
+    /// - Parameter tile: the size of the tile of a tiling window (see ``Workspace/tileSizesWhileHidden()``). The window
+    ///   gets it in the corner
+    /// - Parameter nodeMonitorInfo: the monitor of the workspace of the window, which the caller knows: not walked up to
+    ///   for every window
+    @MainActor
+    func hideInCorner(_ corner: OptimalHideCorner, tile: CGSize?, on nodeMonitorInfo: MonitorInfo) async throws {
+        // Don't accidentally override prevUnhiddenEmulationPosition in case of subsequent `hideInCorner` calls
+        if !isHiddenInCorner {
+            guard let windowRect = try await getAxRect(.cancellable) else { return }
+            // Check for isHiddenInCorner for the second time because of the suspension point above
+            if !isHiddenInCorner {
+                let topLeftCorner = windowRect.topLeftCorner
+                let monitorRect = windowRect.center.monitorApproximation.rect // Similar to layoutFloatingWindow. Non idempotent
+                let absolutePoint = topLeftCorner - monitorRect.topLeftCorner
+                placeBeforeCorner =
+                    CGPoint(x: absolutePoint.x / monitorRect.width, y: absolutePoint.y / monitorRect.height)
+                if isFloating {
+                    lastFloatingSize = windowRect.size
+                }
+            }
+        }
+        // Its right edge at the left edge of the monitor in the bottom left corner: the width that it's going to have
+        let width: CGFloat? = switch corner {
+            case .bottomLeftCorner: if let tile { size(inTile: tile).width } else { try await getAxSize(.cancellable)?.width }
+            case .bottomRightCorner: 0
+        }
+        let p = topLeftHidden(in: width == nil ? .bottomRightCorner : corner, width: width ?? 0, of: nodeMonitorInfo.visibleRect)
+        // Nothing on the screen deals with it until it's shown again. What it makes of the size of its tile is read back:
+        // the layout knows it when the workspace is shown (App Store refuses to be narrower than 1000)
+        setAxFrame(p, tile.map(request(forTile:)), readBack: tile != nil)
+    }
+
     /// The workspace of the window is shown again
     @MainActor
     func unhideFromCorner() {
@@ -169,7 +202,7 @@ open class Window: TreeNode, Hashable {
         placeBeforeCorner = nil
     }
 
-    /// Where the top left corner of the window goes to hide it in `corner` of `visibleRect` (see `MacWindow.hideInCorner`)
+    /// Where the top left corner of the window goes to hide it in `corner` of `visibleRect` (see `Window.hideInCorner`)
     /// - Parameter width: of the window, for the bottom left corner: its right edge is at the left edge of the screen
     func topLeftHidden(in corner: OptimalHideCorner, width: CGFloat, of visibleRect: Rect) -> CGPoint {
         switch corner {

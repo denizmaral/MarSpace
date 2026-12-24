@@ -163,39 +163,6 @@ final class MacWindow: Window {
         macApp.closeAndUnregisterAxWindow(windowId)
     }
 
-    // todo it's part of the window layout and should be moved to layoutRecursive.swift
-    /// - Parameter tile: the size of the tile of a tiling window (see ``Workspace/tileSizesWhileHidden()``). The window
-    ///   gets it in the corner
-    /// - Parameter nodeMonitorInfo: the monitor of the workspace of the window, which the caller knows: not walked up to
-    ///   for every window
-    @MainActor
-    func hideInCorner(_ corner: OptimalHideCorner, tile: CGSize?, on nodeMonitorInfo: MonitorInfo) async throws {
-        // Don't accidentally override prevUnhiddenEmulationPosition in case of subsequent `hideInCorner` calls
-        if !isHiddenInCorner {
-            guard let windowRect = try await getAxRect(.cancellable) else { return }
-            // Check for isHiddenInCorner for the second time because of the suspension point above
-            if !isHiddenInCorner {
-                let topLeftCorner = windowRect.topLeftCorner
-                let monitorRect = windowRect.center.monitorApproximation.rect // Similar to layoutFloatingWindow. Non idempotent
-                let absolutePoint = topLeftCorner - monitorRect.topLeftCorner
-                placeBeforeCorner =
-                    CGPoint(x: absolutePoint.x / monitorRect.width, y: absolutePoint.y / monitorRect.height)
-                if isFloating {
-                    lastFloatingSize = windowRect.size
-                }
-            }
-        }
-        // Its right edge at the left edge of the monitor in the bottom left corner: the width that it's going to have
-        let width: CGFloat? = switch corner {
-            case .bottomLeftCorner: if let tile { size(inTile: tile).width } else { try await getAxSize(.cancellable)?.width }
-            case .bottomRightCorner: 0
-        }
-        let p = topLeftHidden(in: width == nil ? .bottomRightCorner : corner, width: width ?? 0, of: nodeMonitorInfo.visibleRect)
-        // Nothing on the screen deals with it until it's shown again. What it makes of the size of its tile is read back:
-        // the layout knows it when the workspace is shown (App Store refuses to be narrower than 1000)
-        setAxFrame(p, tile.map(request(forTile:)), readBack: tile != nil)
-    }
-
     /// Where the top left corner of the window goes to hide it in `corner` of `visibleRect`, one pixel of it on the screen
     /// - Parameter width: of the window, for the bottom left corner: its right edge is at the left edge of the screen
     override func topLeftHidden(in corner: OptimalHideCorner, width: CGFloat, of visibleRect: Rect) -> CGPoint {
