@@ -1,4 +1,5 @@
 import AppKit
+import Common
 import SwiftUI
 
 /// How things move, all of them: from where they come from, and they leave faster than they came
@@ -33,6 +34,19 @@ enum Motion {
     /// The change moves
     @MainActor
     func run(_ change: () -> Void, completion: @escaping () -> Void = {}) {
-        withAnimation(allowed, change, completion: completion)
+        let animation = allowed
+        let watch = movesTheCamera && animation != nil && !isUnitTest ? FrameWatch("\(self)", on: NSApp.keyWindow?.screen) : nil
+        withAnimation(animation, change) {
+            watch?.end()
+            completion()
+        }
+    }
+
+    /// Everything on the map moves: its frames are measured
+    private var movesTheCamera: Bool {
+        switch self {
+            case .travel, .back: true
+            case .press, .surface, .settle, .leave: false
+        }
     }
 }

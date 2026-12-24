@@ -112,7 +112,9 @@ final class Desk {
     }
 
     private func takePictureOfTheDrop() {
+        let start = ContinuousClock.now
         pictureOfTheDrop = held.flatMap { DeskPicture.after(moving: $0.window, to: $0.workspace, places: scope) }
+        if let pictureOfTheDrop { log("picture of the drop", pictureOfTheDrop, ContinuousClock.now - start) }
     }
 
     private var scope: PlacesOfThePicture? { PlacesOfThePicture(all: watches.compactMap { $0.watch?.scope }) }
@@ -123,9 +125,9 @@ final class Desk {
         watches.removeAll { $0.watch == nil }
         let start = ContinuousClock.now
         picture = DeskPicture.now(places: scope)
+        log("picture of the desk", picture, ContinuousClock.now - start)
         if held != nil { takePictureOfTheDrop() }
         rememberTheFocus()
-        log(ContinuousClock.now - start)
         if !titles.isEmpty || !titleWatches.isEmpty { followTitles() }
     }
 
@@ -144,10 +146,10 @@ final class Desk {
     /// take at most a quarter of a frame. A picture took 0.3 ms with 31 workspaces and 51 windows in a debug build (2026-12-23)
     private static let budget: Duration = .milliseconds(2)
 
-    private func log(_ duration: Duration) {
+    private func log(_ name: String, _ picture: DeskPicture, _ duration: Duration) {
         let windows = picture.workspaces.map(\.windows.count).reduce(0, +)
         let places = picture.workspaces.lazy.map { $0.places?.count ?? 0 }.reduce(0, +)
-        let message = "picture of the desk: us=\(Int(duration / .microseconds(1))) workspaces=\(picture.workspaces.count) windows=\(windows) places=\(places) watches=\(watches.count)"
+        let message = "\(name): us=\(Int(duration / .microseconds(1))) workspaces=\(picture.workspaces.count) windows=\(windows) places=\(places) watches=\(watches.count)"
         if duration > Self.budget {
             perfLogger.error("slow: \(message, privacy: .public)")
         } else {
