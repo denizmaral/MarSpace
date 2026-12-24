@@ -3,6 +3,7 @@ paths:
   - "Sources/ReleaseTool/**"
   - "Sources/AppUpdate/**"
   - "Sources/Common/appBundle.swift"
+  - "generate.sh"
 ---
 
 # Releases
