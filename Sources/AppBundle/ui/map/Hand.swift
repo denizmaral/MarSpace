@@ -81,7 +81,7 @@ final class Hand {
     func drop(on surface: DeskSurface) {
         isEmptyUntilTheRelease = false
         guard let held, !held.isLanding else { return }
-        land(held, at: surface.frame(of: held.window.id, on: held.target))
+        land(held, at: surface.frame(of: held.window.id)) // A pinned one stays on the workspace that is shown, wherever it's dropped
     }
 
     /// Back to where it came from: Escape, or macOS took the mouse away

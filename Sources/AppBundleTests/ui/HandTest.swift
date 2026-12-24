@@ -35,8 +35,8 @@ struct HandTest {
         DeskSurface(picture: Desk.shared.pictureOfTheDrop ?? Desk.shared.picture, plan: MapPlan(hand.held?.desk ?? Desk.shared.picture, in: Self.area))
     }
 
-    private func middle(of window: OpaqueWindowId, on workspace: String) throws -> CGPoint {
-        let frame = try #require(surface.frame(of: window, on: workspace))
+    private func middle(of window: OpaqueWindowId) throws -> CGPoint {
+        let frame = try #require(surface.frame(of: window))
         return CGPoint(x: frame.midX, y: frame.midY)
     }
 
@@ -56,7 +56,7 @@ struct HandTest {
     }
 
     @Test func testAWindowIsCarriedToAnotherWorkspace() async throws {
-        let start = try middle(of: 1, on: "a")
+        let start = try middle(of: 1)
         hand.drag(from: start, to: CGPoint(x: start.x + 5, y: start.y), on: surface)
         let held = try #require(hand.held)
         assertEquals(held.window.id, 1)
@@ -71,7 +71,7 @@ struct HandTest {
         assertEquals(windows(Desk.shared.pictureOfTheDrop, "b"), [3, 1])
         assertEquals(a.rootTilingContainer.layoutDescription, .h_tiles([.window(1), .window(2)])) // Nothing happened yet
 
-        let place = try #require(surface.frame(of: 1, on: "b"))
+        let place = try #require(surface.frame(of: 1))
         hand.drop(on: surface)
         assertEquals(held.size, place.size)
         try await untilItLanded()
@@ -81,7 +81,7 @@ struct HandTest {
     }
 
     @Test func testBesideTheWorkspacesItGoesBack() async throws {
-        let start = try middle(of: 1, on: "a")
+        let start = try middle(of: 1)
         hand.drag(from: start, to: try middle(of: "b"), on: surface)
         hand.drag(from: start, to: try middle(of: "b"), on: surface)
         assertEquals(hand.held?.target, "b")
@@ -95,7 +95,7 @@ struct HandTest {
 
     /// The mouse button is still down after it: the window isn't picked up again until the next press
     @Test func testEscapePutsItBack() async throws {
-        let start = try middle(of: 1, on: "a")
+        let start = try middle(of: 1)
         for _ in 0 ..< 2 { hand.drag(from: start, to: try middle(of: "b"), on: surface) }
         hand.putBack()
         try await untilItLanded()
@@ -111,7 +111,7 @@ struct HandTest {
 
     @Test func testTheWindowPutsItBackAndLetsItGo() async throws {
         let model = WindowModel(store: SettingsStore(settings: .defaults, repository: nil, applyToEngine: { _ in }))
-        let start = try middle(of: 1, on: "a")
+        let start = try middle(of: 1)
         model.comeCloser(to: "a") // Escape is about the window first
         model.hand.drag(from: start, to: start, on: surface)
         #expect(model.press(.escape))
@@ -125,15 +125,15 @@ struct HandTest {
     }
 
     @Test func testBetweenTheWindowsThereIsNothingToPickUp() throws {
-        hand.drag(from: CGPoint(x: -500, y: -500), to: try middle(of: 1, on: "a"), on: surface)
-        hand.drag(from: CGPoint(x: -500, y: -500), to: try middle(of: 1, on: "a"), on: surface)
+        hand.drag(from: CGPoint(x: -500, y: -500), to: try middle(of: 1), on: surface)
+        hand.drag(from: CGPoint(x: -500, y: -500), to: try middle(of: 1), on: surface)
         #expect(hand.held == nil)
     }
 
     /// The last window of a workspace: its place on the map stays while it's held, and so does that of the empty one that gets it
     @Test func testTheWorkspacesStayWhereTheyAreWhileItIsHeld() async throws {
         let before = surface.plan
-        let start = try middle(of: 3, on: "b")
+        let start = try middle(of: 3)
         for _ in 0 ..< 2 { hand.drag(from: start, to: try middle(of: "c"), on: surface) }
         assertEquals(hand.held?.target, "c")
         assertEquals(windows(Desk.shared.pictureOfTheDrop, "b"), [])
@@ -144,8 +144,25 @@ struct HandTest {
         #expect(surface.plan != before)
     }
 
+    /// The session takes it back to the workspace that is shown, and the tile flies there too
+    @Test func testAPinnedWindowFliesToTheWorkspaceThatIsShown() async throws {
+        let pinned = TestWindow.new(id: 4, parent: a.floatingWindowsContainer)
+        pinned.isPinned = true
+        pinned.observeFrame(Rect(topLeftX: 200, topLeftY: 200, width: 400, height: 300))
+        Desk.shared.takePicture()
+        let start = try middle(of: 4)
+        for _ in 0 ..< 2 { hand.drag(from: start, to: try middle(of: "b"), on: surface) }
+        let held = try #require(hand.held)
+        assertEquals(held.window.id, 4)
+        assertEquals(held.target, "b")
+        let screen = try #require(surface.plan.screens["a"])
+        hand.drop(on: surface)
+        #expect(screen.contains(held.pointer))
+        try await untilItLanded()
+    }
+
     @Test func testAWindowThatIsClosedWhileItIsHeld() async throws {
-        let start = try middle(of: 1, on: "a")
+        let start = try middle(of: 1)
         for _ in 0 ..< 2 { hand.drag(from: start, to: try middle(of: "b"), on: surface) }
         Window.get(byId: 1)?.unbindFromParent()
         Desk.shared.takePicture()

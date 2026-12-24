@@ -22,10 +22,9 @@ struct DeskSurface {
         return nil
     }
 
-    /// Where the window is on that workspace. The middle of the screen if it's beyond its edge (a column that is scrolled away). nil: it isn't there
-    func frame(of window: OpaqueWindowId, on name: String) -> CGRect? {
-        guard let screen = plan.screens[name], let workspace = picture.workspaces.first(where: { $0.name == name }),
-              workspace.windows.contains(where: { $0.id == window })
+    /// Where the window is, on whichever workspace. The middle of the screen if it's beyond its edge (a column that is scrolled away). nil: it's gone
+    func frame(of window: OpaqueWindowId) -> CGRect? {
+        guard let workspace = picture.workspaces.first(where: { $0.windows.contains { $0.id == window } }), let screen = plan.screens[workspace.name]
         else { return nil }
         let tile = workspace.tiles(in: screen.size).first { $0.window.id == window }
         return tile?.rect.offsetBy(dx: screen.minX, dy: screen.minY) ?? CGRect(x: screen.midX, y: screen.midY, width: 0, height: 0)

@@ -28,8 +28,8 @@ struct WorkspaceMapTest {
         DeskSurface(picture: Desk.shared.picture, plan: MapPlan(Desk.shared.picture, in: WindowGeometry(size: Self.size).map))
     }
 
-    private func middle(of window: OpaqueWindowId, on workspace: String) throws -> CGPoint {
-        let frame = try #require(surface.frame(of: window, on: workspace))
+    private func middle(of window: OpaqueWindowId) throws -> CGPoint {
+        let frame = try #require(surface.frame(of: window))
         return CGPoint(x: frame.midX, y: frame.midY)
     }
 
@@ -59,7 +59,7 @@ struct WorkspaceMapTest {
     @Test(arguments: [("a", 1), ("a", 2), ("b", 3), ("c", nil)] as [(String, OpaqueWindowId?)])
     func testAClickComesCloser(_ workspace: String, _ window: OpaqueWindowId?) async throws {
         try await withTheWindow { model, mouse in
-            try await mouse.click(try window.map { try middle(of: $0, on: workspace) } ?? middle(of: workspace))
+            try await mouse.click(try window.map { try middle(of: $0) } ?? middle(of: workspace))
             assertEquals(model.open(Desk.shared.picture)?.name, workspace)
         }
     }
@@ -67,7 +67,7 @@ struct WorkspaceMapTest {
     /// Escape puts the window back, and the click after it is a click again
     @Test func testTheMousePicksAWindowUpAndEscapePutsItBack() async throws {
         try await withTheWindow { model, mouse in
-            let (start, end) = (try middle(of: 1, on: "a"), try middle(of: "b"))
+            let (start, end) = (try middle(of: 1), try middle(of: "b"))
             try await mouse.drag(from: start, to: end)
             let held = try #require(model.hand.held)
             assertEquals(held.window.id, 1)
@@ -96,7 +96,7 @@ struct WorkspaceMapTest {
         defer { window.close() }
         let mouse = try await WindowMouse(window)
         let end = try middle(of: "b")
-        try await mouse.drag(from: try middle(of: 1, on: "a"), to: end)
+        try await mouse.drag(from: try middle(of: 1), to: end)
         try await mouse.release(at: end)
         try await untilNothingIsHeld(hand)
         assertEquals(a.rootTilingContainer.layoutDescription, .h_tiles([.window(2)]))
