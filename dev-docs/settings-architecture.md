@@ -1,6 +1,7 @@
 # Settings architecture
 
-Status: done (2026-11-10).
+Status: done (2026-11-10). The settings window of that time is gone: the settings are places of MarSpace's window now
+(`window-architecture.md`), which edits them through the same store. Where this text says settings window, it means those places.
 
 ## Why
 

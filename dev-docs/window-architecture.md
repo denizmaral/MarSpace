@@ -1,6 +1,7 @@
 # Architecture of the window and the panel
 
-Status: approved by the architect (2026-12-23). Parts 1 and 2 are done: where the text says what the engine, the undo of the settings and their limits, the picture and the menu bar item do, they do it now. The look and the behavior are those of the
+Status: approved by the architect (2026-12-23). Parts 1 and 2 are done, part 3 (the window) is built: where the text says what they do,
+they do it now. The panel (part 4) isn't there yet. The look and the behavior are those of the
 prototype (`prototypes/new-window` on the branch `wip/new-window`), which the owner approved. This document says who owns
 what when MarSpace itself gets it, and in which order it comes.
 
@@ -39,6 +40,9 @@ The settings, their file format, the window engine and the CLI stay as they are.
 | Which settings exist for the user, their names, their place | `SettingItem`, one enum in `ui/window` | the pages, the search |
 | A failed save or load of the settings | `SettingsStore` | a popup alone |
 | Whether all is fine | `Health`, computed, never stored | `settingsHaveProblems`, which goes |
+| Which window the mouse holds, over which workspace, and how it lands | `Hand` | the map, which only tells it the steps of the mouse |
+| What is under the mouse on a picture, and where a window is on it | `DeskSurface`, from the picture and the plan of the map | the gesture, the views |
+| The desk as it is after the drop | `Desk.pictureOfTheDrop` | the map |
 | Where the user is in the window (place, open workspace, search) | `WindowModel`, lives as long as the window | `@AppStorage` in views, except the last place |
 | Colors, type, corners, motions | `ui/design` | numbers in the views |
 
@@ -172,8 +176,18 @@ shows the message of the command (`moveWindowFromPanel` drops it today).
   this.
 - A move of a window has no undo: dragging it back is one. ⌘Z stays with the settings, as today.
 
-While a window is dragged, the picture under it still follows the sessions. The stage holds the dragged window apart by its id:
-if the window is gone when it is dropped, the drop does nothing.
+**The drag.** `Hand` holds the window from the first step of the mouse until it is at its new place, and is the only one that knows it:
+
+- While the window is over another workspace, `Hand` tells `Desk` (`hold(_:over:)`), which tries the move and has the result as
+  `pictureOfTheDrop`. The map draws that picture instead of the present one: the windows there make room, and the slot of the held window
+  is where it lands. Every session takes both pictures again, so the picture under the mouse follows what happens meanwhile.
+- The workspaces stay where they were when the window was picked up (`HeldWindow.desk`): one that would become empty doesn't run away from
+  the mouse. Once the window has landed, the map goes to its new plan.
+- Letting go is over when two things are: the picture of the window has flown to its slot, and the command has moved the real one. Until
+  then the map shows the desk of the drop, so nothing jumps back in between.
+- Esc, a drop beside the workspaces, and a gesture that macOS ends put the window back. Nothing is moved.
+- If the window is gone when it is dropped, the drop does nothing.
+- Only the held tile reads where the mouse is: a step of the mouse doesn't draw the map again.
 
 ### The undo of the settings
 
@@ -331,6 +345,8 @@ Each test fails without its change.
 | 2 | `MenuBarItemTest` | a change of the focus within a workspace leaves the state of “Workspace and apps” equal, and its icons where they are; a moved window changes the state of Map only, without a transition; Map draws the windows where they are; the card in front of Deck covers the next one; Dial is equally wide with every letter, also while it turns, and wider with a longer name; the item has the places while its style is Map, and gives them back |
 | 3 | `DeskActionTest` | each action does what its command does, and resets the closed windows cache; nothing if its window or monitor is gone; the right one of two equal monitors; refused while MarSpace is disabled |
 | 3 | `DeskPreviewTest` | the place shown while dragging is the place where the window lands: with a dialog, on a floating and on a scrolling workspace, on one with nested containers. It changes nothing, also not a window that the user tiled on a floating workspace (`testPreviewsChangeNothing`) |
+| 3 | `HandTest` | the window lands where the picture showed it, the user stays; Esc and a drop beside the workspaces change nothing |
+| 3 | `WorkspaceMapTest` | the events of a mouse, sent to the window: a click comes closer wherever it is on a workspace, a window is picked up, carried and dropped, and Esc puts it back |
 | 3 | `DeskTitlesTest` | a window that joins the picture gets its title; a watch of the menu bar item asks for none |
 | 3 | `SettingItemTest` | every key has one item, writing through an item changes the keys of that item only |
 | 3 | `ShortcutTableTest`, `SettingsTest` | what a chord does, a conflict; a problem is found by its id after the list was sorted |
