@@ -11,6 +11,8 @@ final class HeldWindow {
     let source: String
     /// The workspace that gets it if it's dropped now
     fileprivate(set) var target: String
+    /// What the drop does now. nil: the window goes back
+    fileprivate(set) var action: DeskAction? = nil
     /// The desk when the window was picked up. The workspaces stay where they are on the map as long as it's held: one that would become
     /// empty, or isn't anymore, doesn't run away from the mouse
     let desk: DeskPicture
@@ -30,8 +32,9 @@ final class HeldWindow {
     }
 }
 
-/// Carries a window to another workspace on a picture of the desk. The windows there make room as they will when it's dropped
-/// (``Desk/pictureOfTheDrop``)
+/// Carries a window to another workspace on a picture of the desk, or to another place on its own one: like a drag on the screen, it trades
+/// places with the window under the mouse, and rearranges the layout once the mouse was held still (``HoldToRearrange``). The windows there
+/// make room as they will when it's dropped (``Desk/pictureOfTheDrop``)
 @MainActor
 @Observable
 final class Hand {
@@ -40,6 +43,9 @@ final class Hand {
     @ObservationIgnored private var isEmptyUntilTheRelease = false
     /// What isn't over yet of a drop: the window flies to its place, and MarSpace moves the real one
     @ObservationIgnored private var unfinished: Set<Landing> = []
+    @ObservationIgnored private var hold = HoldToRearrange()
+    /// The map under the mouse at its last step
+    @ObservationIgnored private var plan: MapPlan? = nil
     @ObservationIgnored private let desk: Desk
     @ObservationIgnored private let perform: @MainActor (DeskAction) async throws -> Void
 
@@ -50,44 +56,69 @@ final class Hand {
     }
 
     /// A step of the mouse with the button down
-    func drag(from start: CGPoint, to pointer: CGPoint, on surface: DeskSurface) {
+    /// - Parameter plan: the map as it's drawn
+    func drag(from start: CGPoint, to pointer: CGPoint, on plan: MapPlan) {
         if isEmptyUntilTheRelease { return }
         if let held {
             if held.isLanding { return } // The next one waits until this one is there
+            self.plan = plan
             held.pointer = pointer
-            aim(held, at: surface.plan.workspace(at: pointer))
-        } else if let found = surface.window(at: start) {
-            let held = HeldWindow(found, on: surface.picture, at: start)
-            self.held = held
+            aim(held, .now)
+        } else if let found = surface(plan).window(at: start) {
+            let held = HeldWindow(found, on: desk.picture, at: start)
+            (self.held, self.plan, hold) = (held, plan, HoldToRearrange())
             // Small enough to see what is under it
             Motion.surface.run { (held.size, held.grip) = (Self.size(of: found.frame.size), .zero) }
             held.pointer = pointer
+            aim(held, .now) // A quick hand is somewhere else with the first step
+            follow(held)
         } else {
             isEmptyUntilTheRelease = true
         }
     }
 
-    /// - Parameter workspace: nil: over none, it would go back
-    private func aim(_ held: HeldWindow, at workspace: String?) {
-        let target = workspace ?? held.source
-        if target == held.target { return }
-        Motion.surface.run {
-            held.target = target
-            if target == held.source { desk.letGo() } else { desk.hold(held.window.id, over: target) }
+    /// While the mouse is still, too: the drag begins to rearrange, and the desk under the mouse may change
+    private func follow(_ held: HeldWindow) {
+        Task.startUnstructured { @MainActor [weak self] in
+            while let self, self.held === held, !held.isLanding {
+                try await Task.sleep(for: HoldToRearrange.pollInterval)
+                if !held.isLanding, self.held === held { self.aim(held, .now) }
+            }
         }
     }
 
+    /// Where the mouse is now, the window goes to this place
+    func aim(_ held: HeldWindow, _ now: ContinuousClock.Instant) {
+        hold.mouse(isAt: held.pointer, now)
+        guard let place = plan?.place(at: held.pointer) else { return aim(held, at: held.source, nil) }
+        // The desk as it is, not as it is drawn: there the window is under the mouse already
+        aim(held, at: place.workspace, desk.action(dropping: held.window.id, on: place.workspace, at: place.part, isRearranging: hold.isRearranging))
+    }
+
+    private func aim(_ held: HeldWindow, at target: String, _ action: DeskAction?) {
+        if target == held.target, action == held.action { return }
+        Motion.surface.run {
+            (held.target, held.action) = (target, action)
+            if let action { desk.hold(for: action) } else { desk.letGo() }
+        }
+    }
+
+    /// The desk as it's drawn
+    private func surface(_ plan: MapPlan) -> DeskSurface { DeskSurface(picture: desk.pictureOfTheDrop ?? desk.picture, plan: plan) }
+
     /// The mouse button is up. The window goes to its place among the others. Over no workspace that is the old one
-    func drop(on surface: DeskSurface) {
+    func drop(on plan: MapPlan) {
         isEmptyUntilTheRelease = false
         guard let held, !held.isLanding else { return }
-        land(held, at: surface.frame(of: held.window.id)) // A pinned one stays on the workspace that is shown, wherever it's dropped
+        self.plan = plan
+        aim(held, .now)
+        land(held, at: surface(plan).frame(of: held.window.id)) // A pinned one stays on the workspace that is shown, wherever it's dropped
     }
 
     /// Back to where it came from: Escape, or macOS took the mouse away
     func putBack() {
         guard let held, !held.isLanding else { return }
-        aim(held, at: nil)
+        aim(held, at: held.source, nil)
         land(held, at: held.origin)
         isEmptyUntilTheRelease = true
     }
@@ -102,11 +133,11 @@ final class Hand {
     private func land(_ held: HeldWindow, at place: CGRect?) {
         held.isLanding = true
         unfinished = [.flies]
-        if held.target != held.source {
+        if let action = held.action {
             unfinished.insert(.moves)
             Task.startUnstructured { @MainActor in
                 defer { self.finished(.moves) }
-                try await self.perform(.moveWindow(held.window.id, toWorkspace: held.target))
+                try await self.perform(action)
             }
         }
         Motion.settle.run {

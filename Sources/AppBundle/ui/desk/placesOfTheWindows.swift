@@ -25,8 +25,7 @@ extension Workspace {
         if windows.isEmpty { return [:] }
         let screen = workspaceMonitorInfo.visibleRect
         return tryOut([self], gaps: gaps) {
-            takeWindowsOfHiddenSpacesAsThere()
-            let tiles = tilesOnTheStrip()
+            let tiles = tilesOfThePicture()
             return windows.reduce(into: [:]) { places, window in
                 let rect: Rect? = switch window.windowParentCases {
                     case .tilingContainer: tiles[window]
@@ -37,6 +36,28 @@ extension Workspace {
                 places[window.windowId] = rect.map { $0.inParts(of: screen, pixels: pixels) }
             }
         }
+    }
+
+    /// Where a window of the workspace goes if it's dropped on a picture of it: what a drag on the screen does there (see ``WindowDrop``). The
+    /// workspace doesn't have to be shown: its layout is tried
+    /// - Parameter part: in parts of the screen, like ``placesOfTheWindows(pixels:gaps:)``. Beside the screen, the nearest place on it is meant
+    /// - Returns: nil: the window goes back to its place
+    @MainActor
+    func drop(of window: Window, at part: CGPoint, isRearranging: Bool) -> WindowDrop? {
+        let screen = workspaceMonitorInfo.visibleRect
+        guard let point = CGPoint(x: screen.minX + part.x * screen.width, y: screen.minY + part.y * screen.height).coerce(in: screen) else { return nil }
+        let drop = tryOut([self]) {
+            _ = tilesOfThePicture()
+            return WindowDrop.at(point, on: self, dragging: window, isRearranging: isRearranging)
+        }
+        return drop?.canApply(to: window) == true ? drop : nil
+    }
+
+    /// Only within a `tryOut`
+    @MainActor
+    private func tilesOfThePicture() -> [Window: Rect] {
+        takeWindowsOfHiddenSpacesAsThere()
+        return tilesOnTheStrip()
     }
 
     /// Only within a `tryOut`. The layout leaves out the windows that are on a macOS Space that isn't shown, and the containers

@@ -22,7 +22,7 @@ final class WindowModel {
     let store: SettingsStore
     let keyboard: KeyboardModel
     let rules: RulesModel
-    /// Carries the windows from one workspace to another
+    /// Carries the windows from one place to another
     @ObservationIgnored private(set) lazy var hand = Hand(desk: desk) { [weak self] in try await self?.perform($0) }
     @ObservationIgnored private let desk: Desk
     @ObservationIgnored private let watch: DeskWatch

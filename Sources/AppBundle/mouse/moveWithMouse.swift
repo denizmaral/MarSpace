@@ -99,19 +99,14 @@ func windowIsMovedWithMouse(_ window: Window, isResized: Bool) {
 final class WindowDrag {
     static let shared = WindowDrag()
 
-    /// How far the mouse may move while it's held still: a hand isn't steady
-    static let stillDistance: CGFloat = 8
-    private static let pollInterval: Duration = .milliseconds(30)
-
     /// The dragged window
     private(set) var window: Window? = nil
     /// What the release does
     private(set) var drop: WindowDrop? = nil
     /// The places that the preview shows: of the dragged window, and of the window that it swaps with
     private(set) var preview: [Rect] = []
-    private(set) var isRearranging = false
-    /// Where the mouse came to rest, and when. nil until the first poll of the drag
-    private var still: (point: CGPoint, since: ContinuousClock.Instant)? = nil
+    private var hold = HoldToRearrange()
+    var isRearranging: Bool { hold.isRearranging }
     /// The tiles of the windows when the preview was made: a layout that changes them during the drag (a window was
     /// closed) changes the preview too
     private var previewedLayout: [Rect?] = []
@@ -140,7 +135,7 @@ final class WindowDrag {
                     return
                 }
                 self.update(pointer: mouseLocation, at: .now)
-                try await Task.sleep(for: Self.pollInterval)
+                try await Task.sleep(for: HoldToRearrange.pollInterval)
             }
         } }
     }
@@ -152,11 +147,7 @@ final class WindowDrag {
         // drag runs a light session that cancels it: the preview would show the layout of the screen before, and the
         // window would land there and move again after the release
         gcMonitors()
-        if let still, (pointer - still.point).vectorLength <= Self.stillDistance {
-            if now - still.since >= config.dragRearrangeDelay { isRearranging = true } // Until the button is released
-        } else {
-            still = (pointer, now)
-        }
+        hold.mouse(isAt: pointer, now)
         let drop = WindowDrop.at(pointer, dragging: window, isRearranging: isRearranging)
         let layout = laidOutTiles(window, drop)
         guard drop != self.drop || layout != previewedLayout else { return }
@@ -179,12 +170,12 @@ final class WindowDrag {
 
     /// The mouse button was released: the window takes its place there. The mouse may have moved since the last poll
     /// (back onto the tile of the window, out of the workspaces), so the place is where the mouse is now, with the mode
-    /// that the preview showed. Only a drag that a poll saw while the button was down (``still``) drops the window: the
+    /// that the preview showed. Only a drag that a poll saw while the button was down drops the window: the
     /// last session of a drag may start one after the release
     func finish() {
         guard let window else { return }
         let pointer = isUnitTest ? releasePointerForTest : mouseLocation
-        let drop = still == nil ? nil : pointer.map { WindowDrop.at($0, dragging: window, isRearranging: isRearranging) } ?? drop
+        let drop = !hold.hasBegun ? nil : pointer.map { WindowDrop.at($0, dragging: window, isRearranging: isRearranging) } ?? drop
         let preview = drop == self.drop ? preview.first : nil // Released over another place than the last poll saw
         end()
         guard let drop, drop.canApply(to: window) else { return }
@@ -217,8 +208,7 @@ final class WindowDrag {
         window = nil
         drop = nil
         preview = []
-        isRearranging = false
-        still = nil
+        hold = HoldToRearrange()
         previewedLayout = []
         releasePointerForTest = nil
         DropPreview.shared.hide()

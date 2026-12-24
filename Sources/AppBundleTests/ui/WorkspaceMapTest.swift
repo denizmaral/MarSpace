@@ -86,13 +86,11 @@ struct WorkspaceMapTest {
     @Test func testTheMouseDropsAWindow() async throws {
         // Without a session: no app is asked here
         let hand = Hand(desk: .shared) { action in
-            _ = await action.command?.run(.defaultEnv, .emptyStdin)
+            _ = await action.perform()
             Desk.shared.takePicture()
         }
         let watch = Desk.shared.watch(.all, pixels: Self.size)
-        let window = NSWindow(contentRect: CGRect(origin: .zero, size: Self.size), styleMask: [.borderless], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: MapOfTheDesk(hand: hand, size: Self.size))
+        let window = windowWithTheMap(hand)
         defer { window.close() }
         let mouse = try await WindowMouse(window)
         let end = try middle(of: "b")
@@ -104,14 +102,43 @@ struct WorkspaceMapTest {
         withExtendedLifetime(watch) {}
     }
 
+    /// From close by, the windows of a workspace are as large as they get: the mouse means them where the camera shows them
+    @Test func testTheMouseRearrangesTheWorkspaceThatIsOpen() async throws {
+        let hand = Hand(desk: .shared) { action in
+            _ = await action.perform()
+            Desk.shared.takePicture()
+        }
+        let watch = Desk.shared.watch(.all, pixels: Self.size)
+        let place = CGRect(x: 60, y: 120, width: 800, height: 450)
+        let window = windowWithTheMap(hand, closeUp: .init(workspace: "a", place: place))
+        defer { window.close() }
+        let mouse = try await WindowMouse(window)
+        let (left, right) = (CGPoint(x: place.minX + 200, y: place.midY), CGPoint(x: place.minX + 600, y: place.midY))
+        try await mouse.drag(from: left, to: right)
+        assertEquals(hand.held?.window.id, 1)
+        assertEquals(hand.held?.pointer, right)
+        try await mouse.release(at: right)
+        try await untilNothingIsHeld(hand)
+        assertEquals(a.rootTilingContainer.layoutDescription, .h_tiles([.window(2), .window(1)]))
+        withExtendedLifetime(watch) {}
+    }
+
+    private func windowWithTheMap(_ hand: Hand, closeUp: WorkspaceMap.CloseUp? = nil) -> NSWindow {
+        let window = NSWindow(contentRect: CGRect(origin: .zero, size: Self.size), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: MapOfTheDesk(hand: hand, size: Self.size, closeUp: closeUp))
+        return window
+    }
+
     private struct MapOfTheDesk: View {
         let hand: Hand
         let size: CGSize
+        let closeUp: WorkspaceMap.CloseUp?
 
         var body: some View {
             WorkspaceMap(
                 picture: Desk.shared.picture, drop: Desk.shared.pictureOfTheDrop, titles: [:], hand: hand, movesWindows: true, size: size,
-                area: WindowGeometry(size: size).map, closeUp: nil, border: AppBundle.Settings.Appearance.FocusBorder(), ringed: "a",
+                area: WindowGeometry(size: size).map, closeUp: closeUp, border: AppBundle.Settings.Appearance.FocusBorder(), ringed: "a",
             ) { _ in }
                 .allowsWindowActivationEvents() // Like the window
         }

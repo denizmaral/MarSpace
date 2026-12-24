@@ -34,7 +34,8 @@ The settings, their file format, the window engine and the CLI stay as they are.
 | Where every window is, now | the layout, tried in `tryOut` | a second layout in the UI |
 | The workspaces as the UI knows them | `Desk.picture` (`@MainActor @Observable`), one for all stages and for the menu bar item | the views, the menu bar item |
 | Which monitor is meant | `MonitorPosition` in `model/MonitorInfo.swift` | names, sizes, comparisons of rects by hand |
-| What a gesture does to the windows | the command that does it. `DeskAction` only says which one | closures in the views, a second path beside `Shell` |
+| What a gesture does to the windows | the command that does it, or, for a drop on its own workspace, the `WindowDrop` of a drag on the screen. `DeskAction` only says which one | closures in the views, a second path beside `Shell` |
+| When a drag rearranges instead of swapping | `HoldToRearrange` in `mouse/` | `WindowDrag` and `Hand`, which only say where the mouse is |
 | Whether MarSpace is enabled, whether it has the permission | `EngineState`, a type of the engine | `TrayMenuModel` |
 | A setting, its limits | `Settings`, next to the field | the compiler, the catalog, the controls |
 | Which settings exist for the user, their names, their place | `SettingItem` and `WindowPlace`, the catalog in `settings/` | the pages, the search |
@@ -154,9 +155,9 @@ most (`docs/rules/performance.md`).
 
 ### The actions
 
-`DeskAction`: go to a workspace, go to a window, move a window to a workspace, move a workspace to a monitor, change the
-layout of a workspace. It has the ids of what it is about and one function that returns the typed `Command`, built from its
-args, not from a string (like `Action.command`). It runs through `Shell.cmd` in a light session: the reset of the closed
+`DeskAction`: go to a workspace, go to a window, move a window to a workspace, put a window to another place on its workspace, move a
+workspace to a monitor, change the layout of a workspace. It has the ids of what it is about and one function that returns the typed
+`Command`, built from its args, not from a string (like `Action.command`). It runs through `Shell.cmd` in a light session: the reset of the closed
 windows cache, the dialogs that go along and the refresh come from there. Its answer is the `CmdResult`: a drop that is refused
 says why, in the words of the window if its window was closed meanwhile, else in those of the command, at the lower edge of the window for a while, wherever the user is in it.
 
@@ -165,7 +166,11 @@ says why, in the words of the window if its window was closed meanwhile, else in
 - **Monitors.** `MonitorPosition` is the top left corner of the screen, by which `positionToMonitor` identifies it: it tells two
   equal displays apart, names and sizes don't (`MonitorId` is something else: the filter of `--monitor`). It is resolved again at
   the drop: if there is no such screen anymore, the drop does nothing.
-- **Preview.** Where a dragged window would land is shown by trying the real move (`tryOut`, like `WindowDrop.tiles(of:)`). For
+- **On its own workspace** no command does what a drop does: it is the `WindowDrop` that a drag on the screen gets at the same place. The
+  workspace doesn't have to be shown: `Workspace.drop(of:at:isRearranging:)` lays it out in a `tryOut` and asks `WindowDrop.at` there. One
+  difference: a window that is dragged on the screen was clicked and has the focus, on the map what had the focus keeps it. Nothing is
+  rearranged on a floating workspace, and a floating window goes back.
+- **Preview.** Where a dragged window would land is shown by trying the real change (`DeskAction.changeTheTrees()` in a `tryOut`, like `WindowDrop.tiles(of:)`). For
   that, `moveWindowToWorkspace` is split in two. The tree change includes the dialogs that go along (`takeAlong`), as in
   `WindowDrop.apply`. The rule, the focus and the messages stay outside. The try goes on like the session: the floating layout
   of the two workspaces (`applyFloatingLayout()`, the body of the loop of `applyFloatingLayouts()`), then the normalization. On
@@ -179,8 +184,9 @@ says why, in the words of the window if its window was closed meanwhile, else in
 
 **The drag.** `Hand` holds the window from the first step of the mouse until it is at its new place, and is the only one that knows it:
 
-- While the window is over another workspace, `Hand` tells `Desk` (`hold(_:over:)`), which tries the move and has the result as
-  `pictureOfTheDrop`. The map draws that picture instead of the present one: the windows there make room, and the slot of the held window
+- `Hand` asks `Desk` what a drop does where the mouse is (`action(dropping:on:at:isRearranging:)`) and has it hold the window for that
+  (`hold(for:)`): `Desk` tries it and has the result as `pictureOfTheDrop`. What is shown and what is done is the same `DeskAction`. The place
+  comes from the desk as it is, never from the picture of the drop: there the window is under the mouse already. The map draws that picture instead of the present one: the windows there make room, and the slot of the held window
   is where it lands. Every session takes both pictures again, so the picture under the mouse follows what happens meanwhile.
 - The workspaces stay where they were when the window was picked up (`HeldWindow.desk`): one that would become empty doesn't run away from
   the mouse. Once the window has landed, the map goes to its new plan.
@@ -189,6 +195,10 @@ says why, in the words of the window if its window was closed meanwhile, else in
 - Esc, a drop beside the workspaces, and a gesture that macOS ends put the window back. Nothing is moved.
 - If the window is gone when it is dropped, the drop does nothing.
 - Only the held tile reads where the mouse is: a step of the mouse doesn't draw the map again.
+- No event comes while the mouse is still. `Hand` asks again every 30 ms, like `WindowDrag`: a drag that rests begins to rearrange, and the
+  place follows a desk that changes under the mouse.
+- From close by there is only the workspace that is open, where the camera shows it (`MapPlan.seen(through:closeTo:)`). In Look nothing can be
+  picked up.
 
 ### The undo of the settings
 
@@ -347,10 +357,10 @@ Each test fails without its change.
 | 2 | `MenuBarStyleTest` | each of the six saved strings, an unknown one and none are read as in the table above, one argument each |
 | 2 | `MenuBarItemTest` | a change of the focus within a workspace leaves the state of “Workspace and apps” equal, and its icons where they are; a moved window changes the state of Map only, without a transition; Map draws the windows where they are; the card in front of Deck covers the next one; Dial is equally wide with every letter, also while it turns, and wider with a longer name; the item has the places while its style is Map, and gives them back |
 | 3 | `DeskActionTest` | each action does what its command does, and resets the closed windows cache; nothing if its window or monitor is gone; the right one of two equal monitors; refused while MarSpace is disabled |
-| 3 | `DeskPreviewTest` | the place shown while dragging is the place where the window lands: with a dialog, a pinned window, on a floating and on a scrolling workspace, on one with nested containers. It changes nothing, also not a window that the user tiled on a floating workspace (`testPreviewsChangeNothing`) |
-| 3 | `HandTest` | the window lands where the picture showed it, the user stays; a pinned window flies to the workspace that is shown; Esc and a drop beside the workspaces change nothing |
-| 3 | `WorkspaceMapTest` | the events of a mouse, sent to the window: a click comes closer wherever it is on a workspace, a window is picked up, carried and dropped, and Esc puts it back |
-| 3 | `WindowPagesTest` | the events of a mouse in a window that isn't in front: a rule is carried to another place, the first click opens a rule and presses a drawn key; a refusal is shown on the map |
+| 3 | `DeskPreviewTest` | the place shown while dragging is the place where the window lands: with a dialog, a pinned window, on a floating and on a scrolling workspace, on one with nested containers. A drop on its own workspace, all over it, ends as its picture showed, also where the workspace isn't shown. It changes nothing, also not a window that the user tiled on a floating workspace (`testPreviewsChangeNothing`) |
+| 3 | `HandTest` | the window lands where the picture showed it, the user stays; a pinned window flies to the workspace that is shown; Esc and a drop beside the workspaces change nothing. On its own workspace it trades places, rearranges once the mouse was still, and the focus stays |
+| 3 | `WorkspaceMapTest` | the events of a mouse, sent to the window: a click comes closer wherever it is on a workspace, a window is picked up, carried and dropped, also from close by, and Esc puts it back |
+| 3 | `WindowPagesTest` | the events of a mouse in a window that isn't in front: a rule is carried to another place, the first click opens a rule and presses a drawn key; both ways to a new shortcut are there in the smallest window too, and the keys that are pressed are its keys; a refusal is shown on the map |
 | 3 | `ForAWhileTest` | what is told goes away by itself, and the last one counts |
 | 3 | `DeskTitlesTest` | a window that joins the picture gets its title; a watch of the menu bar item asks for none |
 | 3 | `SettingItemTest` | every key has one item, writing through an item changes the keys of that item only |
@@ -379,6 +389,7 @@ quiet one. The old and the new window were measured side by side, five times eac
 
 - **The peak after the opening** is Core Animation's: 83 MB are buffers in the size of the window that it gives back by itself (`footprint`, debug build).
 - **A picture**, 32 workspaces with places and 51 windows, median of 200: 0.26 to 0.29 ms of the desk, 0.41 to 0.49 ms of a drop. In a debug build 1.0 and 1.5 ms.
+- **A step of the mouse** over the workspace of the window that is held, which tries the layout of that one: 0.12 ms where a picture of the desk took 0.55 ms (debug build, 6 windows).
 - **The search panel**, until it is drawn: 148 ms the first time in a process, of which the main thread worked 116 ms, then 26 to 33 ms. Open: the first one is over
   the limit of 100 ms, so it can log an error once after a start, and what is typed before the panel is there goes to the app in front. To be measured in the
   app itself, which has drawn views before. What is found

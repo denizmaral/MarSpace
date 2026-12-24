@@ -29,7 +29,8 @@ final class Desk {
 
     /// What the desk looks like once the window that is held is dropped where it is now. nil: as it is
     private(set) var pictureOfTheDrop: DeskPicture? = nil
-    @ObservationIgnored private var held: (window: OpaqueWindowId, workspace: String)? = nil
+    /// What the drop does
+    @ObservationIgnored private var drop: DeskAction? = nil
 
     /// The titles of the windows in the picture, while somebody watches them: as far as their apps have told them by now
     private(set) var titles: [OpaqueWindowId: String] = [:]
@@ -100,20 +101,33 @@ final class Desk {
         takePicture()
     }
 
-    /// The window is held over the workspace: ``pictureOfTheDrop`` follows every change of the desk until it is let go
-    func hold(_ window: OpaqueWindowId, over workspace: String) {
-        held = (window, workspace)
+    /// What happens to a window that is dropped at this place on a picture of the workspace, in parts of its screen: on another workspace it
+    /// moves there, on its own one it goes where a drag on the screen puts it. Asked at every step of the mouse
+    /// - Returns: nil: it goes back
+    func action(dropping window: OpaqueWindowId, on workspace: String, at part: CGPoint, isRearranging: Bool) -> DeskAction? {
+        guard let held = Window.get(byId: window), let source = held.nodeWorkspace else { return nil }
+        if source.name != workspace { return .moveWindow(window, toWorkspace: workspace) }
+        let start = ContinuousClock.now
+        let drop = source.drop(of: held, at: part, isRearranging: isRearranging)
+        let duration = ContinuousClock.now - start
+        if duration > Self.budget { perfLogger.error("slow: place of the drop: us=\(Int(duration / .microseconds(1)))") }
+        return drop.map { .placeWindow(window, $0) }
+    }
+
+    /// A window is held where dropping it does this: ``pictureOfTheDrop`` follows every change of the desk until it is let go
+    func hold(for drop: DeskAction) {
+        self.drop = drop
         takePictureOfTheDrop()
     }
 
     func letGo() {
-        held = nil
+        drop = nil
         takePictureOfTheDrop()
     }
 
     private func takePictureOfTheDrop() {
         let start = ContinuousClock.now
-        pictureOfTheDrop = held.flatMap { DeskPicture.after(moving: $0.window, to: $0.workspace, places: scope) }
+        pictureOfTheDrop = drop.flatMap { DeskPicture.after($0, places: scope) }
         if let pictureOfTheDrop { log("picture of the drop", pictureOfTheDrop, ContinuousClock.now - start) }
     }
 
@@ -126,7 +140,7 @@ final class Desk {
         let start = ContinuousClock.now
         picture = DeskPicture.now(places: scope)
         log("picture of the desk", picture, ContinuousClock.now - start)
-        if held != nil { takePictureOfTheDrop() }
+        if drop != nil { takePictureOfTheDrop() }
         rememberTheFocus()
         if !titles.isEmpty || !titleWatches.isEmpty { followTitles() }
     }
