@@ -18,8 +18,8 @@ final class WindowController: NSObject, NSWindowDelegate {
     private var focusBefore: OpaqueWindowId? = nil
     /// The window opens where it was closed
     private static let lastPlace = "windowPlace"
-    /// From here on, one waits for the window
-    private static let slowOpening: Duration = .milliseconds(500)
+    /// The settings window before this one took at least that long, this one half of it (`dev-docs/window-architecture.md`, "Measured")
+    private static let slowOpening: Duration = .milliseconds(400)
 
     init(store: SettingsStore = .shared, defaults: UserDefaults = .standard) {
         (self.store, self.defaults) = (store, defaults)

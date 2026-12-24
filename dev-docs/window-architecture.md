@@ -90,9 +90,7 @@ the places of all 31 workspaces took 1.75 ms, one with those of the focused work
 - No app is asked: no accessibility calls. The titles are apart, see below.
 - The places are rounded to the pixels of the largest stage that is open. An equal picture isn't published:
   `@Observable` compares it with the one before.
-- Budget: 2 ms for a picture, logged with its duration and its numbers, an error above it: the two pictures of a session take at most a quarter of a
-  frame of the animations (16 ms). With 31 workspaces and 51 windows, in a debug build: 0.15 ms without the places, 0.27 ms with those of the
-  focused workspace.
+- Budget: 2 ms for a picture, logged with its duration and its numbers, an error above it (`Desk.budget`). What a picture takes: see “Measured”.
 
 **When it is taken.** After the normalization and before `layoutWorkspaces()`, in the light and in the heavy session: the
 layout asks the app of every floating window for its frame, and the menu bar item must not wait for that. The model steps of
@@ -356,8 +354,30 @@ Each test fails without its change.
 | 3 | `HealthTest` | each owner alone makes it not fine, and the views are told (`withObservationTracking`); a save that works again makes it fine, and so does an app that quits while it doesn't answer |
 
 - The characterization test of the user's settings stays unchanged: the new window changes no setting by being there.
-- Measured and compared with today's window, in the perf log: time until the window is there, memory while it is open and
-  after it is closed, frame times of the zoom, time of the picture. For part 2, how long the menu bar item takes to follow a
-  switch of the workspace, before and after: see “The menu bar item”.
+- Measured and compared with the settings window before it: see “Measured”. For part 2, how long the menu bar item takes to follow a switch of
+  the workspace, before and after: see “The menu bar item”.
 - By hand, on the owner's Mac: what the tests can't see (hovering, dragging, clicks in the menu bar), before a build is
   installed.
+
+### Measured
+
+2026-12-24, release builds, Apple M5 Pro, display with 100 Hz. Other programs kept the Mac busy (load 270 to 830), so the times are longer than on a
+quiet one. The old and the new window were measured side by side, five times each, every time in a new process.
+
+| | Settings window before | This window |
+|---|---|---|
+| Opening, until it is drawn | 412 to 533 ms | 175 to 291 ms |
+| Of that, work of the main thread | 386 to 474 ms | 139 to 178 ms |
+| Memory of the process before | 16 to 17 MB | 17 MB |
+| 1 s after the opening | 49 to 50 MB | 151 MB |
+| From 3 s on | 49 to 50 MB | 68 to 69 MB, 63 MB after 12 s |
+| Closed | 44 to 45 MB | 38 MB |
+
+- **The peak after the opening** is Core Animation's: 83 MB are buffers in the size of the window that it gives back by itself (`footprint`, debug build).
+- **A picture**, 32 workspaces with places and 51 windows, median of 200: 0.26 ms of the desk, 0.41 ms of a drop. In a debug build 1.0 and 1.5 ms.
+- **The zoom**, 44 motions: the main thread worked at most 13 to 36 ms for a frame, and on many of them longer than the 10 ms of the display. That was under
+  a load of 800, mostly on the slower cores. A frame takes about 58 million instructions, whatever the load. From that, about 6 ms
+  on a quiet Mac: an estimate, still to be measured there. The dots, the shadows and the labels together are at most a tenth of it (switched off one by one and all together, debug build), the rest
+  is SwiftUI's own work for a frame.
+- The perf log tells the two apart: `late` frames came late for any reason, for `overworked` ones the main thread itself worked longer than the display
+  gives. Only the work makes a line an error (`FrameWatch.longestWork`).
