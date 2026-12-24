@@ -66,7 +66,7 @@ The CLI parses the arguments, reporting parse errors and printing `--help` itsel
 Checklist for a new command (from `dev-docs/architecture.md`):
 - docs in `docs/aerospace-<cmd>.adoc` (the CLI help is generated from it);
 - decide whether `--window-id`/`--workspace` make sense;
-- an `Action` case (`settings/Action.swift`) if it should be pickable in the window;
+- an `Action` case (`settings/Action.swift`) if it should be pickable in the window, else its reason in `ActionKindTest`;
 - then run `generate.sh`.
 
 ### Sessions and refresh (`AppBundle/layout/refresh.swift`)

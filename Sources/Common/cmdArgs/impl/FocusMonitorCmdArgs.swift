@@ -13,6 +13,11 @@ public struct FocusMonitorCmdArgs: CmdArgs {
         ],
     )
 
+    public init(rawArgs: StrArrSlice, target: MonitorTarget) {
+        self.commonState = .init(rawArgs)
+        self.target = .initialized(target)
+    }
+
     public var wrapAround: Bool = false
     public var target: Lateinit<MonitorTarget> = .uninitialized
 }

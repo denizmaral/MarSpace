@@ -2,7 +2,7 @@ import AppKit
 import Common
 
 /// What can be found, and in which order it's shown: a value, made when the user types. The dialog of the window and the panel over all apps
-/// show the same one, the panel only what is on the desk
+/// show the same one, the panel only what is on the desk. With another content the dialog is where one chooses what a shortcut or a rule does
 struct Search {
     enum Target: Hashable {
         case window(OpaqueWindowId)
@@ -11,6 +11,7 @@ struct Search {
         /// Not by its keys: two shortcuts can have the same ones
         case shortcut(IdentifiedList<Settings.Shortcut>.ID)
         case rule(IdentifiedList<Settings.WindowRule>.ID)
+        case action(Action)
     }
 
     enum Face: Equatable {
@@ -21,12 +22,14 @@ struct Search {
 
     struct Entry: Identifiable {
         let target: Target
-        let face: Face
+        fileprivate(set) var face: Face
         let title: String
         /// Beside the title: more of its name
         var subtitle = ""
-        /// Where it is
+        /// Where it is, or the keys that do it
         let place: String
+        /// Over it, in a list that has sections. Only the first one of a section has it
+        fileprivate(set) var section: String? = nil
         fileprivate let names: [String]
         /// All that finds it: the names, where it is, its note
         fileprivate let texts: [(part: TypedWord.Part, text: String)]
@@ -46,7 +49,7 @@ struct Search {
 
     /// How well an entry fits what was typed, the best first. Letters in the middle of a word come after all beginnings: hardly anybody means them
     private enum Fit: Comparable {
-        case isTheName, beginsTheName, beginsWordsOfTheName, beginsWords, isInside
+        case isTheName, beginsTheName, isWordsOfTheName, beginsWordsOfTheName, beginsWords, isInside
         /// What was typed isn't there, but a word that is close to it
         case mistyped(slips: Int, TypedWord.Extent, TypedWord.Part)
     }
@@ -76,6 +79,8 @@ struct Search {
         if entry.names.contains(query) { return .isTheName }
         if entry.names.contains(where: { $0.hasPrefix(query) }) { return .beginsTheName }
         guard words.allSatisfy({ word in entry.texts.contains { $0.text.contains(word) } }) else { return nil }
+        let wordsOfTheName = Set(entry.names.flatMap(\.words))
+        if words.allSatisfy({ wordsOfTheName.contains($0[...]) }) { return .isWordsOfTheName } // "workspace t": T, not all that one can go "to"
         if beginEach(words, in: entry.names) { return .beginsWordsOfTheName }
         return beginEach(words, in: entry.texts.map(\.text)) ? .beginsWords : .isInside
     }
@@ -146,5 +151,49 @@ extension Search {
                 title: rule.title, place: rule.actions.summary, heading: WindowPlace.rules.title,
             )
         }
+    }
+}
+
+extension Search {
+    /// What a shortcut or a rule can do. Before anything is typed one of each kind, in sections; what is typed finds them by their values:
+    /// "Focus left", "Go to workspace T"
+    /// - Parameters:
+    ///   - keys: what is on a key already
+    ///   - previous: what is to be replaced. It stands for its kind, with all that is set
+    @MainActor
+    init(actionsFor context: ActionContext, _ settings: Settings, workspaces: [String], keys: [Action: KeyChord], previous: Action?) {
+        let modes = settings.modes.map(\.name)
+        func entry(_ action: Action, _ kind: ActionKind, title: String, hasKeys: Bool) -> Entry {
+            Entry(
+                .action(action), action.workspace.map(Face.workspace) ?? action.symbol.map(Face.symbol) ?? .symbol(Self.symbolOfWorkspaces), title: title,
+                place: hasKeys ? keys[action.withoutSwitches].map(KeyLabels.symbols) ?? "" : "", heading: kind.title, note: action.commandLine,
+            )
+        }
+        var (suggestions, entries): ([Entry], [Entry]) = ([], [])
+        for (section, kinds) in ActionKind.sections {
+            for kind in kinds {
+                let standard = previous.flatMap { ActionKind($0) == kind ? $0 : nil }
+                    ?? kind.defaultAction(previous: previous, mode: modes.first ?? mainModeId, workspace: settings.workspaces.suggested, context: context)
+                let named = kind.namedActions(modes: modes, workspaces: workspaces, context: context)
+                var suggestion = entry(standard, kind, title: kind.title, hasKeys: named == nil)
+                entries += named?.map { entry($0, kind, title: $0.summary, hasKeys: true) } ?? [suggestion]
+                if named != nil { suggestion.face = .symbol(standard.symbol ?? Self.symbolOfWorkspaces) } // Not one of the workspaces: any
+                suggestion.section = kind == kinds.first ? section : nil
+                suggestions.append(suggestion)
+            }
+        }
+        (self.suggestions, self.entries) = (suggestions, entries)
+    }
+
+    private static let symbolOfWorkspaces = "square.grid.2x2"
+}
+
+extension Search.Entry {
+    /// A command line that somebody typed who knows it
+    @MainActor
+    init?(commandLine: String) {
+        let action = Action.custom(commandLine)
+        guard case .cmd = action.command else { return nil }
+        self.init(.action(action), action.symbol.map(Search.Face.symbol) ?? .symbol("terminal"), title: commandLine, place: "Command")
     }
 }

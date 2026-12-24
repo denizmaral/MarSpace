@@ -102,7 +102,7 @@ struct ShortcutsPlace: View {
                 switch model.recording {
                     case .look: headline("Press the keys", howToEnd)
                     case .shortcut: headline("Press the new keys, or click them", howToEnd)
-                    case .new(let action): headline("Press the keys for “\(ActionKind(action).title)”", "Or click them. \(howToEnd)")
+                    case .new(let action): headline("Press the keys for “\(action.summary)”", "Or click them. \(howToEnd)")
                     case nil where !model.isInUse(model.modifiers):
                         let keys = model.modifiers.symbols.joined(separator: " ")
                         headline(keys.isEmpty ? "No shortcut is on a key alone" : "Nothing is on \(keys) yet", "Click a key to give it a shortcut, or hold other keys")
@@ -157,7 +157,7 @@ struct ShortcutsPlace: View {
                 .help("The keys that every workspace has")
             QuietButton(title: "Find", symbol: "keyboard", isSymbolOnly: model.open != nil) { model.record(.look) }
                 .help("Press the keys of a shortcut to see what they do")
-            ActionKindMenu(previous: nil, context: .shortcut) { model.record(.new($0)) } label: {
+            ActionChooser(context: .shortcut) { model.record(.new($0)) } label: {
                 MainLabel(title: "Add Shortcut", symbol: "plus", isSymbolOnly: model.open != nil)
             }
             .fixedSize()

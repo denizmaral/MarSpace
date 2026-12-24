@@ -6,13 +6,13 @@ enum ActionContext {
     case shortcut, event
 }
 
-/// The kind of an action, for the picker. Each kind has the parameters of its action
+/// The kind of an action, to choose one. Each kind has the parameters of its action
 enum ActionKind: String, CaseIterable, Identifiable {
-    case focus, cycleFocus, focusBackAndForth, move, swap, joinWith, resize
-    case workspace, workspaceBackAndForth, moveWindowToWorkspace, moveWorkspaceToMonitor
+    case focus, cycleFocus, focusBackAndForth, focusMonitor, move, swap, joinWith, resize, moveWindowToMonitor
+    case workspace, workspaceBackAndForth, moveWindowToWorkspace, summonWorkspace, moveWorkspaceToMonitor
     case workspaceLayout, layout, fullscreen, pin, popOut, tileFloatingWindows, flattenWorkspaceTree, balanceSizes
-    case closeWindow, closeAllWindowsButCurrent
-    case search, enterMode, reloadSettings, moveMouse, custom
+    case minimizeWindow, closeWindow, closeAllWindowsButCurrent
+    case search, enterMode, reloadSettings, moveMouse, volume, custom
 
     var id: Self { self }
 
@@ -21,14 +21,17 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .focus: "Focus a window"
             case .cycleFocus: "Cycle through the windows"
             case .focusBackAndForth: "Focus the last focused window"
+            case .focusMonitor: "Focus another monitor"
             case .move: "Move the window"
             case .swap: "Swap with a window"
             case .joinWith: "Join with a window"
             case .resize: "Resize the window"
+            case .moveWindowToMonitor: "Move the window to another monitor"
             case .workspace: "Go to a workspace"
             case .workspaceBackAndForth: "Go to the previous workspace"
             case .moveWindowToWorkspace: "Move the window to a workspace"
-            case .moveWorkspaceToMonitor: "Move the workspace to a monitor"
+            case .summonWorkspace: "Bring a workspace to this monitor"
+            case .moveWorkspaceToMonitor: "Move the workspace to another monitor"
             case .workspaceLayout: "Switch the workspace layout"
             case .layout: "Change the layout"
             case .fullscreen: "Fullscreen"
@@ -37,25 +40,26 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .tileFloatingWindows: "Tile all floating windows"
             case .flattenWorkspaceTree: "Reset the layout of the workspace"
             case .balanceSizes: "Balance the window sizes"
+            case .minimizeWindow: "Minimize the window"
             case .closeWindow: "Close the window"
             case .closeAllWindowsButCurrent: "Close the other windows"
             case .search: "Search for a window or a workspace"
             case .enterMode: "Switch to a mode"
             case .reloadSettings: "Reload the settings"
             case .moveMouse: "Move the mouse"
+            case .volume: "Change the volume"
             case .custom: "Custom command…"
         }
     }
 
-    /// Separators in the menu
-    static let groups: [[ActionKind]] = [
-        [.focus, .cycleFocus, .focusBackAndForth],
-        [.move, .swap, .joinWith, .resize],
-        [.workspace, .workspaceBackAndForth, .moveWindowToWorkspace, .moveWorkspaceToMonitor],
-        [.workspaceLayout, .layout, .fullscreen, .pin, .popOut, .tileFloatingWindows, .flattenWorkspaceTree, .balanceSizes],
-        [.closeWindow, .closeAllWindowsButCurrent],
-        [.search, .enterMode, .moveMouse], // Settings apply right away: reloading them is only kept for existing shortcuts
-        [.custom],
+    /// All that can be chosen, in the order in which it's offered. Settings apply right away: reloading them is only kept for existing shortcuts
+    static let sections: [(title: String, kinds: [ActionKind])] = [
+        ("Focus", [.focus, .cycleFocus, .focusBackAndForth, .focusMonitor]),
+        ("Move and resize", [.move, .swap, .joinWith, .resize, .balanceSizes, .moveWindowToMonitor]),
+        ("Workspaces", [.workspace, .workspaceBackAndForth, .moveWindowToWorkspace, .summonWorkspace, .moveWorkspaceToMonitor]),
+        ("Layout", [.workspaceLayout, .layout, .fullscreen, .pin, .popOut, .tileFloatingWindows, .flattenWorkspaceTree]),
+        ("Minimize and close", [.minimizeWindow, .closeWindow, .closeAllWindowsButCurrent]),
+        ("More", [.search, .enterMode, .moveMouse, .volume, .custom]),
     ]
 
     init(_ action: Action) {
@@ -63,13 +67,16 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .focus: .focus
             case .cycleFocus: .cycleFocus
             case .focusBackAndForth: .focusBackAndForth
+            case .focusMonitor: .focusMonitor
             case .move: .move
             case .swap: .swap
             case .joinWith: .joinWith
             case .resize: .resize
+            case .moveWindowToMonitor: .moveWindowToMonitor
             case .workspace, .toggleWorkspace: .workspace
             case .workspaceBackAndForth: .workspaceBackAndForth
             case .moveWindowToWorkspace, .moveWindowToWorkspaceAndFollow: .moveWindowToWorkspace
+            case .summonWorkspace: .summonWorkspace
             case .moveWorkspaceToMonitor: .moveWorkspaceToMonitor
             case .workspaceLayout: .workspaceLayout
             case .layout: .layout
@@ -79,12 +86,14 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .tileFloatingWindows: .tileFloatingWindows
             case .flattenWorkspaceTree: .flattenWorkspaceTree
             case .balanceSizes: .balanceSizes
+            case .minimizeWindow: .minimizeWindow
             case .closeWindow: .closeWindow
             case .closeAllWindowsButCurrent: .closeAllWindowsButCurrent
             case .search: .search
             case .enterMode: .enterMode
             case .reloadSettings: .reloadSettings
             case .moveMouse: .moveMouse
+            case .volume: .volume
             case .custom: .custom
         }
     }
@@ -96,13 +105,16 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .focus: .focus(.left)
             case .cycleFocus: .cycleFocus(.next)
             case .focusBackAndForth: .focusBackAndForth
+            case .focusMonitor: .focusMonitor(.next)
             case .move: .move(.left)
             case .swap: .swap(.left)
             case .joinWith: .joinWith(.left)
-            case .resize: .resize(.smart, .add(50))
+            case .resize: .resize(.smart, .add(Self.resizeStep))
+            case .moveWindowToMonitor: .moveWindowToMonitor(.next, follows: context == .shortcut) // A rule moves a window without the user
             case .workspace: .workspace(workspace)
             case .workspaceBackAndForth: .workspaceBackAndForth
             case .moveWindowToWorkspace: .moveWindowToWorkspace(workspace)
+            case .summonWorkspace: .summonWorkspace(workspace)
             case .moveWorkspaceToMonitor: .moveWorkspaceToMonitor(.next, wrapAround: true)
             case .workspaceLayout: .workspaceLayout(WorkspaceLayout.allCases)
             case .layout: .layout([.tiles, .accordion])
@@ -112,13 +124,42 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .tileFloatingWindows: .tileFloatingWindows
             case .flattenWorkspaceTree: .flattenWorkspaceTree
             case .balanceSizes: .balanceSizes
+            case .minimizeWindow: .minimizeWindow
             case .closeWindow: .closeWindow
             case .closeAllWindowsButCurrent: .closeAllWindowsButCurrent
             case .search: .search
             case .enterMode: .enterMode(mode)
             case .reloadSettings: .reloadSettings
             case .moveMouse: .moveMouse(.windowLazyCenter)
+            case .volume: .volume(.up)
             case .custom: .custom(previous?.commandLine ?? "")
+        }
+    }
+
+    /// Points, as in the first config of AeroSpace
+    private static let resizeStep: UInt = 50
+
+    /// One for each value that has a name of its own ("Focus left", "Go to workspace T"), so that it's found by that name. nil: there is only the
+    /// default one, what can be set is set once it's chosen
+    func namedActions(modes: [String], workspaces: [String], context: ActionContext) -> [Action]? {
+        switch self {
+            case .focus: CardinalDirection.allCases.map(Action.focus)
+            case .cycleFocus: Action.Cycle.allCases.map(Action.cycleFocus)
+            case .focusMonitor: Action.MonitorStep.allCases.map(Action.focusMonitor)
+            case .move: CardinalDirection.allCases.map(Action.move)
+            case .swap: CardinalDirection.allCases.map(Action.swap)
+            case .joinWith: CardinalDirection.allCases.map(Action.joinWith)
+            case .resize: [.resize(.smart, .add(Self.resizeStep)), .resize(.smart, .subtract(Self.resizeStep))]
+            case .moveWindowToMonitor: Action.MonitorStep.allCases.map { .moveWindowToMonitor($0, follows: context == .shortcut) }
+            case .workspace: workspaces.map(Action.workspace)
+            case .moveWindowToWorkspace: workspaces.map(Action.moveWindowToWorkspace)
+            case .summonWorkspace: workspaces.map(Action.summonWorkspace)
+            case .moveWorkspaceToMonitor: Action.MonitorStep.allCases.map { .moveWorkspaceToMonitor($0, wrapAround: true) }
+            case .fullscreen: Action.FullscreenKind.allCases.map(context == .shortcut ? Action.fullscreen : Action.enterFullscreen)
+            case .enterMode: modes.map(Action.enterMode)
+            case .volume: Action.VolumeStep.allCases.map(Action.volume)
+            case .focusBackAndForth, .workspaceBackAndForth, .workspaceLayout, .layout, .pin, .popOut, .tileFloatingWindows, .flattenWorkspaceTree, .balanceSizes,
+                 .minimizeWindow, .closeWindow, .closeAllWindowsButCurrent, .search, .reloadSettings, .moveMouse, .custom: nil
         }
     }
 }
@@ -141,18 +182,21 @@ extension Action {
             case .focus(let direction): "Focus \(direction.rawValue)"
             case .cycleFocus(let step): step == .next ? "Focus the next window" : "Focus the previous window"
             case .focusBackAndForth: "Focus the last focused window"
+            case .focusMonitor(let step): "Focus the \(step.word) monitor"
             case .move(let direction): "Move \(direction.rawValue)"
             case .swap(let direction): "Swap with the window \(direction == .left || direction == .right ? "on the \(direction.rawValue)" : direction == .up ? "above" : "below")"
             case .joinWith(let direction): "Join with \(direction.rawValue)"
-            case .resize(let dimension, .add(let value)): "Grow \(dimension.rawValue) by \(value)"
-            case .resize(let dimension, .subtract(let value)): "Shrink \(dimension.rawValue) by \(value)"
-            case .resize(let dimension, .set(let value)): "Set \(dimension.rawValue) to \(value)"
+            case .resize(let dimension, .add(let value)): "Grow \(dimension.words) by \(value)"
+            case .resize(let dimension, .subtract(let value)): "Shrink \(dimension.words) by \(value)"
+            case .resize(let dimension, .set(let value)): "Set \(dimension.words) to \(value)"
+            case .moveWindowToMonitor(let step, let follows): "Move the window to the \(step.word) monitor" + (follows ? " and go there" : "")
             case .workspace(let name): "Go to workspace \(name)"
             case .toggleWorkspace(let name): "Go to workspace \(name), or back"
             case .workspaceBackAndForth: "Previous workspace"
             case .moveWindowToWorkspace(let name): "Move the window to workspace \(name)"
             case .moveWindowToWorkspaceAndFollow(let name): "Move the window to workspace \(name) and go there"
-            case .moveWorkspaceToMonitor(let step, _): step == .next ? "Move the workspace to the next monitor" : "Move the workspace to the previous monitor"
+            case .summonWorkspace(let name): "Bring workspace \(name) to this monitor"
+            case .moveWorkspaceToMonitor(let step, _): "Move the workspace to the \(step.word) monitor"
             case .layout(let options): "Layout: " + options.map(\.rawValue).joined(separator: " / ")
             case .workspaceLayout(let layouts): "Workspace layout: " + layouts.map(\.rawValue).joined(separator: " / ")
             case .fullscreen(.marSpace): "Fullscreen"
@@ -170,13 +214,33 @@ extension Action {
             case .tileFloatingWindows: "Tile all floating windows"
             case .flattenWorkspaceTree: "Reset the layout"
             case .balanceSizes: "Balance the sizes"
+            case .minimizeWindow: "Minimize the window"
             case .closeWindow: "Close the window"
             case .closeAllWindowsButCurrent: "Close the other windows"
             case .search: "Search for a window or a workspace"
             case .enterMode(let name): "Switch to the \(name) mode"
             case .reloadSettings: "Reload the settings"
             case .moveMouse: "Move the mouse"
-            case .custom(let line): line
+            case .volume(.up): "Turn the volume up"
+            case .volume(.down): "Turn the volume down"
+            case .volume(.toggleMute): "Mute the sound, or turn it on again"
+            case .custom(let line): line.isEmpty ? ActionKind.custom.title : line
+        }
+    }
+}
+
+extension Action.MonitorStep {
+    fileprivate var word: String { self == .next ? "next" : "previous" }
+}
+
+extension ResizeCmdArgs.Dimension {
+    /// "Grow … by 50"
+    fileprivate var words: String {
+        switch self {
+            case .width: "the width"
+            case .height: "the height"
+            case .smart: "the window"
+            case .smartOpposite: "the window crosswise"
         }
     }
 }
@@ -185,8 +249,19 @@ extension Action {
     /// The workspace that it goes to, or moves the window to
     var workspace: String? {
         switch self {
-            case .workspace(let name), .toggleWorkspace(let name), .moveWindowToWorkspace(let name), .moveWindowToWorkspaceAndFollow(let name): name
+            case .workspace(let name), .toggleWorkspace(let name), .moveWindowToWorkspace(let name), .moveWindowToWorkspaceAndFollow(let name), .summonWorkspace(let name): name
             default: nil
+        }
+    }
+
+    /// Without the switches beside its name: "Again goes back", "Go there too"
+    var withoutSwitches: Action {
+        switch self {
+            case .toggleWorkspace(let name): .workspace(name)
+            case .moveWindowToWorkspaceAndFollow(let name): .moveWindowToWorkspace(name)
+            case .moveWindowToMonitor(let step, _): .moveWindowToMonitor(step, follows: false)
+            case .moveWorkspaceToMonitor(let step, _): .moveWorkspaceToMonitor(step, wrapAround: false)
+            default: self
         }
     }
 
@@ -196,6 +271,7 @@ extension Action {
             case .focus(let direction): "arrow.\(direction.rawValue)"
             case .cycleFocus(let step): step == .next ? "arrow.forward.to.line" : "arrow.backward.to.line"
             case .focusBackAndForth: "arrow.uturn.backward.square"
+            case .focusMonitor: "display"
             case .move(let direction): "arrow.\(direction.rawValue).square"
             case .swap: "arrow.left.arrow.right.square"
             case .joinWith: "rectangle.split.2x1"
@@ -203,7 +279,7 @@ extension Action {
             case .resize(_, .subtract): "minus.rectangle"
             case .resize(_, .set): "arrow.left.and.right"
             case .workspaceBackAndForth: "arrow.uturn.backward"
-            case .moveWorkspaceToMonitor: "display.2"
+            case .moveWorkspaceToMonitor, .moveWindowToMonitor: "display.2"
             case .layout(let options): options.first == .accordion ? "square.stack" : options.first == .floating ? "macwindow.on.rectangle" : "square.grid.2x2"
             case .workspaceLayout: "rectangle.split.3x1"
             case .fullscreen, .enterFullscreen: "arrow.up.left.and.arrow.down.right"
@@ -213,13 +289,17 @@ extension Action {
             case .tileFloatingWindows: "rectangle.split.2x1"
             case .flattenWorkspaceTree: "arrow.triangle.2.circlepath"
             case .balanceSizes: "equal"
+            case .minimizeWindow: "dock.arrow.down.rectangle"
             case .closeWindow, .closeAllWindowsButCurrent: "xmark"
             case .enterMode: "switch.2"
             case .search: "magnifyingglass"
             case .reloadSettings: "arrow.clockwise"
             case .moveMouse: "cursorarrow"
+            case .volume(.up): "speaker.plus"
+            case .volume(.down): "speaker.minus"
+            case .volume(.toggleMute): "speaker.slash"
             case .custom: "terminal"
-            case .workspace, .toggleWorkspace, .moveWindowToWorkspace, .moveWindowToWorkspaceAndFollow: nil
+            case .workspace, .toggleWorkspace, .moveWindowToWorkspace, .moveWindowToWorkspaceAndFollow, .summonWorkspace: nil
         }
     }
 }

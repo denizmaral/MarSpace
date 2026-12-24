@@ -43,7 +43,7 @@ final class SearchPanel: NSObject, NSWindowDelegate {
         let window = SearchPanelWindow()
         window.delegate = self
         // As large as the search can get: it's empty where nothing is drawn, a click there goes to what is under it
-        window.contentView = NSHostingView(rootView: SearchView(model: model, prompt: "Windows and workspaces")
+        window.contentView = NSHostingView(rootView: SearchView(model: model)
             .tint(Color(nsColor: .controlAccentColor))
             .frame(width: SearchPanelWindow.size.width, height: SearchPanelWindow.size.height, alignment: .top)
             .padding(.top, SearchPanelWindow.shadow)
@@ -68,7 +68,7 @@ final class SearchPanel: NSObject, NSWindowDelegate {
         switch target {
             case .window(let id): DeskAction.goToWindow(id).start()
             case .workspace(let name): DeskAction.goToWorkspace(name).start()
-            case .setting, .shortcut, .rule: break // They aren't on the desk
+            case .setting, .shortcut, .rule, .action: break // They aren't on the desk
         }
     }
 

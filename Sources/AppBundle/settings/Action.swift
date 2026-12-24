@@ -5,12 +5,14 @@ import Common
 ///
 /// A typed action builds its engine command from its values (``command``), without the parser: the same commands as the
 /// CLI, nothing is implemented twice
-enum Action: Codable, Sendable, Equatable {
+enum Action: Codable, Sendable, Hashable {
     case focus(CardinalDirection)
     /// The next or the previous window of the workspace, and around at the end (Hyprland's `cyclenext`)
     case cycleFocus(Cycle)
     /// The window that had the focus before (Hyprland's `focuscurrentorlast`)
     case focusBackAndForth
+    /// What is shown on the next monitor, after the last one on the first one
+    case focusMonitor(MonitorStep)
     /// The window trades places with its neighbor (`swap`). At the edge of the workspace, where it has no neighbor, it takes
     /// the whole edge (`move`): e.g. two windows side by side are put on top of each other
     case move(CardinalDirection)
@@ -18,6 +20,9 @@ enum Action: Codable, Sendable, Equatable {
     case swap(CardinalDirection)
     case joinWith(CardinalDirection)
     case resize(ResizeCmdArgs.Dimension, ResizeAmount)
+    /// To the workspace that is shown there. After the last monitor comes the first one
+    /// - Parameter follows: the focus goes along
+    case moveWindowToMonitor(MonitorStep, follows: Bool)
     case workspace(String)
     /// Goes to the workspace, and back to the previous one if it's already shown: the same shortcut toggles, e.g. for a
     /// workspace that is used like a scratchpad (Hyprland's `workspace_back_and_forth` and `togglespecialworkspace`)
@@ -27,6 +32,8 @@ enum Action: Codable, Sendable, Equatable {
     /// Moves the window and goes there with it (Hyprland's `movetoworkspace`; ``moveWindowToWorkspace(_:)`` stays, like
     /// `movetoworkspacesilent`)
     case moveWindowToWorkspaceAndFollow(String)
+    /// Shows the workspace on the monitor that has the focus, wherever it was
+    case summonWorkspace(String)
     case moveWorkspaceToMonitor(MonitorStep, wrapAround: Bool)
     /// Cycles through the layouts: e.g. tiles and accordion, horizontal and vertical, floating and tiling
     case layout([LayoutOption])
@@ -45,6 +52,8 @@ enum Action: Codable, Sendable, Equatable {
     /// Makes all floating windows of the workspace tiling
     case tileFloatingWindows
     case balanceSizes
+    /// Into the Dock
+    case minimizeWindow
     case closeWindow
     case closeAllWindowsButCurrent
     case enterMode(String)
@@ -52,10 +61,12 @@ enum Action: Codable, Sendable, Equatable {
     /// Finds a window or a workspace and goes there, over all apps
     case search
     case moveMouse(MouseTarget)
+    /// Of the Mac
+    case volume(VolumeStep)
     /// Any command line, e.g. `exec-and-forget open -a Terminal`
     case custom(String)
 
-    enum ResizeAmount: Codable, Sendable, Equatable {
+    enum ResizeAmount: Codable, Sendable, Hashable {
         case add(UInt)
         case subtract(UInt)
         case set(UInt)
@@ -71,6 +82,11 @@ enum Action: Codable, Sendable, Equatable {
 
     enum MonitorStep: String, Codable, Sendable, CaseIterable {
         case next, prev
+    }
+
+    enum VolumeStep: String, Codable, Sendable, CaseIterable {
+        case up, down
+        case toggleMute = "mute-toggle"
     }
 
     enum LayoutOption: String, Codable, Sendable, CaseIterable {
@@ -92,6 +108,7 @@ enum Action: Codable, Sendable, Equatable {
             case .focus(let direction): ["focus", direction.rawValue]
             case .cycleFocus(let step): ["focus", "--boundaries-action", "wrap-around-the-workspace", step.dfsDirection.rawValue]
             case .focusBackAndForth: ["focus-back-and-forth"]
+            case .focusMonitor(let step): ["focus-monitor", "--wrap-around", step.rawValue]
             case .move(let direction): ["move", direction.rawValue]
             case .swap(let direction): ["swap", direction.rawValue]
             case .joinWith(let direction): ["join-with", direction.rawValue]
@@ -101,11 +118,14 @@ enum Action: Codable, Sendable, Equatable {
                     case .subtract(let value): ["resize", dimension.rawValue, "-\(value)"]
                     case .set(let value): ["resize", dimension.rawValue, "\(value)"]
                 }
+            case .moveWindowToMonitor(let step, let follows):
+                ["move-node-to-monitor", "--wrap-around"] + (follows ? ["--focus-follows-window"] : []) + [step.rawValue]
             case .workspace(let name): ["workspace", name]
             case .toggleWorkspace(let name): ["workspace", "--auto-back-and-forth", name]
             case .workspaceBackAndForth: ["workspace-back-and-forth"]
             case .moveWindowToWorkspace(let name): ["move-node-to-workspace", name]
             case .moveWindowToWorkspaceAndFollow(let name): ["move-node-to-workspace", "--focus-follows-window", name]
+            case .summonWorkspace(let name): ["summon-workspace", name]
             case .moveWorkspaceToMonitor(let step, let wrapAround):
                 wrapAround ? ["move-workspace-to-monitor", "--wrap-around", step.rawValue] : ["move-workspace-to-monitor", step.rawValue]
             case .layout(let options): ["layout"] + options.map(\.rawValue)
@@ -118,12 +138,14 @@ enum Action: Codable, Sendable, Equatable {
             case .flattenWorkspaceTree: ["flatten-workspace-tree"]
             case .tileFloatingWindows: ["tile-floating-windows"]
             case .balanceSizes: ["balance-sizes"]
+            case .minimizeWindow: ["macos-native-minimize"]
             case .closeWindow: ["close"]
             case .closeAllWindowsButCurrent: ["close-all-windows-but-current"]
             case .enterMode(let name): ["mode", name]
             case .reloadSettings: ["reload-config"]
             case .search: ["search"]
             case .moveMouse(let target): ["move-mouse", target.rawValue]
+            case .volume(let step): ["volume", step.rawValue]
             case .custom: []
         }
     }
@@ -159,6 +181,7 @@ enum Action: Codable, Sendable, Equatable {
                 args = FocusCmdArgs(rawArgs: rawArgs.slice, cardinalOrDfsDirection: .dfsNextPrev(step.dfsDirection))
                     .with(\.rawBoundariesAction, .wrapAroundTheWorkspace)
             case .focusBackAndForth: args = FocusBackAndForthCmdArgs(rawArgs: rawArgs.slice)
+            case .focusMonitor(let step): args = FocusMonitorCmdArgs(rawArgs: rawArgs.slice, target: .relative(step.nextPrev)).with(\.wrapAround, true)
             case .move(let direction): args = MoveCmdArgs(rawArgs: rawArgs, direction: direction)
             case .swap(let direction): args = SwapCmdArgs(rawArgs: rawArgs.slice).with(\.target, .initialized(.direction(direction)))
             case .joinWith(let direction): args = JoinWithCmdArgs(rawArgs: rawArgs, direction: direction)
@@ -169,14 +192,18 @@ enum Action: Codable, Sendable, Equatable {
                     case .set(let value): .set(value)
                 }
                 args = ResizeCmdArgs(rawArgs: rawArgs, dimension: dimension, units: units)
-            case .workspace(let name), .toggleWorkspace(let name), .moveWindowToWorkspace(let name), .moveWindowToWorkspaceAndFollow(let name):
+            case .moveWindowToMonitor(let step, let follows):
+                args = MoveNodeToMonitorCmdArgs(rawArgs: rawArgs.slice, target: .relative(step.nextPrev)).with(\.wrapAround, true).with(\.focusFollowsWindow, follows)
+            case .workspace(let name), .toggleWorkspace(let name), .moveWindowToWorkspace(let name), .moveWindowToWorkspaceAndFollow(let name), .summonWorkspace(let name):
                 // E.g. `next` would be a direction
-                let target: WorkspaceTarget
+                let workspace: WorkspaceName
                 switch WorkspaceName.parse(name) {
-                    case .success(let name): target = .direct(name)
+                    case .success(let name): workspace = name
                     case .failure(let message): return .failure(message, EXIT_CODE_TWO)
                 }
+                let target = WorkspaceTarget.direct(workspace)
                 args = switch self {
+                    case .summonWorkspace: SummonWorkspaceCmdArgs(rawArgs: rawArgs.slice).with(\.target, .initialized(workspace))
                     case .workspace: WorkspaceCmdArgs(rawArgs: rawArgs.slice).with(\.target, .initialized(target))
                     case .toggleWorkspace:
                         WorkspaceCmdArgs(rawArgs: rawArgs.slice).with(\.target, .initialized(target)).with(\._autoBackAndForth, true)
@@ -188,7 +215,7 @@ enum Action: Codable, Sendable, Equatable {
             case .moveWorkspaceToMonitor(let step, let wrapAround):
                 args = MoveWorkspaceToMonitorCmdArgs(rawArgs: rawArgs.slice)
                     .with(\.wrapAround, wrapAround)
-                    .with(\.target, .initialized(.relative(step == .next ? .next : .prev)))
+                    .with(\.target, .initialized(.relative(step.nextPrev)))
             case .layout(let options):
                 if options.isEmpty { return .failure("No layout is chosen", EXIT_CODE_TWO) }
                 args = LayoutCmdArgs(rawArgs: rawArgs, toggleBetween: options.map(\.layoutDescription))
@@ -203,12 +230,14 @@ enum Action: Codable, Sendable, Equatable {
             case .flattenWorkspaceTree: args = FlattenWorkspaceTreeCmdArgs(rawArgs: rawArgs.slice)
             case .tileFloatingWindows: args = TileFloatingWindowsCmdArgs(rawArgs: rawArgs.slice)
             case .balanceSizes: args = BalanceSizesCmdArgs(rawArgs: rawArgs.slice)
+            case .minimizeWindow: args = MacosNativeMinimizeCmdArgs(rawArgs: rawArgs.slice)
             case .closeWindow: args = CloseCmdArgs(rawArgs: rawArgs.slice)
             case .closeAllWindowsButCurrent: args = CloseAllWindowsButCurrentCmdArgs(rawArgs: rawArgs.slice)
             case .enterMode(let name): args = ModeCmdArgs(rawArgs: rawArgs.slice).with(\.targetMode, .initialized(name))
             case .reloadSettings: args = ReloadConfigCmdArgs(rawArgs: rawArgs.slice)
             case .search: args = SearchCmdArgs(rawArgs: rawArgs.slice)
             case .moveMouse(let target): args = MoveMouseCmdArgs(rawArgs: rawArgs, mouseTarget: target)
+            case .volume(let step): args = VolumeCmdArgs(rawArgs: rawArgs.slice).with(\.action, .initialized(step.volumeAction))
             case .custom(let line): return parseCommand(line, allowExecAndForget: true, allowEval: false)
         }
         return args.toCommand().map { .cmd($0) }
@@ -217,6 +246,20 @@ enum Action: Codable, Sendable, Equatable {
 
 extension Action.Cycle {
     fileprivate var dfsDirection: DfsNextPrev { self == .next ? .dfsNext : .dfsPrev }
+}
+
+extension Action.MonitorStep {
+    fileprivate var nextPrev: NextPrev { self == .next ? .next : .prev }
+}
+
+extension Action.VolumeStep {
+    fileprivate var volumeAction: VolumeAction {
+        switch self {
+            case .up: .up
+            case .down: .down
+            case .toggleMute: .muteToggle
+        }
+    }
 }
 
 extension Action.LayoutOption {

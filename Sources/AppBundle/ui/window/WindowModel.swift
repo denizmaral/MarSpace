@@ -16,7 +16,7 @@ final class WindowModel {
     /// Why the last thing that was asked for didn't happen, wherever it was asked for: on the map, beside a workspace, in the search
     var refusal: String? { lastRefusal.value }
     private let lastRefusal = ForAWhile<String>()
-    /// ⌘K. nil: it isn't open
+    /// ⌘K, or what a shortcut or a rule is to do. nil: it isn't open
     private(set) var search: SearchModel? = nil
     private(set) var isHealthShown = false
     let store: SettingsStore
@@ -84,10 +84,29 @@ final class WindowModel {
     }
 
     func toggleSearch() {
+        show(search == nil ? SearchModel(.everything(store), desk: desk) { [weak self] in self?.open($0) } : nil)
+    }
+
+    /// The search with everything that a shortcut or a rule can do
+    /// - Parameter previous: what is to be replaced
+    func chooseAction(for context: ActionContext, insteadOf previous: Action? = nil, _ choose: @escaping (Action) -> Void) {
+        show(SearchModel(.actions(store, context, mode: keyboard.mode, previous: previous), desk: desk) { [weak self] found in
+            guard let self, case .action(let action) = found else { return }
+            leaveSearch()
+            choose(action)
+        })
+    }
+
+    private func show(_ search: SearchModel?) {
+        keyboard.stopRecording() // It would take what is typed
         Motion.surface.run {
             isHealthShown = false
-            search = search == nil ? SearchModel(.everything(store), desk: desk) { [weak self] in self?.open($0) } : nil
+            self.search = search
         }
+    }
+
+    private func leaveSearch() {
+        Motion.leave.run { search = nil }
     }
 
     func toggleHealth() {
@@ -120,13 +139,14 @@ final class WindowModel {
 
     /// A window and a workspace on the screen, everything else in this window
     private func open(_ found: Search.Target) {
-        Motion.leave.run { search = nil }
+        leaveSearch()
         switch found {
             case .window(let id): run(.goToWindow(id))
             case .workspace(let name): run(.goToWorkspace(name))
             case .setting(let item): go(to: item.section.place)
             case .shortcut(let id): show(.shortcut(id))
             case .rule(let id): show(rule: id)
+            case .action: break // Only `chooseAction` offers them
         }
     }
 
