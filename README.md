@@ -41,10 +41,10 @@ Open it from the menu bar panel, or open MarSpace again while it runs.
 
 | | |
 |---|---|
-| ![Shortcuts: one rule for the workspace shortcuts, and the shortcuts with the keys of a Swiss German keyboard](./docs/screenshots/settings-shortcuts.png) | ![Window rules: an app and what happens to its new windows](./docs/screenshots/settings-window-rules.png) |
-| **Shortcuts**, with the keys of your keyboard layout | **Window rules**, per app |
-| ![Appearance: gaps and the focus border, with a live preview](./docs/screenshots/settings-appearance.png) | ![General: focus follows the mouse, where new windows go, the layout](./docs/screenshots/settings-general.png) |
-| **Appearance**: gaps and the focus border, previewed live | **General**: focus, new windows, the layout |
+| ![The map: two monitors, their workspaces with their windows, and the empty workspaces below](./docs/screenshots/window-map.png) | ![Shortcuts: a drawn Swiss German keyboard, with what each key does together with Control and Option](./docs/screenshots/window-shortcuts.png) |
+| **Workspaces**, with their windows as they are now | **Shortcuts**, on a drawing of your keyboard |
+| ![Rules: what happens when a window of an app opens, and when something changes](./docs/screenshots/window-rules.png) | ![Look: a workspace from close by, with the sliders for the gaps and the border of the focused window](./docs/screenshots/window-look.png) |
+| **Rules**, for the windows of an app and for what happens by itself | **Look**: gaps and the focus border, on your own windows |
 
 [How MarSpace works](./docs/guide.md) explains the tree of windows, the layouts, the workspaces and multiple monitors.
 
