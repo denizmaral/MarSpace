@@ -25,6 +25,8 @@ struct WindowView: View {
                     .accessibilityHidden(!showsMap)
                 if model.place == .workspaces, let close, let screen {
                     WorkspaceColumn(workspace: close, monitors: picture.monitors)
+                        .scrollsAsColumn(bottom: WindowGeometry.margin)
+                        .frame(height: proxy.size.height - screen.minY)
                         .id(close.name)
                         .offset(x: screen.maxX + WindowGeometry.margin, y: screen.minY)
                         .transition(Self.beside)
@@ -32,6 +34,7 @@ struct WindowView: View {
                 if model.place == .shortcuts {
                     ShortcutsPlace(size: proxy.size, picture: picture, model: model.keyboard).transition(Self.page)
                 }
+                if model.place == .rules { RulesPlace(size: proxy.size, model: model.rules).transition(Self.page) }
                 WindowBar(isOpen: model.isClose(picture)).frame(width: proxy.size.width)
                 if let removal = model.store.removal {
                     UndoNote(message: removal.message, undo: model.store.undoRemoval)

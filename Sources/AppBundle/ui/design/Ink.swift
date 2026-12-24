@@ -54,6 +54,7 @@ extension ShapeStyle where Self == Ink {
 
 /// The corners: the larger the thing, the rounder
 enum Corner {
+    static let cap: CGFloat = 8
     static let highlight: CGFloat = 10
     static let key: CGFloat = 11
     static let pane: CGFloat = 20

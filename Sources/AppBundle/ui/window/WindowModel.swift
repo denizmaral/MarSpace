@@ -30,11 +30,13 @@ final class WindowModel {
     private(set) var refusal: String? = nil
     let store: SettingsStore
     let keyboard: KeyboardModel
+    let rules: RulesModel
     @ObservationIgnored private let watch: DeskWatch
 
     init(desk: Desk = .shared, store: SettingsStore = .shared) {
         self.store = store
         keyboard = KeyboardModel(store: store, pauseHotkeys: setHotkeysPaused)
+        rules = RulesModel(store: store) { rule in Task.startUnstructured { @MainActor in await store.finishedEditing(windowRule: rule) } }
         // A workspace is never drawn larger than the largest monitor
         let monitors = desk.picture.monitors.map(\.size)
         watch = desk.watch(.all, pixels: CGSize(width: monitors.map(\.width).max() ?? 0, height: monitors.map(\.height).max() ?? 0))
@@ -52,11 +54,19 @@ final class WindowModel {
 
     /// Something is open that a step back leaves
     func isClose(_ picture: DeskPicture) -> Bool {
-        place == .shortcuts ? keyboard.open != nil : open(picture) != nil
+        closeWhatIsOpen != nil || open(picture) != nil
+    }
+
+    /// What is open beside a page. nil: nothing
+    private var closeWhatIsOpen: (() -> Void)? {
+        if place == .shortcuts, keyboard.open != nil { return keyboard.close }
+        if place == .rules, rules.open != nil { return rules.close }
+        return nil
     }
 
     func go(to place: WindowPlace) {
         if place == self.place, opened == nil { return }
+        closeWhatIsOpen?()
         (place == .look ? Motion.travel : .back).run {
             self.place = place
             opened = nil
@@ -72,10 +82,21 @@ final class WindowModel {
         }
     }
 
+    func show(_ chord: KeyChord) {
+        go(to: .shortcuts)
+        keyboard.show(mode: mainModeId)
+        keyboard.show(.chord(chord))
+    }
+
+    func show(rule: RulesModel.RuleID) {
+        go(to: .rules)
+        rules.show(.rule(rule))
+    }
+
     /// One step, whatever is open
     func stepBack() {
-        if place == .shortcuts, keyboard.open != nil {
-            keyboard.close()
+        if let closeWhatIsOpen {
+            closeWhatIsOpen()
         } else if opened != nil {
             Motion.back.run { (opened, refusal) = (nil, nil) }
         } else {

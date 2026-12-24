@@ -1,6 +1,7 @@
 @testable import AppBundle
 import AppKit
 import Common
+import HotKey
 import Testing
 
 /// Where the user is in the window, and where its parts stand
@@ -43,6 +44,33 @@ struct WindowModelTest {
         assertEquals(model.place, .shortcuts)
         model.stepBack()
         assertEquals(model.place, .workspaces)
+    }
+
+    /// It may have a rule that runs once it's left
+    @Test func testLeavingAPageClosesWhatIsOpenBesideIt() {
+        let model = WindowModel()
+        model.go(to: .rules)
+        model.rules.show(.event(.startup))
+        #expect(model.isClose(picture))
+        model.go(to: .behavior)
+        assertEquals(model.rules.open, nil)
+        #expect(!model.isClose(picture))
+    }
+
+    /// From a workspace to the keys that lead to it, and to the rule of an app
+    @Test func testAWorkspaceLeadsToItsKeysAndRules() throws {
+        let model = WindowModel(store: SettingsStore(settings: .defaults, repository: nil, applyToEngine: { _ in }))
+        let chord = KeyChord([.control, .option], .b)
+        model.comeCloser(to: "b")
+        model.show(chord)
+        assertEquals(model.place, .shortcuts)
+        assertEquals(model.keyboard.open, .chord(chord))
+        model.rules.open("com.apple.mail", on: "b")
+        let rule = try #require(model.store.settings.windowRules.lastId)
+        model.show(rule: rule)
+        assertEquals(model.place, .rules)
+        assertEquals(model.keyboard.open, nil)
+        assertEquals(model.rules.open, .rule(rule))
     }
 
     /// Its changes are seen on a workspace that is on the screen

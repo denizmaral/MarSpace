@@ -140,7 +140,7 @@ struct WorkspaceKeysColumn: View {
     }
 }
 
-private struct ProblemNote: View {
+struct ProblemNote: View {
     let problem: SettingsProblem
 
     var body: some View {

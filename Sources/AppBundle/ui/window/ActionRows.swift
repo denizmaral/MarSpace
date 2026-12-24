@@ -11,11 +11,12 @@ struct ActionRows: View {
             ActionRow(
                 action: Binding($actions[dynamicMember: \.[id: id]], or: .custom("")),
                 context: context,
-                remove: actions.count > 1 ? { Motion.surface.run { actions[id: id] = nil } } : nil,
+                // A shortcut that does nothing is deleted as a whole
+                remove: actions.count > 1 || context == .event ? { Motion.surface.run { actions[id: id] = nil } } : nil,
             )
         }
         // Nothing is added (and runs) until it's chosen
-        NewActionRow(title: "Then", context: context) { action in Motion.surface.run { actions.append(action) } }
+        NewActionRow(title: actions.isEmpty ? "Choose what happens" : "Then", context: context) { action in Motion.surface.run { actions.append(action) } }
     }
 }
 
@@ -26,14 +27,7 @@ struct NewActionRow: View {
     let add: (Action) -> Void
 
     var body: some View {
-        ActionKindMenu(previous: nil, context: context, choose: add) {
-            HStack(spacing: 12) {
-                Image(systemName: "plus").font(.caption13.weight(.semibold)).foregroundStyle(.faint).frame(width: ActionFace.size).accessibilityHidden(true)
-                Text(title).font(.body14).foregroundStyle(.quiet)
-            }
-            .paneRow()
-            .contentShape(.rect)
-        }
+        ActionKindMenu(previous: nil, context: context, choose: add) { AddRow(title: title) }
     }
 }
 
@@ -53,11 +47,7 @@ private struct ActionRow: View {
                 }
                 .fixedSize()
                 Spacer(minLength: 0)
-                if let remove {
-                    Button(action: remove) { Image(systemName: "xmark").font(.micro).foregroundStyle(.faint).frame(width: 24, height: 24).contentShape(.rect) }
-                        .buttonStyle(Pressed())
-                        .accessibilityLabel("Remove \(ActionKind(action).title)")
-                }
+                if let remove { RemoveButton(what: ActionKind(action).title, action: remove) }
             }
             ActionParameters(action: $action, context: context)
         }
@@ -205,17 +195,8 @@ private struct ActionParameters: View {
 
     // MARK: Workspaces
 
-    /// One that is there, or the name of a new one
     private func workspaceField(_ name: String, _ make: @escaping (String) -> Action) -> some View {
-        line("Workspace") {
-            HStack(spacing: 8) {
-                TextField("Workspace", text: binding(name) { make($0.trimmingCharacters(in: .whitespaces)) }).frame(width: 96)
-                Choice(title: "Workspaces", value: "") {
-                    ForEach(store.settings.workspaces.persistent, id: \.self) { workspace in Button(workspace) { action = make(workspace) } }
-                }
-            }
-            .inWell(.body14)
-        }
+        line("Workspace") { WorkspaceNameField(name: binding(name, make)) }
     }
 
     /// The same shortcut goes back when the workspace is there already. Nothing else can
@@ -259,6 +240,20 @@ private struct ActionParameters: View {
         (.windowLazyCenter, "The window, if outside"), (.windowForceCenter, "The window"),
         (.monitorLazyCenter, "The monitor, if outside"), (.monitorForceCenter, "The monitor"),
     ]
+}
+
+/// A workspace that is there, or the name of a new one
+struct WorkspaceNameField: View {
+    @Binding var name: String
+    @Environment(SettingsStore.self) private var store
+
+    var body: some View {
+        HStack(spacing: 8) {
+            TextField("Workspace", text: Binding(get: { name }, set: { name = $0.trimmingCharacters(in: .whitespaces) })).frame(width: 96)
+            Choice(title: "Workspaces", value: "") { ForEach(store.settings.workspaces.persistent, id: \.self) { workspace in Button(workspace) { name = workspace } } }
+        }
+        .inWell(.body14)
+    }
 }
 
 extension Action {
