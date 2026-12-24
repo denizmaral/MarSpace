@@ -30,10 +30,21 @@ struct WindowView: View {
                         .offset(x: screen.maxX + WindowGeometry.margin, y: screen.minY)
                         .transition(Self.beside)
                 }
+                if model.place == .shortcuts {
+                    ShortcutsPlace(size: proxy.size, picture: picture, model: model.keyboard).transition(Self.page)
+                }
                 WindowBar(isOpen: model.open(picture) != nil).frame(width: proxy.size.width)
             }
         }
         .ignoresSafeArea()
+    }
+
+    /// A page comes a little closer, and is gone before the map is back
+    private static var page: some Transition {
+        AsymmetricTransition(
+            insertion: OpacityTransition().combined(with: ScaleTransition(1.03)).animation(Motion.surface.allowed),
+            removal: OpacityTransition().animation(Motion.leave.allowed),
+        )
     }
 
     /// What stands beside a workspace comes in once the camera is nearly there
