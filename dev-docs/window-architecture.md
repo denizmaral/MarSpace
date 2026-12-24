@@ -324,7 +324,7 @@ that manages the windows.
 ## Lifetime and motion
 
 - The window and its views exist only while it is open, like today. The panel too. `Desk` drops the places with the first picture after the last watch.
-- The five motions are in one place, and Reduce Motion makes each of them instant there.
+- The motions are in one place, and Reduce Motion makes each of them instant there.
 - The pointer over a style of the panel is noticed whichever app is active: `onHover` alone waits for MarSpace to be the
   active app, which macOS may grant seconds later. `onPointer` has a tracking area of its own.
 - A click outside closes the panel, also on an empty part of the menu bar, which takes the focus from nobody.

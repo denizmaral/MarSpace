@@ -108,6 +108,8 @@ enum Pale {
     static let pointed = 0.5
     /// The place that a carried window gets: the windows around it and the carried one over it stay clearer
     static let slot = 0.14
+    /// The third tile of the mark of MarSpace, which the other two stand out from
+    static let tileOfTheMark = 0.45
 }
 
 /// How far something is over what it stands on: the farther, the larger and lower its shadow. No other shadow
@@ -129,7 +131,8 @@ struct Elevation {
 
     private static func floating(_ radius: CGFloat) -> Elevation { Elevation(opacity: 0.35, radius: radius, y: radius / 2) }
 
-    /// A window in front of another one on a picture: like a carried one, and smaller with a window that is lower than 175 points
+    /// A window in front of another one on a picture: like a carried one, and smaller with a window that is lower than 175 points.
+    /// By eye: the whole shadow under a small window on the map would cover the windows around it
     static func window(ofHeight height: CGFloat) -> Elevation {
         let part = min(height / 175, 1)
         return Elevation(opacity: carried.opacity, radius: carried.radius * part, y: carried.y * part)
