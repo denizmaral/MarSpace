@@ -51,11 +51,10 @@ private struct SearchRow: View {
     let isChosen: Bool
     let choose: () -> Void
     let open: () -> Void
-    private static let face: CGFloat = 24
 
     var body: some View {
         HStack(spacing: 12) {
-            face.frame(width: Self.face, height: Self.face).accessibilityHidden(true)
+            face.frame(width: WorkspaceFace.size, height: WorkspaceFace.size).accessibilityHidden(true)
             Text(entry.title).font(.body14).foregroundStyle(.text).layoutPriority(1)
             Text(entry.subtitle).font(.body14).foregroundStyle(.quiet)
             Spacer(minLength: 12)
@@ -81,7 +80,7 @@ private struct SearchRow: View {
     private var face: some View {
         switch entry.face {
             case .app(let url):
-                if let icon = AppIconCache.bitmap(url, side: Int(Self.face * 2)) { Image(decorative: icon, scale: 2) }
+                if let icon = AppIconCache.bitmap(url, side: Int(WorkspaceFace.size * 2)) { Image(decorative: icon, scale: 2) }
             case .workspace(let name): WorkspaceFace(name: name)
             case .symbol(let name): Image(systemName: name).font(.subtitle).foregroundStyle(.quiet)
         }

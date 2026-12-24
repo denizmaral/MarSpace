@@ -37,7 +37,7 @@ The settings, their file format, the window engine and the CLI stay as they are.
 | What a gesture does to the windows | the command that does it. `DeskAction` only says which one | closures in the views, a second path beside `Shell` |
 | Whether MarSpace is enabled, whether it has the permission | `EngineState`, a type of the engine | `TrayMenuModel` |
 | A setting, its limits | `Settings`, next to the field | the compiler, the catalog, the controls |
-| Which settings exist for the user, their names, their place | `SettingItem`, one enum in `ui/window` | the pages, the search |
+| Which settings exist for the user, their names, their place | `SettingItem` and `WindowPlace`, the catalog in `settings/` | the pages, the search |
 | A failed save or load of the settings | `SettingsStore` | a popup alone |
 | Whether all is fine | `Health`, computed, never stored | a flag that somebody has to keep up to date |
 | Whether the settings in use are on the disk | `SettingsStore` | its timer: a save that failed isn't waiting anymore |
@@ -269,15 +269,17 @@ starting, and MarSpace knows no window of it that would stand still.
 ## Folders
 
 ```
-Sources/AppBundle/ui/design/   Ink, Motion, type, controls, onPointer
+Sources/AppBundle/ui/design/   Ink, Motion, type, controls, the face of a workspace, onPointer
+Sources/AppBundle/settings/    the catalog: SettingItem, WindowPlace, the names of the rules
 Sources/AppBundle/ui/desk/     DeskPicture, Desk, DeskAction, Health
 Sources/AppBundle/ui/map/      Stage, the plan of the map, screens, focus ring, dragged window
-Sources/AppBundle/ui/window/   the window, bar, search, places, SettingItem
+Sources/AppBundle/ui/search/   the search and its panel over all apps
+Sources/AppBundle/ui/window/   the window, bar, places
 Sources/AppBundle/ui/panel/    the panel
 ```
 
-The panel and the window know the map, the map knows the desk, the desk knows the engine and its commands, the catalog knows the
-settings. Nothing points back: the engine and the compiler read nothing from `ui`. A session publishes to `Desk`, that is all.
+The panel and the window know the map and the search, these two know the desk and the catalog, the desk knows the engine and its commands, the
+catalog knows the settings. Nothing points back: the engine and the compiler read nothing from `ui`. A session publishes to `Desk`, that is all.
 
 The views read values only, never the tree, and have nothing that can trap (an index, a force unwrap): the UI runs in the process
 that manages the windows.

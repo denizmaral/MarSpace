@@ -14,7 +14,9 @@ paths:
   `WindowModel.refusal` was drawn in the column of a workspace, and a drop on the map was refused without a word.
 - A picture of what is going to happen takes the steps of the session from the session (`settleWindows()`), and `tryOut` is the only place
   that changes a global for it.
-- `ui/desk`, `ui/map`, `ui/search` and `ui/design` know nothing of `ui/window`. Names of settings are in `settings/`.
+- `ui/desk`, `ui/map`, `ui/search` and `ui/design` know nothing of `ui/window`. What two of them need goes below both: the names of settings,
+  rules and places are in `settings/`, a view in `ui/design`. A rule that is written down is checked against the code first. Evidence: this one
+  wasn't true of the search when it was added.
 - Fonts, corners and colors come from `ui/design/Ink.swift`. A size that is missing there is added there, with a name.
 - A view that takes the mouse is tried in a window that isn't in front (`WindowMouse` does): a scroll view refuses the first click there unless
   the window has `allowsWindowActivationEvents`. Evidence: `WindowPagesTest`.

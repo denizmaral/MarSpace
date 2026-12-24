@@ -56,21 +56,10 @@ private struct ActionRow: View {
     }
 }
 
-/// The name of a workspace on a small tile, where an app has its icon
-struct WorkspaceFace: View {
-    let name: String
-
-    var body: some View {
-        Text(name).font(.caption13.weight(.semibold)).foregroundStyle(.text).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 3)
-            .frame(width: ActionFace.size, height: ActionFace.size)
-            .background(.line, in: .rect(cornerRadius: Corner.face, style: .continuous)) // Not a well: it also stands on one, in a chosen row
-    }
-}
-
 /// The name of its workspace, or its symbol
 struct ActionFace: View {
     let action: Action?
-    static let size: CGFloat = 24
+    static let size = WorkspaceFace.size
 
     var body: some View {
         Group {
