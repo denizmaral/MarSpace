@@ -38,15 +38,15 @@ struct Health {
 
     static func now(engine: EngineState = .shared, store: SettingsStore = .shared, desk: Desk = .shared, nameOfApp: (pid_t) -> String? = { MacApp.allAppsMap[$0]?.name }) -> Health {
         let troubles = troubles(engine, store, nameOfApp)
-        let problems = store.compiled.problems
-        let shortcuts = store.settings.modes.reduce(0) { $0 + $1.shortcuts.count }
-        let rules = store.settings.windowRules.count
+        let (problems, shortcuts, rules) = (store.compiled.problems, store.compiled.shortcuts.workingChords, store.compiled.runnableRules)
         let picture = desk.picture
         var facts: [String] = []
         if engine.mayControlWindows { facts.append("\(aeroSpaceAppName) may move windows") }
-        if shortcuts > 0, !problems.contains(where: \.place.isAboutShortcuts) { facts.append(shortcuts == 1 ? "The shortcut works" : "All \(shortcuts) shortcuts work") }
-        if rules > 0, !problems.contains(where: \.place.isAboutRules) { facts.append(rules == 1 ? "The rule can run" : "All \(rules) rules can run") }
-        if engine.appsWithoutAnswer.isEmpty { facts.append("Every app answers") }
+        if engine.isEnabled { // Otherwise no key does anything, no rule runs and no app is asked
+            if shortcuts > 0, !problems.contains(where: \.place.isAboutShortcuts) { facts.append(shortcuts == 1 ? "The shortcut works" : "All \(shortcuts) shortcuts work") }
+            if rules > 0, !problems.contains(where: \.place.isAboutRules) { facts.append(rules == 1 ? "The rule can run" : "All \(rules) rules can run") }
+            if engine.appsWithoutAnswer.isEmpty { facts.append("Every app answers") }
+        }
         facts.append("\(picture.monitors.count.counted("monitor")), \(picture.workspaces.count { !$0.windows.isEmpty }.counted("workspace")) with windows")
         return Health(isOn: engine.isEnabled, troubles: troubles, facts: facts)
     }

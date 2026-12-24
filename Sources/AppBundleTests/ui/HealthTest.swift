@@ -57,6 +57,29 @@ struct HealthTest {
         assertEquals(health(store).troubles, []) // The user wants it so
     }
 
+    /// No key does anything, no rule runs and no app is asked: nothing is said about them
+    @Test func testWhatIsFineWhileItIsOff() {
+        var settings = Settings()
+        settings.modes[0].shortcuts = [Settings.Shortcut(chord: KeyChord([.option], .b), actions: [.balanceSizes])]
+        settings.windowRules = [Settings.WindowRule(actions: [.balanceSizes])]
+        engine.isEnabled = false
+        Desk.shared.takePicture()
+        assertEquals(health(store(settings)).facts, ["\(aeroSpaceAppName) may move windows", "1 monitor, 0 workspaces with windows"])
+    }
+
+    /// "Add Rule" makes a rule without an action: it's no problem, and it doesn't work either
+    @Test(arguments: [([], []), ([.balanceSizes], ["The shortcut works", "The rule can run"])] as [(IdentifiedList<Action>, [String])])
+    func testWhatHasNoActionYetIsNotFine(_ actionsOfTheOthers: IdentifiedList<Action>, _ expected: [String]) {
+        var settings = Settings()
+        settings.modes[0].shortcuts = [
+            Settings.Shortcut(chord: KeyChord([.option], .a), actions: []), Settings.Shortcut(chord: KeyChord([.option], .b), actions: actionsOfTheOthers),
+        ]
+        settings.windowRules = [Settings.WindowRule(actions: []), Settings.WindowRule(actions: actionsOfTheOthers)]
+        let health = health(store(settings))
+        assertEquals(health.troubles, [])
+        assertEquals(health.facts.filter { $0.contains("shortcut") || $0.contains("rule") }, expected)
+    }
+
     /// What has a problem isn't among what works
     @Test func testAProblemOfTheSettings() async {
         let store = store()
