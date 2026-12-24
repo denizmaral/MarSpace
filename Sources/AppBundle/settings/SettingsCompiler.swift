@@ -3,23 +3,15 @@ import Common
 import HotKey
 import OrderedCollections
 
-/// A part of the settings that can't be compiled: e.g. an invalid custom command line, or a window title pattern that
-/// isn't a regular expression. The part is left out, the rest works
-struct SettingsProblem: Equatable, Sendable, CustomStringConvertible {
-    /// Where, for the settings window: e.g. "Shortcuts › main › ctrl-alt-h"
-    let location: String
-    let message: String
-
-    var description: String { "\(location): \(message)" }
-}
-
 extension Settings {
     /// The runtime config. Actions go through the command parser of the engine (``Action/commandLine``)
     ///
     /// - Parameter keyForCharacter: the key that types a character, for the shortcuts of the workspaces. The keyboard layout
     ///   of macOS by default
     @MainActor
-    func compile(keyForCharacter: @MainActor (String) -> Key? = { KeyLabels.key(typing: $0) }) -> (config: Config, problems: [SettingsProblem]) {
+    func compile(
+        keyForCharacter: @MainActor (String) -> Key? = { KeyLabels.key(typing: $0) },
+    ) -> (config: Config, problems: [SettingsProblem], shortcuts: ShortcutTable) {
         var problems: [SettingsProblem] = []
         var config = Config()
 
@@ -64,44 +56,27 @@ extension Settings {
 
         config.persistentWorkspaces = OrderedSet(workspaces.persistent.filter { name in
             guard case .failure(let message) = WorkspaceName.parse(name) else { return true }
-            problems.append(.init(location: "Workspaces › \(name)", message: message))
+            problems.append(.init(place: .workspace(name), location: "Workspaces › \(name)", message: message))
             return false
         })
         for assignment in workspaces.monitorAssignments {
             config.workspaceToMonitorForceAssignment[assignment.workspace] = assignment.monitors.compactMap { selector in
                 let description = selector.runtimeDescription
                 if description == nil {
-                    problems.append(.init(location: "Workspaces › \(assignment.workspace)", message: "Invalid monitor name pattern"))
+                    problems.append(.init(
+                        place: .workspace(assignment.workspace), location: "Workspaces › \(assignment.workspace)", message: "Invalid monitor name pattern",
+                    ))
                 }
                 return description
             }
         }
 
-        let keyNames = KeyNames.standard
-        let workspaceBindings = workspaceShortcutBindings(keyNames, keyForCharacter, &problems)
         let modeNames = Set(modes.map(\.name))
-        for mode in modes {
-            var bindings: [String: HotkeyBinding] = mode.name == mainModeId ? workspaceBindings : [:]
-            for shortcut in mode.shortcuts {
-                let notation = keyNames.notation(shortcut.chord)
-                let location = "Shortcuts › \(mode.name) › \(notation)"
-                // A shortcut that was just added does nothing yet: it doesn't take its keys
-                guard shortcut.isComplete, let commands = compileActions(shortcut.actions, location, &problems, modeNames) else { continue }
-                let binding = HotkeyBinding(
-                    shortcut.chord.modifiers.eventFlags, shortcut.chord.key, commands,
-                    descriptionWithKeyNotation: notation, repeatsWhileHeld: shortcut.repeats,
-                )
-                if let existing = bindings[binding.descriptionWithKeyCode] {
-                    let isWorkspaceShortcut = mode.name == mainModeId && workspaceBindings[binding.descriptionWithKeyCode] == existing
-                    problems.append(.init(location: location, message: isWorkspaceShortcut ? "It's also the shortcut of a workspace" : "The shortcut is used twice"))
-                }
-                bindings[binding.descriptionWithKeyCode] = binding
-            }
-            config.modes[mode.name] = Mode(bindings: bindings)
-        }
+        let shortcuts = shortcutTable(keyForCharacter, modeNames, &problems)
+        for mode in modes { config.modes[mode.name] = Mode(bindings: shortcuts.bindings(ofMode: mode.name)) }
 
         for (index, rule) in windowRules.enumerated() {
-            let location = "Window rules › \(index + 1)"
+            let location = (place: SettingsPlace.windowRule(windowRules.ids[index]), text: "Window rules › \(index + 1)")
             // A rule that was just added does nothing yet: it doesn't stop the next rules either
             guard rule.isComplete, let matcher = rule.condition.runtimeMatcher(location, &problems),
                   let commands = compileActions(rule.actions, location, &problems, modeNames)
@@ -112,15 +87,26 @@ extension Settings {
         }
 
         let empty = Shell<any Command>.newCompound([], Shell<any Command>.seq)
-        config.afterStartupCommand = compileActions(automation.afterStartup, "Automation › After startup", &problems, modeNames) ?? empty
-        config.onFocusChanged = compileActions(automation.onFocusChanged, "Automation › Focus changed", &problems, modeNames) ?? empty
-        config.onFocusedMonitorChanged = compileActions(automation.onFocusedMonitorChanged, "Automation › Focused monitor changed", &problems, modeNames) ?? empty
-        config.onModeChanged = compileActions(automation.onModeChanged, "Automation › Mode changed", &problems, modeNames) ?? empty
+        func compiled(_ event: AutomationEvent) -> Shell<any Command> {
+            compileActions(automation[keyPath: event.actions], (.automation(event), "Automation › \(event.title)"), &problems, modeNames) ?? empty
+        }
+        config.afterStartupCommand = compiled(.startup)
+        config.onFocusChanged = compiled(.focusChange)
+        config.onFocusedMonitorChanged = compiled(.monitorChange)
+        config.onModeChanged = compiled(.modeChange)
 
         if !modes.contains(where: { $0.name == mainModeId }) {
-            problems.append(.init(location: "Shortcuts", message: "The '\(mainModeId)' mode is missing"))
+            problems.append(.init(place: .modes, location: "Shortcuts", message: "The '\(mainModeId)' mode is missing"))
         }
-        return (config, problems)
+        return (config, problems, shortcuts)
+    }
+}
+
+private typealias SettingsLocation = (place: SettingsPlace, text: String)
+
+extension SettingsProblem {
+    fileprivate init(_ location: SettingsLocation, _ message: String) {
+        self.init(place: location.place, location: location.text, message: message)
     }
 }
 
@@ -132,20 +118,20 @@ extension Settings {
 @MainActor
 private func compileActions(
     _ actions: some Collection<Action>,
-    _ location: String,
+    _ location: SettingsLocation,
     _ problems: inout [SettingsProblem],
     _ modeNames: Set<String>,
 ) -> Shell<any Command>? {
     var shells: [Shell<any Command>] = []
     for action in actions {
         if case .enterMode(let name) = action, !modeNames.contains(name) {
-            problems.append(.init(location: location, message: "The '\(name)' mode doesn't exist"))
+            problems.append(.init(location, "The '\(name)' mode doesn't exist"))
             continue
         }
         switch action.command {
             case .cmd(let shell): shells.append(shell)
-            case .help: problems.append(.init(location: location, message: "'\(action.commandLine)' only prints a help text"))
-            case .failure(let failure): problems.append(.init(location: location, message: failure.msg))
+            case .help: problems.append(.init(location, "'\(action.commandLine)' only prints a help text"))
+            case .failure(let failure): problems.append(.init(location, failure.msg))
         }
     }
     return shells.count == actions.count ? .newCompound(shells, Shell<any Command>.seq) : nil
@@ -173,13 +159,13 @@ extension MonitorSelector {
 }
 
 extension Settings.WindowCondition {
-    fileprivate func runtimeMatcher(_ location: String, _ problems: inout [SettingsProblem]) -> WindowMatcher? {
+    fileprivate func runtimeMatcher(_ location: SettingsLocation, _ problems: inout [SettingsProblem]) -> WindowMatcher? {
         func regex(_ pattern: String?, _ name: String) -> CaseInsensitiveRegex?? {
             guard let pattern else { return .some(nil) }
             switch CaseInsensitiveRegex.new(pattern) {
                 case .success(let regex): return .some(regex)
                 case .failure(let message):
-                    problems.append(.init(location: location, message: "\(name): \(message)"))
+                    problems.append(.init(location, "\(name): \(message)"))
                     return nil
             }
         }
@@ -244,36 +230,67 @@ struct KeyNames {
 }
 
 extension Settings {
+    @MainActor
+    private func shortcutTable(
+        _ keyForCharacter: @MainActor (String) -> Key?,
+        _ modeNames: Set<String>,
+        _ problems: inout [SettingsProblem],
+    ) -> ShortcutTable {
+        var table = ShortcutTable()
+        addWorkspaceShortcuts(to: &table, keyForCharacter, &problems)
+        for mode in modes {
+            for (id, shortcut) in zip(mode.shortcuts.ids, mode.shortcuts) {
+                let notation = KeyNames.standard.notation(shortcut.chord)
+                let location = (place: SettingsPlace.shortcut(id), text: "Shortcuts › \(mode.name) › \(notation)")
+                // A shortcut that was just added does nothing yet: it doesn't take its keys
+                let commands = shortcut.isComplete ? compileActions(shortcut.actions, location, &problems, modeNames) : nil
+                if commands != nil, let other = table.winner(shortcut.chord, inMode: mode.name) {
+                    let message = switch other.source {
+                        case .workspace: "It's also the shortcut of a workspace"
+                        case .shortcut: "The shortcut is used twice"
+                    }
+                    problems.append(.init(location, message))
+                }
+                let binding = commands.map {
+                    HotkeyBinding(
+                        shortcut.chord.modifiers.eventFlags, shortcut.chord.key, $0,
+                        descriptionWithKeyNotation: notation, repeatsWhileHeld: shortcut.repeats,
+                    )
+                }
+                table.add(.init(source: .shortcut(id), actions: Array(shortcut.actions), binding: binding), shortcut.chord, inMode: mode.name)
+            }
+        }
+        return table
+    }
+
     /// Go to / move the window to every workspace whose name is one key. Workspaces without such a key are left out
     @MainActor
-    private func workspaceShortcutBindings(
-        _ keyNames: KeyNames,
+    private func addWorkspaceShortcuts(
+        to table: inout ShortcutTable,
         _ keyForCharacter: @MainActor (String) -> Key?,
         _ problems: inout [SettingsProblem],
-    ) -> [String: HotkeyBinding] {
-        let location = "Shortcuts › \(mainModeId) › Workspaces"
+    ) {
+        let location = (place: SettingsPlace.workspaceShortcuts, text: "Shortcuts › \(mainModeId) › Workspaces")
         var goTo = workspaceShortcuts.goTo
         var moveWindowTo = workspaceShortcuts.moveWindowTo
         if goTo?.isEmpty == true || moveWindowTo?.isEmpty == true {
-            problems.append(.init(location: location, message: "A modifier key is needed: a key alone would be taken from typing"))
+            problems.append(.init(location, "A modifier key is needed: a key alone would be taken from typing"))
             if goTo?.isEmpty == true { goTo = nil }
             if moveWindowTo?.isEmpty == true { moveWindowTo = nil }
         }
         if let goTo, goTo == moveWindowTo {
-            problems.append(.init(location: location, message: "Going to a workspace and moving a window there need different modifier keys"))
+            problems.append(.init(location, "Going to a workspace and moving a window there need different modifier keys"))
             moveWindowTo = nil
         }
-        var bindings: [String: HotkeyBinding] = [:]
         let goToAction = workspaceShortcuts.goToTogglesBack ? Action.toggleWorkspace : Action.workspace
         for (modifiers, action) in [(goTo, goToAction), (moveWindowTo, Action.moveWindowToWorkspace)] {
             guard let modifiers else { continue }
             for name in workspaces.persistent where name.count == 1 {
                 guard let key = keyForCharacter(name), case .cmd(let shell) = action(name).command else { continue }
                 let chord = KeyChord(modifiers, key)
-                let binding = HotkeyBinding(modifiers.eventFlags, key, shell, descriptionWithKeyNotation: keyNames.notation(chord))
-                bindings[binding.descriptionWithKeyCode] = binding
+                let binding = HotkeyBinding(modifiers.eventFlags, key, shell, descriptionWithKeyNotation: KeyNames.standard.notation(chord))
+                table.add(.init(source: .workspace(name), actions: [action(name)], binding: binding), chord, inMode: mainModeId)
             }
         }
-        return bindings
     }
 }

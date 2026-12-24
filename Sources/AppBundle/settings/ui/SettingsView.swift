@@ -14,7 +14,7 @@ struct SettingsView: View {
         NavigationSplitView {
             List(SettingsPane.allCases, selection: $pane) { pane in
                 Label { Text(pane.title) } icon: { SettingsIconTile(symbol: pane.symbol, color: pane.color) }
-                    .badge(model.problems(at: pane.problemLocation).count)
+                    .badge(model.store.compiled.problems.count { pane.shows($0.place) })
                     .tag(pane)
             }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
@@ -122,14 +122,12 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The prefix of ``SettingsProblem/location`` for the problems of the pane
-    var problemLocation: String {
-        switch self {
-            case .general, .appearance: "-"
-            case .shortcuts: "Shortcuts"
-            case .windowRules: "Window rules"
-            case .workspaces: "Workspaces"
-            case .automation: "Automation"
+    func shows(_ place: SettingsPlace) -> Bool {
+        switch place {
+            case .shortcut, .workspaceShortcuts, .modes: self == .shortcuts
+            case .windowRule: self == .windowRules
+            case .workspace: self == .workspaces
+            case .automation: self == .automation
         }
     }
 }

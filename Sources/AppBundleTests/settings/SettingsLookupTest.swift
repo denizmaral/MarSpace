@@ -2,8 +2,7 @@
 import Foundation
 import Testing
 
-/// The settings window looks its rows up by id and its problems by location: the lookups find what a pass over the list
-/// found
+/// The window looks its rows and their problems up by id: the lookups find what a pass over the list found
 @MainActor
 @Suite(.serializedGlobally)
 struct SettingsLookupTest {
@@ -42,25 +41,19 @@ struct SettingsLookupTest {
         expectConsistent("change in place")
     }
 
-    @Test func testProblemsAtALocationAreTheProblemsAtItAndBelowIt() {
-        let problems = [
-            "Window rules › 1 › Action 2",
-            "Window rules › 12",
-            "Window rules › 1",
-            "Shortcuts › main › ⌥ A",
-            "Shortcuts › main › ⌥ A › Action 1",
-            "Workspaces",
-            "a › › b", // Separators that share a space
-        ].enumerated().map { SettingsProblem(location: $1, message: "\($0)") }
-        let byLocation = SettingsStore.byLocation(problems)
-        let queries = [
-            "Window rules", "Window rules › 1", "Window rules › 12", "Window rules › 1 › Action 2", "Window rules › 2",
-            "Shortcuts", "Shortcuts › main", "Shortcuts › main › ⌥ A", "Shortcuts › main › ⌥", "Workspaces", "Work", "",
-            "a", "a ›", "a › ", "a › › b",
-        ]
-        for query in queries {
-            let expected = problems.filter { $0.location == query || $0.location.hasPrefix(query + " › ") }
-            #expect((byLocation[query] ?? []) == expected, "\(query)")
+    /// A rule keeps its problem when the rules are sorted: another one has its index then
+    @Test func testAProblemIsFoundByItsRuleAfterTheRulesWereSorted() {
+        let store = SettingsStore(repository: nil, applyToEngine: { _ in })
+        store.update {
+            $0.windowRules = [
+                Settings.WindowRule(condition: .init(windowTitlePattern: "(unclosed"), actions: [.focus(.left)]),
+                Settings.WindowRule(condition: .init(appBundleId: "com.apple.mail"), actions: [.focus(.left)]),
+            ]
         }
+        let (broken, fine) = (store.settings.windowRules.ids[0], store.settings.windowRules.ids[1])
+        store.update { $0.windowRules.move(fromOffsets: [0], toOffset: 2) }
+        #expect(store.settings.windowRules.ids == [fine, broken])
+        #expect(store.compiled.problems(at: .windowRule(broken)).map(\.location) == ["Window rules › 2"])
+        #expect(store.compiled.problems(at: .windowRule(fine)).isEmpty)
     }
 }

@@ -39,8 +39,8 @@ struct SettingsStoreTest {
             $0.modes[0].shortcuts[0].actions = [.custom("focus nowhere")]
             $0.appearance.gaps.innerHorizontal = 9
         }
-        assertEquals(store.problems.map(\.location), ["Shortcuts › main › alt-h"])
-        assertEquals(store.problems(at: "Shortcuts").count, 1)
+        assertEquals(store.compiled.problems.map(\.location), ["Shortcuts › main › alt-h"])
+        assertEquals(store.compiled.problems(at: .shortcut(store.settings.modes[0].shortcuts.ids[0])).count, 1)
         try await Task.sleep(for: .milliseconds(600))
         assertEquals(applied.map(\.appearance.gaps.innerHorizontal), [9])
         assertEquals(applied.first.map { $0.compile().config.modes[mainModeId]?.bindings.count }, 0) // Left out

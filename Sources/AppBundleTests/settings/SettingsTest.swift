@@ -115,7 +115,7 @@ struct SettingsTest {
             Settings.Shortcut(chord: KeyChord([.option], .n), actions: [.workspace("next")]),
             Settings.Shortcut(chord: KeyChord([.option], .m), actions: [.moveWindowToWorkspace("Mail Box")]),
         ])]
-        let (config, problems) = settings.compile()
+        let (config, problems, _) = settings.compile()
         assertEquals(problems.map(\.location), ["Workspaces › Mail Box", "Workspaces › next", "Shortcuts › main › alt-n", "Shortcuts › main › alt-m"])
         assertEquals(Array(config.persistentWorkspaces), ["1"])
         assertEquals(config.modes[mainModeId]?.bindings.count, 0)
@@ -128,7 +128,7 @@ struct SettingsTest {
         settings.workspaceShortcuts = .init(goTo: nil, moveWindowTo: nil)
         settings.modes = [Settings.BindingMode(name: mainModeId, shortcuts: [Settings.Shortcut(chord: KeyChord([.control, .option], .f1), actions: [])])]
         settings.windowRules = [Settings.WindowRule(), Settings.WindowRule(condition: .init(appBundleId: "com.apple.mail"), actions: [.moveWindowToWorkspace("M")])]
-        let (config, problems) = settings.compile()
+        let (config, problems, _) = settings.compile()
         assertEquals(problems, [])
         assertEquals(config.modes[mainModeId]?.bindings.count, 0)
         assertEquals(config.onWindowDetected.count, 1) // Only the Mail rule
@@ -136,7 +136,7 @@ struct SettingsTest {
 
     /// The settings of the first launch: valid, everything a new user needs (⌃⌥ shortcuts, workspaces), in one mode
     @Test func testTheDefaults() {
-        let (config, problems) = Settings.defaults.compile(keyForCharacter: { keyNotationToKeyCode[$0.lowercased()] })
+        let (config, problems, _) = Settings.defaults.compile(keyForCharacter: { keyNotationToKeyCode[$0.lowercased()] })
         assertEquals(problems, [])
         assertEquals(config.modes.keys.sorted(), [mainModeId])
         assertEquals(config.modes[mainModeId]?.bindings.count, 16 + 35 + 35) // The shortcuts, going to and moving to 35 workspaces
@@ -165,7 +165,7 @@ struct SettingsTest {
             Settings.Shortcut(chord: KeyChord([.option], .j), actions: [.focus(.down)]),
         ])]
         settings.windowRules = [Settings.WindowRule(condition: .init(windowTitlePattern: "(unclosed"), actions: [.focus(.left)])]
-        let (config, problems) = settings.compile()
+        let (config, problems, _) = settings.compile()
         assertEquals(problems.map(\.location), ["Shortcuts › main › alt-h", "Window rules › 1"])
         assertEquals(config.modes["main"]?.bindings.keys.sorted(), ["alt-j"]) // alt-h is left out
         assertEquals(config.onWindowDetected.count, 0)
@@ -180,8 +180,10 @@ struct SettingsTest {
             Settings.Shortcut(chord: KeyChord([.option], .s), actions: [.enterMode("service")]),
             Settings.Shortcut(chord: KeyChord([.option], .m), actions: [.focus(.left), .enterMode(mainModeId)]),
         ])]
-        let (config, problems) = settings.compile()
-        assertEquals(problems, [SettingsProblem(location: "Shortcuts › main › alt-s", message: "The 'service' mode doesn't exist")])
+        let (config, problems, _) = settings.compile()
+        assertEquals(problems, [SettingsProblem(
+            place: .shortcut(settings.modes[0].shortcuts.ids[0]), location: "Shortcuts › main › alt-s", message: "The 'service' mode doesn't exist",
+        )])
         assertEquals(config.modes[mainModeId]?.bindings.keys.sorted(), ["alt-m"])
     }
 
