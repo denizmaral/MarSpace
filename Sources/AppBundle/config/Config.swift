@@ -51,7 +51,6 @@ struct Config: Withable {
     var onModeChanged: Shell<any Command> = .empty
 }
 
-
 enum DefaultContainerOrientation: String {
     case horizontal, vertical, auto
 }

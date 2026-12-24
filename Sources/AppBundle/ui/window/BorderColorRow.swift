@@ -69,12 +69,10 @@ extension BorderColor {
         get { if case .gradient = self { true } else { false } }
         set {
             switch self {
-                case .solid(let color) where newValue: self = .gradient(start: color, end: Self.secondColor, direction: .topLeftToBottomRight)
+                case .solid(let color) where newValue: self = .gradient(start: color, end: Self.green, direction: .topLeftToBottomRight)
                 case .gradient(let start, _, _) where !newValue: self = .solid(start)
                 default: break
             }
         }
     }
-
-    private static let secondColor = ARGB(0xEE00_FF99)
 }

@@ -97,7 +97,7 @@ enum SettingItem: CaseIterable {
             case .animateScrolling: .toggle(\.general.animateScrolling)
             case .trackpad: .toggle(\.general.trackpadScrollsColumns)
             case .trackpadModifier:
-                .choice(SettingChoice(\.general.trackpadScrollModifier, [(nil, "No key")] + Settings.TrackpadScrollModifier.allCases.map { ($0, $0.title) }))
+                .choice(SettingChoice(\.general.trackpadScrollModifier, [(nil, "No key")] + Settings.TrackpadScrollModifier.allCases.map { ($0, $0.modifier.title) }))
             case .trackpadDirection: .toggle(\.general.reverseTrackpadScrollDirection)
             case .monitorAssignments: .monitorAssignments
             case .startAtLogin: .toggle(\.general.startAtLogin)
@@ -269,21 +269,9 @@ extension DefaultContainerOrientation: CaseIterable {
     }
 }
 
-extension Settings.TrackpadScrollModifier {
-    var title: String {
-        switch self {
-            case .option: "⌥ Option"
-            case .command: "⌘ Command"
-            case .control: "⌃ Control"
-            case .shift: "⇧ Shift"
-        }
-    }
-}
-
 extension BorderColor {
-    /// Hyprland's colors first
     static let presets: [(title: String, color: BorderColor)] = [
-        ("Blue to green", .gradient(start: ARGB(0xEE33_CCFF), end: ARGB(0xEE00_FF99), direction: .topLeftToBottomRight)),
+        ("Blue to green", .blueToGreen),
         ("Orange to pink", .gradient(start: ARGB(0xEEFF_6B33), end: ARGB(0xEEFF_3380), direction: .topLeftToBottomRight)),
         ("Gray", .solid(ARGB(0xFF99_9999))),
     ]

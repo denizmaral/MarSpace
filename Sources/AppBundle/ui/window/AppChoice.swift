@@ -37,7 +37,7 @@ struct AppFace: View {
             if let bundleId, let url = AppCatalog.url(of: bundleId), let icon = AppIconCache.bitmap(url, side: Int(size * 2)) {
                 Image(decorative: icon, scale: 2)
             } else {
-                Image(systemName: bundleId == nil ? "macwindow" : "app.dashed").font(.system(size: size * 0.65)).foregroundStyle(.quiet).accessibilityHidden(true)
+                Image(systemName: bundleId == nil ? "macwindow" : "app.dashed").font(.symbol(inPlaceOfAnIcon: size)).foregroundStyle(.quiet).accessibilityHidden(true)
             }
         }
         .frame(width: size, height: size)

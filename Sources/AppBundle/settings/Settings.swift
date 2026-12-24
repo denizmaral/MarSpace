@@ -59,6 +59,15 @@ struct Settings: Codable, Sendable, Equatable {
     /// See ``General/trackpadScrollModifier``
     enum TrackpadScrollModifier: String, Codable, Sendable, CaseIterable {
         case option, command, control, shift
+
+        var modifier: KeyChord.Modifiers {
+            switch self {
+                case .option: .option
+                case .command: .command
+                case .control: .control
+                case .shift: .shift
+            }
+        }
     }
 
     @DecodableWithDefaults
@@ -144,6 +153,9 @@ struct Settings: Codable, Sendable, Equatable {
         /// Kept even when they are empty, in this order
         var persistent: [String] = []
         var monitorAssignments: IdentifiedList<MonitorAssignment> = []
+
+        /// Where one has to be named, until the user names it. MarSpace gives a monitor without a workspace one with a number too
+        var suggested: String { persistent.first ?? "1" }
     }
 
     /// The workspace is shown on the first of the monitors that is connected
@@ -151,19 +163,7 @@ struct Settings: Codable, Sendable, Equatable {
     struct MonitorAssignment: Codable, Sendable, Equatable {
         var workspace: String
         var monitors: [MonitorSelector] = []
-    }
 
-
-    @DecodableWithDefaults
-    struct Automation: Codable, Sendable, Equatable {
-        var afterStartup: IdentifiedList<Action> = []
-        var onFocusChanged: IdentifiedList<Action> = []
-        var onFocusedMonitorChanged: IdentifiedList<Action> = []
-        var onModeChanged: IdentifiedList<Action> = []
-}
-
-/// 0xAARRGGBB
-struct ARGB: Codable, Sendable, Equatable, Hashable {
         /// The others stay: they count while this one isn't connected. An index that is gone changes nothing, a menu may still be open
         mutating func replaceMonitor(at index: Int, with monitor: MonitorSelector) {
             if monitors.indices.contains(index) { monitors[index] = monitor }
@@ -173,6 +173,18 @@ struct ARGB: Codable, Sendable, Equatable, Hashable {
             if monitors.indices.contains(index) { monitors.remove(at: index) }
         }
     }
+
+    @DecodableWithDefaults
+    struct Automation: Codable, Sendable, Equatable {
+        var afterStartup: IdentifiedList<Action> = []
+        var onFocusChanged: IdentifiedList<Action> = []
+        var onFocusedMonitorChanged: IdentifiedList<Action> = []
+        var onModeChanged: IdentifiedList<Action> = []
+    }
+}
+
+/// 0xAARRGGBB
+struct ARGB: Codable, Sendable, Equatable, Hashable {
     var value: UInt32
 
     init(_ value: UInt32) { self.value = value }
@@ -181,6 +193,10 @@ struct ARGB: Codable, Sendable, Equatable, Hashable {
 enum BorderColor: Codable, Sendable, Equatable {
     case solid(ARGB)
     case gradient(start: ARGB, end: ARGB, direction: GradientDirection)
+
+    /// Hyprland's colors
+    static let blueToGreen = Self.gradient(start: ARGB(0xEE33_CCFF), end: green, direction: .topLeftToBottomRight)
+    static let green = ARGB(0xEE00_FF99)
 
     enum GradientDirection: String, Codable, Sendable, CaseIterable {
         case topLeftToBottomRight
@@ -241,7 +257,6 @@ extension NewDialogOnHiddenWorkspace: Codable {}
 extension Layout: Codable {}
 extension WorkspaceLayout: Codable {}
 extension DefaultContainerOrientation: Codable {}
-
 
 extension Settings.Shortcut {
     /// Just added, without an action yet: it's shown, and the engine skips it (it doesn't take its keys)

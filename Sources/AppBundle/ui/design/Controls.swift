@@ -417,10 +417,10 @@ extension View {
 struct Mark: View {
     var body: some View {
         HStack(spacing: 2) {
-            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+            RoundedRectangle(cornerRadius: Corner.mark, style: .continuous)
             VStack(spacing: 2) {
-                RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                RoundedRectangle(cornerRadius: 2.5, style: .continuous).opacity(0.45)
+                RoundedRectangle(cornerRadius: Corner.mark, style: .continuous)
+                RoundedRectangle(cornerRadius: Corner.mark, style: .continuous).opacity(0.45)
             }
         }
         .foregroundStyle(.text)

@@ -109,6 +109,9 @@ extension KeyChord.Modifiers {
         (.control, "⌃", "Control"), (.option, "⌥", "Option"), (.shift, "⇧", "Shift"), (.command, "⌘", "Command"),
     ]
 
+    /// "⌃ Control"
+    var title: String { Self.named.filter { contains($0.modifier) }.lazy.map { "\($0.symbol) \($0.name)" }.joined(separator: " ") }
+
     var symbols: [String] { Self.named.filter { contains($0.modifier) }.map(\.symbol) }
 
     /// Of the modifier key itself. nil: another key. Right and left are the same to a shortcut

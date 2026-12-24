@@ -14,7 +14,7 @@ extension Settings {
         )
         settings.appearance.focusBorder = Appearance.FocusBorder(
             isEnabled: true,
-            color: .gradient(start: ARGB(0xEE33_CCFF), end: ARGB(0xEE00_FF99), direction: .topLeftToBottomRight),
+            color: .blueToGreen,
             width: 4,
             radius: 12,
         )

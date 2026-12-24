@@ -156,8 +156,6 @@ struct ProblemNote: View {
     }
 }
 
-
-
 extension ShortcutTable.Claim {
     fileprivate var isOfTheUser: Bool { if case .shortcut = source { true } else { false } }
 }

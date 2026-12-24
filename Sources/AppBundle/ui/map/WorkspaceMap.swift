@@ -127,11 +127,7 @@ private struct WorkspaceCard: View {
     @State private var isPointed = false
     @State private var pointedWindow: OpaqueWindowId? = nil
 
-
-
-    private var apps: String {
-        workspace.windows.compactMap(\.appName).reduce(into: []) { names, name in if !names.contains(name) { names.append(name) } }.joined(separator: ", ")
-    }
+    private var apps: String { workspace.appNames.joined(separator: ", ") }
 
     var body: some View {
         let isSmall = !MapPlan.hasLabel(labelWidth)
@@ -149,7 +145,7 @@ private struct WorkspaceCard: View {
             .overlay(alignment: .bottomLeading) {
                 if !isSmall {
                     HStack(spacing: 8) {
-                        Text(workspace.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(.text).lineLimit(1)
+                        Text(workspace.name).font(.body14.weight(.semibold)).foregroundStyle(.text).lineLimit(1)
                         Text(pointedApp ?? apps).font(.caption13).foregroundStyle(pointedApp == nil ? .faint : .text).lineLimit(1)
                             .contentTransition(.opacity).animation(Motion.press.allowed, value: pointedApp)
                     }

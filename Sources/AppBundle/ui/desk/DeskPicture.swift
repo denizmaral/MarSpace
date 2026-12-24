@@ -60,19 +60,19 @@ struct WorkspacePicture: Equatable {
     var places: [OpaqueWindowId: CGRect]? = nil
 
     /// The apps of the windows, each one once
-    var appBundleUrls: [URL] {
-        var urls: [URL] = []
-        for window in windows {
-            if let url = window.appBundleUrl, !urls.contains(url) { urls.append(url) }
-        }
-        return urls
-    }
+    var appBundleUrls: [URL] { windows.compactMap(\.appBundleUrl).eachOnce }
+    var appNames: [String] { windows.compactMap(\.appName).eachOnce }
 
     var hasFullscreenWindows: Bool { windows.contains(where: \.isFullscreen) }
 
     /// The menu bar panel and the strips of the menu bar item (pills, dots) leave out the workspaces that are empty and
     /// not shown: the persistent ones are just noise there
     var isListed: Bool { !isEffectivelyEmpty || isVisible || isFocused }
+}
+
+extension Array where Element: Equatable {
+    /// In the order in which they come first
+    fileprivate var eachOnce: Self { reduce(into: []) { if !$0.contains($1) { $0.append($1) } } }
 }
 
 struct WindowPicture: Equatable {
@@ -148,7 +148,7 @@ extension DeskPicture {
                         )
                     },
                     frontToBack: isFocused || isWatched ? workspace.windowsFrontToBack.map(\.windowId) : [],
-                    places: isWatched ? places.map { workspace.placesOfTheWindows(pixels: $0.pixels, gaps: $0.gaps ?? config.gaps) } : nil,
+                    places: isWatched ? places.map { workspace.placesOfTheWindows(pixels: $0.pixels, gaps: $0.gaps) } : nil,
                 )
             },
         )

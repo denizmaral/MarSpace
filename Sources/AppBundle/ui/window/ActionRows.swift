@@ -63,7 +63,7 @@ struct WorkspaceFace: View {
     var body: some View {
         Text(name).font(.caption13.weight(.semibold)).foregroundStyle(.text).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 3)
             .frame(width: ActionFace.size, height: ActionFace.size)
-            .background(.line, in: .rect(cornerRadius: 7, style: .continuous)) // Not a well: it also stands on one, in a chosen row
+            .background(.line, in: .rect(cornerRadius: Corner.face, style: .continuous)) // Not a well: it also stands on one, in a chosen row
     }
 }
 
@@ -107,7 +107,7 @@ struct ActionKindMenu<Label: View>: View {
     private func action(_ kind: ActionKind) -> Action {
         let settings = store.settings
         return kind.defaultAction(
-            previous: previous, mode: settings.modes.first?.name ?? mainModeId, workspace: settings.workspaces.persistent.first ?? "1", context: context,
+            previous: previous, mode: settings.modes.first?.name ?? mainModeId, workspace: settings.workspaces.suggested, context: context,
         )
     }
 }

@@ -86,7 +86,7 @@ struct MonitorAssignmentRows: View {
         Button {
             Motion.surface.run {
                 store.update("Add Monitor") {
-                    $0.workspaces.monitorAssignments.append(.init(workspace: $0.workspaces.persistent.first ?? "1", monitors: [.main]))
+                    $0.workspaces.monitorAssignments.append(.init(workspace: $0.workspaces.suggested, monitors: [.main]))
                 }
             }
         } label: { AddRow(title: "Keep a workspace on a monitor") }
@@ -111,7 +111,7 @@ private struct MonitorAssignmentRow: View {
                                 get: { assignment.monitors.getOrNil(atIndex: index) ?? .main },
                                 set: { assignment.replaceMonitor(at: index, with: $0) },
                             ),
-                            remove: assignment.monitors.count > 1 ? { if assignment.monitors.indices.contains(index) { assignment.monitors.remove(at: index) } } : nil,
+                            remove: assignment.monitors.count > 1 ? { assignment.removeMonitor(at: index) } : nil,
                         )
                     }
                     MonitorMenu(title: "Another monitor") { assignment.monitors.append($0) } label: {

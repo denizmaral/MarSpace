@@ -94,8 +94,8 @@ struct ShortcutsPlace: View {
     /// What the key under the mouse does, or what can be done here
     private var headline: some View {
         VStack(spacing: 8) {
-            if let key = model.pointed, let modifier = KeyChord.Modifiers.named.first(where: { $0.modifier == KeyChord.Modifiers(key: key) }) {
-                headline("\(modifier.symbol) \(modifier.name)", "Hold it or click it to see the keys that go with it")
+            if let key = model.pointed, let modifier = KeyChord.Modifiers(key: key) {
+                headline(modifier.title, "Hold it or click it to see the keys that go with it")
             } else if let key = model.pointed, !Keyboard.withoutShortcuts.contains(key) {
                 headline(of: KeyChord(model.modifiers, key))
             } else {
@@ -116,7 +116,7 @@ struct ShortcutsPlace: View {
         let more = switch model.recording {
             case .shortcut, .new: "Click it to use these keys"
             case nil where claims.isEmpty: "Click it to choose what it does"
-            case nil, .look: claims.flatMap { compiled.problems(of: $0) }.map(\.message).joined(separator: ". ")
+            case nil, .look: claims.flatMap { compiled.problems(of: $0) }.map(\.reason).joined(separator: ". ")
         }
         return Group {
             HStack(spacing: 16) {
@@ -277,13 +277,13 @@ private struct KeyView: View {
                     if let app, let icon = AppIconCache.bitmap(app, side: Int(unit * 0.84)) {
                         Image(decorative: icon, scale: 1).resizable().frame(width: unit * 0.42, height: unit * 0.42)
                     } else if let symbol {
-                        Image(systemName: symbol).font(.system(size: unit * 0.24, weight: .medium)).foregroundStyle(.text)
+                        Image(systemName: symbol).font(.key(unit)).foregroundStyle(.text)
                     }
                 }
                 .frame(height: unit * 0.42)
             }
             Text(label)
-                .font(.system(size: unit * (hasPicture ? 0.19 : 0.24), weight: hasPicture ? .semibold : .medium))
+                .font(hasPicture ? .keyWithPicture(unit) : .key(unit))
                 .foregroundStyle(state == .held ? .onAccent : state == .lit ? .text : .faint)
                 .opacity(state == .idle && !isOffered ? 0.55 : 1)
                 .lineLimit(1)
