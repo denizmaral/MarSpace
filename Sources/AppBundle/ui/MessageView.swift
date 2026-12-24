@@ -134,7 +134,7 @@ public struct Message: Hashable, Equatable {
 
 @MainActor
 private func openSettingsButton() -> some View {
-    Button("Open Settings") { SettingsWindowController.shared.show() }
+    Button("Open Settings") { WindowController.shared.show(showsHealth: true) }
 }
 
 private func shortcutGroup(label: some View, content: some View) -> some View {

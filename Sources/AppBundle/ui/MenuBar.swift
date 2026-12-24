@@ -9,7 +9,6 @@ struct MenuBarPanel: View {
 
     /// What the screen has under the menu bar item (see ``MenuBarPanelFrame``)
     let maxHeight: CGFloat
-    @EnvironmentObject var viewModel: TrayMenuModel
     private let engine = EngineState.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion: Bool
     @Namespace private var focusNamespace
@@ -112,7 +111,7 @@ struct MenuBarPanel: View {
 
     private var configWarnings: some View {
         Button {
-            SettingsWindowController.shared.show()
+            WindowController.shared.show(showsHealth: true)
         } label: {
             Label("The settings need attention…", systemImage: "exclamationmark.triangle.fill")
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -140,8 +139,8 @@ struct MenuBarPanel: View {
 
     private var actions: some View {
         HStack(spacing: 8) {
-            Button { SettingsWindowController.shared.show() } label: { Label("Settings…", systemImage: "gearshape") }
-                .help("Shortcuts, window rules, gaps, the focus border, …")
+            Button { WindowController.shared.show() } label: { Label("Open \(aeroSpaceAppName)…", systemImage: "square.grid.2x2") }
+                .help("The workspaces, the shortcuts, the rules, the look, …")
             Spacer()
             Button {
                 Task.startUnstructured {

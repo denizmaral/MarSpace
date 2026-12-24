@@ -18,10 +18,20 @@ enum KeyLabels {
     /// The key that types the character, per character, for the current keyboard layout
     private static var keysByLabel: [String: Key]? = nil
 
+    /// Counts the changes of the keyboard layout, for the views
+    @Observable
+    @MainActor
+    final class Layout {
+        fileprivate(set) var changes = 0
+    }
+
+    private static let layout = Layout()
+
     /// The keyboard layout of macOS changed
     static func layoutChanged() {
         labels = [:]
         keysByLabel = nil
+        layout.changes += 1
     }
 
     /// The key that types the character (a letter, a digit, …) on the keyboard layout of macOS. Not the keypad
@@ -57,6 +67,7 @@ enum KeyLabels {
 
     static func label(_ key: Key) -> String {
         if let special = special[key] { return special }
+        _ = layout.changes // Who shows it hears about another layout
         if let label = labels[key.carbonKeyCode] { return label }
         let label = typedCharacter(key.carbonKeyCode).map { $0.uppercased() } ?? key.description
         labels[key.carbonKeyCode] = label
@@ -121,7 +132,7 @@ func startObservingKeyboardLayout() {
     ) { _ in
         MainActor.assumeIsolated {
             KeyLabels.layoutChanged()
-            SettingsWindowController.shared.keyboardLayoutChanged()
+
             Task.startUnstructured { await SettingsStore.shared.reapply() }
         }
     }

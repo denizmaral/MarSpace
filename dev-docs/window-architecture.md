@@ -49,7 +49,7 @@ The settings, their file format, the window engine and the CLI stay as they are.
 **The workspaces**, always there, taken in every session that changes the model: the letter of the binding mode, the monitors in their
 order, and for each workspace its name, monitor, whether it is shown, focused and empty, and its windows (id, app, fullscreen of
 MarSpace) in the order of `windowsOfThePanel`, the order of the layout: the app icons of the item must not trade
-places at every change of the focus. For the stages it has the position and the size of a monitor, the layout of a workspace and which windows are in the fullscreen of macOS. The
+places at every change of the focus. For the stages it has the position and the size of a monitor, and the layout of a workspace. The
 windows are those of `Workspace.windowsOfThePanel`, no others: also the ones on a macOS Space that isn't shown, not the ones
 of a hidden app (their container is in the workspace, but the user hid them), not the tabs in the background.
 

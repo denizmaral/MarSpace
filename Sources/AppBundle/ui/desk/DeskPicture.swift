@@ -81,8 +81,6 @@ struct WindowPicture: Equatable {
     var appBundleUrl: URL? = nil
     /// The fullscreen of MarSpace, not the one of macOS
     var isFullscreen: Bool = false
-    /// On a Space of its own
-    var isNativeFullscreen: Bool = false
 }
 
 /// Of which workspaces the picture has the places of the windows, and how exactly
@@ -131,7 +129,7 @@ extension DeskPicture {
                     windows: workspace.windowsOfThePanel.map {
                         WindowPicture(
                             id: $0.windowId, appName: $0.app.name, appBundleUrl: ($0.app as? MacApp)?.bundleUrl,
-                            isFullscreen: $0.isFullscreen, isNativeFullscreen: $0.parent is MacosFullscreenWindowsContainer,
+                            isFullscreen: $0.isFullscreen,
                         )
                     },
                     frontToBack: isFocused || isWatched ? workspace.windowsFrontToBack.map(\.windowId) : [],

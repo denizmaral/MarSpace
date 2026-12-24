@@ -32,6 +32,38 @@ struct WindowModelTest {
         assertEquals(model.place, .workspaces)
     }
 
+    /// From the map to a workspace, along the others as one reads the map, and back
+    @Test func testKeysOnTheMap() {
+        let model = WindowModel()
+        #expect(!model.press(.right)) // Beside what?
+        #expect(!model.press(.return))
+        #expect(!model.press(.character("?")))
+        #expect(model.press(.character("A")))
+        let order = MapPlan.order(picture)
+        #expect(order.count > 1)
+        for name in order.dropFirst(order.firstIndex(of: "a")! + 1) + order.prefix(through: order.firstIndex(of: "a")!) {
+            #expect(model.press(.right))
+            assertEquals(model.closeTo(picture)?.name, name)
+        }
+        #expect(model.press(.left))
+        #expect(model.press(.escape))
+        #expect(model.closeTo(picture) == nil)
+        #expect(!model.press(.escape)) // macOS may have a use for it
+    }
+
+    /// Letters are typed into the search, and mean keys beside the keyboard
+    @Test func testKeysElsewhere() {
+        let model = WindowModel()
+        model.toggleSearch()
+        #expect(!model.press(.character("A")))
+        #expect(model.press(.escape))
+        #expect(model.search == nil)
+        model.go(to: .shortcuts)
+        #expect(!model.press(.character("A")))
+        #expect(model.press(.escape))
+        assertEquals(model.place, .workspaces)
+    }
+
     /// What is open beside the keyboard is a step of its own
     @Test func testBackClosesTheKeyFirst() {
         let model = WindowModel()

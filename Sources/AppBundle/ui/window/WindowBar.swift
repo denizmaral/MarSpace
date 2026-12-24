@@ -15,7 +15,7 @@ struct WindowBar: View {
             // What the camera of the map moves past goes under the bar, not through its words
             Rectangle().fill(.ground).contentShape(.rect).gesture(WindowDragGesture()).allowsWindowActivationEvents(true).accessibilityHidden(true)
             HStack(spacing: 2) {
-                ForEach(WindowPlace.allCases) { place in
+                ForEach(Array(zip(WindowPlace.allCases, "123456789")), id: \.0) { place, digit in
                     let isHere = model.place == place
                     Button { model.go(to: place) } label: {
                         Text(place.title)
@@ -27,6 +27,8 @@ struct WindowBar: View {
                             .contentShape(.capsule)
                     }
                     .buttonStyle(.plain)
+                    .keyboardShortcut(KeyEquivalent(digit), modifiers: .command)
+                    .help(Text(verbatim: "⌘\(digit)"))
                     .accessibilityAddTraits(isHere ? .isSelected : [])
                 }
             }

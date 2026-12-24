@@ -66,7 +66,7 @@ The CLI parses the arguments, reporting parse errors and printing `--help` itsel
 Checklist for a new command (from `dev-docs/architecture.md`):
 - docs in `docs/aerospace-<cmd>.adoc` (the CLI help is generated from it);
 - decide whether `--window-id`/`--workspace` make sense;
-- an `Action` case (`settings/Action.swift`) if it should be pickable in the settings window;
+- an `Action` case (`settings/Action.swift`) if it should be pickable in the window;
 - then run `generate.sh`.
 
 ### Sessions and refresh (`AppBundle/layout/refresh.swift`)
@@ -127,11 +127,11 @@ Mouse resize decides which edges are dragged by `observedFrame`, not by the tile
 A tiling window dragged with the mouse (`mouse/moveWithMouse.swift`, `WindowDrag`) changes nothing until the button is released. `WindowDrop` decides where it goes: a quick drag swaps, and once the mouse was held still for a moment (`Config.dragRearrangeDelay`, ¾ of a second by default) the drag rearranges. The preview (`ui/DropPreview.swift`) shows the tiles that `WindowDrop.tiles(of:)` gets by trying the drop on the real trees and taking it back (`tree/tryOut.swift`): the drop, the normalization and a layout that sends nothing (`Workspace.tilesOnTheScreen()`). A field that a tree change or the layout can change must be captured there (`TreeNode.TreeState`, `TilingContainer.ShapeState`, `Window.PlaceState`). `WindowDragTest.testPreviewsChangeNothing` guards this.
 
 ### Settings (`AppBundle/settings/`) and the runtime config (`AppBundle/config/`)
-- The user edits typed `Settings` in the settings window (`settings/ui/`); there is no config file. `SettingsRepository` keeps them in `~/Library/Application Support/MarSpace` (checksummed binary plist, atomic writes, backup; an unreadable file is never overwritten).
+- The user edits typed `Settings` in the window (`ui/window/`, see "The window" below); there is no config file. `SettingsRepository` keeps them in `~/Library/Application Support/MarSpace` (checksummed binary plist, atomic writes, backup; an unreadable file is never overwritten).
 - `Settings.compile()` (`SettingsCompiler.swift`) turns them into the runtime `Config` (`config/Config.swift`). A typed `Action` builds its command directly (`Action.command`); only a custom command line goes through the command parser. Invalid parts are reported as `SettingsProblem`s and left out; edits are saved and applied even with problems.
 - There is no TOML and no migration: the first launch starts with `Settings.defaults` (`SettingsDefaults.swift`), and decoding is tolerant at every level: every struct of the settings is `@DecodableWithDefaults` (a missing field gets its default value, only what identifies an item is required; `SettingsDecodingTest` guards it). The design and its phases: `dev-docs/settings-architecture.md`.
 - The user's real settings compile to a recorded result (`SettingsCharacterizationTest`, `test-fixtures/user-settings.*`): a change of the compiled result must be deliberate.
-- A new option: a field in `Settings`, the compiler, a control in the settings window, and `docs/guide.md` if users need to know about it.
+- A new option: a field in `Settings`, the compiler, a `SettingItem` (`ui/window/SettingItem.swift`: its control, and the search finds it; `SettingItemTest` fails without one), and `docs/guide.md` if users need to know about it.
 - Hotkeys (`HotkeyBinding.swift`) use the HotKey library (Carbon `RegisterEventHotKey`). It consumes the key event and can't tell left from right modifiers. Binding modes enable and disable groups of hotkeys.
 - `layout/ScrollAnimation.swift` slides the columns when the scroll offset changes, by sending positions without sizes. Any frame write that is not its own (`Window.setAxFrame`) ends a window's slide.
 - The only event tap (`mouse/trackpadColumnScrolling.swift`) takes two-finger sideways scroll gestures over scrolling workspaces. It runs on its own thread and keeps its state under one `Mutex` (`TrackpadColumnScrolling.Shared`).
@@ -139,6 +139,14 @@ A tiling window dragged with the mouse (`mouse/moveWithMouse.swift`, `WindowDrag
   - A sideways swipe is the app's where it uses one (`SidewaysSwipeUse`: a row with swipe actions, content that scrolls sideways, web content): the app is asked through the accessibility API (`sidewaysSwipeUse(at:)`), never on the thread of the tap.
   - The tap is enabled while a monitor shows a scrolling workspace, and until a gesture that is under way is over (`needsTap`).
   - Keep the callback trivial: every scroll event of every app passes through it.
+
+### The window (`AppBundle/ui/`)
+The design and who owns what: `dev-docs/window-architecture.md`. In short:
+- `ui/desk/`: `Desk.shared.picture` is the one picture of the workspaces (a value, taken in the sessions) for the map, the menu bar item and the panel. The places of the windows and their titles are only made while somebody holds a watch (`Desk.watch`, `Desk.watchTitles`). A gesture on a picture is a `DeskAction`, which runs a command. `Health` ("All fine") is made from its owners whenever a view reads it.
+- `ui/window/`: `WindowController` opens the window, which exists only while it is open. `WindowModel` knows where the user is in it, `KeyboardModel` and `RulesModel` what is open there. The rows of the settings are drawn from the catalog `SettingItem`.
+- `ui/search/`: one search for the window (⌘K) and the panel over all apps (`aerospace search`).
+- `ui/design/`: colors (`Ink`), corners, fonts, controls and movements (`Motion`, the one place that knows Reduce Motion). No numbers of these in the views.
+- The views read values, never the tree. The engine reads nothing from `ui`, it only publishes to `Desk`.
 
 ## Tests
 
@@ -162,7 +170,7 @@ Read the file of the area before working in it:
 `CONTRIBUTING.md` says to "read the room": patches, commit messages and tests should look like the existing ones in the repo.
 
 Project values (README):
-- settings are edited in the settings window, never in a text file;
+- settings are edited in the window, never in a text file;
 - practical features over appearance ("ricing" is low priority);
 - avoid "dark magic";
 - breaking changes only with careful consideration and a helpful message.
