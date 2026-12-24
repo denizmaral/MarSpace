@@ -260,6 +260,26 @@ it is open.
 The titles come from the apps, so `Desk` asks for them only while a search or a workspace is open (`watchTitles`), each app on its own: one that hangs
 keeps nobody else's titles back. The order in which the windows were used last is also `Desk`'s, the trees know it within a workspace only.
 
+**Slips of the fingers** (`TypedWord`): a letter that is wrong, missing or too many, or two that are swapped, each counts as one. Each word that was typed has to begin a word of
+the entry, but for its slips, so it works while the word is only half typed.
+
+- They are looked for only if nothing begins with what was typed. So whoever types it right sees nothing else, and waits no longer. What has the letters in the
+  middle of a word stays before them.
+- The fewest slips are first, then a whole word before the beginning of one, then the name before the place and the heading, and these before the title of a
+  window and the note of a setting. The rest is the order of the entries: the last used window first.
+- One of four letters may be a slip, so eight letters may have two. In a title or a note it takes a letter more: they have 6 words, a name or a place 2 or 3. A number has none:
+  2025 isn't 2026.
+
+Measured with the desk of `SearchSlipsTest` (123 entries). Noise: how many of the beginnings of apps that aren't there show something, about 100 for each length. Found:
+the word is among the 8 that are shown, with a slip of each kind at each of its letters (714 in the names of the apps, 2505 in the titles):
+
+| One slip for | Noise, 3 letters typed | 4 letters | 6 letters | Found, names of apps | Titles of windows |
+|---|---|---|---|---|---|
+| 3 letters | 94 % | 52 % | 32 % | 99 % | 99 % |
+| 4 letters | 0 % | 52 % | 4 % | 98 % | 98 % |
+| **4 letters, 5 in a title** | 0 % | 28 % | 4 % | 98 % | 91 % |
+| 5 letters | 0 % | 0 % | 4 % | 92 % | 90 % |
+
 ### The keyboard
 
 What each chord does and where it comes from (a shortcut, the shortcuts of the workspaces, a conflict of both) is one table that
@@ -362,6 +382,7 @@ Each test fails without its change.
 | 3 | `WorkspaceMapTest` | the events of a mouse, sent to the window: a click comes closer wherever it is on a workspace, a window is picked up, carried and dropped, also from close by, and Esc puts it back |
 | 3 | `WindowPagesTest` | the events of a mouse in a window that isn't in front: a rule is carried to another place, the first click opens a rule and presses a drawn key; both ways to a new shortcut are there in the smallest window too, and the keys that are pressed are its keys; a refusal is shown on the map |
 | 3 | `ForAWhileTest` | what is told goes away by itself, and the last one counts |
+| 3 | `SearchTest`, `SearchSlipsTest`, `TypedWordTest` | what is found and what is first; each kind of slip still finds it, at every key; what is typed right is alone; short words, numbers and things that aren't there show nothing |
 | 3 | `DeskTitlesTest` | a window that joins the picture gets its title; a watch of the menu bar item asks for none |
 | 3 | `SettingItemTest` | every key has one item, writing through an item changes the keys of that item only |
 | 3 | `ShortcutTableTest`, `SettingsTest` | what a chord does, a conflict; a problem is found by its id after the list was sorted |
@@ -393,7 +414,8 @@ quiet one. The old and the new window were measured side by side, five times eac
 - **The search panel**, until it is drawn: 148 ms the first time in a process, of which the main thread worked 116 ms, then 26 to 33 ms. Open: the first one is over
   the limit of 100 ms, so it can log an error once after a start, and what is typed before the panel is there goes to the app in front. To be measured in the
   app itself, which has drawn views before. What is found
-  for a query, for every key: 0.2 to 0.7 ms on the desk, 0.3 to 1.1 ms with the settings.
+  for a query, for every key: 0.2 to 0.7 ms on the desk, 0.3 to 1.1 ms with the settings. That is without slips. Looking for them takes twice the instructions, with the desk of
+  `SearchSlipsTest` 11.7 instead of 6.1 million, 0.8 instead of 0.3 ms (the search alone in a small optimized program, the best of 300). The limit is 4 ms.
 - **The zoom**, 74 motions: the main thread worked at most 13 to 36 ms for a frame, and on many of them longer than the 10 ms of the display. That was under
   a load of 800, mostly on the slower cores. A frame takes about 58 million instructions, whatever the load. From that, about 6 ms
   on a quiet Mac: an estimate, still to be measured there. The dots, the shadows and the labels together are at most a tenth of it (switched off one by one and all together, debug build), the rest
