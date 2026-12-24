@@ -39,13 +39,7 @@ extension Settings {
         config.automaticallyUnhideMacosHiddenApps = general.automaticallyUnhideMacosHiddenApps
         config.dragRearrangeDelay = .milliseconds(general.dragRearrangeDelay.coerce(in: General.dragRearrangeDelayLimits.range))
 
-        let gaps = appearance.gaps
-        func gap(_ value: Int) -> Int { value.coerce(in: Appearance.Gaps.limits.range) }
-        config.gaps = Gaps(
-            inner: .init(vertical: gap(gaps.innerVertical), horizontal: gap(gaps.innerHorizontal)),
-            outer: .init(left: gap(gaps.outerLeft), bottom: gap(gaps.outerBottom), top: gap(gaps.outerTop), right: gap(gaps.outerRight)),
-        )
-        config.smartGaps = gaps.noneAroundSingleWindow
+        config.gaps = appearance.gaps.runtimeGaps
         let border = appearance.focusBorder
         config.focusBorder = FocusBorder(
             enabled: border.isEnabled,
@@ -135,6 +129,17 @@ private func compileActions(
         }
     }
     return shells.count == actions.count ? .newCompound(shells, Shell<any Command>.seq) : nil
+}
+
+extension Settings.Appearance.Gaps {
+    var runtimeGaps: Gaps {
+        func gap(_ value: Int) -> Int { value.coerce(in: Self.limits.range) }
+        return Gaps(
+            inner: .init(vertical: gap(innerVertical), horizontal: gap(innerHorizontal)),
+            outer: .init(left: gap(outerLeft), bottom: gap(outerBottom), top: gap(outerTop), right: gap(outerRight)),
+            noneAroundSingleWindow: noneAroundSingleWindow,
+        )
+    }
 }
 
 extension BorderColor {

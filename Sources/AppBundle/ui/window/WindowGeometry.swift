@@ -7,6 +7,8 @@ struct WindowGeometry: Equatable {
     static let bar: CGFloat = 52
     /// What stands beside a workspace once one is close to it
     static let column: CGFloat = 340
+    /// The widest that a list gets
+    static let page: CGFloat = 720
     static let margin: CGFloat = 40
     private static let overTheMap: CGFloat = 14
     private static let underTheMap: CGFloat = 34
@@ -36,5 +38,15 @@ extension View {
             .scrollIndicators(.never)
             .scrollBounceBehavior(.basedOnSize)
             .frame(width: width)
+    }
+
+    /// A column that scrolls, and fades out before it's under the bar
+    func scrollsUnderTheBar(width: CGFloat) -> some View {
+        scrollsAsColumn(width: width, top: WindowGeometry.bar + 28, bottom: 72).mask {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: UnitPoint(x: 0.5, y: 0.55), endPoint: .bottom).frame(height: WindowGeometry.bar + 14)
+                Color.black
+            }
+        }
     }
 }

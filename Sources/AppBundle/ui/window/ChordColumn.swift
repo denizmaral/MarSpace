@@ -141,22 +141,22 @@ struct WorkspaceKeysColumn: View {
 }
 
 struct ProblemNote: View {
-    let problem: SettingsProblem
+    let message: String
+
+    init(problem: SettingsProblem) { self.init(problem.message) }
+    init(_ message: String) { self.message = message }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Circle().fill(.waiting).frame(width: 7, height: 7)
-            Text(problem.message.prefix { $0 != "\n" }).note() // Below it a command lists what it takes
+            Text(message.prefix { $0 != "\n" }).note() // Below it a command lists what it takes
         }
         .padding(.horizontal, 16)
         .accessibilityElement(children: .combine)
     }
 }
 
-extension Text {
-    /// A line about what stands next to it
-    func note() -> some View { font(.caption13).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true) }
-}
+
 
 extension ShortcutTable.Claim {
     fileprivate var isOfTheUser: Bool { if case .shortcut = source { true } else { false } }

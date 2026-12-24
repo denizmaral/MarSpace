@@ -52,10 +52,10 @@ extension Workspace {
     }
 
     /// The part of the monitor for the tiling windows: without the gaps at the screen edges. A single tiling window gets
-    /// the whole monitor with "no gaps around a single window" (`smartGaps`): there is nothing to tell apart
+    /// the whole monitor with "no gaps around a single window" (``Gaps/noneAroundSingleWindow``): there is nothing to tell apart
     @MainActor
     var tilingRectPaddedByOuterGaps: Rect {
-        config.smartGaps && rootTilingContainer.hasSingleInhabitedWindow
+        config.gaps.noneAroundSingleWindow && rootTilingContainer.hasSingleInhabitedWindow
             ? workspaceMonitorInfo.visibleRect
             : workspaceMonitorInfo.visibleRectPaddedByOuterGaps
     }

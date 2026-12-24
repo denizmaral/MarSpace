@@ -22,7 +22,7 @@ struct SmartGapsTest {
     }
 
     @Test func testASingleWindowFillsTheScreen() async throws {
-        config.smartGaps = true
+        config.gaps.noneAroundSingleWindow = true
         let workspace = Workspace.get(byName: name)
         let window1 = TestWindow.new(id: 1, parent: workspace.rootTilingContainer)
         try await workspace.layoutWorkspace()
@@ -42,7 +42,7 @@ struct SmartGapsTest {
     }
 
     @Test func testASingleWindowInANestedContainer() async throws {
-        config.smartGaps = true
+        config.gaps.noneAroundSingleWindow = true
         let workspace = Workspace.get(byName: name)
         let window = TestWindow.new(id: 1, parent: TilingContainer.newVTiles(parent: workspace.rootTilingContainer, adaptiveWeight: 1))
         try await workspace.layoutWorkspace()
@@ -58,8 +58,8 @@ struct SmartGapsTest {
 
     @Test func testTheSettingCompiles() {
         var settings = Settings()
-        assertEquals(settings.compile().config.smartGaps, false)
+        assertEquals(settings.compile().config.gaps.noneAroundSingleWindow, false)
         settings.appearance.gaps.noneAroundSingleWindow = true
-        assertEquals(settings.compile().config.smartGaps, true)
+        assertEquals(settings.compile().config.gaps.noneAroundSingleWindow, true)
     }
 }

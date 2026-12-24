@@ -73,8 +73,9 @@ struct WindowModelTest {
         assertEquals(model.rules.open, .rule(rule))
     }
 
-    /// Its changes are seen on a workspace that is on the screen
+    /// Its changes are seen on a workspace that is on the screen. For an empty one see `DeskPictureTest`
     @Test func testLookIsCloseToTheFocusedWorkspace() {
+        TestWindow.new(id: 2, parent: workspace.rootTilingContainer)
         let model = WindowModel()
         model.comeCloser(to: "b")
         model.go(to: .look)
