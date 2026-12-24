@@ -1,0 +1,207 @@
+@testable import AppBundle
+import Common
+import Foundation
+import HotKey
+import Testing
+
+/// What a click on the drawn keyboard and a press on the real one do to the page, and to the shortcuts
+@MainActor
+@Suite(.serializedGlobally)
+final class KeyboardModelTest {
+    private let store: SettingsStore
+    private let undoManager = UndoManager()
+    private let model: KeyboardModel
+    private var pauses: [Bool] { recorder.pauses }
+    private let recorder = Recorder()
+
+    @MainActor
+    private final class Recorder { var pauses: [Bool] = [] }
+
+    private static let controlOption: KeyChord.Modifiers = [.control, .option]
+    private let a = KeyChord([.control, .option], .a)
+
+    init() {
+        setUpWorkspacesForTests()
+        var settings = Settings()
+        settings.workspaces.persistent = ["1", "2"]
+        settings.modes = [
+            Settings.BindingMode(name: mainModeId, shortcuts: [Settings.Shortcut(chord: KeyChord(Self.controlOption, .a), actions: [.closeWindow])]),
+            Settings.BindingMode(name: "resize", shortcuts: [Settings.Shortcut(chord: KeyChord([], .escape), actions: [.enterMode(mainModeId)])]),
+        ]
+        store = SettingsStore(settings: settings, repository: nil, applyToEngine: { _ in })
+        undoManager.groupsByEvent = false
+        store.undoManager = undoManager
+        model = KeyboardModel(store: store, pauseHotkeys: { [recorder] in recorder.pauses.append($0) })
+    }
+
+    private func shortcuts(_ mode: String = mainModeId) -> IdentifiedList<Settings.Shortcut> {
+        store.settings.modes.first { $0.name == mode }?.shortcuts ?? []
+    }
+
+    /// One step of undo per block, as one event of the window makes it
+    private func event(_ action: () -> Void) {
+        undoManager.beginUndoGrouping()
+        action()
+        undoManager.endUndoGrouping()
+    }
+
+    /// What is held on the real keyboard comes before what was chosen with the mouse, which is there again after it
+    @Test func testHeldKeysComeBeforeTheChosenOnes() {
+        assertEquals(model.modifiers, Self.controlOption) // The most shortcuts
+        model.choose([.command])
+        assertEquals(model.modifiers, [.command])
+        model.held = [.shift]
+        assertEquals(model.modifiers, [.shift])
+        model.held = []
+        assertEquals(model.modifiers, [.command])
+    }
+
+    /// A capital letter typed into a field beside the keyboard would close the field: its shortcut has no shift
+    @Test func testHeldKeysDontChangeWhatIsOpen() {
+        model.press(.a)
+        model.held = [.shift]
+        assertEquals(model.modifiers, Self.controlOption)
+        assertEquals(model.open, .chord(a))
+        model.record(.look) // Now they are the answer
+        assertEquals(model.modifiers, [.shift])
+    }
+
+    @Test func testAKeyOpensAndClosesWhatItDoes() {
+        model.press(.a)
+        assertEquals(model.open, .chord(a))
+        model.press(.one)
+        assertEquals(model.open, .chord(KeyChord(Self.controlOption, .one)))
+        model.press(.rightShift)
+        assertEquals(model.open, .chord(KeyChord([.control, .option, .shift], .one)))
+        model.press(.one)
+        assertEquals(model.open, nil)
+        assertEquals(model.modifiers, [.control, .option, .shift])
+    }
+
+    @Test func testTheKeysOfTheWorkspacesAreLitWhileTheyAreOpen() {
+        model.choose([.command])
+        model.show(.workspaces)
+        assertEquals(model.modifiers, Self.controlOption)
+        event { store.update { $0.workspaceShortcuts.goTo = [.option] } }
+        assertEquals(model.modifiers, [.option])
+        model.choose([.command])
+        assertEquals(model.open, nil)
+    }
+
+    /// It takes the keys that a workspace has, and the undo gives them back
+    @Test func testAnActionForAChordWins() throws {
+        let one = KeyChord(Self.controlOption, try #require(KeyLabels.key(typing: "1")))
+        assertEquals(store.compiled.shortcuts.winner(one, inMode: mainModeId)?.actions, [.workspace("1")])
+        event { model.add(.balanceSizes, on: one) }
+        assertEquals(store.compiled.shortcuts.winner(one, inMode: mainModeId)?.actions, [.balanceSizes])
+        undoManager.undo()
+        assertEquals(store.compiled.shortcuts.winner(one, inMode: mainModeId)?.actions, [.workspace("1")])
+    }
+
+    @Test func testAShortcutIsAddedToTheModeThatIsShown() {
+        model.show(mode: "resize")
+        event { model.add(.balanceSizes, on: a) }
+        assertEquals(shortcuts("resize").map(\.actions), [[.enterMode(mainModeId)], [.balanceSizes]])
+        assertEquals(shortcuts().map(\.actions), [[.closeWindow]])
+    }
+
+    // MARK: Recording
+
+    @Test func testAShortcutGetsTheRecordedKeys() throws {
+        let id = try #require(shortcuts().lastId)
+        model.press(.a)
+        event {
+            model.record(.shortcut(id))
+            assertEquals(pauses, [true])
+            model.recorded(.unknown)
+            model.recorded(.chord(KeyChord([.command], .f13)))
+        }
+        assertEquals(pauses, [true, false])
+        assertEquals(store.settings.modes[shortcut: id]?.chord, KeyChord([.command], .f13))
+        assertEquals(model.open, .chord(KeyChord([.command], .f13)))
+        assertEquals(model.modifiers, [.command])
+    }
+
+    /// With the modifier keys that are lit, also when they are held
+    @Test func testTheNewKeysCanBeClicked() throws {
+        let id = try #require(shortcuts().lastId)
+        model.press(.a)
+        event {
+            model.record(.shortcut(id))
+            model.press(.shift)
+            assertEquals(model.open, .chord(a)) // Still what is edited
+            model.press(.b)
+        }
+        assertEquals(store.settings.modes[shortcut: id]?.chord, KeyChord([.control, .option, .shift], .b))
+        assertEquals(pauses, [true, false])
+    }
+
+    @Test func testNothingChangesWhenTheRecordingIsCanceled() {
+        let before = store.settings
+        model.press(.a)
+        model.record(.look)
+        model.recorded(.cancel)
+        assertEquals(model.recording, nil)
+        assertEquals(model.open, .chord(a))
+        assertEquals(store.settings, before)
+        assertEquals(pauses, [true, false])
+    }
+
+    /// MarSpace's own shortcuts would stay off
+    @Test func testARecordingEndsWithWhatItIsFor() throws {
+        let id = try #require(shortcuts().lastId)
+        for leave in [{ self.model.remove(id) }, { self.model.close() }, { self.model.show(mode: "resize") }, { self.model.show(.workspaces) }] {
+            recorder.pauses = []
+            model.record(.shortcut(id))
+            event(leave)
+            assertEquals(model.recording, nil)
+            assertEquals(pauses, [true, false])
+        }
+    }
+
+    // MARK: Modes
+
+    /// Nobody gets stuck in a new one
+    @Test func testANewModeIsShownAndHasAWayOut() {
+        event { model.addMode(" move ") }
+        assertEquals(model.mode, "move")
+        assertEquals(store.compiled.shortcuts.winner(KeyChord([], .escape), inMode: "move")?.actions, [.enterMode(mainModeId)])
+        undoManager.undo()
+        assertEquals(model.mode, mainModeId)
+    }
+
+    @Test(arguments: ["", "  ", "resize"])
+    func testAModeNeedsANameOfItsOwn(_ name: String) {
+        let before = store.settings
+        model.addMode(name)
+        assertEquals(store.settings, before)
+        assertEquals(model.mode, mainModeId)
+    }
+
+    @Test func testAModeIsRemovedAndComesBack() {
+        model.show(mode: "resize")
+        event { model.removeMode() }
+        assertEquals(store.settings.modes.map(\.name), [mainModeId])
+        assertEquals(model.mode, mainModeId)
+        store.undoRemoval()
+        assertEquals(store.settings.modes.map(\.name), [mainModeId, "resize"])
+    }
+
+    // MARK: Hints
+
+    @Test func testAKeyAloneIsTakenFromTheApps() {
+        #expect(KeyChord([], .a).isUsedByApps)
+        #expect(KeyChord([.shift], .leftArrow).isUsedByApps)
+        #expect(!KeyChord([.control], .a).isUsedByApps)
+        #expect(!KeyChord([], .f13).isUsedByApps)
+    }
+
+    /// The command line of the action that it replaces is a place to start from. A new one has none
+    @Test func testWhereACustomCommandStarts() {
+        func custom(_ previous: Action?) -> Action {
+            ActionKind.custom.defaultAction(previous: previous, mode: mainModeId, workspace: "1", context: .shortcut)
+        }
+        assertEquals(custom(.balanceSizes), .custom("balance-sizes"))
+        assertEquals(custom(nil), .custom(""))
+    }
+}

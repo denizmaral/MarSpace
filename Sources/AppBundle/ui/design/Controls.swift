@@ -49,7 +49,7 @@ struct LabeledRow<Trail: View>: View {
 /// Words with a ground that travels to the chosen one
 struct Segmented<Value: Hashable>: View {
     let title: String
-    let options: [(value: Value, label: String)]
+    let options: [(value: Value, label: Text)]
     @Binding var selection: Value
     @Namespace private var namespace
 
@@ -58,7 +58,7 @@ struct Segmented<Value: Hashable>: View {
             ForEach(options, id: \.value) { option in
                 let isSelected = option.value == selection
                 Button { Motion.surface.run { selection = option.value } } label: {
-                    Text(option.label)
+                    option.label
                         .font(.caption13.weight(.medium))
                         .foregroundStyle(isSelected ? .text : .quiet)
                         .lineLimit(1)
@@ -83,6 +83,155 @@ struct Segmented<Value: Hashable>: View {
     }
 }
 
+/// A switch in the accent color of macOS. Its knob stretches while it's pressed, and slides over
+struct Switch: View {
+    let title: String
+    @Binding var isOn: Bool
+    private static let size = CGSize(width: 46, height: 26)
+
+    var body: some View {
+        Button { Motion.settle.run { isOn.toggle() } } label: { EmptyView() }
+            .buttonStyle(Look(isOn: isOn))
+            .accessibilityRepresentation { Toggle(title, isOn: $isOn) }
+    }
+
+    private struct Look: ButtonStyle {
+        let isOn: Bool
+        private static let edge: CGFloat = 2.5
+
+        func makeBody(configuration: Configuration) -> some View {
+            Capsule()
+                .fill(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.track))
+                .frame(width: Switch.size.width, height: Switch.size.height)
+                .overlay(alignment: isOn ? .trailing : .leading) {
+                    Capsule()
+                        .fill(.white)
+                        .shadow(color: .black.opacity(0.22), radius: 2, y: 1)
+                        .frame(width: configuration.isPressed ? 30 : 25, height: Switch.size.height - 2 * Self.edge)
+                        .padding(Self.edge)
+                }
+                .contentShape(.capsule)
+                .animation(Motion.press.allowed, value: configuration.isPressed)
+        }
+    }
+}
+
+/// What is chosen, and a menu with the rest
+struct Choice<Items: View>: View {
+    let title: String
+    let value: String
+    var ink: Ink = .quiet
+    @ViewBuilder let items: Items
+
+    var body: some View {
+        Menu { items } label: { ChoiceLabel(value: value, ink: ink) }
+            .menuStyle(.button).buttonStyle(.plain).fixedSize()
+            .accessibilityLabel(title)
+            .accessibilityValue(value)
+    }
+}
+
+/// Words that open a menu
+struct ChoiceLabel: View {
+    let value: String
+    var ink: Ink = .quiet
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(value).font(.body14).foregroundStyle(ink).lineLimit(1)
+            Image(systemName: "chevron.up.chevron.down").font(.micro).foregroundStyle(.faint)
+        }
+        .contentShape(.rect)
+    }
+}
+
+extension Choice {
+    /// One of the values
+    init<Value: Hashable>(title: String, options: [(value: Value, label: String)], selection: Binding<Value>) where Items == ChoiceOptions<Value> {
+        self.init(title: title, value: options.first { $0.value == selection.wrappedValue }?.label ?? "") {
+            ChoiceOptions(title: title, options: options, selection: selection)
+        }
+    }
+}
+
+/// The chosen one has a check mark
+struct ChoiceOptions<Value: Hashable>: View {
+    let title: String
+    let options: [(value: Value, label: String)]
+    @Binding var selection: Value
+
+    var body: some View {
+        Picker(title, selection: $selection) { ForEach(options, id: \.value) { Text($0.label).tag($0.value) } }.pickerStyle(.inline).labelsHidden()
+    }
+}
+
+/// Words that can be typed
+struct Field: View {
+    let title: String
+    @Binding var text: String
+    var prompt = ""
+    var font = Font.body14
+
+    var body: some View {
+        TextField(title, text: $text, prompt: Text(prompt).foregroundStyle(.faint)).inWell(font)
+    }
+}
+
+extension View {
+    /// The ground of what can be typed
+    func inWell(_ font: Font) -> some View {
+        textFieldStyle(.plain).labelsHidden().font(font).foregroundStyle(.text)
+            .padding(.horizontal, 12)
+            .frame(height: 32)
+            .background(.well, in: .rect(cornerRadius: Corner.highlight, style: .continuous))
+    }
+}
+
+/// Several can be on
+struct Chip: View {
+    let title: String
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Button { Motion.surface.run { isOn.toggle() } } label: {
+            Text(title)
+                .font(.caption13.weight(.medium))
+                .foregroundStyle(isOn ? .onAccent : .quiet)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .frame(height: 30)
+                .background(isOn ? .accent : .well, in: .capsule)
+        }
+        .buttonStyle(Pressed())
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// Beside what it's about, or under it
+struct QuietButton: View {
+    let title: String
+    let symbol: String
+    /// Where there is no room for the words
+    var isSymbolOnly = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: symbol).font(.caption13.weight(.medium)).accessibilityHidden(true)
+                if !isSymbolOnly { Text(title).font(.body14) }
+            }
+            .foregroundStyle(.quiet)
+            .lineLimit(1)
+            .frame(minWidth: 24)
+            .frame(height: 32)
+            .contentShape(.rect)
+        }
+        .buttonStyle(Pressed())
+        .accessibilityLabel(title)
+    }
+}
+
 /// The one main button of a page
 struct MainButton: View {
     let title: String
@@ -100,6 +249,30 @@ struct MainButton: View {
 struct Pressed: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.scaleEffect(configuration.isPressed ? 0.96 : 1).animation(Motion.press.allowed, value: configuration.isPressed)
+    }
+}
+
+/// What was just removed, for a while, and the way to have it back
+struct UndoNote: View {
+    let message: String
+    let undo: () -> Void
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Text(message).font(.body14).foregroundStyle(.text)
+            Button(action: undo) { Text("Undo").font(.body14.weight(.semibold)).foregroundStyle(.text).frame(height: 40).contentShape(.rect) }
+                .buttonStyle(Pressed())
+        }
+        .padding(.horizontal, 20)
+        .floats(Capsule(), shadow: 16)
+    }
+}
+
+extension View {
+    /// Over the page, with a line around it. Only its ground has the shadow, not what is written on it
+    func floats(_ shape: some InsettableShape, shadow: CGFloat) -> some View {
+        background { shape.fill(.floating).shadow(color: .black.opacity(0.35), radius: shadow, y: shadow / 2) }
+            .overlay { shape.strokeBorder(.lineStrong, lineWidth: 1).allowsHitTesting(false) }
     }
 }
 

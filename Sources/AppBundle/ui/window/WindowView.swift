@@ -3,7 +3,6 @@ import SwiftUI
 /// The window: the map, over it what the bar leads to, over all of it the bar
 struct WindowView: View {
     @Environment(WindowModel.self) private var model
-    @Environment(SettingsStore.self) private var store
 
     var body: some View {
         let picture = Desk.shared.picture
@@ -17,7 +16,7 @@ struct WindowView: View {
                 WorkspaceMap(
                     picture: picture, size: proxy.size, area: geometry.map,
                     closeUp: close.flatMap { close in screen.map { .init(workspace: close.name, place: $0) } },
-                    border: store.settings.appearance.focusBorder,
+                    border: model.store.settings.appearance.focusBorder,
                 ) { model.comeCloser(to: $0.name) }
                     .animation(Motion.surface.allowed, value: picture) // What happens on the desk moves here too
                     .opacity(showsMap ? 1 : 0)
@@ -33,10 +32,18 @@ struct WindowView: View {
                 if model.place == .shortcuts {
                     ShortcutsPlace(size: proxy.size, picture: picture, model: model.keyboard).transition(Self.page)
                 }
-                WindowBar(isOpen: model.open(picture) != nil).frame(width: proxy.size.width)
+                WindowBar(isOpen: model.isClose(picture)).frame(width: proxy.size.width)
+                if let removal = model.store.removal {
+                    UndoNote(message: removal.message, undo: model.store.undoRemoval)
+                        .frame(width: proxy.size.width, height: proxy.size.height - WindowGeometry.margin / 2, alignment: .bottom)
+                        .transition(OpacityTransition().combined(with: OffsetTransition(CGSize(width: 0, height: 24))))
+                }
             }
+            .animation(Motion.surface.allowed, value: model.store.removal)
         }
         .ignoresSafeArea()
+        .environment(model.store)
+        .tint(Color(nsColor: .controlAccentColor))
     }
 
     /// A page comes a little closer, and is gone before the map is back
@@ -48,7 +55,7 @@ struct WindowView: View {
     }
 
     /// What stands beside a workspace comes in once the camera is nearly there
-    private static var beside: some Transition {
+    static var beside: some Transition {
         AsymmetricTransition(
             insertion: OpacityTransition().combined(with: OffsetTransition(CGSize(width: 36, height: 0))).animation(Motion.surface.allowed?.delay(0.2)),
             removal: OpacityTransition().animation(Motion.leave.allowed),

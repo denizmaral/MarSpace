@@ -16,6 +16,8 @@ struct Keyboard {
 
     let places: [Place]
     static let size = CGSize(width: 14.5, height: 5.7)
+    /// macOS keeps them for itself
+    static let withoutShortcuts: Set<Key> = [.capsLock, .function]
     /// Of the escape and function keys
     private static let topRow: CGFloat = 0.7
 

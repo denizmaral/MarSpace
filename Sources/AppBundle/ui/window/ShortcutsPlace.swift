@@ -2,70 +2,70 @@ import Common
 import HotKey
 import SwiftUI
 
-/// Which keys the user looks at
-@MainActor
-@Observable
-final class KeyboardModel {
-    var mode = mainModeId
-    /// On the real keyboard, right now
-    var held: KeyChord.Modifiers = []
-    /// With the mouse. nil: those with the most shortcuts
-    var chosen: KeyChord.Modifiers? = nil
-    var pointed: Key? = nil
-
-    func modifiers(_ table: ShortcutTable) -> KeyChord.Modifiers {
-        held.isEmpty ? chosen ?? table.modifierSets(ofMode: mode).first ?? [] : held
-    }
-}
-
-/// The shortcuts on the keyboard that they are pressed on. Holding modifier keys lights up the keys that do something with them
+/// The shortcuts on the keyboard that they are pressed on. Holding modifier keys lights up the keys that do something with them. A click on
+/// a key opens what it does beside the keyboard
 struct ShortcutsPlace: View {
     let size: CGSize
     let picture: DeskPicture
     @Bindable var model: KeyboardModel
     @Environment(SettingsStore.self) private var store
     private static let largestKey: CGFloat = 78
-    /// Of what stands above and below the keyboard
-    private static let words: CGFloat = 230
+    private static let headline: CGFloat = 72
+    private static let spacing: CGFloat = 30
+    /// The row under the keyboard has at least the height of a pill, and that of a low key
+    private static let pill: CGFloat = 36
+    private static let lowKey: CGFloat = 0.7
 
     var body: some View {
-        let compiled = store.compiled
         let keyboard = Keyboard.ofThisMac
-        let modifiers = model.modifiers(compiled.shortcuts)
-        let unit = min(
-            (size.width - 2 * WindowGeometry.margin) / Keyboard.size.width,
-            (size.height - WindowGeometry.bar - Self.words) / Keyboard.size.height, Self.largestKey,
-        )
-        VStack(spacing: 30) {
-            headline(compiled, modifiers)
-            ZStack(alignment: .topLeading) {
-                ForEach(keyboard.places) { place in
-                    key(place.key, place.rect.size, unit, compiled, modifiers, delay: Self.delay(place.rect))
-                        .offset(x: place.rect.minX * unit, y: place.rect.minY * unit)
-                        .zIndex(model.pointed == place.key ? 1 : 0)
-                }
-            }
-            .frame(width: Keyboard.size.width * unit, height: Keyboard.size.height * unit, alignment: .topLeading)
-            HStack(spacing: 24) {
-                let others = compiled.shortcuts.keys(modifiers, inMode: model.mode).filter { !keyboard.isDrawn($0) }
-                if !others.isEmpty {
-                    HStack(spacing: 0) {
-                        ForEach(others, id: \.self) { key($0, CGSize(width: 1, height: 0.7), unit, compiled, modifiers, delay: 0) }
+        let isOpen = model.open != nil
+        let width = size.width - 2 * WindowGeometry.margin - (isOpen ? WindowGeometry.margin + WindowGeometry.column : 0)
+        let room = size.height - WindowGeometry.bar - WindowGeometry.margin
+        let unit = min(width / Keyboard.size.width, (room - Self.headline - 2 * Self.spacing) / (Keyboard.size.height + Self.lowKey), Self.largestKey)
+        let height = Self.headline + 2 * Self.spacing + unit * Keyboard.size.height + max(Self.pill, unit * Self.lowKey)
+        let top = WindowGeometry.bar + (room - height) / 2
+        HStack(alignment: .top, spacing: WindowGeometry.margin) {
+            VStack(spacing: Self.spacing) {
+                headline.frame(height: Self.headline)
+                ZStack(alignment: .topLeading) {
+                    ForEach(keyboard.places) { place in
+                        key(place.key, place.rect.size, unit, delay: Self.delay(place.rect))
+                            .offset(x: place.rect.minX * unit, y: place.rect.minY * unit)
+                            .zIndex(model.pointed == place.key ? 1 : 0)
                     }
                 }
-                modifierSets(compiled.shortcuts, modifiers)
+                .frame(width: Keyboard.size.width * unit, height: Keyboard.size.height * unit, alignment: .topLeading)
+                underTheKeyboard(keyboard, unit)
+            }
+            .frame(width: Keyboard.size.width * unit)
+            if let open = model.open {
+                ScrollView {
+                    Group {
+                        switch open {
+                            case .chord(let chord): ChordColumn(chord: chord, model: model)
+                            case .workspaces: WorkspaceKeysColumn()
+                        }
+                    }
+                    .frame(width: WindowGeometry.column, alignment: .leading)
+                    .padding(.bottom, WindowGeometry.margin)
+                }
+                .scrollIndicators(.never)
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(width: WindowGeometry.column, height: size.height - top)
+                .transition(WindowView.beside)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.top, WindowGeometry.bar)
+        .padding(.top, top)
+        .frame(width: size.width, height: size.height, alignment: .top)
         .onModifierKeysChanged(mask: [.control, .option, .shift, .command], initial: false) { _, keys in model.held = .init(keys) }
-        .onDisappear { model.held = [] }
+        .onDisappear {
+            model.held = []
+            model.stopRecording()
+        }
     }
 
-    private func key(
-        _ key: Key, _ size: CGSize, _ unit: CGFloat,
-        _ compiled: SettingsStore.Compiled, _ modifiers: KeyChord.Modifiers, delay: Double,
-    ) -> some View {
+    private func key(_ key: Key, _ size: CGSize, _ unit: CGFloat, delay: Double) -> some View {
+        let (compiled, modifiers) = (store.compiled, model.modifiers)
         let chord = KeyChord(modifiers, key)
         let claims = compiled.shortcuts.claims(chord, inMode: model.mode)
         let modifier = KeyChord.Modifiers(key: key)
@@ -75,19 +75,18 @@ struct ShortcutsPlace: View {
             size: CGSize(width: size.width * unit, height: size.height * unit),
             unit: unit,
             state: modifier.map { modifiers.isSuperset(of: $0) ? .held : .idle } ?? (claims.isEmpty ? .idle : .lit),
-            isModifier: modifier != nil,
+            isMarked: model.pointed == key || model.open == .chord(chord),
             isPointed: model.pointed == key,
             app: action?.workspace.flatMap { name in picture.workspaces.first { $0.name == name }?.appBundleUrls.first },
             symbol: action?.symbol,
             hasProblem: claims.contains { !compiled.problems(of: $0).isEmpty },
-            words: claims.map(\.summary).joined(separator: ". "),
+            words: claims.isEmpty && modifier == nil ? "Free" : claims.map(\.summary).joined(separator: ". "),
             delay: delay,
-        ) {
-            if let modifier { model.chosen = modifiers.symmetricDifference(modifier) }
-        }
-        .onHover { inside in
-            if inside { model.pointed = key } else if model.pointed == key { model.pointed = nil }
-        }
+        ) { model.press(key) }
+            .onHover { inside in
+                if inside { model.pointed = key } else if model.pointed == key { model.pointed = nil }
+            }
+            .disabled(Keyboard.withoutShortcuts.contains(key))
     }
 
     /// The light goes out from the modifier keys at the lower left
@@ -96,37 +95,64 @@ struct ShortcutsPlace: View {
         return (dx * dx + dy * dy).squareRoot() * 0.013
     }
 
-    /// What the key under the mouse does
-    @ViewBuilder
-    private func headline(_ compiled: SettingsStore.Compiled, _ modifiers: KeyChord.Modifiers) -> some View {
-        let chord = model.pointed.map { KeyChord(modifiers, $0) }
-        let claims = chord.map { compiled.shortcuts.claims($0, inMode: model.mode) } ?? []
-        VStack(spacing: 8) {
-            if let chord, let claim = compiled.shortcuts.winner(chord, inMode: model.mode) ?? claims.last {
+    /// What the key under the mouse does, or what can be done here
+    private var headline: some View {
+        let (compiled, modifiers) = (store.compiled, model.modifiers)
+        let pointed = model.pointed.flatMap { KeyChord.Modifiers(key: $0) == nil && !Keyboard.withoutShortcuts.contains($0) ? KeyChord(modifiers, $0) : nil }
+        return VStack(spacing: 8) {
+            if let chord = pointed {
+                let claims = compiled.shortcuts.claims(chord, inMode: model.mode)
+                let claim = compiled.shortcuts.winner(chord, inMode: model.mode) ?? claims.last
                 HStack(spacing: 16) {
                     ChordCaps(chord: chord)
-                    Text(claim.summary).font(.heading).foregroundStyle(.text).lineLimit(1).minimumScaleFactor(0.6)
+                    Text(claim?.summary ?? "Free").font(.heading).foregroundStyle(claim == nil ? .faint : .text).lineLimit(1).minimumScaleFactor(0.6)
                 }
                 .frame(height: 40)
                 Text(claims.flatMap { compiled.problems(of: $0) }.map(\.message).joined(separator: ". ")).font(.body14).foregroundStyle(.quiet).lineLimit(1)
             } else {
-                Text("Hold ⌃, ⌥, ⇧ or ⌘ to see what the keys do").font(.heading).foregroundStyle(.text).frame(height: 40)
-                Text(modifiers.isEmpty ? "Without a modifier key" : "With \(modifiers.symbols.joined(separator: " "))").font(.body14).foregroundStyle(.quiet)
+                let words: (String, String) = switch model.recording {
+                    case .look: ("Press the keys", "Esc cancels")
+                    case .shortcut: ("Press the new keys, or click them", "Esc cancels")
+                    case nil: ("Hold ⌃, ⌥, ⇧ or ⌘ to see what the keys do", "Click a key to change it")
+                }
+                Text(words.0).font(.heading).foregroundStyle(.text).lineLimit(1).minimumScaleFactor(0.6).frame(height: 40)
+                Text(words.1).font(.body14).foregroundStyle(.quiet)
             }
         }
     }
 
+    private func underTheKeyboard(_ keyboard: Keyboard, _ unit: CGFloat) -> some View {
+        let others = store.compiled.shortcuts.keys(model.modifiers, inMode: model.mode).filter { !keyboard.isDrawn($0) }
+        return HStack(spacing: 20) {
+            ModeChoice(model: model)
+            Spacer(minLength: 0)
+            if !others.isEmpty {
+                HStack(spacing: 0) { ForEach(others, id: \.self) { key($0, CGSize(width: 1, height: Self.lowKey), unit, delay: 0) } }
+            }
+            modifierSets
+            Spacer(minLength: 0)
+            QuietButton(title: "Workspaces", symbol: "square.grid.2x2", isSymbolOnly: model.open != nil) { if model.open == .workspaces { model.close() } else { model.show(.workspaces) } }
+                .help("The keys that every workspace has")
+            QuietButton(title: "Find", symbol: "keyboard", isSymbolOnly: model.open != nil) { model.record(.look) }
+                .help("Press the keys of a shortcut to see what they do")
+        }
+        .padding(.horizontal, KeyView.gap)
+        .frame(height: max(Self.pill, unit * Self.lowKey))
+    }
+
     /// Every set of modifier keys that has shortcuts, to choose one without holding it
-    private func modifierSets(_ table: ShortcutTable, _ modifiers: KeyChord.Modifiers) -> some View {
-        HStack(spacing: 8) {
-            ForEach(table.modifierSets(ofMode: model.mode), id: \.self) { set in
+    private var modifierSets: some View {
+        let modifiers = model.modifiers
+        return HStack(spacing: 8) {
+            ForEach(store.compiled.shortcuts.modifierSets(ofMode: model.mode), id: \.self) { set in
                 let isChosen = modifiers == set
-                Button { model.chosen = set } label: {
+                Button { model.choose(set) } label: {
                     Text(set.isEmpty ? "Alone" : set.symbols.joined(separator: " "))
                         .font(.body14.weight(.medium))
                         .foregroundStyle(isChosen ? .onAccent : .text)
+                        .lineLimit(1).minimumScaleFactor(0.6)
                         .padding(.horizontal, 16)
-                        .frame(height: 36)
+                        .frame(height: Self.pill)
                         .background(isChosen ? .accent : .well, in: .capsule)
                 }
                 .buttonStyle(Pressed())
@@ -138,6 +164,40 @@ struct ShortcutsPlace: View {
     }
 }
 
+/// Which of the modes the keyboard shows. One is made and removed here too
+private struct ModeChoice: View {
+    let model: KeyboardModel
+    @Environment(SettingsStore.self) private var store
+    @State private var newName: String? = nil
+    @FocusState private var isNaming: Bool
+
+    var body: some View {
+        if let name = newName {
+            Field(title: "Name of the new mode", text: Binding(get: { name }, set: { newName = $0 }), prompt: "New mode")
+                .frame(width: 130)
+                .focused($isNaming)
+                .onAppear { isNaming = true }
+                .onSubmit {
+                    model.addMode(name)
+                    newName = nil
+                }
+                .onExitCommand { newName = nil }
+                .onChange(of: isNaming) { if !isNaming { newName = nil } }
+        } else {
+            Choice(title: "Mode", value: "\(model.mode.capitalized) mode", ink: .text) {
+                ChoiceOptions(
+                    title: "Mode", options: store.settings.modes.map { ($0.name, $0.name.capitalized) },
+                    selection: Binding(get: { model.mode }, set: { model.show(mode: $0) }),
+                )
+                Divider()
+                Button("New Mode…") { newName = "" }
+                if model.mode != mainModeId { Button("Remove the \(model.mode.capitalized) Mode") { model.removeMode() } }
+            }
+            .help("A mode is a set of shortcuts, there until a shortcut switches to another one")
+        }
+    }
+}
+
 private struct KeyView: View {
     enum State { case idle, lit, held }
 
@@ -145,7 +205,8 @@ private struct KeyView: View {
     let size: CGSize
     let unit: CGFloat
     let state: State
-    let isModifier: Bool
+    /// The mouse is over it, or it is open beside the keyboard
+    let isMarked: Bool
     let isPointed: Bool
     let app: URL?
     let symbol: String?
@@ -154,6 +215,8 @@ private struct KeyView: View {
     /// Until the light reaches it
     let delay: Double
     let press: () -> Void
+    /// Half of what is between two keys
+    static let gap: CGFloat = 3
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: min(Corner.key, size.height * 0.26), style: .continuous)
@@ -161,11 +224,11 @@ private struct KeyView: View {
             ZStack {
                 shape.fill(.pane)
                 shape.fill(state == .held ? .accent : .raised).opacity(state == .idle ? 0 : 1)
-                shape.strokeBorder(isPointed ? .accent : .lineStrong, lineWidth: isPointed ? 2 : 1).opacity(state == .lit ? 1 : 0)
+                shape.strokeBorder(isMarked ? .accent : .lineStrong, lineWidth: isMarked ? 2 : 1).opacity(state == .lit || isMarked && state == .idle ? 1 : 0)
                 face
                 if hasProblem { Circle().fill(.waiting).frame(width: unit * 0.13).padding(unit * 0.1).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing) }
             }
-            .padding(3)
+            .padding(Self.gap)
             .frame(width: size.width, height: size.height)
             .contentShape(.rect)
         }
@@ -173,9 +236,9 @@ private struct KeyView: View {
         .scaleEffect(state == .held ? 0.96 : isPointed && state == .lit ? 1.06 : 1)
         .animation(Motion.surface.allowed?.delay(state == .held ? 0 : delay), value: state)
         .animation(Motion.press.allowed, value: isPointed)
+        .animation(Motion.press.allowed, value: isMarked)
         .accessibilityLabel(label)
         .accessibilityValue(words)
-        .accessibilityHidden(!isModifier && words.isEmpty)
     }
 
     /// A low key (the arrows, F1 …) has no room for a picture above its label

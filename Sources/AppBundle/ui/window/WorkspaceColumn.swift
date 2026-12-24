@@ -31,7 +31,7 @@ struct WorkspaceColumn: View {
             Pane {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Layout").font(.body14).foregroundStyle(.text)
-                    Segmented(title: "Layout", options: WorkspaceLayout.allCases.map { ($0, $0.title) }, selection: Binding(
+                    Segmented(title: "Layout", options: WorkspaceLayout.allCases.map { ($0, Text($0.title)) }, selection: Binding(
                         get: { workspace.layout }, set: { model.run(.setLayout($0, ofWorkspace: workspace.name)) },
                     ))
                 }
@@ -52,17 +52,11 @@ struct WorkspaceColumn: View {
         if workspace.isAssignedToMonitor {
             Text(name).font(.body14).foregroundStyle(.quiet).help("Your settings keep it on this monitor")
         } else {
-            Menu {
+            Choice(title: "Monitor", value: name) {
                 ForEach(monitors, id: \.position) { monitor in
                     Button(monitor.name) { model.run(.moveWorkspace(workspace.name, toMonitor: monitor.position)) }
                 }
-            } label: {
-                HStack(spacing: 6) {
-                    Text(name).font(.body14).foregroundStyle(.quiet)
-                    Image(systemName: "chevron.up.chevron.down").font(.micro).foregroundStyle(.faint)
-                }
             }
-            .menuStyle(.button).buttonStyle(.plain).fixedSize()
         }
     }
 }

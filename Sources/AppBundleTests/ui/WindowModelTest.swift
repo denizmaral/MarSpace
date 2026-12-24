@@ -31,6 +31,20 @@ struct WindowModelTest {
         assertEquals(model.place, .workspaces)
     }
 
+    /// What is open beside the keyboard is a step of its own
+    @Test func testBackClosesTheKeyFirst() {
+        let model = WindowModel()
+        model.go(to: .shortcuts)
+        #expect(!model.isClose(picture))
+        model.keyboard.press(.a)
+        #expect(model.isClose(picture))
+        model.stepBack()
+        #expect(!model.isClose(picture))
+        assertEquals(model.place, .shortcuts)
+        model.stepBack()
+        assertEquals(model.place, .workspaces)
+    }
+
     /// Its changes are seen on a workspace that is on the screen
     @Test func testLookIsCloseToTheFocusedWorkspace() {
         let model = WindowModel()
