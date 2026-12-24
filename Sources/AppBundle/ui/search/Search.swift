@@ -8,7 +8,8 @@ struct Search {
         case window(OpaqueWindowId)
         case workspace(String)
         case setting(SettingItem)
-        case shortcut(KeyChord, mode: String)
+        /// Not by its keys: two shortcuts can have the same ones
+        case shortcut(IdentifiedList<Settings.Shortcut>.ID)
         case rule(IdentifiedList<Settings.WindowRule>.ID)
     }
 
@@ -109,8 +110,8 @@ extension Search {
         entries = desk.entries + SettingItem.allCases.map { item in
             Entry(.setting(item), .symbol(item.section.place.symbol), title: item.title, place: item.section.place.title, words: "\(item.section.title) \(item.note ?? "")")
         } + settings.modes.flatMap { mode in
-            mode.shortcuts.map { shortcut in
-                Entry(.shortcut(shortcut.chord, mode: mode.name), .symbol(WindowPlace.shortcuts.symbol), title: shortcut.actions.summary, place: KeyLabels.symbols(shortcut.chord))
+            zip(mode.shortcuts.ids, mode.shortcuts).map { id, shortcut in
+                Entry(.shortcut(id), .symbol(WindowPlace.shortcuts.symbol), title: shortcut.actions.summary, place: KeyLabels.symbols(shortcut.chord))
             }
         } + zip(settings.windowRules.ids, settings.windowRules).map { id, rule in
             Entry(
