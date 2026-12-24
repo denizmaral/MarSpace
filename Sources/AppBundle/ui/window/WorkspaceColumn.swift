@@ -30,7 +30,6 @@ struct WorkspaceColumn: View {
                     MainButton(title: "Go to \(workspace.name)") { model.run(.goToWorkspace(workspace.name)) }
                 }
             }
-            if let refusal = model.refusal { Text(refusal).font(.caption13).foregroundStyle(.text).fixedSize(horizontal: false, vertical: true) }
             Pane {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Layout").font(.body14).foregroundStyle(.text)

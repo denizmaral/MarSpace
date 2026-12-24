@@ -379,18 +379,28 @@ struct Pressed: ButtonStyle {
     }
 }
 
-/// What was just removed, for a while, and the way to have it back
-struct UndoNote: View {
+/// Over the page, for a while: what just happened or didn't, and what can be done about it
+struct FloatingNote: View {
     let message: String
-    let undo: () -> Void
+    var button: (title: String, press: () -> Void)? = nil
+    private static let height: CGFloat = 40
+    /// A longer message has more lines
+    private static let width: CGFloat = 520
 
     var body: some View {
         HStack(spacing: 16) {
-            Text(message).font(.body14).foregroundStyle(.text)
-            Button(action: undo) { Text("Undo").font(.body14.weight(.semibold)).foregroundStyle(.text).frame(height: 40).contentShape(.rect) }
+            Text(message).font(.body14).foregroundStyle(.text).fixedSize(horizontal: false, vertical: true).padding(.vertical, 8)
+            if let button {
+                Button(action: button.press) {
+                    Text(button.title).font(.body14.weight(.semibold)).foregroundStyle(.text).frame(height: Self.height).contentShape(.rect)
+                }
                 .buttonStyle(Pressed())
+            }
         }
+        .frame(minHeight: Self.height)
         .padding(.horizontal, 20)
+        .frame(maxWidth: Self.width)
+        .fixedSize(horizontal: true, vertical: false)
         .floats(Capsule(), shadow: 16)
     }
 }

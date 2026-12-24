@@ -40,8 +40,9 @@ final class WindowModel {
     }
     /// The windows have their titles from close by
     @ObservationIgnored private var titles: DeskTitlesWatch? = nil
-    /// Why the last thing that was asked for didn't happen
-    private(set) var refusal: String? = nil
+    /// Why the last thing that was asked for didn't happen, wherever it was asked for: on the map, beside a workspace, in the search
+    var refusal: String? { lastRefusal.value }
+    private let lastRefusal = ForAWhile<String>()
     /// ⌘K. nil: it isn't open
     private(set) var search: SearchModel? = nil
     private(set) var isHealthShown = false
@@ -97,7 +98,7 @@ final class WindowModel {
         (place == .look ? Motion.travel : .back).run {
             self.place = place
             opened = nil
-            refusal = nil
+            lastRefusal.clear()
         }
     }
 
@@ -105,7 +106,7 @@ final class WindowModel {
         Motion.travel.run {
             place = .workspaces
             opened = workspace
-            refusal = nil
+            lastRefusal.clear()
         }
     }
 
@@ -180,7 +181,10 @@ final class WindowModel {
         } else if let closeWhatIsOpen {
             closeWhatIsOpen()
         } else if opened != nil {
-            Motion.back.run { (opened, refusal) = (nil, nil) }
+            Motion.back.run {
+                opened = nil
+                lastRefusal.clear()
+            }
         } else if place != .workspaces {
             go(to: .workspaces)
         } else {
@@ -229,7 +233,10 @@ final class WindowModel {
 
     private func perform(_ action: DeskAction) async throws {
         let result = try await action.run()
-        let refusal = result.flatMap { $0.exitCode.rawValue == EXIT_CODE_ZERO ? nil : $0.stderr.joined(separator: "\n") }
-        Motion.surface.run { self.refusal = refusal }
+        if let result, result.exitCode.rawValue != EXIT_CODE_ZERO {
+            lastRefusal.show(result.stderr.joined(separator: "\n"))
+        } else {
+            lastRefusal.clear()
+        }
     }
 }
