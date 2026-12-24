@@ -10,7 +10,8 @@ paths:
   verdict does to the events) stays green when that step breaks: move the step into a function that both the production code and
   the test call, and leave only the system call outside. Evidence: `ColumnScrollGestureTest.eventsThatTheAppGets` drives
   `TrackpadColumnScrolling.Outcome.deliver(_:)`; it was rebuilt in the test twice, and two bugs were in the part that wasn't
-  tested.
+  tested. The steps of a session after a command are `refreshModel_nonCancellable()`, and a whole one is `runLightSession`: it runs in the
+  tests too (`DeskActionTest`). `DeskPreviewTest` listed the steps itself, and both it and the preview had left out the same one.
 - An expectation has no special case in a loop: the case gets a test of its own.
 - The values of a test are those that could break the claim, not those that confirm it. Evidence: "Dial is always equally wide"
   was tested with the letters A to T, and W is wider (`MenuBarItemTest.testTheDialIsAlwaysEquallyWideWithNamesOfOneLetter`).

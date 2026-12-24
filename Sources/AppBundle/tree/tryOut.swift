@@ -13,8 +13,9 @@ import Common
 /// `Workspace.tilesOnTheScreen()`, not with `layoutWorkspace()`), and it changes only the nodes of the workspaces and the
 /// minimized windows (a window that leaves its place gives its weight back to its dwindle split anchor, which may be
 /// minimized, see `returnWeightToDwindleSplitAnchor()`)
+/// - Parameter gaps: what is tried is laid out with them. nil: with those of the engine
 @MainActor
-func tryOut<T>(_ workspaces: [Workspace], _ change: () -> T) -> T {
+func tryOut<T>(_ workspaces: [Workspace], gaps: Gaps? = nil, _ change: () -> T) -> T {
     var nodes: [TreeNode] = []
     var seen: Set<ObjectIdentifier> = []
     func collect(_ node: TreeNode) {
@@ -34,7 +35,10 @@ func tryOut<T>(_ workspaces: [Workspace], _ change: () -> T) -> T {
     let memories = workspaceLayoutMemories // The next step of the cascade of a floating workspace
     let manipulated = currentlyManipulatedWithMouseWindowId
     currentlyManipulatedWithMouseWindowId = nil
+    let gapsOfTheEngine = config.gaps
+    if let gaps { config.gaps = gaps }
     defer {
+        config.gaps = gapsOfTheEngine
         currentlyManipulatedWithMouseWindowId = manipulated
         // The nodes that the change created aren't referenced by these anymore, and go away
         for (node, state) in trees { node.restore(state) }

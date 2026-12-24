@@ -114,12 +114,9 @@ extension DeskPicture {
         guard let window = Window.get(byId: window), let source = window.nodeWorkspace,
               let target = Workspace.all.first(where: { $0.name == name }), target !== source
         else { return nil }
-        return tryOut([source, target]) {
+        return tryOut(Workspace.all) { // A pinned window goes on to the workspace that is shown
             window.move(to: target)
-            for workspace in [source, target] {
-                workspace.applyFloatingLayout()
-                workspace.normalizeContainers()
-            }
+            settleWindows()
             return now(places: places)
         }
     }

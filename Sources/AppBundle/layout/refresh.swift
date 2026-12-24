@@ -92,9 +92,7 @@ func runHeavyCompleteRefreshSession(
 @MainActor
 func settleModel(_ scope: RefreshScope, missed: MissedChanges) async throws {
     if scope != .layout { try await normalizeLayoutReason(scope.pids, missed: missed) }
-    // New windows (after the window rules) and windows back from macOS native states
-    Workspace.applyFloatingLayouts()
-    normalizeContainers()
+    settleWindows() // New windows (after the window rules) and windows back from macOS native states
     Desk.shared.takePicture()
 }
 
@@ -182,11 +180,19 @@ func refreshModel_nonCancellable() async {
         if currentlyManipulatedWithMouseWindowId != nil && !isLeftMouseButtonDown { endManipulationWithMouse() }
         Workspace.garbageCollectUnusedWorkspaces()
         Workspace.forceAssignWorkspaces()
-        Workspace.movePinnedWindowsToVisibleWorkspaces()
+        Workspace.movePinnedWindowsToVisibleWorkspaces() // The callbacks see them where the user does
         await checkOnFocusChangedCallbacks_nonCancellable()
-        Workspace.applyFloatingLayouts() // E.g. a command moved a window to a floating workspace
-        normalizeContainers()
+        settleWindows() // E.g. a command moved a window to a floating workspace, or a callback showed another workspace
     }
+}
+
+/// What every change of the windows is followed by: each one is where its workspace and its pin put it, and the trees are normalized.
+/// It asks no app and runs nothing of the user, so a change can be tried with it (see `tryOut`)
+@MainActor
+func settleWindows() {
+    Workspace.movePinnedWindowsToVisibleWorkspaces()
+    Workspace.applyFloatingLayouts()
+    normalizeContainers()
 }
 
 /// - Parameter pids: the apps that are asked for their windows, nil: every app. The windows of the others are what
