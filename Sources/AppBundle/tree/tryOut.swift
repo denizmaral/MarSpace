@@ -31,6 +31,7 @@ func tryOut<T>(_ workspaces: [Workspace], _ change: () -> T) -> T {
     let trees = nodes.map { ($0, $0.treeState) }
     let shapes = nodes.compactMap { $0 as? TilingContainer }.map { ($0, $0.shapeState) }
     let places = nodes.compactMap { $0 as? Window }.map { ($0, $0.placeState) }
+    let memories = workspaceLayoutMemories // The next step of the cascade of a floating workspace
     let manipulated = currentlyManipulatedWithMouseWindowId
     currentlyManipulatedWithMouseWindowId = nil
     defer {
@@ -39,6 +40,7 @@ func tryOut<T>(_ workspaces: [Workspace], _ change: () -> T) -> T {
         for (node, state) in trees { node.restore(state) }
         for (container, state) in shapes { container.restore(state) }
         for (window, state) in places { window.restore(state) }
+        workspaceLayoutMemories = memories
     }
     return change()
 }

@@ -38,7 +38,17 @@ enum DeskAction: Equatable {
     @discardableResult
     func run() async throws -> CmdResult? {
         guard let token: RunSessionGuard = .isServerEnabled else { return nil }
-        return try await runLightSession(.deskAction, token) { await command?.run(.defaultEnv, .emptyStdin) }
+        // If the window that is moved had the focus, another one gets it. The user goes on in the window of MarSpace all the same
+        let event = RefreshSessionEvent.deskAction(keepsTheKeyboard: !goesThere && NSApplication.shared.isActive)
+        return try await runLightSession(event, token) { await command?.run(.defaultEnv, .emptyStdin) }
+    }
+
+    /// The user leaves the picture for what is on the screen
+    var goesThere: Bool {
+        switch self {
+            case .goToWorkspace, .goToWindow: true
+            case .moveWindow, .moveWorkspace, .setLayout: false
+        }
     }
 
     /// For who doesn't show the answer

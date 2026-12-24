@@ -27,6 +27,10 @@ final class Desk {
 
     private(set) var picture = DeskPicture()
 
+    /// What the desk looks like once the window that is held is dropped where it is now. nil: as it is
+    private(set) var pictureOfTheDrop: DeskPicture? = nil
+    @ObservationIgnored private var held: (window: OpaqueWindowId, workspace: String)? = nil
+
     /// The titles of the windows in the picture, while somebody watches them: as far as their apps have told them by now
     private(set) var titles: [OpaqueWindowId: String] = [:]
 
@@ -96,12 +100,30 @@ final class Desk {
         takePicture()
     }
 
+    /// The window is held over the workspace: ``pictureOfTheDrop`` follows every change of the desk until it is let go
+    func hold(_ window: OpaqueWindowId, over workspace: String) {
+        held = (window, workspace)
+        takePictureOfTheDrop()
+    }
+
+    func letGo() {
+        held = nil
+        takePictureOfTheDrop()
+    }
+
+    private func takePictureOfTheDrop() {
+        pictureOfTheDrop = held.flatMap { DeskPicture.after(moving: $0.window, to: $0.workspace, places: scope) }
+    }
+
+    private var scope: PlacesOfThePicture? { PlacesOfThePicture(all: watches.compactMap { $0.watch?.scope }) }
+
     /// After the last step of the model in every session, before the layout: that one asks the apps, and the UI must not wait for
     /// them. Asks no app itself. An equal picture isn't published: `@Observable` compares it
     func takePicture() {
         watches.removeAll { $0.watch == nil }
         let start = ContinuousClock.now
-        picture = DeskPicture.now(places: PlacesOfThePicture(all: watches.compactMap { $0.watch?.scope }))
+        picture = DeskPicture.now(places: scope)
+        if held != nil { takePictureOfTheDrop() }
         rememberTheFocus()
         log(ContinuousClock.now - start)
         if !titles.isEmpty || !titleWatches.isEmpty { followTitles() }

@@ -459,6 +459,10 @@ extension Window {
         fileprivate let floatingOwnState: FloatingOwnState
         fileprivate let dwindleSplitAnchor: TreeNode?
         fileprivate let tilingSlot: TilingSlot?
+        fileprivate let isFloatedByWorkspaceLayout: Bool
+        fileprivate let tiledOnFloatingWorkspace: Workspace?
+        fileprivate let floatingFrameToApply: Rect?
+        fileprivate let floatingFrameOfWorkspaceLayout: Rect?
     }
 
     var placeState: PlaceState {
@@ -469,6 +473,10 @@ extension Window {
             floatingOwnState: floatingOwnState,
             dwindleSplitAnchor: dwindleSplitAnchor,
             tilingSlot: tilingSlot,
+            isFloatedByWorkspaceLayout: isFloatedByWorkspaceLayout,
+            tiledOnFloatingWorkspace: tiledOnFloatingWorkspace,
+            floatingFrameToApply: floatingFrameToApply,
+            floatingFrameOfWorkspaceLayout: floatingFrameOfWorkspaceLayout,
         )
     }
 
@@ -479,6 +487,10 @@ extension Window {
         floatingOwnState = state.floatingOwnState
         dwindleSplitAnchor = state.dwindleSplitAnchor
         tilingSlot = state.tilingSlot
+        isFloatedByWorkspaceLayout = state.isFloatedByWorkspaceLayout
+        tiledOnFloatingWorkspace = state.tiledOnFloatingWorkspace
+        floatingFrameToApply = state.floatingFrameToApply
+        floatingFrameOfWorkspaceLayout = state.floatingFrameOfWorkspaceLayout
     }
 }
 

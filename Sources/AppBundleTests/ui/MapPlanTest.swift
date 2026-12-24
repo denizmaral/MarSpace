@@ -24,6 +24,21 @@ struct MapPlanTest {
     /// The smallest window, the usual one, and a large one
     private static let areas = [CGRect(x: 40, y: 60, width: 960, height: 600), CGRect(x: 40, y: 60, width: 1200, height: 760), CGRect(x: 60, y: 60, width: 2400, height: 1200)]
 
+    /// Where a window can be dropped
+    @Test func testEveryPointNearAWorkspaceIsOne() {
+        for (count, empty) in [(1, 0), (8, 6), (36, 20)] {
+            let plan = MapPlan(desk([Self.display], [count], empty: empty), in: Self.areas[1])
+            for (name, screen) in plan.screens {
+                for point in [
+                    CGPoint(x: screen.midX, y: screen.midY), CGPoint(x: screen.minX + 1, y: screen.minY + 1), CGPoint(x: screen.maxX - 1, y: screen.maxY - 1),
+                ] { assertEquals(plan.workspace(at: point), name) }
+                #expect(plan.workspace(at: CGPoint(x: screen.maxX + 2, y: screen.midY)) != nil) // Between two of them
+                if MapPlan.hasLabel(screen.width) { assertEquals(plan.workspace(at: CGPoint(x: screen.midX, y: screen.maxY + MapPlan.label - 1)), name) }
+            }
+            #expect(plan.workspace(at: CGPoint(x: -100, y: -100)) == nil)
+        }
+    }
+
     @Test func testAllWorkspacesAreThereAndNoneCoversAnother() {
         for (monitors, workspaces, empty) in [
             ([Self.laptop], [1], 0), ([Self.laptop], [1], 35), ([Self.laptop], [8], 6), ([Self.laptop], [36], 0), ([Self.laptop], [80], 20),

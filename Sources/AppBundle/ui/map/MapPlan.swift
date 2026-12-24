@@ -8,7 +8,7 @@ struct MapPlan: Equatable {
     private(set) var heads: [MonitorPosition: CGPoint] = [:]
     private var size = CGSize.zero
 
-    /// The height of the line under a workspace, with its name and its apps
+    /// The height of the line under a workspace, with its name and its apps (see ``hasLabel(_:)``)
     static let label: CGFloat = 30
     private static let head: CGFloat = 34
     private static let gap: CGFloat = 20
@@ -44,6 +44,19 @@ struct MapPlan: Equatable {
         }
         return (listed + picture.workspaces.filter { !$0.isListed }).map(\.name)
     }
+
+    /// The workspace at the point, or so near to it that there is no doubt: a window that is dropped between two of them has to go somewhere
+    func workspace(at point: CGPoint) -> String? {
+        if let (name, _) = screens.first(where: { $0.value.contains(point) }) { return name }
+        let distances = screens.mapValues { screen in
+            let card = CGRect(x: screen.minX, y: screen.minY, width: screen.width, height: screen.height + (Self.hasLabel(screen.width) ? Self.label : 0))
+            return hypot(max(card.minX - point.x, 0, point.x - card.maxX), max(card.minY - point.y, 0, point.y - card.maxY))
+        }
+        return distances.min { $0.value < $1.value }.flatMap { $0.value <= Self.gap ? $0.key : nil }
+    }
+
+    /// The name of a narrow workspace stands on it
+    static func hasLabel(_ width: CGFloat) -> Bool { width >= 90 }
 
     /// The largest map with that many rows. nil: it doesn't fit, or the workspaces in the rows would be too small
     private static func largest(_ picture: DeskPicture, rows: Int, in area: CGSize) -> MapPlan? {

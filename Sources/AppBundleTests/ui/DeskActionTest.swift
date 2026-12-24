@@ -70,6 +70,8 @@ struct DeskActionTest {
         #expect(DeskAction.moveWorkspace("b", toMonitor: monitors[2].position).command == nil)
     }
 
+
+
     @Test func testNothingHappensWhileMarSpaceIsDisabled() async throws {
         EngineState.shared.isEnabled = false
         defer { EngineState.shared.isEnabled = true }

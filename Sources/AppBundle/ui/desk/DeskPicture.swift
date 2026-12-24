@@ -106,6 +106,24 @@ extension PlacesOfThePicture {
 }
 
 extension DeskPicture {
+    /// The picture that the desk will have after the move of the window: the move is tried, with the steps that follow it in the session
+    ///
+    /// - Returns: nil if nothing would move: the window is gone or there already, or the workspace is gone
+    @MainActor
+    static func after(moving window: OpaqueWindowId, to name: String, places: PlacesOfThePicture?) -> DeskPicture? {
+        guard let window = Window.get(byId: window), let source = window.nodeWorkspace,
+              let target = Workspace.all.first(where: { $0.name == name }), target !== source
+        else { return nil }
+        return tryOut([source, target]) {
+            window.move(to: target)
+            for workspace in [source, target] {
+                workspace.applyFloatingLayout()
+                workspace.normalizeContainers()
+            }
+            return now(places: places)
+        }
+    }
+
     /// - Parameter places: nil: they aren't needed
     @MainActor
     static func now(places: PlacesOfThePicture?) -> DeskPicture {

@@ -15,10 +15,11 @@ struct WindowView: View {
             ZStack(alignment: .topLeading) {
                 Rectangle().fill(.ground)
                 WorkspaceMap(
-                    picture: picture, size: proxy.size, area: geometry.map,
+                    picture: picture, drop: Desk.shared.pictureOfTheDrop, titles: Desk.shared.titles, hand: model.hand, movesWindows: health.isOn,
+                    size: proxy.size, area: geometry.map,
                     closeUp: close.flatMap { close in screen.map { .init(workspace: close.name, place: $0) } },
                     border: model.store.settings.appearance.focusBorder,
-                    ringed: model.place == .look ? close : picture.focusedWorkspace,
+                    ringed: (model.place == .look ? close : picture.focusedWorkspace)?.name,
                 ) { model.comeCloser(to: $0.name) }
                     .animation(Motion.surface.allowed, value: picture) // What happens on the desk moves here too
                     .compositingGroup() // A window that covers another one covers it also while the map is pale

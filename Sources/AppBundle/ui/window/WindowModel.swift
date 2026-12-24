@@ -35,7 +35,11 @@ enum WindowPlace: String, CaseIterable, Identifiable {
 @Observable
 final class WindowModel {
     private(set) var place: WindowPlace
-    private var opened: String? = nil
+    private var opened: String? = nil {
+        didSet { titles = opened == nil ? nil : titles ?? desk.watchTitles() }
+    }
+    /// The windows have their titles from close by
+    @ObservationIgnored private var titles: DeskTitlesWatch? = nil
     /// Why the last thing that was asked for didn't happen
     private(set) var refusal: String? = nil
     /// ⌘K. nil: it isn't open
@@ -44,6 +48,8 @@ final class WindowModel {
     let store: SettingsStore
     let keyboard: KeyboardModel
     let rules: RulesModel
+    /// Carries the windows from one workspace to another
+    @ObservationIgnored private(set) lazy var hand = Hand(desk: desk) { [weak self] in try await self?.perform($0) }
     @ObservationIgnored private let desk: Desk
     @ObservationIgnored private let watch: DeskWatch
 
@@ -165,7 +171,9 @@ final class WindowModel {
     /// - Returns: whether there was one
     @discardableResult
     func stepBack() -> Bool {
-        if search != nil {
+        if hand.held != nil {
+            hand.putBack()
+        } else if search != nil {
             toggleSearch()
         } else if isHealthShown {
             toggleHealth()
@@ -210,15 +218,18 @@ final class WindowModel {
 
     /// The window closes. A rule that was changed runs, and MarSpace has its shortcuts back
     func close() {
+        hand.letGo()
         closeWhatIsOpen?()
         keyboard.stopRecording()
     }
 
     func run(_ action: DeskAction) {
-        Task.startUnstructured { @MainActor [weak self] in
-            let result = try await action.run()
-            let refusal = result.flatMap { $0.exitCode.rawValue == EXIT_CODE_ZERO ? nil : $0.stderr.joined(separator: "\n") }
-            Motion.surface.run { self?.refusal = refusal }
-        }
+        Task.startUnstructured { @MainActor [weak self] in try await self?.perform(action) }
+    }
+
+    private func perform(_ action: DeskAction) async throws {
+        let result = try await action.run()
+        let refusal = result.flatMap { $0.exitCode.rawValue == EXIT_CODE_ZERO ? nil : $0.stderr.joined(separator: "\n") }
+        Motion.surface.run { self.refusal = refusal }
     }
 }
