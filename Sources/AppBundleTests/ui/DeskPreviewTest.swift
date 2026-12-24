@@ -9,6 +9,7 @@ import Testing
 struct DeskPreviewTest {
     private let a: Workspace
     private let b: Workspace
+    // periphery:ignore - held: Desk has it weakly
     private let watch: DeskWatch
 
     init() {
@@ -49,6 +50,7 @@ struct DeskPreviewTest {
         Desk.shared.takePicture()
     }
 
+    // periphery:ignore - compared by ==
     private struct State: Equatable {
         var trees: [LayoutDescription] = []
         var windows: [String] = []

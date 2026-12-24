@@ -14,6 +14,7 @@ struct HandTest {
         _ = await action.command?.run(.defaultEnv, .emptyStdin)
         Desk.shared.takePicture()
     }
+    // periphery:ignore - held: Desk has it weakly
     private let watch: DeskWatch
     private static let area = CGRect(x: 40, y: 66, width: 1200, height: 760)
 
