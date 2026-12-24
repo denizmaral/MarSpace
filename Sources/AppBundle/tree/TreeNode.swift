@@ -18,7 +18,7 @@ open class TreeNode: Equatable, AeroAny {
     // - move-mouse command
     // - focus-follows-mouse
     var lastAppliedLayoutPhysicalRect: Rect? = nil // with real inner gaps
-    final var unboundStacktrace: String? = nil
+    final var unboundStacktrace: StackTrace? = nil
     /// Incremented every time the node is bound. Allows to detect that the node was moved after some point in time
     private(set) final var bindingGeneration: UInt64 = 0
     var isBound: Bool { parent != nil } // todo drop, once AeroSpace issue #1215 is fixed
@@ -119,7 +119,7 @@ open class TreeNode: Equatable, AeroAny {
         let index = _parent._children.remove(element: self) ?? dieT("Can't find child in its parent")
         check(_parent._mruChildren.remove(self))
         self._parent = nil
-        unboundStacktrace = getStringStacktrace()
+        unboundStacktrace = .now
 
         return BindingData(parent: _parent, adaptiveWeight: adaptiveWeight, index: index)
     }
@@ -151,7 +151,7 @@ open class TreeNode: Equatable, AeroAny {
 
     @discardableResult
     func unbindFromParent() -> BindingData {
-        unbindIfBound() ?? dieT("\(self) is already unbound. The stacktrace where it was unbound:\n\(unboundStacktrace.prettyDescription)")
+        unbindIfBound() ?? dieT("\(self) is already unbound. The stacktrace where it was unbound:\n\(unboundStacktrace.map(\.description) ?? "unknown")")
     }
 
     nonisolated public static func == (lhs: TreeNode, rhs: TreeNode) -> Bool {
@@ -178,7 +178,7 @@ extension TreeNode {
         fileprivate let adaptiveWeight: CGFloat
         fileprivate let mostRecentChildren: [TreeNode]
         fileprivate let bindingGeneration: UInt64
-        fileprivate let unboundStacktrace: String?
+        fileprivate let unboundStacktrace: StackTrace?
         fileprivate let lastAppliedLayoutPhysicalRect: Rect?
         fileprivate let lastAppliedLayoutVirtualRect: Rect?
     }

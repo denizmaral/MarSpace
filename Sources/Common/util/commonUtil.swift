@@ -37,7 +37,7 @@ public func bugPrompt(_ __message: String = "", isDie: Bool = false, fileId: MyF
         Displays have separate spaces: \(NSScreen.screensHaveSeparateSpaces)
 
         Stacktrace:
-        \(getStringStacktrace())
+        \(StackTrace.now)
         """
 }
 
@@ -124,8 +124,6 @@ public enum RefreshSessionEvent: Sendable, CustomStringConvertible {
         }
     }
 }
-
-public func getStringStacktrace() -> String { Thread.callStackSymbols.joined(separator: "\n") }
 
 @inlinable public func die(_ message: String = "", fileId: MyFileId = #myFileId) -> Never {
     dieT(message, fileId: fileId)
