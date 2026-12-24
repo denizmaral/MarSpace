@@ -6,7 +6,7 @@ struct RulesPlace: View {
     let size: CGSize
     let model: RulesModel
     @Environment(SettingsStore.self) private var store
-    private static let widest: CGFloat = 720
+
     private static let icon: CGFloat = 28
 
     var body: some View {
@@ -23,7 +23,7 @@ struct RulesPlace: View {
                     ForEach(AutomationEvent.allCases) { event in row(event) }
                 }
             }
-            .scrolls(under: WindowGeometry.bar, width: min(room, Self.widest))
+            .scrollsUnderTheBar(width: min(room, WindowGeometry.page))
             if let open = model.open {
                 Group {
                     switch open {
@@ -32,7 +32,7 @@ struct RulesPlace: View {
                     }
                 }
                 .id(open)
-                .scrolls(under: WindowGeometry.bar, width: WindowGeometry.column)
+                .scrollsUnderTheBar(width: WindowGeometry.column)
                 .transition(WindowView.beside)
             }
         }
@@ -150,17 +150,7 @@ private struct ReorderableRows<ID: Hashable & Sendable, Row: View>: View {
     }
 }
 
-extension View {
-    /// A column that scrolls, and fades out before it's under the bar
-    fileprivate func scrolls(under bar: CGFloat, width: CGFloat) -> some View {
-        scrollsAsColumn(width: width, top: bar + 28, bottom: 72).mask {
-            VStack(spacing: 0) {
-                LinearGradient(colors: [.clear, .black], startPoint: UnitPoint(x: 0.5, y: 0.55), endPoint: .bottom).frame(height: bar + 14)
-                Color.black
-            }
-        }
-    }
-}
+
 
 extension AutomationEvent {
     fileprivate var symbol: String {

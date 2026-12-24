@@ -10,6 +10,8 @@ struct WorkspaceMap: View {
     /// The workspace that the camera is close to, and where its screen stands then. nil: the whole map
     let closeUp: CloseUp?
     let border: Settings.Appearance.FocusBorder
+    /// The one whose front window has the border
+    let ringed: WorkspacePicture?
     let choose: (WorkspacePicture) -> Void
 
     struct CloseUp: Equatable {
@@ -42,11 +44,11 @@ struct WorkspaceMap: View {
                         .allowsHitTesting(closeUp == nil)
                 }
             }
-            if let focused = picture.focusedWorkspace, let screen = plan.screens[focused.name], let monitor = picture.monitors.getOrNil(atIndex: focused.monitorIndex) {
+            if let ringed, let screen = plan.screens[ringed.name], let monitor = picture.monitors.getOrNil(atIndex: ringed.monitorIndex) {
                 let rect = camera.apply(screen)
                 let scale = rect.width / monitor.size.width
-                FocusRing(rect: focused.focusFrame(on: rect), corner: MapCorners(radius: border.radius, scale: scale).ofAWindow, scale: scale, border: border)
-                    .opacity(closeUp == nil || closeUp?.workspace == focused.name ? 1 : 0)
+                FocusRing(rect: ringed.focusFrame(on: rect), corner: MapCorners(radius: border.radius, scale: scale).ofAWindow, scale: scale, border: border)
+                    .opacity(closeUp == nil || closeUp?.workspace == ringed.name ? 1 : 0)
                     .zIndex(1)
             }
         }

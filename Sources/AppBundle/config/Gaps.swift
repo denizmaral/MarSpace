@@ -4,6 +4,8 @@ import Common
 struct Gaps: Equatable, Sendable {
     var inner: Inner
     var outer: Outer
+    /// No outer gaps around the only tiling window of a workspace (Hyprland's "smart gaps")
+    var noneAroundSingleWindow = false
 
     static let zero = Gaps(inner: .init(vertical: 0, horizontal: 0), outer: .init(left: 0, bottom: 0, top: 0, right: 0))
 

@@ -13,6 +13,12 @@ struct DeskPicture: Equatable {
 
     var focusedWorkspace: WorkspacePicture? { workspaces.first(where: \.isFocused) }
 
+    /// On which the look is seen while it's changed: the one that has the focus, unless it's empty
+    var workspaceOfTheLook: WorkspacePicture? {
+        if let focusedWorkspace, !focusedWorkspace.windows.isEmpty { return focusedWorkspace }
+        return workspaces.filter { !$0.windows.isEmpty }.max { $0.windows.count < $1.windows.count } ?? focusedWorkspace
+    }
+
     /// The name of the monitor that shows the workspace. nil if none does, or if there is only one: nothing to tell apart
     func nameOfMonitor(showing workspace: WorkspacePicture) -> String? {
         monitors.count > 1 && workspace.isVisible ? monitors.getOrNil(atIndex: workspace.monitorIndex)?.name : nil
@@ -86,13 +92,18 @@ struct PlacesOfThePicture: Equatable {
     var workspaces: Workspaces
     /// Of the largest workspace that is drawn somewhere
     var pixels: CGSize
+    /// nil: those of the engine
+    var gaps: Gaps? = nil
 }
 
 extension PlacesOfThePicture {
     /// What serves all of them. nil: nobody asks
     init?(all: [Self]) {
         guard let width = all.map(\.pixels.width).max(), let height = all.map(\.pixels.height).max() else { return nil }
-        self.init(workspaces: all.contains { $0.workspaces == .all } ? .all : .focused, pixels: CGSize(width: width, height: height))
+        self.init(
+            workspaces: all.contains { $0.workspaces == .all } ? .all : .focused, pixels: CGSize(width: width, height: height),
+            gaps: all.lazy.compactMap(\.gaps).first,
+        )
     }
 }
 
@@ -124,7 +135,7 @@ extension DeskPicture {
                         )
                     },
                     frontToBack: isFocused || isWatched ? workspace.windowsFrontToBack.map(\.windowId) : [],
-                    places: isWatched ? places.map { workspace.placesOfTheWindows(pixels: $0.pixels) } : nil,
+                    places: isWatched ? places.map { workspace.placesOfTheWindows(pixels: $0.pixels, gaps: $0.gaps ?? config.gaps) } : nil,
                 )
             },
         )

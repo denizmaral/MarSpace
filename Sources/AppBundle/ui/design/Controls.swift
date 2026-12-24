@@ -8,13 +8,7 @@ struct Pane<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let title {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.subtitle).foregroundStyle(.text).accessibilityAddTraits(.isHeader)
-                    if let note { Text(note).note() }
-                }
-                .padding(.horizontal, 4)
-            }
+            if let title { PaneTitle(title: title, note: note) }
             Group(subviews: content) { rows in
                 VStack(spacing: 0) {
                     ForEach(rows) { row in
@@ -28,9 +22,28 @@ struct Pane<Content: View>: View {
     }
 }
 
+/// Over a ``Pane``, or over what stands without one
+struct PaneTitle: View {
+    let title: String
+    var note: String? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.subtitle).foregroundStyle(.text).accessibilityAddTraits(.isHeader)
+            if let note { Text(note).note() }
+        }
+        .padding(.horizontal, 4)
+    }
+}
+
 /// Between two rows of a ``Pane``
 enum PaneLine {
     static let height: CGFloat = 1
+}
+
+extension Text {
+    /// A line about what stands next to it
+    func note() -> some View { font(.caption13).foregroundStyle(.quiet).fixedSize(horizontal: false, vertical: true) }
 }
 
 extension View {
@@ -44,15 +57,29 @@ extension View {
 /// What it is on the left, its control on the right
 struct LabeledRow<Trail: View>: View {
     let title: String
+    var note: String? = nil
     @ViewBuilder let trail: Trail
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(title).font(.body14).foregroundStyle(.text)
+            RowTitle(title: title, note: note)
             Spacer(minLength: 12)
             trail
         }
         .paneRow()
+    }
+}
+
+/// What a row is about
+struct RowTitle: View {
+    let title: String
+    var note: String? = nil
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.body14).foregroundStyle(.text)
+            if let note { Text(note).note() }
+        }
     }
 }
 
@@ -123,6 +150,63 @@ struct Switch: View {
                 .contentShape(.capsule)
                 .animation(Motion.press.allowed, value: configuration.isPressed)
         }
+    }
+}
+
+/// A number: a track, a knob, and the value in digits of equal width
+struct NumberSlider<Accessory: View>: View {
+    let title: String
+    @Binding var value: Int
+    let limits: SettingLimits
+    /// Beside the value
+    @ViewBuilder let accessory: Accessory
+    private let knob: CGFloat = 18
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 6) {
+                Text(title).font(.body14).foregroundStyle(.text)
+                Spacer()
+                Text("\(value) \(limits.unit.rawValue)").font(.caption13).monospacedDigit().foregroundStyle(.quiet)
+                accessory
+            }
+            track
+        }
+    }
+
+    private var track: some View {
+        GeometryReader { geometry in
+            let way = geometry.size.width - knob
+            let part = min(max(CGFloat(value - limits.range.lowerBound) / CGFloat(limits.range.count - 1), 0), 1)
+            ZStack(alignment: .leading) {
+                Capsule().fill(.track).frame(height: 5)
+                Capsule().fill(.tint).frame(width: way * part + knob / 2, height: 5)
+                Circle().fill(.white).shadow(color: .black.opacity(0.25), radius: 2, y: 1).frame(width: knob, height: knob).offset(x: way * part)
+            }
+            .frame(maxHeight: .infinity)
+            .contentShape(.rect)
+            .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+                if way > 0 { set(CGFloat(limits.range.lowerBound) + (drag.location.x - knob / 2) / way * CGFloat(limits.range.count - 1)) }
+            })
+        }
+        .frame(height: 20)
+        .accessibilityRepresentation {
+            Slider(value: Binding(get: { Double(value) }, set: { set($0) }), in: Double(limits.range.lowerBound) ... Double(limits.range.upperBound), step: Double(limits.step)) {
+                Text(title)
+            }
+        }
+    }
+
+    private func set(_ exact: CGFloat) {
+        let step = CGFloat(limits.step)
+        let next = Int((exact / step).rounded() * step).coerce(in: limits.range)
+        if next != value { value = next }
+    }
+}
+
+extension NumberSlider where Accessory == EmptyView {
+    init(title: String, value: Binding<Int>, limits: SettingLimits) {
+        self.init(title: title, value: value, limits: limits) {}
     }
 }
 

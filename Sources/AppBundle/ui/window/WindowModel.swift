@@ -31,10 +31,12 @@ final class WindowModel {
     let store: SettingsStore
     let keyboard: KeyboardModel
     let rules: RulesModel
+    @ObservationIgnored private let desk: Desk
     @ObservationIgnored private let watch: DeskWatch
 
     init(desk: Desk = .shared, store: SettingsStore = .shared) {
         self.store = store
+        self.desk = desk
         keyboard = KeyboardModel(store: store, pauseHotkeys: setHotkeysPaused)
         rules = RulesModel(store: store) { rule in Task.startUnstructured { @MainActor in await store.finishedEditing(windowRule: rule) } }
         // A workspace is never drawn larger than the largest monitor
@@ -42,9 +44,14 @@ final class WindowModel {
         watch = desk.watch(.all, pixels: CGSize(width: monitors.map(\.width).max() ?? 0, height: monitors.map(\.height).max() ?? 0))
     }
 
-    /// The workspace that the camera is close to. nil: the whole map. Look shows its changes on the workspace that has the focus
+    /// The workspace that the camera is close to. nil: the whole map
     func closeTo(_ picture: DeskPicture) -> WorkspacePicture? {
-        place == .look ? picture.focusedWorkspace : open(picture)
+        place == .look ? picture.workspaceOfTheLook : open(picture)
+    }
+
+    /// The map has the gaps that are set, before the engine has them
+    func showGaps() {
+        desk.layOut(with: store.settings.appearance.gaps.runtimeGaps, for: watch)
     }
 
     /// An empty workspace may be gone from one moment to the next

@@ -52,6 +52,38 @@ struct DeskPictureTest {
         #expect(pictured?.places == nil)
     }
 
+    /// A slider of the gaps moves the windows of the map at once. The real ones follow once the settings are applied, and until then the
+    /// layout has the old gaps
+    @Test func testTheMapTriesGaps() {
+        TestWindow.new(id: 1, parent: workspace.rootTilingContainer)
+        TestWindow.new(id: 2, parent: workspace.rootTilingContainer)
+        let watch = Desk.shared.watch(.focused, pixels: CGSize(width: 40, height: 20)) // Three quarters are whole pixels
+        assertEquals(pictured?.places?[2]?.minX, 0.5)
+        var gaps = Gaps.zero
+        gaps.inner.horizontal = 960
+        Desk.shared.layOut(with: gaps, for: watch)
+        assertEquals(pictured?.places?[2]?.minX, 0.75)
+        assertEquals(config.gaps, .zero)
+        Desk.shared.takePicture() // A session in between doesn't take them back
+        assertEquals(pictured?.places?[2]?.minX, 0.75)
+        withExtendedLifetime(watch) {}
+    }
+
+    /// Nobody sees a gap on an empty workspace
+    @Test func testTheLookIsSeenOnAWorkspaceWithWindows() {
+        let (one, two) = (Workspace.get(byName: "b"), Workspace.get(byName: "c"))
+        Desk.shared.takePicture()
+        assertEquals(Desk.shared.picture.workspaceOfTheLook?.name, "a") // Better than none
+        TestWindow.new(id: 1, parent: one.rootTilingContainer)
+        TestWindow.new(id: 2, parent: two.rootTilingContainer)
+        TestWindow.new(id: 3, parent: two.rootTilingContainer)
+        Desk.shared.takePicture()
+        assertEquals(Desk.shared.picture.workspaceOfTheLook?.name, "c")
+        TestWindow.new(id: 4, parent: workspace.rootTilingContainer)
+        Desk.shared.takePicture()
+        assertEquals(Desk.shared.picture.workspaceOfTheLook?.name, "a")
+    }
+
     /// The map of the window shows all workspaces, the menu bar item only the focused one. As long as both watch, the picture serves both
     @Test func testThePlacesOfAllWorkspacesForAMapOfThem() {
         let other = Workspace.get(byName: "b")

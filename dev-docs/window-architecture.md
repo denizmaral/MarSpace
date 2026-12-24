@@ -196,17 +196,23 @@ control as a typed description:
 enum SettingControl {
     case toggle(WritableKeyPath<Settings, Bool>)
     case number(WritableKeyPath<Settings, Int>, SettingLimits)
-    case sides([WritableKeyPath<Settings, Int>], SettingLimits) // One slider while they are equal
-    case choice(SettingChoice)                                  // The cases of an enum, with their titles
+    case sides([(title: String, value: WritableKeyPath<Settings, Int>)], SettingLimits) // One slider while they are equal
+    case choice(SettingChoice)                                                          // The cases of an enum, with their titles
+    case placement(WritableKeyPath<Settings, NewWindowPlacement>)                       // Pictures of it
     case color(WritableKeyPath<Settings, BorderColor>)
-    case list(SettingList)                                      // Shortcuts, rules, automation, monitors
-    case menuBar(MenuBarSetting)                                // In the user defaults
+    case persistentWorkspaces
+    case monitorAssignments
+    case itsPlace                                                                       // The shortcuts, the rules: a whole place
 }
 ```
 
 The view builds the control from the description and from nothing else: there is no binding beside it, so an item can't show the
-control of another setting. The places draw their rows from the items of their place, ⌘K searches them.
+control of another setting. The places draw their rows from the items of their place, ⌘K searches them. The style of the menu bar item isn't in
+it: it is in the user defaults, and chosen in the panel (part 4).
 
+- The place Look is the map from close by, on the workspace that has the focus, or, if it is empty, the one with the most windows: nobody sees a gap
+  on an empty screen. Its map follows a slider at once: the watch of the window has the gaps that are set (`Desk.layOut(with:for:)`), and
+  the picture is laid out with them. The windows themselves follow once the settings are applied, 250 ms after the last change.
 - `SettingLimits` are static values of `Settings`, next to the field. The compiler and the item both read them. The width of a
   column has 20 to 100 percent: the range of the slider, the only thing that ever wrote the value. The compiler accepted 10 and
   clamps to 20 now; a saved value isn't changed.

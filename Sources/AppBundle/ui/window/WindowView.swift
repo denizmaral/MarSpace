@@ -17,24 +17,32 @@ struct WindowView: View {
                     picture: picture, size: proxy.size, area: geometry.map,
                     closeUp: close.flatMap { close in screen.map { .init(workspace: close.name, place: $0) } },
                     border: model.store.settings.appearance.focusBorder,
+                    ringed: model.place == .look ? close : picture.focusedWorkspace,
                 ) { model.comeCloser(to: $0.name) }
                     .animation(Motion.surface.allowed, value: picture) // What happens on the desk moves here too
                     .opacity(showsMap ? 1 : 0)
                     .scaleEffect(showsMap ? 1 : 0.94)
                     .allowsHitTesting(showsMap)
                     .accessibilityHidden(!showsMap)
-                if model.place == .workspaces, let close, let screen {
-                    WorkspaceColumn(workspace: close, monitors: picture.monitors)
-                        .scrollsAsColumn(bottom: WindowGeometry.margin)
-                        .frame(height: proxy.size.height - screen.minY)
-                        .id(close.name)
-                        .offset(x: screen.maxX + WindowGeometry.margin, y: screen.minY)
-                        .transition(Self.beside)
+                if let close, let screen {
+                    Group {
+                        if model.place == .look {
+                            VStack(alignment: .leading, spacing: 24) { SettingSections(of: .look) }
+                        } else {
+                            WorkspaceColumn(workspace: close, monitors: picture.monitors).id(close.name)
+                        }
+                    }
+                    .scrollsAsColumn(bottom: WindowGeometry.margin)
+                    .frame(height: proxy.size.height - screen.minY)
+                    .id(model.place)
+                    .offset(x: screen.maxX + WindowGeometry.margin, y: screen.minY)
+                    .transition(Self.beside)
                 }
                 if model.place == .shortcuts {
                     ShortcutsPlace(size: proxy.size, picture: picture, model: model.keyboard).transition(Self.page)
                 }
                 if model.place == .rules { RulesPlace(size: proxy.size, model: model.rules).transition(Self.page) }
+                if model.place == .behavior { BehaviorPlace(size: proxy.size).transition(Self.page) }
                 WindowBar(isOpen: model.isClose(picture)).frame(width: proxy.size.width)
                 if let removal = model.store.removal {
                     UndoNote(message: removal.message, undo: model.store.undoRemoval)
@@ -45,6 +53,7 @@ struct WindowView: View {
             .animation(Motion.surface.allowed, value: model.store.removal)
         }
         .ignoresSafeArea()
+        .onChange(of: model.store.settings.appearance.gaps, initial: true) { model.showGaps() }
         .environment(model.store)
         .tint(Color(nsColor: .controlAccentColor))
     }

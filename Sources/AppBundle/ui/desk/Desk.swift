@@ -5,7 +5,7 @@ import Observation
 /// Who draws where the windows are holds it for as long as it draws. See ``Desk/watch(_:pixels:)``
 @MainActor
 final class DeskWatch {
-    fileprivate let scope: PlacesOfThePicture
+    fileprivate var scope: PlacesOfThePicture
 
     fileprivate init(scope: PlacesOfThePicture) { self.scope = scope }
 }
@@ -36,6 +36,14 @@ final class Desk {
         watches.append(WeakWatch(watch: watch))
         takePicture()
         return watch
+    }
+
+    /// The places are those with these gaps for as long as the watch is held: the map follows a slider at once, the windows follow the settings
+    /// once they are applied
+    func layOut(with gaps: Gaps, for watch: DeskWatch) {
+        if watch.scope.gaps == gaps { return }
+        watch.scope.gaps = gaps
+        takePicture()
     }
 
     /// After the last step of the model in every session, before the layout: that one asks the apps, and the UI must not wait for

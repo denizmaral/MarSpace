@@ -186,8 +186,8 @@ private struct GeneralPane: View {
             }
 
             Section("Layout") {
-                Picker(selection: defaultLayout) {
-                    ForEach(DefaultLayout.allCases, id: \.self) { Text($0.title).tag($0) }
+                Picker(selection: $general.defaultLayout) {
+                    ForEach(Settings.General.DefaultLayout.allCases, id: \.self) { Text($0.title).tag($0) }
                 } label: {
                     Text("Workspace layout")
                     Text("A shortcut with “Switch the workspace layout” switches a workspace between tiling, scrolling and floating")
@@ -248,66 +248,6 @@ private struct GeneralPane: View {
             }
         }
         .formStyle(.grouped)
-    }
-
-    /// The default layout of the workspaces: a tiling workspace with tiles or an accordion, scrolling, or floating
-    private var defaultLayout: Binding<DefaultLayout> {
-        Binding(
-            get: {
-                switch general.defaultWorkspaceLayout {
-                    case .tiling: general.defaultRootLayout == .accordion ? .accordion : .tiles
-                    case .scrolling: .scrolling
-                    case .floating: .floating
-                }
-            },
-            set: { choice in
-                // One write: a binding read in an action can give the value of the last render, a second write would
-                // undo the first (Floating → Tiles stayed Floating)
-                var value = general
-                switch choice {
-                    case .tiles, .accordion:
-                        value.defaultWorkspaceLayout = .tiling
-                        value.defaultRootLayout = choice == .tiles ? .tiles : .accordion
-                    case .scrolling: value.defaultWorkspaceLayout = .scrolling
-                    case .floating: value.defaultWorkspaceLayout = .floating
-                }
-                general = value
-            },
-        )
-    }
-}
-
-private enum DefaultLayout: CaseIterable {
-    case tiles, accordion, scrolling, floating
-
-    var title: String {
-        switch self {
-            case .tiles: "Tiles"
-            case .accordion: "Accordion"
-            case .scrolling: "Scrolling"
-            case .floating: "Floating"
-        }
-    }
-}
-
-extension NewWindowPlacement: CaseIterable {
-    static let allCases: [NewWindowPlacement] = [.dwindle, .balanced, .i3]
-
-    var title: String {
-        switch self {
-            case .dwindle: "Split the focused window"
-            case .balanced: "Split the largest window"
-            case .i3: "Next to the focused window"
-        }
-    }
-}
-
-extension NewDialogOnHiddenWorkspace {
-    var title: String {
-        switch self {
-            case .goToIt: "Go to it"
-            case .waits: "Wait there"
-        }
     }
 }
 
@@ -387,7 +327,7 @@ private struct AppearancePane: View {
                     ValueSlider(value: Binding(
                         get: { appearance.gaps.innerHorizontal },
                         set: { value in
-                            var gaps = appearance.gaps // One write, see GeneralPane.defaultLayout
+                            var gaps = appearance.gaps // One write: a binding read in an action can give the value of the last render
                             (gaps.innerHorizontal, gaps.innerVertical) = (value, value)
                             appearance.gaps = gaps
                         },
@@ -399,7 +339,7 @@ private struct AppearancePane: View {
                         ValueSlider(value: Binding(
                             get: { appearance.gaps.outerTop },
                             set: { value in
-                                var gaps = appearance.gaps // One write, see GeneralPane.defaultLayout
+                                var gaps = appearance.gaps // One write: a binding read in an action can give the value of the last render
                                 (gaps.outerTop, gaps.outerBottom, gaps.outerLeft, gaps.outerRight) = (value, value, value, value)
                                 appearance.gaps = gaps
                             },
@@ -528,39 +468,6 @@ private struct MockWindow: View {
                 }
             }
             .shadow(color: .black.opacity(0.15), radius: 3, y: 1)
-    }
-}
-
-extension BorderColor {
-    var style: AnyShapeStyle {
-        switch self {
-            case .solid(let color): AnyShapeStyle(color.color)
-            case .gradient(let start, let end, let direction):
-                AnyShapeStyle(LinearGradient(
-                    colors: [start.color, end.color],
-                    startPoint: direction == .topLeftToBottomRight ? .topLeading : .topTrailing,
-                    endPoint: direction == .topLeftToBottomRight ? .bottomTrailing : .bottomLeading,
-                ))
-        }
-    }
-}
-
-extension ARGB {
-    var color: Color {
-        Color(
-            .sRGB,
-            red: Double((value >> 16) & 0xFF) / 255,
-            green: Double((value >> 8) & 0xFF) / 255,
-            blue: Double(value & 0xFF) / 255,
-            opacity: Double((value >> 24) & 0xFF) / 255,
-        )
-    }
-
-    init(_ color: Color) {
-        let nsColor = NSColor(color).usingColorSpace(.sRGB) ?? .white
-        func byte(_ component: CGFloat) -> UInt32 { UInt32((min(max(component, 0), 1) * 255).rounded()) }
-        self.init(byte(nsColor.alphaComponent) << 24 | byte(nsColor.redComponent) << 16 | byte(nsColor.greenComponent) << 8
-            | byte(nsColor.blueComponent))
     }
 }
 
