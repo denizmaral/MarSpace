@@ -28,23 +28,27 @@ struct Search {
         /// Where it is
         let place: String
         fileprivate let names: [String]
-        /// The names and what else finds it: where it is, its note
-        fileprivate let text: String
+        /// All that finds it: the names, where it is, its note
+        fileprivate let texts: [(part: TypedWord.Part, text: String)]
 
         var id: Target { target }
 
-        fileprivate init(_ target: Target, _ face: Face, title: String, subtitle: String = "", place: String, shortName: String? = nil, words: String = "") {
+        /// - Parameter heading: more names of where it is
+        fileprivate init(
+            _ target: Target, _ face: Face, title: String, subtitle: String = "", place: String, shortName: String = "", heading: String = "", note: String = "",
+        ) {
             (self.target, self.face, self.title, self.subtitle, self.place) = (target, face, title, subtitle, place)
-            names = [title, subtitle, shortName ?? ""].filter { !$0.isEmpty }.map(\.folded)
-            text = (names + [place.folded, words.folded]).joined(separator: " ")
+            let (title, subtitle, shortName) = (title.folded, subtitle.folded, shortName.folded)
+            names = [title, subtitle, shortName].filter { !$0.isEmpty }
+            texts = [(.name, "\(title) \(shortName)"), (.place, "\(place) \(heading)".folded), (.sentence, "\(subtitle) \(note.folded)")]
         }
     }
 
-    /// How well an entry fits what was typed, the best first. Letters in the middle of a word come last: hardly anybody means them
-    private enum Fit: Int, Comparable {
+    /// How well an entry fits what was typed, the best first. Letters in the middle of a word come after all beginnings: hardly anybody means them
+    private enum Fit: Comparable {
         case isTheName, beginsTheName, beginsWordsOfTheName, beginsWords, isInside
-
-        static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
+        /// What was typed isn't there, but a word that is close to it
+        case mistyped(slips: Int, TypedWord.Extent, TypedWord.Part)
     }
 
     private let entries: [Entry]
@@ -56,21 +60,43 @@ struct Search {
         let query = query.folded.trimmingCharacters(in: .whitespaces)
         if query.isEmpty { return Array(suggestions.prefix(limit)) }
         let words = query.split(separator: " ").map(String.init)
-        let fitting = entries.enumerated().compactMap { index, entry in Self.fit(entry, query, words).map { (fit: $0, index: index, entry: entry) } }
-        return fitting.sorted { ($0.fit, $0.index) < ($1.fit, $1.index) }.prefix(limit).map(\.entry)
+        var fits = entries.map { Self.fit($0, query, words) }
+        // Whatever begins something wasn't mistyped
+        if !fits.contains(where: { $0.map { $0 < .isInside } ?? false }) {
+            let words = words.map(TypedWord.init)
+            if words.contains(where: { $0.slipsAllowed(in: .name) > 0 }) {
+                for index in entries.indices where fits[index] == nil { fits[index] = Self.fit(entries[index], mistyped: words) }
+            }
+        }
+        let fitting = zip(fits, entries.indices).compactMap { fit, index in fit.map { (fit: $0, index: index) } }
+        return fitting.sorted(by: <).prefix(limit).map { entries[$0.index] }
     }
 
     private static func fit(_ entry: Entry, _ query: String, _ words: [String]) -> Fit? {
         if entry.names.contains(query) { return .isTheName }
         if entry.names.contains(where: { $0.hasPrefix(query) }) { return .beginsTheName }
-        guard words.allSatisfy(entry.text.contains) else { return nil }
+        guard words.allSatisfy({ word in entry.texts.contains { $0.text.contains(word) } }) else { return nil }
         if beginEach(words, in: entry.names) { return .beginsWordsOfTheName }
-        return beginEach(words, in: [entry.text]) ? .beginsWords : .isInside
+        return beginEach(words, in: entry.texts.map(\.text)) ? .beginsWords : .isInside
+    }
+
+    /// Each of the words begins one of the entry's words, but for its slips. The entry is as good as the worst of them
+    private static func fit(_ entry: Entry, mistyped words: [TypedWord]) -> Fit? {
+        let texts = entry.texts.map { (part: $0.part, words: $0.text.words) }
+        var worst = (slips: 0, extent: TypedWord.Extent.wholeWord, part: TypedWord.Part.name)
+        for word in words {
+            let matches = texts.compactMap { text in
+                word.closest(of: text.words, slips: word.slipsAllowed(in: text.part)).map { (slips: $0.slips, extent: $0.extent, part: text.part) }
+            }
+            guard let best = matches.min(by: <) else { return nil }
+            worst = (worst.slips + best.slips, max(worst.extent, best.extent), max(worst.part, best.part))
+        }
+        return .mistyped(slips: worst.slips, worst.extent, worst.part)
     }
 
     /// Each of the words begins one of the texts' words
     private static func beginEach(_ words: [String], in texts: [String]) -> Bool {
-        let begun = texts.flatMap { $0.split { !$0.isLetter && !$0.isNumber } }
+        let begun = texts.flatMap(\.words)
         return words.allSatisfy { word in begun.contains { $0.hasPrefix(word) } }
     }
 }
@@ -78,6 +104,8 @@ struct Search {
 extension String {
     /// "Écran" is found by "ecran"
     fileprivate var folded: String { folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
+
+    fileprivate var words: [Substring] { split { !$0.isLetter && !$0.isNumber } }
 }
 
 extension Search {
@@ -92,7 +120,7 @@ extension Search {
         let ofWindows = windows.map { window, workspace in
             Entry(
                 .window(window.id), window.appBundleUrl.map(Face.app) ?? .symbol("macwindow"),
-                title: window.appName ?? "Window", subtitle: titles[window.id] ?? "", place: workspace.name, words: "workspace \(workspace.name)",
+                title: window.appName ?? "Window", subtitle: titles[window.id] ?? "", place: workspace.name, heading: "workspace \(workspace.name)",
             )
         }
         entries = ofWindows + picture.workspaces.map { workspace in
@@ -107,7 +135,7 @@ extension Search {
         let desk = Search(picture, titles: titles, recent: recent)
         suggestions = desk.suggestions
         entries = desk.entries + SettingItem.allCases.map { item in
-            Entry(.setting(item), .symbol(item.section.place.symbol), title: item.title, place: item.section.place.title, words: "\(item.section.title) \(item.note ?? "")")
+            Entry(.setting(item), .symbol(item.section.place.symbol), title: item.title, place: item.section.place.title, heading: item.section.title, note: item.note ?? "")
         } + settings.modes.flatMap { mode in
             zip(mode.shortcuts.ids, mode.shortcuts).map { id, shortcut in
                 Entry(.shortcut(id), .symbol(WindowPlace.shortcuts.symbol), title: shortcut.actions.summary, place: KeyLabels.symbols(shortcut.chord))
@@ -115,7 +143,7 @@ extension Search {
         } + zip(settings.windowRules.ids, settings.windowRules).map { id, rule in
             Entry(
                 .rule(id), rule.condition.appBundleId.flatMap(AppCatalog.url(of:)).map(Face.app) ?? .symbol(WindowPlace.rules.symbol),
-                title: rule.title, place: rule.actions.summary, words: WindowPlace.rules.title,
+                title: rule.title, place: rule.actions.summary, heading: WindowPlace.rules.title,
             )
         }
     }
