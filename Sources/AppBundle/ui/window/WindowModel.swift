@@ -28,10 +28,13 @@ final class WindowModel {
     private var opened: String? = nil
     /// Why the last thing that was asked for didn't happen
     private(set) var refusal: String? = nil
-    let keyboard = KeyboardModel()
+    let store: SettingsStore
+    let keyboard: KeyboardModel
     @ObservationIgnored private let watch: DeskWatch
 
-    init(desk: Desk = .shared) {
+    init(desk: Desk = .shared, store: SettingsStore = .shared) {
+        self.store = store
+        keyboard = KeyboardModel(store: store, pauseHotkeys: setHotkeysPaused)
         // A workspace is never drawn larger than the largest monitor
         let monitors = desk.picture.monitors.map(\.size)
         watch = desk.watch(.all, pixels: CGSize(width: monitors.map(\.width).max() ?? 0, height: monitors.map(\.height).max() ?? 0))
@@ -45,6 +48,11 @@ final class WindowModel {
     /// An empty workspace may be gone from one moment to the next
     func open(_ picture: DeskPicture) -> WorkspacePicture? {
         opened.flatMap { name in picture.workspaces.first { $0.name == name } }
+    }
+
+    /// Something is open that a step back leaves
+    func isClose(_ picture: DeskPicture) -> Bool {
+        place == .shortcuts ? keyboard.open != nil : open(picture) != nil
     }
 
     func go(to place: WindowPlace) {
@@ -66,7 +74,9 @@ final class WindowModel {
 
     /// One step, whatever is open
     func stepBack() {
-        if opened != nil {
+        if place == .shortcuts, keyboard.open != nil {
+            keyboard.close()
+        } else if opened != nil {
             Motion.back.run { (opened, refusal) = (nil, nil) }
         } else {
             go(to: .workspaces)

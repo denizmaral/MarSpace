@@ -1,0 +1,150 @@
+import AppKit
+import Common
+import HotKey
+
+/// Which keys the user looks at, and what is open beside them
+@MainActor
+@Observable
+final class KeyboardModel {
+    enum Subject: Equatable {
+        /// What it does in the mode that is shown
+        case chord(KeyChord)
+        /// The modifier keys that every workspace has with the key of its name
+        case workspaces
+    }
+
+    /// What the keys that are pressed next are for
+    enum Recording: Equatable {
+        /// To see what they do
+        case look
+        /// The shortcut gets them
+        case shortcut(IdentifiedList<Settings.Shortcut>.ID)
+    }
+
+    /// On the real keyboard, right now
+    var held: KeyChord.Modifiers = []
+    /// With the mouse
+    var pointed: Key? = nil
+    private(set) var open: Subject? = nil
+    private(set) var recording: Recording? = nil
+    private var chosenMode = mainModeId
+    /// nil: those with the most shortcuts
+    private var chosen: KeyChord.Modifiers? = nil
+
+    @ObservationIgnored private let store: SettingsStore
+    /// MarSpace's own shortcuts would take the keys that are recorded
+    @ObservationIgnored private let pauseHotkeys: @MainActor (Bool) -> Void
+    @ObservationIgnored private var keyMonitor: Any? = nil
+
+    init(store: SettingsStore, pauseHotkeys: @escaping @MainActor (Bool) -> Void) {
+        self.store = store
+        self.pauseHotkeys = pauseHotkeys
+    }
+
+    /// The main one once the chosen one is gone (it was removed, or its making was undone)
+    var mode: String { store.settings.modes.contains { $0.name == chosenMode } ? chosenMode : mainModeId }
+
+    /// The held keys count as long as nobody can be typing beside the keyboard
+    var modifiers: KeyChord.Modifiers {
+        if !held.isEmpty, open == nil || recording != nil { return held }
+        if open == .workspaces, let goTo = store.settings.workspaceShortcuts.goTo { return goTo }
+        return chosen ?? store.compiled.shortcuts.modifierSets(ofMode: mode).first ?? []
+    }
+
+    func press(_ key: Key) {
+        if let modifier = KeyChord.Modifiers(key: key) { return choose(modifiers.symmetricDifference(modifier)) }
+        let chord = KeyChord(modifiers, key)
+        if recording != nil { return recorded(.chord(chord)) }
+        if open == .chord(chord) { close() } else { show(.chord(chord)) }
+    }
+
+    func choose(_ modifiers: KeyChord.Modifiers) {
+        chosen = modifiers
+        guard recording == nil else { return }
+        switch open {
+            case .chord(let chord): show(.chord(KeyChord(modifiers, chord.key)))
+            case .workspaces: close()
+            case nil: break
+        }
+    }
+
+    func show(_ subject: Subject) {
+        stopRecording()
+        (open == nil ? Motion.travel : .surface).run {
+            if case .chord(let chord) = subject { chosen = chord.modifiers }
+            open = subject
+        }
+    }
+
+    func close() {
+        stopRecording()
+        Motion.back.run { open = nil }
+    }
+
+    // MARK: Modes
+
+    func show(mode: String) {
+        close()
+        Motion.surface.run { (chosenMode, chosen) = (mode, nil) }
+    }
+
+    func addMode(_ name: String) {
+        let name = name.trimmingCharacters(in: .whitespaces)
+        var isNew = false
+        store.update("Add Mode") { isNew = $0.addMode(name) }
+        if isNew { show(mode: name) }
+    }
+
+    func removeMode() {
+        let name = mode
+        store.removing("Remove Mode", "The \(name) mode was removed") { settings in settings.modes.removeAll { $0.name == name } }
+        show(mode: mainModeId)
+    }
+
+    // MARK: Changes
+
+    /// A new shortcut, which wins over what the chord did before
+    func add(_ action: Action, on chord: KeyChord) {
+        let mode = mode
+        store.update("Add Shortcut") { settings in
+            guard let index = settings.modes.firstIndex(where: { $0.name == mode }) else { return }
+            settings.modes[index].shortcuts.append(Settings.Shortcut(chord: chord, actions: [action]))
+        }
+    }
+
+    func remove(_ shortcut: IdentifiedList<Settings.Shortcut>.ID) {
+        stopRecording()
+        store.removing("Delete Shortcut", "Shortcut deleted") { $0.modes[shortcut: shortcut] = nil }
+    }
+
+    // MARK: Recording
+
+    func record(_ purpose: Recording) {
+        stopRecording()
+        recording = purpose
+        pauseHotkeys(true)
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            self?.recorded(RecordedKeys(keyCode: event.keyCode, event.modifierFlags))
+            return nil
+        }
+    }
+
+    func recorded(_ keys: RecordedKeys) {
+        switch (keys, recording) {
+            case (.unknown, _), (_, nil): break
+            case (.cancel, _): stopRecording()
+            case (.chord(let chord), .look): show(.chord(chord))
+            case (.chord(let chord), .shortcut(let id)):
+                store.update("Change Keys") { $0.modes[shortcut: id]?.chord = chord }
+                show(.chord(chord))
+        }
+    }
+
+    func stopRecording() {
+        guard recording != nil else { return }
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        keyMonitor = nil
+        recording = nil
+        pauseHotkeys(false)
+    }
+}

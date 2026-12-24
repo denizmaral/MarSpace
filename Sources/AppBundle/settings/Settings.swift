@@ -272,3 +272,32 @@ extension Settings.WindowRule {
     /// Just added, without an action yet: it's shown, and the engine skips it (it doesn't stop the next rules either)
     var isComplete: Bool { !actions.isEmpty }
 }
+
+extension [Settings.BindingMode] {
+    /// The shortcut with the id, whichever mode it is in. nil: none has it (anymore). Setting nil removes it
+    subscript(shortcut id: IdentifiedList<Settings.Shortcut>.ID) -> Settings.Shortcut? {
+        get { lazy.compactMap { $0.shortcuts[id: id] }.first }
+        set {
+            for index in indices { self[index].shortcuts[id: id] = newValue } // Those without the id stay as they are
+        }
+    }
+}
+
+extension Settings {
+    /// A new mode has the way out of it already: Esc, back to the main mode
+    /// - Returns: false if the name is empty or taken
+    mutating func addMode(_ name: String) -> Bool {
+        guard !name.isEmpty, !modes.contains(where: { $0.name == name }) else { return false }
+        modes.append(BindingMode(name: name, shortcuts: [Shortcut(chord: KeyChord([], .escape), actions: [.enterMode(mainModeId)])]))
+        return true
+    }
+}
+
+extension KeyChord {
+    private static let functionKeys: Set<Key> = [
+        .f1, .f2, .f3, .f4, .f5, .f6, .f7, .f8, .f9, .f10, .f11, .f12, .f13, .f14, .f15, .f16, .f17, .f18, .f19, .f20,
+    ]
+
+    /// Apps type or move the cursor with it. A shortcut of the main mode, which is there all the time, takes it from all of them
+    var isUsedByApps: Bool { modifiers.isSubset(of: .shift) && !Self.functionKeys.contains(key) }
+}

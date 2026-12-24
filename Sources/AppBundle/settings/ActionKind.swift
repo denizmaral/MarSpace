@@ -98,8 +98,9 @@ enum ActionKind: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The action of the kind with sensible parameters. A custom command starts with the command line of the previous action
-    func defaultAction(previous: Action, mode: String, workspace: String, context: ActionContext) -> Action {
+    /// The action of the kind with sensible parameters. A custom command starts with the command line of the
+    /// action that it replaces
+    func defaultAction(previous: Action?, mode: String, workspace: String, context: ActionContext) -> Action {
         switch self {
             case .focus: .focus(.left)
             case .cycleFocus: .cycleFocus(.next)
@@ -125,7 +126,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .enterMode: .enterMode(mode)
             case .reloadSettings: .reloadSettings
             case .moveMouse: .moveMouse(.windowLazyCenter)
-            case .custom: .custom(previous.commandLine)
+            case .custom: .custom(previous?.commandLine ?? "")
         }
     }
 }
@@ -194,8 +195,8 @@ extension Action {
             case .move(let direction): "arrow.\(direction.rawValue).square"
             case .swap: "arrow.left.arrow.right.square"
             case .joinWith: "rectangle.split.2x1"
-            case .resize(_, .add): "plus"
-            case .resize(_, .subtract): "minus"
+            case .resize(_, .add): "plus.rectangle"
+            case .resize(_, .subtract): "minus.rectangle"
             case .resize(_, .set): "arrow.left.and.right"
             case .workspaceBackAndForth: "arrow.uturn.backward"
             case .moveWorkspaceToMonitor: "display.2"

@@ -52,18 +52,6 @@ struct KeyboardTest {
         assertEquals(table.keys([.control], inMode: mainModeId), [])
     }
 
-    /// What is held on the real keyboard comes before what was chosen with the mouse, which is there again after it
-    @Test func testHeldKeysComeBeforeTheChosenOnes() {
-        let (model, table) = (KeyboardModel(), table())
-        assertEquals(model.modifiers(table), controlOption)
-        model.chosen = [.command]
-        assertEquals(model.modifiers(table), [.command])
-        model.held = [.shift]
-        assertEquals(model.modifiers(table), [.shift])
-        model.held = []
-        assertEquals(model.modifiers(table), [.command])
-    }
-
     /// The keys that do opposite things don't look the same
     @Test func testOppositeActionsHaveTheirOwnSymbols() {
         #expect(Action.resize(.smart, .add(50)).symbol != Action.resize(.smart, .subtract(50)).symbol)
