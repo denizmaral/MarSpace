@@ -77,6 +77,7 @@ struct WindowView: View {
         .tint(Color(nsColor: .controlAccentColor))
     }
 
+        .allowsWindowActivationEvents() // The first click already does something: it isn't only for bringing the window to the front
     /// A page comes a little closer, and is gone before the map is back
     private static var page: some Transition {
         AsymmetricTransition(
