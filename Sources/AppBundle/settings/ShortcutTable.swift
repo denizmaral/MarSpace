@@ -43,6 +43,9 @@ struct ShortcutTable: Equatable, Sendable {
         }
     }
 
+    /// How many chords do something, in all modes
+    var workingChords: Int { claims.keys.reduce(0) { $0 + bindings(ofMode: $1).count } }
+
     func bindings(ofMode mode: String) -> [String: HotkeyBinding] {
         (claims[mode] ?? [:]).keys.reduce(into: [:]) { bindings, chord in
             guard let binding = winner(chord, inMode: mode)?.binding else { return }

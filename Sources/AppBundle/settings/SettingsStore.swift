@@ -2,8 +2,8 @@ import AppKit
 import Common
 import Observation
 
-/// The one owner of the settings (dev-docs/settings-architecture.md). Nothing else holds or writes them: the settings
-/// window, `reload-config`, the startup and a change of the keyboard layout all go through it.
+/// The one owner of the settings (dev-docs/settings-architecture.md). Nothing else holds or writes them: the window
+/// of MarSpace, `reload-config`, the startup and a change of the keyboard layout all go through it.
 ///
 /// A change is a transaction (``update(_:_:)``): it registers its undo, the problems are known right away, and the result
 /// is saved and applied to the engine shortly after the last change (a slider that is dragged applies its final value).
@@ -30,12 +30,16 @@ final class SettingsStore {
     struct Compiled {
         let problems: [SettingsProblem]
         let shortcuts: ShortcutTable
+        /// How many window rules can run. One that has no action yet isn't among them
+        let runnableRules: Int
         /// Each row of the window looks its problems up, without a pass over all of them
         private let problemsByPlace: [SettingsPlace: [SettingsProblem]]
 
         @MainActor
         init(_ settings: Settings) {
-            (_, problems, shortcuts) = settings.compile()
+            let config: Config
+            (config, problems, shortcuts) = settings.compile()
+            runnableRules = config.onWindowDetected.count
             problemsByPlace = Dictionary(grouping: problems, by: \.place)
         }
 
@@ -233,8 +237,8 @@ final class SettingsStore {
     }
 
     /// Loads the settings from the disk and applies them right away: the startup, `reload-config`. An unsaved change
-    /// is saved first, and if it can't be, the settings stay as they are: the disk doesn't have it. Not undoable: the undo of the settings
-    /// window is cleared. A dry run only reads them
+    /// is saved first, and if it can't be, the settings stay as they are: the disk doesn't have it. Not undoable: the undo of the window
+    /// is cleared. A dry run only reads them
     func load(dryRun: Bool) async -> (problems: [SettingsProblem], notice: SettingsFileNotice?) {
         if !dryRun, hasUnsavedChange {
             guard save() else { return (compiled.problems, fileProblem) }
