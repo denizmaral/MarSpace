@@ -78,6 +78,31 @@ final class KeyboardModelTest {
         assertEquals(model.modifiers, [.control, .option, .shift])
     }
 
+    /// The keyboard was dark after Space alone was looked up, as if all shortcuts were gone
+    @Test func testTheKeyboardIsNotLeftWithKeysThatHaveNoShortcut() {
+        for modifiers: KeyChord.Modifiers in [[], [.option, .command]] {
+            model.record(.look)
+            model.recorded(.chord(KeyChord(modifiers, .space)))
+            assertEquals(model.modifiers, modifiers)
+            model.close()
+            assertEquals(model.modifiers, Self.controlOption)
+        }
+        event { model.add(.balanceSizes, on: KeyChord([.option, .command], .space)) }
+        model.show(.chord(KeyChord([.option, .command], .space)))
+        model.close()
+        assertEquals(model.modifiers, [.option, .command]) // There it is
+    }
+
+    /// Its last keys opened something of macOS: this window doesn't hear that they are let go
+    @Test func testWithoutTheKeyboardNothingIsHeldOrRecorded() {
+        model.record(.look)
+        model.held = [.option, .command]
+        model.loseTheKeyboard()
+        assertEquals(model.recording, nil)
+        assertEquals(model.modifiers, Self.controlOption)
+        assertEquals(pauses, [true, false]) // The shortcuts of MarSpace work again
+    }
+
     @Test func testTheKeysOfTheWorkspacesAreLitWhileTheyAreOpen() {
         model.choose([.command])
         model.show(.workspaces)
@@ -113,7 +138,9 @@ final class KeyboardModelTest {
         event {
             model.record(.shortcut(id))
             assertEquals(pauses, [true])
+            #expect(!model.wasRefused)
             model.recorded(.unknown)
+            #expect(model.wasRefused) // And it goes on
             model.recorded(.chord(KeyChord([.command], .f13)))
         }
         assertEquals(pauses, [true, false])

@@ -29,6 +29,8 @@ final class KeyboardModel {
     var pointed: Key? = nil
     private(set) var open: Subject? = nil
     private(set) var recording: Recording? = nil
+    /// The last keys that were recorded can't be those of a shortcut
+    private(set) var wasRefused = false
     private var chosenMode = mainModeId
     /// nil: those with the most shortcuts
     private var chosen: KeyChord.Modifiers? = nil
@@ -80,7 +82,22 @@ final class KeyboardModel {
 
     func close() {
         stopRecording()
-        Motion.back.run { open = nil }
+        Motion.back.run {
+            // The keyboard stays with the modifier keys of the chord that was open. Those that have no shortcut would leave it dark, as if all
+            // shortcuts were gone
+            if case .chord(let chord) = open, !isInUse(chord.modifiers) { chosen = nil }
+            open = nil
+        }
+    }
+
+    /// The shown mode has shortcuts with them
+    func isInUse(_ modifiers: KeyChord.Modifiers) -> Bool { store.compiled.shortcuts.modifierSets(ofMode: mode).contains(modifiers) }
+
+    /// Another window or app has the keyboard. This one doesn't hear anymore that a key is let go, nor what is pressed, and the
+    /// shortcuts of MarSpace work again: e.g. the keys that were pressed for a recording open something of macOS
+    func loseTheKeyboard() {
+        stopRecording()
+        held = []
     }
 
     // MARK: Modes
@@ -123,7 +140,7 @@ final class KeyboardModel {
 
     func record(_ purpose: Recording) {
         stopRecording()
-        recording = purpose
+        (recording, wasRefused) = (purpose, false)
         pauseHotkeys(true)
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             self?.recorded(RecordedKeys(keyCode: event.keyCode, event.modifierFlags))
@@ -133,7 +150,8 @@ final class KeyboardModel {
 
     func recorded(_ keys: RecordedKeys) {
         switch (keys, recording) {
-            case (.unknown, _), (_, nil): break
+            case (_, nil): break
+            case (.unknown, _): wasRefused = true
             case (.cancel, _): stopRecording()
             case (.chord(let chord), .look): show(.chord(chord))
             case (.chord(let chord), .shortcut(let id)):
