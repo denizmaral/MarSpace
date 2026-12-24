@@ -1,12 +1,24 @@
 # How MarSpace works
 
-Everything here is set up in the settings window: open it from the menu bar panel, or open MarSpace again while it
-runs. Changes apply right away.
+Everything here is set up in the window of MarSpace: open it from the menu bar panel, or open MarSpace again while it
+runs. Changes apply right away, and ⌘Z takes them back.
+
+## The window
+
+The window is a map of your workspaces with the windows that are on them, as they are now. Around it are the places of the
+settings: **Shortcuts**, **Rules**, **Look** and **Behavior** (⌘1 to ⌘5).
+
+- Click a workspace to come closer, or type its key. Beside it are its layout, its monitor, the keys that lead to it and the
+  apps that open there. ← and → go along the workspaces, ↩ goes to the workspace on the screen, Esc goes a step back.
+- ⌘K finds windows, workspaces, shortcuts, rules and settings by their names. ↩ goes there: to the real window or workspace on
+  the screen, to anything else in this window.
+- **All fine** at the top right says what was checked. If something is wrong (a shortcut that can't run, an app that doesn't
+  answer), it says how many problems there are, and a click on one leads to it.
 
 ## The shortcuts you start with
 
 A new installation starts with these shortcuts. All of them use ⌃⌥ (Control and Option), and ⇧ for what moves a
-window. Change them in Settings › Shortcuts; settings that exist already keep their shortcuts.
+window. Change them in Shortcuts; settings that exist already keep their shortcuts.
 
 | Shortcut | What it does |
 |---|---|
@@ -23,7 +35,7 @@ window. Change them in Settings › Shortcuts; settings that exist already keep 
 | ⌃⌥⇧ Space | Make the window floating, or tiling again |
 | ⌃⌥⇧ ⌫ | Reset the layout of the workspace: its windows side by side again |
 
-−, =, / and , are the keys at these places of a US keyboard: the settings window shows every shortcut with the labels
+−, =, / and , are the keys at these places of a US keyboard: the window shows every shortcut with the labels
 of your keyboard layout.
 
 ## Windows live in a tree
@@ -47,7 +59,7 @@ sizes) change places. The neighbor is the window on that side that shares the mo
 several share the same. Right after the window traded places, the opposite direction moves it back. At the edge of the
 workspace, where the window has no neighbor, it takes the whole edge: e.g. two windows side by side are put on top of
 each other, and a window at the bottom becomes a row as wide as the screen. The command line `move left` (a custom
-action) moves a window through the tree like i3 does. With the focus border (Settings › Appearance), the windows that a
+action) moves a window through the tree like i3 does. With the focus border (Look › Focused window), the windows that a
 move put elsewhere flash for a moment in its colors. With focus-follows-mouse, the mouse pointer on the window goes along
 with it: the focus stays on the window that you moved.
 
@@ -55,7 +67,7 @@ with it: the focus stays on the window that you moved.
 the focus border (also while the border is off) shows where the window goes when you let go of it.
 
 - A quick drag swaps the window with the window under the mouse. Both places are outlined, dashed, with ⇄.
-- Hold the mouse still for ¾ of a second while you drag (Settings › General › Hold to rearrange), and the drag changes
+- Hold the mouse still for ¾ of a second while you drag (Behavior › Hold to rearrange), and the drag changes
   the layout instead, until you let go. The space that the window gets is filled. Over another window, the window goes next to it, on the side that the mouse is
   nearest to, and takes half of its tile: the other windows keep theirs. Near an edge of the screen (its outer twelfth), the
   window takes the whole edge of the workspace: a column at the left or the right, a row at the top or the bottom. On a
@@ -66,7 +78,7 @@ the focus border (also while the border is off) shows where the window goes when
 macOS tiles windows itself when you drag them to an edge of the screen or onto the menu bar, or hold Option while
 dragging. Its preview may show along with MarSpace's: you can turn it off in System Settings › Desktop & Dock › Windows.
 
-Shortcuts can also do what Hyprland users know by other names (Settings › Shortcuts, the action menu):
+Shortcuts can also do what Hyprland users know by other names (in Shortcuts, the menu of the actions):
 
 - **Cycle through the windows**: the next or the previous window of the workspace, and around at the end (`cyclenext`)
 - **Focus the last focused window**: back to the window that had the focus before, and forth again (`focuscurrentorlast`)
@@ -91,14 +103,14 @@ Shortcuts can also do what Hyprland users know by other names (Settings › Shor
 
 ### Normalization
 
-Two rules keep the tree easy to read from what you see on the screen. Both are on by default (Settings › General):
+Two rules keep the tree easy to read from what you see on the screen. Both are on by default (Behavior › Workspaces):
 
 - A container with a single child is flattened (the root container may hold a single window)
 - A container inside another one has the opposite orientation
 
 ### Where new windows go
 
-Settings › General › New window placement:
+Behavior › Where a new window goes:
 
 - **Dwindle**: the new window takes half of the focused window, like Hyprland. Wide windows split side by side, tall
   ones top to bottom, so the windows spiral
@@ -113,8 +125,8 @@ When MarSpace itself is restarted, the windows go back to their workspaces and t
 
 ### Gaps
 
-Settings › Appearance sets the gap between the windows and the gaps at the screen edges. With **No gaps around a single
-window**, a workspace with one tiling window gives it the whole screen: the gaps come back with the second window (like
+Look sets the gap between the windows and the gaps at the screen edges, and shows them on a workspace of yours while you
+drag. With **None around a single window**, a workspace with one tiling window gives it the whole screen: the gaps come back with the second window (like
 Hyprland's smart gaps).
 
 ### Floating windows
@@ -146,13 +158,13 @@ tiled window, or use a shortcut, to focus it.
 ## Tiling, scrolling, floating
 
 Like [Omarchy](https://github.com/omacom/omarchy) does with Super + L, a workspace can switch between three layouts. Add
-a shortcut with the action **Switch the workspace layout** (Settings › Shortcuts): each press takes the next of the
+a shortcut with the action **Switch the workspace layout** (in Shortcuts): each press takes the next of the
 chosen layouts, in the order you chose them (choose them backwards for a second shortcut that cycles back). From the
 command line: `aerospace workspace-layout tiling scrolling floating`.
 
 - **Tiling**: the tree described above
 - **Scrolling**: every window is a column, side by side on a strip that can be longer than the screen (like Hyprland's
-  and niri's scrolling layout). A column is half of the screen (Settings › General › Scrolling column width); columns
+  and niri's scrolling layout). A column is half of the screen (Behavior › Width of a column); columns
   that fit share the screen, and a single one fills it. The screen shows the focused column: Focus left and right
   scroll, a new window opens as a column after the focused one. **Join with** stacks windows in a column, **Move**
   moves a window along the strip, into a stacked column and out of it again, **Resize** makes a column wider or
@@ -168,21 +180,21 @@ command line: `aerospace workspace-layout tiling scrolling floating`.
 
 After a switch, a small hint on the screen shows which layout the workspace is in.
 
-When the screen of a scrolling workspace moves along the columns, they slide (Settings › General › Animate scrolling).
+When the screen of a scrolling workspace moves along the columns, they slide (Behavior › Slide the columns).
 The windows only move while they slide, they aren't resized, so even a busy app keeps up. There is no slide where another
 monitor is next to the screen: the windows that slide off it would show up there.
 
 On a scrolling workspace, **two fingers sideways on the trackpad** move through the columns, a column for every short
-swipe (Settings › General › Two fingers move through the columns). Scrolling up and down, and scrolling inside a floating
+swipe (Behavior › Two fingers move through the columns). Scrolling up and down, and scrolling inside a floating
 window, stays with the apps, and so does a swipe where the app uses it: over a list whose rows have actions of their own
 (swipe to delete a mail in Mail), over content that scrolls sideways (it has a horizontal scroll bar), and over web pages
 and web apps (a browser goes back and forward, a 3D view turns). If you miss swiping sideways elsewhere in your apps (the
 weeks of Calendar), choose a key to hold while swiping. The direction follows macOS: with natural scrolling, the fingers
-going left bring the columns on the right. Settings › General › Reverse direction turns it the other way around.
+going left bring the columns on the right. Behavior › Reverse the direction turns it the other way around.
 
 Switching never loses anything: the workspace remembers its tiles and its columns as you left them, and puts the windows
 back when it tiles or scrolls again (windows that you opened meanwhile are placed like new windows). The floating
-windows go back to where you put them the last time the workspace floated. Settings › General › Workspace layout is the
+windows go back to where you put them the last time the workspace floated. Behavior › Workspaces › Layout is the
 layout of the workspaces that you didn't switch.
 
 ## Workspaces
@@ -272,15 +284,15 @@ the wrong window and things get slow.
 
 ### Search
 
-The action "Search for a window or a workspace" (`aerospace search`, ⌃⌥↩ in a new installation) opens a search over all
-apps. It finds a window by its app and its title, and a workspace by its name and the apps on it. The arrow keys choose, ↩ goes
+The action "Search for a window or a workspace" (`aerospace search`, ⌃⌥↩ in a new installation) opens the search over all
+apps, without the window. It finds a window by its app and its title, and a workspace by its name and the apps on it. The arrow keys choose, ↩ goes
 there, and Escape leaves everything as it was. Before you type anything, the windows are in the order in which you used them
 last: ↩ right away goes back to the window before.
 
 ### There and back with one shortcut
 
-With **Press it again to go back to the previous workspace** (Settings › Shortcuts, under the
-workspace shortcuts), pressing the shortcut of a workspace twice looks at it and comes back, like Hyprland's
+With **Again goes back** (Shortcuts, in the shortcuts of the
+workspaces), pressing the shortcut of a workspace twice looks at it and comes back, like Hyprland's
 `workspace_back_and_forth`. A single shortcut can do the same for one workspace (the action "Go to a workspace", with
 **Again goes back**): a workspace for the things that you only look at for a moment, like a scratchpad.
 
@@ -288,7 +300,7 @@ workspace shortcuts), pressing the shortcut of a workspace twice looks at it and
 
 - All monitors share one pool of workspaces, and each monitor shows one of them
 - Two monitors can't show the same workspace
-- Every workspace belongs to a monitor, the main one unless you assign another (Settings › Workspaces)
+- Every workspace belongs to a monitor, the main one unless you assign another (Behavior › Monitors)
 
 Going to a workspace shows it on its monitor and focuses it. You can also move the focused workspace to the next or
 previous monitor.
@@ -301,14 +313,14 @@ and everything else on the main monitor.
 Apps can tell macOS which of their windows are dialogs, but many don't, or get it wrong. MarSpace asks, and also guesses:
 for example, a window without a fullscreen button is treated as a dialog (except in terminal apps). Dialogs float.
 
-If a window floats or tiles when it shouldn't, add a window rule for its app (Settings › Window Rules) that makes it
-tiling or floating. A rule runs when a window opens, and when you close the editor of a rule that you changed: then it
+If a window floats or tiles when it shouldn't, add a window rule for its app (in Rules) that makes it
+tiling or floating. A rule runs when a window opens, and when you leave a rule that you changed: then it
 runs on the windows that are open too. Improvements to the guess are welcome: see `isDialogHeuristic` in the sources.
 
 A dialog opens on the workspace of the window that it belongs to. When that workspace isn't shown, MarSpace goes there and
 the dialog gets the focus, except while a fullscreen app is on the monitor that you're on or on the monitor of that
-workspace: then the dialog waits. To let it always wait there, until you go to that workspace: Settings › General › New
-windows, **Dialogs of windows on other workspaces**. When you move a window to another workspace, its dialogs go along; a dialog that blocks its app (an alert, a
+workspace: then the dialog waits. To let it always wait there, until you go to that workspace: Behavior ›
+Focus, **Dialogs on other workspaces**. When you move a window to another workspace, its dialogs go along; a dialog that blocks its app (an alert, a
 file picker) takes its window along. A window rule that moves the windows of an app to a workspace leaves its dialogs
 where their window is. Apps don't tell the window of every dialog: one that looks like a window of its own opens where
 you are.
@@ -317,8 +329,8 @@ you are.
 
 A shortcut can run again and again while its keys are held, like a key that types (Hyprland's `binde`), with the key
 repeat delay and rate of macOS (System Settings › Keyboard). Shortcuts that make the window bigger or smaller do so from
-the start: hold them until the size is right. Any other shortcut can: Settings › Shortcuts, the shortcut, **Repeat while
-the keys are held**.
+the start: hold them until the size is right. Any other shortcut can: click its key in Shortcuts, **Repeats
+while held**.
 
 ## Shortcuts don't work?
 

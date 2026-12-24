@@ -47,16 +47,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Their parameters go on a line of their own
-    ///
-    /// - Parameter context: a shortcut has a switch next to the workspace (go back, go there too), an event does not
-    func hasWideParameters(in context: ActionContext) -> Bool {
-        switch self {
-            case .resize, .moveWorkspaceToMonitor, .fullscreen, .moveMouse, .custom: true
-            case .workspace, .moveWindowToWorkspace: context == .shortcut
-            default: false
-        }
-    }
+
 
     /// Separators in the menu
     static let groups: [[ActionKind]] = [

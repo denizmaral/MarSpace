@@ -1,5 +1,7 @@
 @testable import AppBundle
 import HotKey
+import Observation
+import Synchronization
 import Testing
 
 /// The labels come from the keyboard layout of macOS on the machine (QWERTY, QWERTZ, AZERTY, …): only what holds for all of
@@ -21,6 +23,14 @@ struct KeyLabelsTest {
         for character in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" {
             #expect(KeyLabels.key(typing: String(character)) != nil, "no key for \(character)")
         }
+    }
+
+    /// The user switches the layout while the window is open
+    @Test func testWhoShowsALabelHearsAboutAnotherLayout() {
+        let told = Mutex(false)
+        withObservationTracking { _ = KeyLabels.symbols(KeyChord([.option], .y)) } onChange: { told.withLock { $0 = true } }
+        KeyLabels.layoutChanged()
+        #expect(told.withLock { $0 })
     }
 
     private let usKeys = keyNotationToKeyCode

@@ -57,7 +57,7 @@ struct WindowView: View {
                 if let search = model.search {
                     Rectangle().fill(.shade).contentShape(.rect).onTapGesture(perform: model.toggleSearch).accessibilityHidden(true).transition(.opacity)
                     SearchView(model: search, prompt: "Windows, workspaces, shortcuts, settings")
-                        .onExitCommand(perform: model.toggleSearch)
+
                         .padding(.top, proxy.size.height / 6)
                         .frame(width: proxy.size.width)
                         .transition(OpacityTransition().combined(with: ScaleTransition(0.97)))

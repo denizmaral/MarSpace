@@ -34,7 +34,7 @@ enum WindowPlace: String, CaseIterable, Identifiable {
 @MainActor
 @Observable
 final class WindowModel {
-    private(set) var place = WindowPlace.workspaces
+    private(set) var place: WindowPlace
     private var opened: String? = nil
     /// Why the last thing that was asked for didn't happen
     private(set) var refusal: String? = nil
@@ -47,7 +47,8 @@ final class WindowModel {
     @ObservationIgnored private let desk: Desk
     @ObservationIgnored private let watch: DeskWatch
 
-    init(desk: Desk = .shared, store: SettingsStore = .shared) {
+    init(desk: Desk = .shared, store: SettingsStore = .shared, place: WindowPlace = .workspaces) {
+        self.place = place
         self.store = store
         self.desk = desk
         keyboard = KeyboardModel(store: store, pauseHotkeys: setHotkeysPaused)
@@ -113,6 +114,10 @@ final class WindowModel {
         Motion.surface.run { isHealthShown.toggle() }
     }
 
+    func showHealth() {
+        if !isHealthShown { toggleHealth() }
+    }
+
     /// Where it can be put right
     func show(_ place: SettingsPlace) {
         isHealthShown = false
@@ -157,16 +162,56 @@ final class WindowModel {
     }
 
     /// One step, whatever is open
-    func stepBack() {
-        if isHealthShown {
+    /// - Returns: whether there was one
+    @discardableResult
+    func stepBack() -> Bool {
+        if search != nil {
+            toggleSearch()
+        } else if isHealthShown {
             toggleHealth()
         } else if let closeWhatIsOpen {
             closeWhatIsOpen()
         } else if opened != nil {
             Motion.back.run { (opened, refusal) = (nil, nil) }
-        } else {
+        } else if place != .workspaces {
             go(to: .workspaces)
+        } else {
+            return false
         }
+        return true
+    }
+
+    /// - Returns: whether the key was for the window
+    func press(_ key: WindowKey) -> Bool {
+        if key == .escape { return stepBack() }
+        guard place == .workspaces, search == nil, !isHealthShown else { return false }
+        let picture = desk.picture
+        switch key {
+            case .escape: return false
+            case .left: return goBeside(-1, picture)
+            case .right: return goBeside(1, picture)
+            case .return:
+                guard let workspace = open(picture) else { return false }
+                run(.goToWorkspace(workspace.name))
+            case .character(let character):
+                guard let workspace = picture.workspaces.first(where: { $0.name.uppercased() == character }) else { return false }
+                comeCloser(to: workspace.name)
+        }
+        return true
+    }
+
+    /// The workspace beside the one that is open, as one reads the map. After the last one comes the first one
+    private func goBeside(_ step: Int, _ picture: DeskPicture) -> Bool {
+        let order = MapPlan.order(picture)
+        guard let index = open(picture).flatMap({ order.firstIndex(of: $0.name) }), let name = order.get(wrappingIndex: index + step) else { return false }
+        comeCloser(to: name)
+        return true
+    }
+
+    /// The window closes. A rule that was changed runs, and MarSpace has its shortcuts back
+    func close() {
+        closeWhatIsOpen?()
+        keyboard.stopRecording()
     }
 
     func run(_ action: DeskAction) {

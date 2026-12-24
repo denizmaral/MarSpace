@@ -293,15 +293,7 @@ struct SettingsStoreTest {
         assertEquals(config.modes[mainModeId]?.bindings.values.map(\.commands.shellOfCommandsDescription).sorted(), ["focus down", "focus up"])
     }
 
-    /// MarSpace's own shortcuts are paused while a shortcut is recorded
-    @Test func testRecordingIsReported() {
-        var reported: [Bool] = []
-        let model = SettingsModel(store: SettingsStore(settings: settings(), repository: nil, applyToEngine: { _ in }), onRecordingChange: { reported.append($0) })
-        model.isRecordingShortcut = true
-        model.isRecordingShortcut = true
-        model.isRecordingShortcut = false
-        assertEquals(reported, [true, false])
-    }
+
 
     /// The mode that the user is in is removed in the settings window: its shortcuts are gone, the one that leaves it too
     @Test func testARemovedActiveModeFallsBackToMain() async {

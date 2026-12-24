@@ -32,7 +32,8 @@ shortcut, a window rule or an automation does; `.custom` is the escape hatch for
 - `SettingsCompiler`: settings → the runtime `Config`. Typed actions build their commands directly, only custom command
   lines are parsed. Invalid parts are reported as problems and left out
 - `SettingsDefaults`: the settings of the first launch, written in Swift (there is no config file, and no TOML)
-- `ui/`: the SwiftUI settings window. `SettingsModel` saves and applies every edit shortly after the last one
+- `SettingsStore`: the one owner. It saves and applies every edit shortly after the last one. The window that edits them is in
+  `Sources/AppBundle/ui/window`, see [window-architecture.md](./window-architecture.md)
 
 ## Commands
 
@@ -41,7 +42,7 @@ shortcut, a window rule or an automation does; `.custom` is the escape hatch for
 - Checklist for a new command:
   - its documentation in `docs/aerospace-<command>.adoc` (the CLI help is generated from it: run `generate.sh`)
   - do `--window-id` and `--workspace` make sense for it?
-  - an `Action` case, if it should be pickable in the settings window
+  - an `Action` case, if it should be pickable in the window
 
 ## Tree, layout, focus
 

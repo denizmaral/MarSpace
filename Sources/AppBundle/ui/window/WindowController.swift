@@ -1,0 +1,142 @@
+import AppKit
+import Common
+import SwiftUI
+
+/// Opens the window. MarSpace has a Dock icon while it's open (it can be found with cmd-tab), none otherwise.
+///
+/// The window and its views exist only while it's open: MarSpace runs all day, the window is opened once in a while (its views are most of
+/// the memory of MarSpace)
+@MainActor
+final class WindowController: NSObject, NSWindowDelegate {
+    static let shared = WindowController()
+
+    private(set) var window: NSWindow? = nil
+    private(set) var model: WindowModel? = nil
+    private let store: SettingsStore
+    private let defaults: UserDefaults
+    /// The window opens where it was closed
+    private static let lastPlace = "windowPlace"
+    /// From here on, one waits for the window
+    private static let slowOpening: Duration = .milliseconds(500)
+
+    init(store: SettingsStore = .shared, defaults: UserDefaults = .standard) {
+        (self.store, self.defaults) = (store, defaults)
+    }
+
+    /// - Parameter showsHealth: with the list of what is wrong
+    func show(showsHealth: Bool = false) {
+        let start = ContinuousClock.now
+        let window = window ?? makeWindow()
+        // The Dock keeps the tile image of a bundle id: AeroSpace's (the same id) would come back. The icon of the bundle
+        // goes to the Dock tile directly
+        NSApp.applicationIconImage = Bundle.main.image(forResource: "AppIcon")
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+        if showsHealth { model?.showHealth() }
+        let duration = ContinuousClock.now - start
+        let message = "window opened: ms=\(duration.milliseconds) footprintMB=\(MemoryFootprint.megabytes ?? -1)"
+        if duration > Self.slowOpening {
+            perfLogger.error("slow: \(message, privacy: .public)")
+        } else {
+            perfLogger.debug("\(message, privacy: .public)")
+        }
+    }
+
+    @discardableResult
+    func makeWindow() -> NSWindow {
+        let model = WindowModel(store: store, place: defaults.string(forKey: Self.lastPlace).flatMap(WindowPlace.init) ?? .workspaces)
+        self.model = model
+        let window = KeyedWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1280, height: 860),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false,
+        )
+        window.press = { [weak model] in model?.press($0) ?? false }
+        window.title = aeroSpaceAppName
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.toolbar = NSToolbar() // The buttons of the window stand in the middle of the bar
+        window.toolbarStyle = .unified
+        // The bar is where the title bar is. In a movable window a press there drags the window and never reaches a button; the empty part of
+        // the bar drags it instead (see WindowBar). A window manager can move the window all the same
+        window.isMovable = false
+        let content = WindowContent(rootView: WindowView().environment(model))
+        content.sizingOptions = [] // The window has its own smallest size
+        window.contentView = content
+        window.contentMinSize = NSSize(width: 1040, height: 700)
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        window.center()
+        window.setFrameAutosaveName("MarSpaceWindow")
+        store.undoManager = window.undoManager // ⌘Z, ⇧⌘Z and the Edit menu
+        self.window = window
+        return window
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if let model {
+            model.close()
+            defaults.set(model.place.rawValue, forKey: Self.lastPlace)
+        }
+        NSApp.setActivationPolicy(.accessory)
+        // Not in the middle of its closing
+        Task.startUnstructured { @MainActor in self.releaseWindowIfClosed() } // The singleton
+    }
+
+    private func releaseWindowIfClosed() {
+        guard let window, !window.isVisible else { return } // Opened again meanwhile
+        window.delegate = nil
+        window.contentView = nil
+        self.window = nil
+        model = nil
+        perfLogger.debug("window closed: footprintMB=\(MemoryFootprint.megabytes ?? -1)")
+    }
+}
+
+/// The first click already does something: it isn't only for bringing the window to the front
+private final class WindowContent<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+/// Its keys come before the views: SwiftUI may keep keys that nothing handles
+private final class KeyedWindow: NSWindow {
+    /// - Returns: whether the key was for the window
+    var press: @MainActor (WindowKey) -> Bool = { _ in false }
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, let key = WindowKey(event), !isTyping(key), press(key) { return }
+        super.sendEvent(event)
+    }
+
+    /// Escape also leaves a field, but the characters that an input method is composing first
+    private func isTyping(_ key: WindowKey) -> Bool {
+        guard let text = firstResponder as? NSTextView else { return false }
+        return key != .escape || text.hasMarkedText()
+    }
+}
+
+/// The keys that do something in the window wherever the focus is, as long as nothing is typed
+enum WindowKey: Equatable {
+    case escape, left, right, `return`
+    /// What it types without a modifier key, in capitals like the names of the workspaces
+    case character(String)
+
+    init?(_ event: NSEvent) {
+        self.init(RecordedKeys(keyCode: event.keyCode, event.modifierFlags), characters: event.charactersIgnoringModifiers)
+    }
+
+    /// nil: the key of a shortcut
+    init?(_ keys: RecordedKeys, characters: String?) {
+        switch keys {
+            case .cancel: self = .escape
+            case .chord(let chord) where chord.modifiers.isEmpty:
+                switch chord.key {
+                    case .leftArrow: self = .left
+                    case .rightArrow: self = .right
+                    case .return: self = .return
+                    default: self = .character((characters ?? "").uppercased())
+                }
+            case .chord, .unknown: return nil
+        }
+    }
+}

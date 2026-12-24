@@ -3,9 +3,9 @@ import Foundation
 import SwiftUI
 import Testing
 
-/// The settings window binds, edits and removes by id (IdentifiedList): a view of a removed element (a closing popover, a
-/// text field that ends editing) reads its last value and writes nothing. SwiftUI builds the content of a closing popover
-/// again after its element was removed: by index, it read past the end (a crash when a window rule was deleted)
+/// The window binds, edits and removes by id (IdentifiedList): a view of a removed element (a column that slides out, a
+/// text field that ends editing) reads what it was given and writes nothing. SwiftUI builds a view again after its element was
+/// removed: by index, it read past the end (a crash when a window rule was deleted)
 @MainActor
 @Suite
 struct SettingsBindingTest {
@@ -13,24 +13,28 @@ struct SettingsBindingTest {
         var values: IdentifiedList<Int> = [1, 2, 3]
     }
 
+    private func element(_ id: UUID, of list: Binding<IdentifiedList<Int>>, or fallback: Int) -> Binding<Int> {
+        Binding(list[dynamicMember: \.[id: id]], or: fallback)
+    }
+
     @Test func testElementOfARemovedRow() {
         let rows = Rows()
         let list = Binding(get: { rows.values }, set: { rows.values = $0 })
         let thirdId = rows.values.ids[2]
-        let third = list.element(thirdId, or: 0)
+        let third = element(thirdId, of: list, or: 3)
         rows.values[id: thirdId] = nil
-        assertEquals(third.wrappedValue, 3) // The last value
+        assertEquals(third.wrappedValue, 3)
         third.wrappedValue = 9 // Writes nothing
         assertEquals(Array(rows.values), [1, 2])
         // Created after the element was removed
-        let removed = list.element(thirdId, or: 0)
+        let removed = element(thirdId, of: list, or: 0)
         assertEquals(removed.wrappedValue, 0)
         removed.wrappedValue = 9
         assertEquals(Array(rows.values), [1, 2])
         // An element that is there is read and written, wherever it moved
         let firstId = rows.values.ids[0]
         rows.values.move(fromOffsets: [0], toOffset: 2)
-        list.element(firstId, or: 0).wrappedValue = 7
+        element(firstId, of: list, or: 0).wrappedValue = 7
         assertEquals(Array(rows.values), [2, 7])
     }
 
