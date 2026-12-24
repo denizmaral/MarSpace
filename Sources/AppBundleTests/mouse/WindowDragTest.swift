@@ -93,7 +93,7 @@ struct WindowDragTest {
 
         startDragging(first)
         for step in 0 ..< 10 {
-            let x = CGFloat(step) * (WindowDrag.stillDistance + 1)
+            let x = CGFloat(step) * (HoldToRearrange.stillDistance + 1)
             drag.update(pointer: point(in: second, 0.1, 0.5) + CGPoint(x: x, y: 0), at: start + .milliseconds(300 * step))
         }
         #expect(!drag.isRearranging)

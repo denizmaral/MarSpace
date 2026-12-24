@@ -8,7 +8,7 @@ struct WorkspaceMap: View {
     let drop: DeskPicture?
     let titles: [OpaqueWindowId: String]
     let hand: Hand
-    /// While MarSpace is off, no window can be moved
+    /// Not while MarSpace is off, and not where the map is only looked at
     let movesWindows: Bool
     let size: CGSize
     /// The part of `size` that the whole map fits into
@@ -30,8 +30,8 @@ struct WorkspaceMap: View {
         let held = hand.held
         let shown = drop ?? picture
         let plan = MapPlan(held?.desk ?? picture, in: area)
-        let surface = DeskSurface(picture: shown, plan: plan)
         let camera = closeUp.flatMap { closeUp in plan.screens[closeUp.workspace].map { Camera(showing: $0, in: closeUp.place) } } ?? Camera()
+        let visiblePlan = closeUp.map { plan.seen(through: camera, closeTo: $0.workspace) } ?? plan
         ZStack(alignment: .topLeading) {
             Dots(scale: camera.scale, x: camera.offset.x, y: camera.offset.y).opacity(closeUp == nil ? 1 : 0)
             ForEach(picture.monitors, id: \.position) { monitor in
@@ -72,9 +72,9 @@ struct WorkspaceMap: View {
         .gesture(
             DragGesture(minimumDistance: 4)
                 .updating($isDragging) { _, isDragging, _ in isDragging = true }
-                .onChanged { hand.drag(from: $0.startLocation, to: $0.location, on: surface) }
-                .onEnded { _ in hand.drop(on: surface) },
-            isEnabled: closeUp == nil && movesWindows,
+                .onChanged { hand.drag(from: $0.startLocation, to: $0.location, on: visiblePlan) }
+                .onEnded { _ in hand.drop(on: visiblePlan) },
+            isEnabled: movesWindows,
         )
         .onChange(of: isDragging) { if !isDragging { hand.release() } }
         .pointerStyle(held == nil ? nil : .grabActive)

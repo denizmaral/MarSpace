@@ -1,7 +1,8 @@
 import AppKit
 import Common
 
-/// Where a tiling window that is dragged with the mouse goes when the mouse button is released (see ``WindowDrag``)
+/// Where a tiling window that is dragged with the mouse goes when the mouse button is released: on the screen (see ``WindowDrag``), or on its
+/// workspace on the map (see ``DeskAction/placeWindow(_:_:)``)
 enum WindowDrop: Equatable {
     /// The two windows trade places: a quick drag
     case swap(Window)
@@ -29,11 +30,15 @@ extension WindowDrop {
     ///   window goes back to its tile
     @MainActor
     static func at(_ point: CGPoint, dragging window: Window, isRearranging: Bool) -> WindowDrop? {
-        let monitor = point.monitorApproximation
-        let visibleRect = monitor.visibleRect
-        guard visibleRect.contains(point) else { return nil }
-        let workspace = monitor.visibleWorkspace
-        guard !workspace.isFloatingLayout else { return nil }
+        at(point, on: point.monitorApproximation.visibleWorkspace, dragging: window, isRearranging: isRearranging)
+    }
+
+    /// The drop at a point of the screen of the workspace, by the tiles of its last layout. It doesn't have to be shown, see
+    /// ``Workspace/drop(of:at:isRearranging:)``
+    @MainActor
+    static func at(_ point: CGPoint, on workspace: Workspace, dragging window: Window, isRearranging: Bool) -> WindowDrop? {
+        let visibleRect = workspace.workspaceMonitorInfo.visibleRect
+        guard visibleRect.contains(point), !workspace.isFloatingLayout else { return nil }
         let root = workspace.rootTilingContainer
         guard root.allLeafWindowsRecursive.contains(where: { $0 != window && $0.lifeStatus.isInhabited }) else {
             return workspace == window.nodeWorkspace ? nil : .into(workspace)
@@ -119,6 +124,15 @@ extension WindowDrop {
         for (window, source) in moved { window.takeAlong(from: source) }
         from?.normalizeContainers()
         if let to, to != from { to.normalizeContainers() }
+    }
+
+    /// Like ``apply(to:)``, for a window on a picture of the workspace. One that is dragged on the screen has the focus since it was clicked.
+    /// Nobody clicked this one: what has the focus of the workspace keeps it
+    @MainActor
+    func applyKeepingTheFocus(to window: Window) {
+        let focused = window.nodeWorkspace?.mostRecentWindowRecursive
+        apply(to: window)
+        focused?.markAsMostRecentChild()
     }
 
     /// The places that the moved windows go to (see ``movedWindows(_:)``): the tiles that the layout gives them after the

@@ -15,8 +15,7 @@ struct WindowView: View {
             ZStack(alignment: .topLeading) {
                 Rectangle().fill(.ground)
                 WorkspaceMap(
-                    picture: picture, drop: Desk.shared.pictureOfTheDrop, titles: Desk.shared.titles, hand: model.hand, movesWindows: health.isOn,
-                    size: proxy.size, area: geometry.map,
+                    picture: picture, drop: Desk.shared.pictureOfTheDrop, titles: Desk.shared.titles, hand: model.hand, movesWindows: health.isOn && model.place == .workspaces, size: proxy.size, area: geometry.map,
                     closeUp: close.flatMap { close in screen.map { .init(workspace: close.name, place: $0) } },
                     border: model.store.settings.appearance.focusBorder,
                     ringed: (model.place == .look ? close : picture.focusedWorkspace)?.name,

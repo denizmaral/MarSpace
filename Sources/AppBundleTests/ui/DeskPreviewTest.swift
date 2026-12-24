@@ -73,7 +73,7 @@ struct DeskPreviewTest {
         await buildTarget(target)
         await settle()
         let (before, picture) = (State([a, b]), Desk.shared.picture)
-        Desk.shared.hold(1, over: "b")
+        Desk.shared.hold(for: .moveWindow(1, toWorkspace: "b"))
         let promised = try #require(Desk.shared.pictureOfTheDrop)
         #expect(promised != picture)
         assertEquals(State([a, b]), before) // It was only tried
@@ -88,6 +88,67 @@ struct DeskPreviewTest {
         Desk.shared.letGo()
     }
 
+    /// Dropped again and again on its own workspace, all over it: each time from where the last drop put the windows. A workspace that isn't
+    /// shown was never laid out
+    @Test(arguments: [Target.tiling, .nested, .dwindle, .scrolling], [true, false])
+    func testThePictureOfADropOnItsOwnWorkspace(target: Target, isShown: Bool) async throws {
+        TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        await buildTarget(target)
+        if isShown { #expect(b.focusWorkspace()) }
+        await settle()
+        var kinds: Set<Kind> = []
+        for isRearranging in [false, true] {
+            for x in [0.02, 0.2, 0.5, 0.75, 0.98] as [CGFloat] {
+                for y in [0.03, 0.3, 0.6, 0.97] as [CGFloat] {
+                    let (before, picture) = (State([a, b]), Desk.shared.picture)
+                    let focused = b.mostRecentWindowRecursive
+                    let action = Desk.shared.action(dropping: 12, on: "b", at: CGPoint(x: x, y: y), isRearranging: isRearranging)
+                    assertEquals(State([a, b]), before)
+                    guard let action else { continue } // Over its own place
+                    Desk.shared.hold(for: action)
+                    let promised = try #require(Desk.shared.pictureOfTheDrop)
+                    assertEquals(State([a, b]), before) // It was only tried
+                    assertEquals(Desk.shared.picture, picture)
+                    let result = await action.perform()
+                    assertEquals(result?.exitCode, .succ)
+                    Desk.shared.letGo()
+                    await settle()
+                    assertEquals(Desk.shared.picture, promised, additionalMsg: "\(action) at \(x) \(y)")
+                    assertEquals(b.mostRecentWindowRecursive, focused)
+                    assertEquals(Set(b.allLeafWindowsRecursive.map(\.windowId)), [11, 12, 13])
+                    kinds.insert(try #require(Kind(action)))
+                }
+            }
+        }
+        assertEquals(kinds, target == .scrolling ? [.swap, .beside] : [.swap, .beside, .edge]) // The strip goes on beyond the edges
+    }
+
+    private enum Kind {
+        case swap, beside, edge
+
+        init?(_ action: DeskAction) {
+            switch action {
+                case .placeWindow(_, .swap): self = .swap
+                case .placeWindow(_, .beside): self = .beside
+                case .placeWindow(_, .edge): self = .edge
+                default: return nil
+            }
+        }
+    }
+
+    /// The windows of a floating workspace have no places in a layout, and neither has a floating window
+    @Test func testNothingIsRearrangedWithoutALayout() async {
+        TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        let floating = TestWindow.new(id: 2, parent: a.floatingWindowsContainer)
+        await buildTarget(.floating)
+        await settle()
+        for isRearranging in [false, true] {
+            #expect(Desk.shared.action(dropping: floating.windowId, on: "a", at: CGPoint(x: 0.5, y: 0.5), isRearranging: isRearranging) == nil)
+            #expect(Desk.shared.action(dropping: 11, on: "b", at: CGPoint(x: 0.5, y: 0.5), isRearranging: isRearranging) == nil)
+        }
+        #expect(Desk.shared.action(dropping: 11, on: "a", at: .zero, isRearranging: false) == .moveWindow(11, toWorkspace: "a"))
+    }
+
     /// A window that the user tiled on a floating workspace is a tile there and floats elsewhere: the way out and the way back
     @Test func testAWindowThatIsATileOnAFloatingWorkspace() async throws {
         TestWindow.new(id: 1, parent: a.rootTilingContainer)
@@ -100,7 +161,7 @@ struct DeskPreviewTest {
         let other = try #require(b.floatingWindows.first { $0.isFloatedByWorkspaceLayout })
         let before = State([a, b])
         for window in [tiled, other] {
-            Desk.shared.hold(window.windowId, over: "a")
+            Desk.shared.hold(for: .moveWindow(window.windowId, toWorkspace: "a"))
             assertEquals(Desk.shared.pictureOfTheDrop?.workspaces.first { $0.name == "a" }?.windows.map(\.id), [1, window.windowId])
             assertEquals(State([a, b]), before)
         }
@@ -113,7 +174,7 @@ struct DeskPreviewTest {
         dialog.dialogLink = DialogLink(of: 2, isModal: false, mainWindow: 1, lastFocused: nil)
         TestWindow.new(id: 3, parent: a.rootTilingContainer)
         await settle()
-        Desk.shared.hold(1, over: "b")
+        Desk.shared.hold(for: .moveWindow(1, toWorkspace: "b"))
         let promised = try #require(Desk.shared.pictureOfTheDrop)
         assertEquals(Set(promised.workspaces.first { $0.name == "b" }?.windows.map(\.id) ?? []), [1, 2])
         assertEquals(promised.workspaces.first { $0.name == "a" }?.windows.map(\.id), [3])
@@ -129,7 +190,7 @@ struct DeskPreviewTest {
         TestWindow.new(id: 3, parent: b.rootTilingContainer)
         await settle()
         let before = State([a, b])
-        Desk.shared.hold(2, over: "b")
+        Desk.shared.hold(for: .moveWindow(2, toWorkspace: "b"))
         let promised = try #require(Desk.shared.pictureOfTheDrop)
         assertEquals(State([a, b]), before)
         assertEquals(promised.workspaces.first { $0.name == "a" }?.windows.map(\.id), [1, 2])
@@ -144,7 +205,7 @@ struct DeskPreviewTest {
     @Test func testItFollowsTheDesk() async {
         TestWindow.new(id: 1, parent: a.rootTilingContainer)
         await settle()
-        Desk.shared.hold(1, over: "b")
+        Desk.shared.hold(for: .moveWindow(1, toWorkspace: "b"))
         assertEquals(Desk.shared.pictureOfTheDrop?.workspaces.first { $0.name == "b" }?.windows.map(\.id), [1])
         TestWindow.new(id: 2, parent: b.rootTilingContainer) // Opened meanwhile
         await settle()
@@ -153,9 +214,9 @@ struct DeskPreviewTest {
         await settle()
         #expect(Desk.shared.pictureOfTheDrop == nil)
         Desk.shared.letGo()
-        Desk.shared.hold(2, over: "b") // Where it came from
+        Desk.shared.hold(for: .moveWindow(2, toWorkspace: "b")) // Where it came from
         #expect(Desk.shared.pictureOfTheDrop == nil)
-        Desk.shared.hold(2, over: "gone")
+        Desk.shared.hold(for: .moveWindow(2, toWorkspace: "gone"))
         #expect(Desk.shared.pictureOfTheDrop == nil)
         Desk.shared.letGo()
     }

@@ -55,6 +55,26 @@ struct MapPlan: Equatable {
         return distances.min { $0.value < $1.value }.flatMap { $0.value <= Self.gap ? $0.key : nil }
     }
 
+    struct Place: Equatable {
+        let workspace: String
+        /// In parts of its screen. Beside it, it's less than 0 or more than 1
+        let part: CGPoint
+    }
+
+    /// Where on a workspace the point is, see ``workspace(at:)``
+    func place(at point: CGPoint) -> Place? {
+        guard let name = workspace(at: point), let screen = screens[name] else { return nil }
+        return Place(workspace: name, part: CGPoint(x: (point.x - screen.minX) / screen.width, y: (point.y - screen.minY) / screen.height))
+    }
+
+    /// What there is of the map while the camera is close to the workspace: only that one, where the camera shows it
+    func seen(through camera: Camera, closeTo workspace: String) -> MapPlan {
+        var plan = self
+        plan.screens = screens.filter { $0.key == workspace }.mapValues(camera.apply)
+        plan.heads = [:]
+        return plan
+    }
+
     /// The name of a narrow workspace stands on it
     static func hasLabel(_ width: CGFloat) -> Bool { width >= 90 }
 

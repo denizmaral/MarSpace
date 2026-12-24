@@ -17,16 +17,18 @@ struct DeskActionTest {
     }
 
     /// The command that the user could have typed
-    @Test(arguments: [
-        (DeskAction.goToWorkspace("b"), "workspace b"),
-        (.goToWindow(7), "focus --window-id 7"),
-        (.moveWindow(7, toWorkspace: "b"), "move-node-to-workspace --window-id 7 b"),
-        (.moveWorkspace("b", toMonitor: .ofMainMonitor), "move-workspace-to-monitor --workspace b 1"),
-        (.setLayout(.scrolling, ofWorkspace: "b"), "workspace-layout --workspace b scrolling"),
-    ])
-    func testTheCommandOfAnAction(action: DeskAction, commandLine: String) throws {
-        let command = try #require(action.command)
-        #expect(Shell.cmd(command).strictEquals(parseCommand(commandLine).cmdOrDie), "\(command) is not \(commandLine)")
+    @Test func testTheCommandOfAnAction() throws {
+        let actions: [(DeskAction, commandLine: String)] = [
+            (.goToWorkspace("b"), "workspace b"),
+            (.goToWindow(7), "focus --window-id 7"),
+            (.moveWindow(7, toWorkspace: "b"), "move-node-to-workspace --window-id 7 b"),
+            (.moveWorkspace("b", toMonitor: .ofMainMonitor), "move-workspace-to-monitor --workspace b 1"),
+            (.setLayout(.scrolling, ofWorkspace: "b"), "workspace-layout --workspace b scrolling"),
+        ]
+        for (action, commandLine) in actions {
+            let command = try #require(action.command)
+            #expect(Shell.cmd(command).strictEquals(parseCommand(commandLine).cmdOrDie), "\(command) is not \(commandLine)")
+        }
     }
 
     @Test func testNoWorkspaceHasAReservedName() {
@@ -50,6 +52,17 @@ struct DeskActionTest {
         }
         assertEquals(a.rootTilingContainer.layoutDescription, .h_tiles([.window(1)]))
         #expect(b.isEffectivelyEmpty)
+    }
+
+    /// The other window was closed between the last picture and the drop
+    @Test func testAPlaceThatIsGone() async throws {
+        TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        let other = TestWindow.new(id: 2, parent: a.rootTilingContainer)
+        let action = DeskAction.placeWindow(1, .swap(other))
+        other.unbindFromParent()
+        let result = try #require(await action.perform())
+        assertEquals(action.refusal(result), "The windows there have changed meanwhile")
+        assertEquals(a.rootTilingContainer.layoutDescription, .h_tiles([.window(1)]))
     }
 
     /// The settings keep the workspace on its monitor: the command has the words

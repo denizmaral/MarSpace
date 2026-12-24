@@ -106,16 +106,13 @@ extension PlacesOfThePicture {
 }
 
 extension DeskPicture {
-    /// The picture that the desk will have after the move of the window: the move is tried, with the steps that follow it in the session
+    /// The picture that the desk will have after the action: its change is tried, with the steps that follow it in the session
     ///
-    /// - Returns: nil if nothing would move: the window is gone or there already, or the workspace is gone
+    /// - Returns: nil if nothing would change: the window is gone or there already, or the workspace is gone
     @MainActor
-    static func after(moving window: OpaqueWindowId, to name: String, places: PlacesOfThePicture?) -> DeskPicture? {
-        guard let window = Window.get(byId: window), let source = window.nodeWorkspace,
-              let target = Workspace.all.first(where: { $0.name == name }), target !== source
-        else { return nil }
-        return tryOut(Workspace.all) { // A pinned window goes on to the workspace that is shown
-            window.move(to: target)
+    static func after(_ action: DeskAction, places: PlacesOfThePicture?) -> DeskPicture? {
+        tryOut(Workspace.all) { // A pinned window goes on to the workspace that is shown
+            guard action.changeTheTrees() else { return nil }
             settleWindows()
             return now(places: places)
         }

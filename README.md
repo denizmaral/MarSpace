@@ -14,7 +14,7 @@ need to disable SIP) and its `aerospace` CLI, and replaces the config file with 
 ## Highlights
 
 - **A map of your workspaces.** All workspaces with their real windows, live. Click one to come closer, drag a window to
-  another one, and ⌘K finds every window, workspace, shortcut and setting.
+  another one or to another place, and ⌘K finds every window, workspace, shortcut and setting.
 - **No config file.** Shortcuts, rules, workspaces, gaps, the focus border and automation are edited in the same window.
   Changes apply right away, and invalid ones are shown where they are and left out until they're fixed.
 - **Shortcuts on a drawing of your keyboard.** Hold the modifier keys and see what each key does, with the labels of your

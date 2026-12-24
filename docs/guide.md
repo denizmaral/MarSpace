@@ -12,6 +12,9 @@ settings: **Shortcuts**, **Rules**, **Look** and **Behavior** (⌘1 to ⌘5).
   apps that open there. ← and → go along the workspaces, ↩ goes to the workspace on the screen, Esc goes a step back.
 - Drag a window to another workspace, and it moves there. The windows of that workspace make room while you hold it, so you see where
   it will land. Dropped beside the workspaces, or with Esc, it goes back.
+- Drag a window to another place on its own workspace, on the whole map or from close by, and it does what
+  [dragging it on the screen](#windows-live-in-a-tree) does: it trades places with the window under the mouse, and once you hold the mouse
+  still for a moment, it goes beside that window or along a whole edge. That works on workspaces that aren't shown too.
 - **Shortcuts** is a drawing of your keyboard. Hold ⌃, ⌥, ⇧ or ⌘, or click them there, and it shows what the other keys do
   with them. Click a key to change what it does, or a free one to give it a shortcut. **Add Shortcut** goes the other way: choose what
   is to happen, then press the keys for it.
