@@ -57,7 +57,7 @@ struct WorkspaceMap: View {
 
 extension WorkspacePicture {
     /// The window that has the focus, or the whole screen of an empty workspace
-    fileprivate func focusFrame(on screen: CGRect) -> CGRect {
+    func focusFrame(on screen: CGRect) -> CGRect {
         guard let front = tiles(in: screen.size).last else { return screen }
         let visible = front.rect.offsetBy(dx: screen.minX, dy: screen.minY).intersection(screen)
         return visible.isNull ? screen : visible
