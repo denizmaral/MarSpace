@@ -90,6 +90,9 @@ final class SettingsStore {
     private let repository: SettingsRepository?
     private let applyToEngine: @MainActor (Settings) async -> Void
     private let runWindowRule: @MainActor (IdentifiedList<Settings.WindowRule>.ID) async -> Void
+    /// The disk doesn't have a change: it waits for ``commitTask``, or it couldn't be saved. Only a save that worked ends it, or
+    /// a load, which takes the settings of the disk
+    @ObservationIgnored private var hasUnsavedChange = false
     @ObservationIgnored private var commitTask: Task<(), any Error>? = nil
     @ObservationIgnored private var editBurst: Task<(), any Error>? = nil
     @ObservationIgnored private var removalCount = 0
@@ -152,6 +155,7 @@ final class SettingsStore {
 
     /// The Undo button of the banner
     func undoRemoval() {
+        hasUnsavedChange = true
         guard let removal, let undoManager, undoManager.canUndo, undoManager.undoActionName == removal.actionName else { return }
         undoManager.undo()
     }
@@ -194,16 +198,19 @@ final class SettingsStore {
         commitTask?.cancel()
         commitTask = Task.startUnstructured { @MainActor in
             try await Task.sleep(for: .milliseconds(250))
-            self.commitTask = nil
+            self.commitTask = nil // It isn't canceled by its own save
             await self.commit()
         }
     }
 
-    /// Saves and applies the current settings. A change that waits is committed first
+    /// Saves and applies the current settings, now instead of after the wait
     /// - Returns: false if they can't be saved: they aren't applied either
     @discardableResult
+        commitTask?.cancel()
+        commitTask = nil
     private func commit() async -> Bool {
         guard save() else { return false }
+            hasUnsavedChange = false
         await applyToEngine(current)
         return true
     }
@@ -222,25 +229,22 @@ final class SettingsStore {
         }
     }
 
-    /// The user changed a window rule in the settings window and closed its editor: the rule runs on the open windows that
-    /// it matches (``runChangedWindowRule(_:)``). The change that waits is applied first: the rule runs as it is now. Not
+    /// The user changed a window rule in the window of MarSpace and closed its editor: the rule runs on the open windows that
+    /// it matches (``runChangedWindowRule(_:)``). An unsaved change is saved and applied first: the rule runs as it is now, or not at all. Not
     /// for the other changes of a rule (undo, ``assign(_:toWorkspace:)``, `reload-config`): they don't move the windows
     func finishedEditing(windowRule id: IdentifiedList<Settings.WindowRule>.ID) async {
-        if commitTask != nil {
-            commitTask?.cancel()
-            commitTask = nil
+        if hasUnsavedChange {
             guard await commit() else { return }
         }
         await runWindowRule(id)
     }
 
-    /// Loads the settings from the disk and applies them right away: the startup, `reload-config`. A change that waits is
-    /// saved first, and if it can't be, the settings stay as they are: the disk doesn't have it. Not undoable: the undo of the settings
+    /// Loads the settings from the disk and applies them right away: the startup, `reload-config`. An unsaved change
+    /// is saved first, and if it can't be, the settings stay as they are: the disk doesn't have it. Not undoable: the undo of the settings
     /// window is cleared. A dry run only reads them
     func load(dryRun: Bool) async -> (problems: [SettingsProblem], notice: SettingsFileNotice?) {
-        if !dryRun, commitTask != nil {
-            commitTask?.cancel()
-            commitTask = nil
+        if !dryRun, hasUnsavedChange {
+        hasUnsavedChange = false
             guard save() else { return (compiled.problems, fileProblem) }
         }
         let loaded = loadSettings(store: repository ?? .applicationSupport, dryRun: dryRun)

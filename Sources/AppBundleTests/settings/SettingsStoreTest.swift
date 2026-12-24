@@ -113,6 +113,38 @@ struct SettingsStoreTest {
         assertEquals(loaded.notice?.isProblem, true)
     }
 
+    /// The scheduled save failed a while ago: nothing waits anymore, but the disk still doesn't have the change, nor has the engine
+    @Test func testAChangeWhoseSaveFailedStaysUnsaved() async throws {
+        let repository = repository()
+        try repository.save(settings())
+        var events: [String] = []
+        let store = SettingsStore(
+            settings: settings(), repository: repository,
+            applyToEngine: { events.append("apply \($0.appearance.gaps.innerHorizontal)") }, runWindowRule: { _ in events.append("run") },
+        )
+        let undoManager = UndoManager()
+        store.undoManager = undoManager
+        try FileManager.default.removeItem(at: repository.directory)
+        try Data().write(to: repository.directory) // A file where the folder has to be
+        store.update("Change Gap") { $0.appearance.gaps.innerHorizontal = 11 }
+        for _ in 0 ..< 100 where store.fileProblem == nil { try await Task.sleep(for: .milliseconds(20)) }
+        let problem = try #require(store.fileProblem)
+
+        assertEquals(await store.load(dryRun: false).notice, problem)
+        assertEquals(store.settings.appearance.gaps.innerHorizontal, 11)
+        #expect(undoManager.canUndo)
+        let rule = IdentifiedList<Settings.WindowRule>.ID()
+        await store.finishedEditing(windowRule: rule)
+        assertEquals(events, []) // The engine doesn't have the rule as it is now
+
+        try FileManager.default.removeItem(at: repository.directory) // The disk is fine again
+        await store.finishedEditing(windowRule: rule)
+        assertEquals(events, ["apply 11", "run"])
+        assertEquals(store.fileProblem, nil)
+        _ = await store.load(dryRun: false)
+        assertEquals(store.settings.appearance.gaps.innerHorizontal, 11) // From the disk
+    }
+
     /// The editor of a rule closes right after the rule was changed: the engine gets the rule as it is before it runs
     @Test func testAnEditedRuleRunsAfterItIsApplied() async throws {
         var events: [String] = []
