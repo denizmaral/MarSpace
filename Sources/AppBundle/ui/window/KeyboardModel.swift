@@ -19,6 +19,8 @@ final class KeyboardModel {
         case look
         /// The shortcut gets them
         case shortcut(IdentifiedList<Settings.Shortcut>.ID)
+        /// A new shortcut that does this gets them
+        case new(Action)
     }
 
     /// On the real keyboard, right now
@@ -136,6 +138,9 @@ final class KeyboardModel {
             case (.chord(let chord), .look): show(.chord(chord))
             case (.chord(let chord), .shortcut(let id)):
                 store.update("Change Keys") { $0.modes[shortcut: id]?.chord = chord }
+                show(.chord(chord))
+            case (.chord(let chord), .new(let action)):
+                add(action, on: chord)
                 show(.chord(chord))
         }
     }

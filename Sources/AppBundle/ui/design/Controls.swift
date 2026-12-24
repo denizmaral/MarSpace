@@ -344,11 +344,32 @@ struct MainButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Text(title).font(.body14.weight(.semibold)).foregroundStyle(.onAccent).lineLimit(1).padding(.horizontal, 18).frame(height: 36).background(.accent, in: .capsule)
-        }
-        .buttonStyle(Pressed())
+        Button(action: action) { MainLabel(title: title) }.buttonStyle(Pressed())
     }
+}
+
+/// How the main button of a page looks, also where it opens a menu
+struct MainLabel: View {
+    let title: String
+    var symbol: String? = nil
+    /// Where there is no room for the words
+    var isSymbolOnly = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if let symbol { Image(systemName: symbol).font(.caption13.weight(.semibold)).accessibilityHidden(true) }
+            if !isSymbolOnly { Text(title).font(.body14.weight(.semibold)) }
+        }
+        .foregroundStyle(.onAccent)
+        .lineLimit(1)
+        .padding(.horizontal, isSymbolOnly ? 0 : 18)
+        .frame(minWidth: Self.height)
+        .frame(height: Self.height)
+        .background(.accent, in: .capsule)
+        .contentShape(.capsule)
+    }
+
+    static let height: CGFloat = 36
 }
 
 /// What is pressed gives way a little

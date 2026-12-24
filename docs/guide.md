@@ -10,6 +10,11 @@ settings: **Shortcuts**, **Rules**, **Look** and **Behavior** (⌘1 to ⌘5).
 
 - Click a workspace to come closer, or type its key. Beside it are its layout, its monitor, the keys that lead to it and the
   apps that open there. ← and → go along the workspaces, ↩ goes to the workspace on the screen, Esc goes a step back.
+- Drag a window to another workspace, and it moves there. The windows of that workspace make room while you hold it, so you see where
+  it will land. Dropped beside the workspaces, or with Esc, it goes back.
+- **Shortcuts** is a drawing of your keyboard. Hold ⌃, ⌥, ⇧ or ⌘, or click them there, and it shows what the other keys do
+  with them. Click a key to change what it does, or a free one to give it a shortcut. **Add Shortcut** goes the other way: choose what
+  is to happen, then press the keys for it.
 - ⌘K finds windows, workspaces, shortcuts, rules and settings by their names. ↩ goes there: to the real window or workspace on
   the screen, to anything else in this window.
 - **All fine** at the top right says what was checked. If something is wrong (a shortcut that can't run, an app that doesn't

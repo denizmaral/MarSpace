@@ -13,7 +13,7 @@ struct ShortcutsPlace: View {
     private static let headline: CGFloat = 72
     private static let spacing: CGFloat = 30
     /// The row under the keyboard has at least the height of a pill, and that of a low key
-    private static let pill: CGFloat = 36
+    private static let pill = MainLabel.height
     private static let lowKey: CGFloat = 0.7
 
     var body: some View {
@@ -70,6 +70,7 @@ struct ShortcutsPlace: View {
             size: CGSize(width: size.width * unit, height: size.height * unit),
             unit: unit,
             state: modifier.map { modifiers.isSuperset(of: $0) ? .held : .idle } ?? (claims.isEmpty ? .idle : .lit),
+            isModifier: modifier != nil,
             isMarked: model.pointed == key || model.open == .chord(chord),
             isPointed: model.pointed == key,
             app: action?.workspace.flatMap { name in picture.workspaces.first { $0.name == name }?.appBundleUrls.first },
@@ -92,28 +93,49 @@ struct ShortcutsPlace: View {
 
     /// What the key under the mouse does, or what can be done here
     private var headline: some View {
-        let (compiled, modifiers) = (store.compiled, model.modifiers)
-        let pointed = model.pointed.flatMap { KeyChord.Modifiers(key: $0) == nil && !Keyboard.withoutShortcuts.contains($0) ? KeyChord(modifiers, $0) : nil }
-        return VStack(spacing: 8) {
-            if let chord = pointed {
-                let claims = compiled.shortcuts.claims(chord, inMode: model.mode)
-                let claim = compiled.shortcuts.winner(chord, inMode: model.mode) ?? claims.last
-                HStack(spacing: 16) {
-                    ChordCaps(chord: chord)
-                    Text(claim?.summary ?? "Free").font(.heading).foregroundStyle(claim == nil ? .faint : .text).lineLimit(1).minimumScaleFactor(0.6)
-                }
-                .frame(height: 40)
-                Text(claims.flatMap { compiled.problems(of: $0) }.map(\.message).joined(separator: ". ")).font(.body14).foregroundStyle(.quiet).lineLimit(1)
+        VStack(spacing: 8) {
+            if let key = model.pointed, let modifier = KeyChord.Modifiers.named.first(where: { $0.modifier == KeyChord.Modifiers(key: key) }) {
+                headline("\(modifier.symbol) \(modifier.name)", "Hold it or click it to see the keys that go with it")
+            } else if let key = model.pointed, !Keyboard.withoutShortcuts.contains(key) {
+                headline(of: KeyChord(model.modifiers, key))
             } else {
-                let words: (String, String) = switch model.recording {
-                    case .look: ("Press the keys", "Esc cancels")
-                    case .shortcut: ("Press the new keys, or click them", "Esc cancels")
-                    case nil: ("Hold ⌃, ⌥, ⇧ or ⌘ to see what the keys do", "Click a key to change it")
+                switch model.recording {
+                    case .look: headline("Press the keys", "Esc cancels")
+                    case .shortcut: headline("Press the new keys, or click them", "Esc cancels")
+                    case .new(let action): headline("Press the keys for “\(ActionKind(action).title)”", "Or click them. Esc cancels")
+                    case nil: headline("Hold ⌃, ⌥, ⇧ or ⌘ to see what the keys do", "Click a key to change what it does, or a free one to give it a shortcut")
                 }
-                Text(words.0).font(.heading).foregroundStyle(.text).lineLimit(1).minimumScaleFactor(0.6).frame(height: 40)
-                Text(words.1).font(.body14).foregroundStyle(.quiet)
             }
         }
+    }
+
+    private func headline(of chord: KeyChord) -> some View {
+        let compiled = store.compiled
+        let claims = compiled.shortcuts.claims(chord, inMode: model.mode)
+        let claim = compiled.shortcuts.winner(chord, inMode: model.mode) ?? claims.last
+        let more = switch model.recording {
+            case .shortcut, .new: "Click it to use these keys"
+            case nil where claims.isEmpty: "Click it to choose what it does"
+            case nil, .look: claims.flatMap { compiled.problems(of: $0) }.map(\.message).joined(separator: ". ")
+        }
+        return Group {
+            HStack(spacing: 16) {
+                ChordCaps(chord: chord)
+                Text(claim?.summary ?? "Free").font(.heading).foregroundStyle(claim == nil ? .faint : .text).lineLimit(1).minimumScaleFactor(0.6)
+            }
+            .frame(height: 40)
+            note(more)
+        }
+    }
+
+    @ViewBuilder
+    private func headline(_ words: String, _ more: String) -> some View {
+        Text(words).font(.heading).foregroundStyle(.text).lineLimit(1).minimumScaleFactor(0.6).frame(height: 40)
+        note(more)
+    }
+
+    private func note(_ words: String) -> some View {
+        Text(words).font(.body14).foregroundStyle(.quiet).lineLimit(1)
     }
 
     private func underTheKeyboard(_ keyboard: Keyboard, _ unit: CGFloat) -> some View {
@@ -130,6 +152,12 @@ struct ShortcutsPlace: View {
                 .help("The keys that every workspace has")
             QuietButton(title: "Find", symbol: "keyboard", isSymbolOnly: model.open != nil) { model.record(.look) }
                 .help("Press the keys of a shortcut to see what they do")
+            ActionKindMenu(previous: nil, context: .shortcut) { model.record(.new($0)) } label: {
+                MainLabel(title: "Add Shortcut", symbol: "plus", isSymbolOnly: model.open != nil)
+            }
+            .fixedSize()
+            .accessibilityLabel("Add Shortcut")
+            .help("Choose what it does, then press its keys")
         }
         .padding(.horizontal, KeyView.gap)
         .frame(height: max(Self.pill, unit * Self.lowKey))
@@ -200,6 +228,7 @@ private struct KeyView: View {
     let size: CGSize
     let unit: CGFloat
     let state: State
+    let isModifier: Bool
     /// The mouse is over it, or it is open beside the keyboard
     let isMarked: Bool
     let isPointed: Bool
@@ -236,10 +265,12 @@ private struct KeyView: View {
         .accessibilityValue(words)
     }
 
-    /// A low key (the arrows, F1 …) has no room for a picture above its label
+    /// A low key (the arrows, F1 …) has no room for a picture above its label. A free key shows under the mouse that it can get a shortcut
     @ViewBuilder
     private var face: some View {
-        let hasPicture = state == .lit && size.height >= unit && (app != nil || symbol != nil)
+        let isOffered = state == .idle && isPointed && !isModifier
+        let symbol = isOffered ? "plus" : symbol
+        let hasPicture = (state == .lit || isOffered) && size.height >= unit && (app != nil || symbol != nil)
         VStack(spacing: unit * 0.06) {
             if hasPicture {
                 Group {
@@ -254,7 +285,7 @@ private struct KeyView: View {
             Text(label)
                 .font(.system(size: unit * (hasPicture ? 0.19 : 0.24), weight: hasPicture ? .semibold : .medium))
                 .foregroundStyle(state == .held ? .onAccent : state == .lit ? .text : .faint)
-                .opacity(state == .idle ? 0.55 : 1)
+                .opacity(state == .idle && !isOffered ? 0.55 : 1)
                 .lineLimit(1)
         }
     }
