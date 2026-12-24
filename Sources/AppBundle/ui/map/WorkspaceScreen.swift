@@ -7,6 +7,11 @@ struct WorkspaceScreen: View {
     /// How large it's drawn
     let size: CGSize
     let corners: MapCorners
+    /// The place of this window is empty: it's held over the map
+    var slot: OpaqueWindowId? = nil
+    let border: Settings.Appearance.FocusBorder
+    /// From close by, the windows have their titles
+    var titles: [OpaqueWindowId: String] = [:]
     /// The window under the mouse
     @Binding var pointed: OpaqueWindowId?
 
@@ -15,7 +20,7 @@ struct WorkspaceScreen: View {
         ZStack(alignment: .topLeading) {
             shape.fill(.desktop)
             ForEach(workspace.tiles(in: size), id: \.window.id) { tile in
-                WindowTile(tile: tile, corner: corners.ofAWindow)
+                WindowTile(tile: tile, corner: corners.ofAWindow, title: titles[tile.window.id], slot: tile.window.id == slot ? border : nil)
                     .offset(x: tile.rect.minX, y: tile.rect.minY)
                     .onPointer { inside in
                         if inside { pointed = tile.window.id } else if pointed == tile.window.id { pointed = nil }
@@ -75,20 +80,34 @@ extension WorkspacePicture {
 }
 
 /// A window: its app, in the middle of what one sees of it
-private struct WindowTile: View {
+struct WindowTile: View {
     let tile: WorkspacePicture.Tile
     let corner: CGFloat
+    /// Under the app, where there is room for it
+    var title: String? = nil
+    /// Only its place, in the colors of the border, like the place of a window that is dragged on the screen (see ``DropPreview``)
+    var slot: Settings.Appearance.FocusBorder? = nil
 
     var body: some View {
         let (size, visible) = (tile.rect.size, tile.visible)
         let shape = RoundedRectangle(cornerRadius: min(corner, min(size.width, size.height) / 2), style: .continuous)
         let icon = min(max(min(visible.width, visible.height) * 0.4, 9), Self.largestIcon)
         ZStack {
-            shape.fill(.windowFill).shadow(color: .black.opacity(tile.coversAnother ? 0.35 : 0), radius: min(size.height * 0.08, 14), y: min(size.height * 0.03, 5))
-            shape.strokeBorder(.windowEdge, lineWidth: 0.75)
-            if let url = tile.window.appBundleUrl, let bitmap = AppIconCache.bitmap(url, side: Int(Self.largestIcon * 2)) {
-                Image(decorative: bitmap, scale: 2).resizable().interpolation(.high).frame(width: icon, height: icon)
-                    .position(x: visible.midX, y: visible.midY)
+            if let slot {
+                shape.fill(slot.color.style).opacity(0.14)
+                shape.strokeBorder(slot.color.style, lineWidth: 1.5)
+            } else {
+                shape.fill(.windowFill).shadow(color: .black.opacity(tile.coversAnother ? 0.35 : 0), radius: min(size.height * 0.08, 14), y: min(size.height * 0.03, 5))
+                shape.strokeBorder(.windowEdge, lineWidth: 0.75)
+                if let url = tile.window.appBundleUrl, let bitmap = AppIconCache.bitmap(url, side: Int(Self.largestIcon * 2)) {
+                    Image(decorative: bitmap, scale: 2).resizable().interpolation(.high).frame(width: icon, height: icon)
+                        .position(x: visible.midX, y: visible.midY)
+                }
+                if let title, visible.width > Self.titled, visible.height > Self.titled {
+                    Text(title).font(.caption13).foregroundStyle(.quiet).lineLimit(1).truncationMode(.middle).frame(width: visible.width - 24)
+                        .position(x: visible.midX, y: visible.midY + icon / 2 + 18)
+                        .transition(.opacity)
+                }
             }
         }
         .frame(width: size.width, height: size.height)
@@ -96,6 +115,8 @@ private struct WindowTile: View {
     }
 
     private static let largestIcon: CGFloat = 72
+    /// A smaller window has no room for its title
+    private static let titled: CGFloat = 120
 }
 
 /// The border of the window that has the focus. One for all: it travels to the next window

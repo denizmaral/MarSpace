@@ -140,7 +140,7 @@ private func lightSession<T>(_ event: RefreshSessionEvent, readOnly: Bool, body:
         Desk.shared.takePicture()
         SecureInputPanel.shared.refresh()
         if !event.isFocusFollowsMouse { try await layoutWorkspaces() }
-        if focusBefore != focusAfter {
+        if focusBefore != focusAfter, !event.keepsTheKeyboard {
             focusAfter?.nativeFocus() // syncFocusToMacOs
         }
         Desk.shared.layoutDidFinish()

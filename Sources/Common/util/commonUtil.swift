@@ -76,7 +76,9 @@ public enum RefreshSessionEvent: Sendable, CustomStringConvertible {
     case globalObserverLeftMouseUp
     case menuBarButton
     /// A click, a drop or a key on a picture of the desk
-    case deskAction
+    /// - Parameter keepsTheKeyboard: the user goes on in the window of MarSpace: a window that gets the focus of MarSpace doesn't come to
+    ///   the front. It gets the keyboard when that window closes
+    case deskAction(keepsTheKeyboard: Bool)
     case settingsChanged
     case hotkeyBinding
     case startup
@@ -96,6 +98,10 @@ public enum RefreshSessionEvent: Sendable, CustomStringConvertible {
 
     public var isFocusFollowsMouse: Bool {
         if case .focusFollowsMouse = self { return true } else { return false }
+    }
+
+    public var keepsTheKeyboard: Bool {
+        if case .deskAction(keepsTheKeyboard: true) = self { return true } else { return false }
     }
 
     public var description: String {

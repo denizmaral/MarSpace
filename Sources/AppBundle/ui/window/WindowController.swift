@@ -14,6 +14,8 @@ final class WindowController: NSObject, NSWindowDelegate {
     private(set) var model: WindowModel? = nil
     private let store: SettingsStore
     private let defaults: UserDefaults
+    /// The window that had the focus of MarSpace when this one got the keyboard. macOS goes back to it on its own when this one closes
+    private var focusBefore: OpaqueWindowId? = nil
     /// The window opens where it was closed
     private static let lastPlace = "windowPlace"
     /// From here on, one waits for the window
@@ -73,7 +75,13 @@ final class WindowController: NSObject, NSWindowDelegate {
         return window
     }
 
+    func windowDidBecomeKey(_ notification: Notification) {
+        focusBefore = globalFocus.windowOrNil?.windowId
+    }
+
     func windowWillClose(_ notification: Notification) {
+        // Another window got it meanwhile, e.g. since that one was dropped on another workspace: macOS would go there
+        if window?.isKeyWindow == true, let focus = globalFocus.windowOrNil, focus.windowId != focusBefore { focus.nativeFocus() }
         if let model {
             model.close()
             defaults.set(model.place.rawValue, forKey: Self.lastPlace)

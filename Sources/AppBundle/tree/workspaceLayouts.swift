@@ -127,16 +127,20 @@ extension Workspace {
     /// window rules: a rule that floats a window floats it on its own account
     @MainActor
     static func applyFloatingLayouts() {
-        for workspace in Workspace.all {
-            if workspace.isFloatingLayout {
-                for window in workspace.rootTilingContainer.allLeafWindowsRecursive where window.tiledOnFloatingWorkspace !== workspace {
-                    window.floatByWorkspaceLayout(on: workspace)
-                }
-            } else {
-                for window in workspace.floatingWindowsIfAny where window.isFloatedByWorkspaceLayout {
-                    window.stopFloatingByWorkspaceLayout()
-                    window.bindAsNewTilingWindow(to: workspace)
-                }
+        for workspace in Workspace.all { workspace.applyFloatingLayout() }
+    }
+
+    /// See ``applyFloatingLayouts()``
+    @MainActor
+    func applyFloatingLayout() {
+        if isFloatingLayout {
+            for window in rootTilingContainer.allLeafWindowsRecursive where window.tiledOnFloatingWorkspace !== self {
+                window.floatByWorkspaceLayout(on: self)
+            }
+        } else {
+            for window in floatingWindowsIfAny where window.isFloatedByWorkspaceLayout {
+                window.stopFloatingByWorkspaceLayout()
+                window.bindAsNewTilingWindow(to: self)
             }
         }
     }

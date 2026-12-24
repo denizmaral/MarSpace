@@ -44,15 +44,22 @@ func moveWindowToWorkspace(_ window: Window, _ targetWorkspace: Workspace, _ io:
                 .succ(io.err("Window '\(window.windowId)' already belongs to workspace '\(targetWorkspace.name)'. Tip: use --fail-if-noop to exit with non-zero code"))
         }
     }
-    // A scrolling workspace puts it next to the most recent column, like a new window
-    if index == nil && !window.isFloating && (config.newWindowPlacement.splitsAnchorWindow || targetWorkspace.rootTilingContainer.layout == .scrolling) {
-        window.bindAsNewTilingWindow(to: targetWorkspace)
-    } else {
-        let targetContainer: NonLeafTreeNodeObject = window.isFloating
-            ? targetWorkspace.floatingWindowsContainer
-            : targetWorkspace.rootTilingContainer
-        window.bind(to: targetContainer, adaptiveWeight: WEIGHT_AUTO, index: index ?? INDEX_BIND_LAST)
-    }
-    window.takeAlong(from: source)
+    window.move(to: targetWorkspace, index: index)
     return .from(bool: focusFollowsWindow ? window.focusWindow() : true)
+}
+
+extension Window {
+    /// What the move of a window to another workspace changes in the trees: the window, and what goes along with it
+    @MainActor
+    func move(to target: Workspace, index: Int? = nil) {
+        let source = nodeWorkspace
+        // A scrolling workspace puts it next to the most recent column, like a new window
+        if index == nil && !isFloating && (config.newWindowPlacement.splitsAnchorWindow || target.rootTilingContainer.layout == .scrolling) {
+            bindAsNewTilingWindow(to: target)
+        } else {
+            let container: NonLeafTreeNodeObject = isFloating ? target.floatingWindowsContainer : target.rootTilingContainer
+            bind(to: container, adaptiveWeight: WEIGHT_AUTO, index: index ?? INDEX_BIND_LAST)
+        }
+        takeAlong(from: source)
+    }
 }
