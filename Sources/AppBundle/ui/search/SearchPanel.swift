@@ -38,7 +38,7 @@ final class SearchPanel: NSObject, NSWindowDelegate {
         }
     }
 
-    func makeWindow(for model: SearchModel) -> NSPanel {
+    private func makeWindow(for model: SearchModel) -> NSPanel {
         let screen = globalFocus.workspace.workspaceMonitorInfo.visibleRect
         let window = SearchPanelWindow()
         window.delegate = self
