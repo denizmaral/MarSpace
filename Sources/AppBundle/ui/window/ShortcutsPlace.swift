@@ -253,7 +253,7 @@ private struct KeyView: View {
             ZStack {
                 shape.fill(.pane)
                 shape.fill(state == .held ? .accent : .raised).opacity(state == .idle ? 0 : 1)
-                shape.strokeBorder(isMarked ? .accent : .lineStrong, lineWidth: isMarked ? 2 : 1).opacity(state == .lit || isMarked && state == .idle ? 1 : 0)
+                shape.strokeBorder(isMarked ? .accent : .lineStrong, lineWidth: isMarked ? Line.strong : Line.thin).opacity(state == .lit || isMarked && state == .idle ? 1 : 0)
                 face
                 if hasProblem { Circle().fill(.waiting).frame(width: unit * 0.13).padding(unit * 0.1).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing) }
             }
@@ -290,7 +290,7 @@ private struct KeyView: View {
             Text(label)
                 .font(hasPicture ? .keyWithPicture(unit) : .key(unit))
                 .foregroundStyle(state == .held ? .onAccent : state == .lit ? .text : .faint)
-                .opacity(state == .idle && !isOffered ? 0.55 : 1)
+                .opacity(state == .idle && !isOffered ? Pale.idle : 1)
                 .lineLimit(1)
         }
     }

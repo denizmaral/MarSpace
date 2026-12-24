@@ -158,14 +158,16 @@ most (`docs/rules/performance.md`).
 `DeskAction`: go to a workspace, go to a window, move a window to a workspace, put a window to another place on its workspace, move a
 workspace to a monitor, change the layout of a workspace. It has the ids of what it is about and one function that returns the typed
 `Command`, built from its args, not from a string (like `Action.command`). It runs through `Shell.cmd` in a light session: the reset of the closed
-windows cache, the dialogs that go along and the refresh come from there. Its answer is the `CmdResult`: a drop that is refused
-says why, in the words of the window if its window was closed meanwhile, else in those of the command, at the lower edge of the window for a while, wherever the user is in it.
+windows cache, the dialogs that go along and the refresh come from there. What became of it is an
+`Outcome`, never nil: done, or refused with a typed `Refusal` (MarSpace is off, the monitor, the window or the place is gone, or the words of the command). Who shows the picture
+runs it with `run()` and shows the reason: the window at its lower edge for a while, wherever the user is in it (`WindowModel.refusal`). The panel and the menu bar item
+use `start()`, which nobody waits for.
 
 - **A drop teaches no window rule.** Only a shortcut does, as today (`assignAppWorkspace(of:_:)`). Dragging one window on a map
   is about this window.
 - **Monitors.** `MonitorPosition` is the top left corner of the screen, by which `positionToMonitor` identifies it: it tells two
   equal displays apart, names and sizes don't (`MonitorId` is something else: the filter of `--monitor`). It is resolved again at
-  the drop: if there is no such screen anymore, the drop does nothing.
+  the drop: if there is no such screen anymore, the move is refused.
 - **On its own workspace** no command does what a drop does: it is the `WindowDrop` that a drag on the screen gets at the same place. The
   workspace doesn't have to be shown: `Workspace.drop(of:at:isRearranging:)` lays it out in a `tryOut` and asks `WindowDrop.at` there. One
   difference: a window that is dragged on the screen was clicked and has the focus, on the map what had the focus keeps it. Nothing is
@@ -193,7 +195,7 @@ says why, in the words of the window if its window was closed meanwhile, else in
 - Letting go is over when two things are: the picture of the window has flown to its slot, and the command has moved the real one. Until
   then the map shows the desk of the drop, so nothing jumps back in between.
 - Esc, a drop beside the workspaces, and a gesture that macOS ends put the window back. Nothing is moved.
-- If the window is gone when it is dropped, the drop does nothing.
+- If the window is gone when it is dropped, the drop is refused, and nothing is moved.
 - Only the held tile reads where the mouse is: a step of the mouse doesn't draw the map again.
 - No event comes while the mouse is still. `Hand` asks again every 30 ms, like `WindowDrag`: a drag that rests begins to rearrange, and the
   place follows a desk that changes under the mouse.

@@ -92,11 +92,11 @@ struct WindowTile: View {
         let icon = min(max(min(visible.width, visible.height) * 0.4, 9), Self.largestIcon)
         ZStack {
             if let slot {
-                shape.fill(slot.color.style).opacity(0.14)
-                shape.strokeBorder(slot.color.style, lineWidth: 1.5)
+                shape.fill(slot.color.style).opacity(Pale.slot)
+                shape.strokeBorder(slot.color.style, lineWidth: Line.slot)
             } else {
                 shape.fill(.windowFill).elevated(.window(ofHeight: size.height), tile.coversAnother)
-                shape.strokeBorder(.windowEdge, lineWidth: 0.75)
+                shape.strokeBorder(.windowEdge, lineWidth: Line.windowEdge)
                 if let url = tile.window.appBundleUrl, let bitmap = AppIconCache.bitmap(url, side: Int(Self.largestIcon * 2)) {
                     Image(decorative: bitmap, scale: 2).resizable().interpolation(.high).frame(width: icon, height: icon)
                         .position(x: visible.midX, y: visible.midY)
@@ -127,7 +127,7 @@ struct FocusRing: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: corner, style: .continuous)
-            .strokeBorder(border.color.style, lineWidth: Ring.width(CGFloat(border.width), scale: scale))
+            .strokeBorder(border.color.style, lineWidth: Line.ring(CGFloat(border.width), scale: scale))
             .frame(width: rect.width, height: rect.height)
             .offset(x: rect.minX, y: rect.minY)
             .opacity(border.isEnabled ? 1 : 0)

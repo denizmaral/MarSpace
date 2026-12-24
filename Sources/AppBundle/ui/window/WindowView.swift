@@ -22,7 +22,7 @@ struct WindowView: View {
                 ) { model.comeCloser(to: $0.name) }
                     .animation(Motion.surface.allowed, value: picture) // What happens on the desk moves here too
                     .compositingGroup() // A window that covers another one covers it also while the map is pale
-                    .opacity(!showsMap ? 0 : health.isOn ? 1 : 0.45)
+                    .opacity(!showsMap ? 0 : health.isOn ? 1 : Pale.off)
                     .scaleEffect(showsMap ? 1 : 0.94)
                     .allowsHitTesting(showsMap)
                     .accessibilityHidden(!showsMap)
@@ -92,7 +92,7 @@ struct WindowView: View {
     /// What stands beside a workspace comes in once the camera is nearly there
     static var beside: some Transition {
         AsymmetricTransition(
-            insertion: OpacityTransition().combined(with: OffsetTransition(CGSize(width: 36, height: 0))).animation(Motion.surface.allowed?.delay(0.2)),
+            insertion: OpacityTransition().combined(with: OffsetTransition(CGSize(width: 36, height: 0))).animation(Motion.surface.allowed?.delay(Motion.delayUntilNearlyThere)),
             removal: OpacityTransition().animation(Motion.leave.allowed),
         )
     }

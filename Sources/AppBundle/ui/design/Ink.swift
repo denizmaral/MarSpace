@@ -82,9 +82,32 @@ enum Corner {
     static func screen(around window: CGFloat) -> CGFloat { max(window + 2, face) }
 }
 
-/// The border of the focused window on a picture: a little stronger than to scale, and never too thin to have its color
-enum Ring {
-    static func width(_ width: CGFloat, scale: CGFloat) -> CGFloat { max(width * scale * 1.4, 1.5) }
+/// How thick a line around something is
+enum Line {
+    static let thin: CGFloat = 1
+    /// Around what is chosen, or gets the window that the mouse carries
+    static let strong: CGFloat = 2
+    /// Around a window on a picture. Less than a point: the many small ones on the map would be a grid otherwise
+    static let windowEdge: CGFloat = 0.75
+    /// Thinner, a line has no color that one could tell
+    static let colored: CGFloat = 1.5
+    /// Around the place that a carried window gets, in the color of the border
+    static let slot = colored
+
+    /// The border of the focused window on a picture, a little stronger than to scale
+    static func ring(_ width: CGFloat, scale: CGFloat) -> CGFloat { max(width * scale * 1.4, colored) }
+}
+
+/// How much is left of something that steps back
+enum Pale {
+    /// The map while MarSpace is off: one still finds a window on it
+    static let off = 0.45
+    /// The label of a key that does nothing with these modifier keys
+    static let idle = 0.55
+    /// The ground of a row under the mouse, where the chosen one has all of it
+    static let pointed = 0.5
+    /// The place that a carried window gets: the windows around it and the carried one over it stay clearer
+    static let slot = 0.14
 }
 
 /// How far something is over what it stands on: the farther, the larger and lower its shadow. No other shadow
@@ -106,8 +129,11 @@ struct Elevation {
 
     private static func floating(_ radius: CGFloat) -> Elevation { Elevation(opacity: 0.35, radius: radius, y: radius / 2) }
 
-    /// A window in front of another one on a picture. It grows with the picture, up to that of a carried one
-    static func window(ofHeight height: CGFloat) -> Elevation { Elevation(opacity: 0.35, radius: min(height * 0.08, carried.radius), y: min(height * 0.03, 5)) }
+    /// A window in front of another one on a picture: like a carried one, and smaller with a window that is lower than 175 points
+    static func window(ofHeight height: CGFloat) -> Elevation {
+        let part = min(height / 175, 1)
+        return Elevation(opacity: carried.opacity, radius: carried.radius * part, y: carried.y * part)
+    }
 
     /// How far the shadow goes at most
     var reach: CGFloat { radius + y }

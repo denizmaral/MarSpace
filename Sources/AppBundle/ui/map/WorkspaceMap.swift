@@ -140,7 +140,7 @@ private struct WorkspaceCard: View {
                     Text(workspace.name).font(.caption13.weight(.medium)).foregroundStyle(isLit ? .text : .faint).lineLimit(1).opacity(isLabeled ? 1 : 0)
                 }
             }
-            .overlay { shape.strokeBorder(isLit ? .lineStrong : .line, lineWidth: isTarget ? 2 : 1) }
+            .overlay { shape.strokeBorder(isLit ? .lineStrong : .line, lineWidth: isTarget ? Line.strong : Line.thin) }
             .background { shape.fill(.desktop).elevated(.pointed, isLit && isLabeled) }
             .overlay(alignment: .bottomLeading) {
                 if !isSmall {

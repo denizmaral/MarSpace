@@ -96,7 +96,7 @@ private struct OpeningRow<Content: View>: View {
             .lineLimit(1)
             .paneRow()
             .background {
-                RoundedRectangle(cornerRadius: Corner.pane - Self.inset, style: .continuous).fill(.well).padding(Self.inset).opacity(isOpen ? 1 : isPointed ? 0.5 : 0)
+                RoundedRectangle(cornerRadius: Corner.pane - Self.inset, style: .continuous).fill(.well).padding(Self.inset).opacity(isOpen ? 1 : isPointed ? Pale.pointed : 0)
             }
             .contentShape(.rect)
             .onHover { inside in Motion.press.run { isPointed = inside } }

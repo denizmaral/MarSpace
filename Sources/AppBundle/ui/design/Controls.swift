@@ -410,7 +410,7 @@ extension View {
     /// Over the page, with a line around it. Only its ground has the shadow, not what is written on it
     func floats(_ shape: some InsettableShape, _ elevation: Elevation) -> some View {
         background { shape.fill(.floating).elevated(elevation) }
-            .overlay { shape.strokeBorder(.lineStrong, lineWidth: 1).allowsHitTesting(false) }
+            .overlay { shape.strokeBorder(.lineStrong, lineWidth: Line.thin).allowsHitTesting(false) }
     }
 }
 
