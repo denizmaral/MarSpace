@@ -71,7 +71,7 @@ struct OnWindowDetectedTest {
         assertEquals(window.titleReadsForTest, 1)
     }
 
-    /// A rule changed in the settings window runs on the open windows that it matches: they don't have to be opened again
+    /// A rule changed in the window of MarSpace runs on the open windows that it matches: they don't have to be opened again
     /// (System Settings stayed tiling after a rule made it floating)
     @Test func testAChangedRuleRunsOnTheOpenWindowsThatItMatches() async {
         let changed = UUID()
@@ -124,7 +124,7 @@ struct OnWindowDetectedTest {
         assertEquals(window.isFloating, false)
     }
 
-    /// The settings window knows its rules by id: the compiled rules keep it
+    /// The window of MarSpace knows its rules by id: the compiled rules keep it
     @Test func testTheCompiledRulesKeepTheIdsOfTheRules() {
         var settings = Settings()
         settings.windowRules = [

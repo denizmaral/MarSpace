@@ -205,7 +205,7 @@ extension KeyChord.Modifiers {
 }
 
 /// The names of the keys in the CLI and in what `aerospace config` prints, e.g. `ctrl-alt-period`: the keys of a US
-/// keyboard. The settings window shows the keys of the keyboard layout of macOS (``KeyLabels``)
+/// keyboard. The window of MarSpace shows the keys of the keyboard layout of macOS (``KeyLabels``)
 struct KeyNames {
     private let nameOfKey: [Key: String]
 

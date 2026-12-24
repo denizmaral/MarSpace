@@ -18,7 +18,7 @@ final class SettingsStore {
         runWindowRule: { if !isUnitTest { await runChangedWindowRuleInSession($0) } },
     )
 
-    /// Writing goes through ``update(_:_:)``: a change made through a binding of the settings window is a transaction too
+    /// Writing goes through ``update(_:_:)``: a change made through a binding of the window of MarSpace is a transaction too
     var settings: Settings {
         get { current }
         set { update { $0 = newValue } }
@@ -63,11 +63,11 @@ final class SettingsStore {
         let message: String
     }
 
-    /// The undo manager of the settings window: ⌘Z, ⇧⌘Z and the Edit menu
+    /// The undo manager of the window of MarSpace: ⌘Z, ⇧⌘Z and the Edit menu
     @ObservationIgnored weak var undoManager: UndoManager? {
         didSet { assignments = [] } // Only the steps of the window before needed them
     }
-    /// What shortcuts assigned since the settings window was opened, in the order they came. An undo step restores the settings
+    /// What shortcuts assigned since the window of MarSpace was opened, in the order they came. An undo step restores the settings
     /// from before its edit, and the later ones of these are made again: they aren't a part of the edit (see ``UndoStep``).
     /// Kept until the next window or load: a step registered after that needs none of them, so dropping them only frees memory
     @ObservationIgnored private var assignments: [Assignment] = []
@@ -135,7 +135,7 @@ final class SettingsStore {
         }
     }
 
-    /// Removes something. The settings window offers to undo it (and ⌘Z does)
+    /// Removes something. The window of MarSpace offers to undo it (and ⌘Z does)
     /// - Parameters:
     ///   - actionName: for the Edit menu, e.g. "Delete Rule"
     ///   - message: for the banner, e.g. "Rule deleted"
@@ -148,7 +148,6 @@ final class SettingsStore {
 
     /// The Undo button of the banner
     func undoRemoval() {
-        hasUnsavedChange = true
         guard let removal, let undoManager, undoManager.canUndo, undoManager.undoActionName == removal.actionName else { return }
         undoManager.undo()
     }
@@ -156,6 +155,7 @@ final class SettingsStore {
     private func set(_ value: Settings) {
         current = value
         compiled = Compiled(value)
+        hasUnsavedChange = true
         scheduleCommit()
     }
 
@@ -176,7 +176,7 @@ final class SettingsStore {
     }
 
     /// The user moved a window of the app to a workspace with a shortcut: see ``Settings/assign(_:toWorkspace:newRuleId:)``. Not
-    /// an edit of the settings window: ⌘Z there doesn't take it back
+    /// an edit of the window of MarSpace: ⌘Z there doesn't take it back
     func assign(_ bundleId: String, toWorkspace workspace: String) {
         let assignment = Assignment(bundleId: bundleId, workspace: workspace)
         if undoManager != nil { assignments.append(assignment) }
@@ -199,18 +199,18 @@ final class SettingsStore {
     /// Saves and applies the current settings, now instead of after the wait
     /// - Returns: false if they can't be saved: they aren't applied either
     @discardableResult
-        commitTask?.cancel()
-        commitTask = nil
     private func commit() async -> Bool {
         guard save() else { return false }
-            hasUnsavedChange = false
         await applyToEngine(current)
         return true
     }
 
     private func save() -> Bool {
+        commitTask?.cancel()
+        commitTask = nil
         do {
             try repository?.save(current)
+            hasUnsavedChange = false
             fileProblem = nil
             return true
         } catch {
@@ -237,7 +237,6 @@ final class SettingsStore {
     /// window is cleared. A dry run only reads them
     func load(dryRun: Bool) async -> (problems: [SettingsProblem], notice: SettingsFileNotice?) {
         if !dryRun, hasUnsavedChange {
-        hasUnsavedChange = false
             guard save() else { return (compiled.problems, fileProblem) }
         }
         let loaded = loadSettings(store: repository ?? .applicationSupport, dryRun: dryRun)
@@ -245,6 +244,7 @@ final class SettingsStore {
         if dryRun { return (loadedCompiled.problems, loaded.notice) }
         fileProblem = loaded.notice.flatMap { $0.isProblem ? $0 : nil }
         current = loaded.settings
+        hasUnsavedChange = false
         compiled = loadedCompiled
         lastRemoval.clear()
         undoManager?.removeAllActions() // Nothing of the window is meaningful for the settings of the disk

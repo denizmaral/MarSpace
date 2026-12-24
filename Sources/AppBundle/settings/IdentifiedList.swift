@@ -1,7 +1,7 @@
 import Common
 import Foundation
 
-/// A list whose elements keep an id for as long as they are in it. The settings window binds, edits, removes and undoes by
+/// A list whose elements keep an id for as long as they are in it. The window of MarSpace binds, edits, removes and undoes by
 /// id, never by index: an index points to another element, or past the end, once a row was removed while its popover was
 /// still open (dev-docs/settings-architecture.md).
 ///
@@ -12,7 +12,7 @@ struct IdentifiedList<Element: Sendable>: Sendable {
     /// In the order of the elements
     private(set) var ids: [ID]
     private var elements: [Element]
-    /// Where each id is in `ids`: a row of the settings window finds its element without a pass over the list. Every
+    /// Where each id is in `ids`: a row of the window of MarSpace finds its element without a pass over the list. Every
     /// change of `ids` updates it
     private var positions: [ID: Int]
 

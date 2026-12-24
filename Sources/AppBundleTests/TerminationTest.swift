@@ -11,7 +11,7 @@ struct TerminationTest {
         @MainActor func beforeTermination() { count += 1 }
     }
 
-    /// Quitting MarSpace in any way (not only with "Quit" in its menu: ⌘Q or the Dock while the settings window is open,
+    /// Quitting MarSpace in any way (not only with "Quit" in its menu: ⌘Q or the Dock while the window of MarSpace is open,
     /// logging out) puts the windows back on screen, once
     @Test func testEveryWayToQuitRunsTheTerminationHandlerOnce() {
         let handler = CountingHandler()

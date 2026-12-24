@@ -22,7 +22,7 @@ aerospace config [-h|--help] --config-path
 // tag::body[]
 {manpurpose}
 
-The settings (edited in the settings window) are compiled into the configuration that MarSpace runs. For now, only its
+The settings (edited in the window of MarSpace) are compiled into the configuration that MarSpace runs. For now, only its
 `mode.*` keys can be queried: the binding modes and their shortcuts.
 
 The configuration is represented as a recursive data structure of maps, arrays, strings, and integers.

@@ -199,7 +199,7 @@ struct SettingsTest {
         assertEquals(config.modes[mainModeId]?.bindings.keys.sorted(), ["alt-m"])
     }
 
-    /// What Hyprland binds as cyclenext, focuscurrentorlast, swapwindow and movetoworkspace: actions of the settings window,
+    /// What Hyprland binds as cyclenext, focuscurrentorlast, swapwindow and movetoworkspace: actions of the window of MarSpace,
     /// run by the commands of the engine
     @Test func testFocusCyclesSwapsAndFollows() async throws {
         func run(_ action: Action) async throws {

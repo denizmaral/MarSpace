@@ -6,7 +6,7 @@ import HotKey
 @MainActor private var hotkeys: [String: HotKey] = [:]
 @MainActor var registeredHotkeys: [HotKey] { Array(hotkeys.values) }
 
-/// While a shortcut is recorded in the settings window, MarSpace's shortcuts are off: they would take its keys. Also when the
+/// While a shortcut is recorded in the window of MarSpace, MarSpace's shortcuts are off: they would take its keys. Also when the
 /// config is applied meanwhile (an edit, a change of the keyboard layout, `reload-config`)
 @MainActor private(set) var areHotkeysPaused = false
 

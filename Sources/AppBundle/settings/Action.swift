@@ -1,6 +1,6 @@
 import Common
 
-/// What a shortcut, a window rule or an automation does. The settings window edits the typed cases with pickers;
+/// What a shortcut, a window rule or an automation does. The window of MarSpace edits the typed cases with pickers;
 /// ``custom(_:)`` is the escape hatch for any other command line (validated by the command parser).
 ///
 /// A typed action builds its engine command from its values (``command``), without the parser: the same commands as the
@@ -136,7 +136,7 @@ enum Action: Codable, Sendable, Equatable {
         }
     }
 
-    /// The command line of the action: shown in the settings window, and where a custom command line starts from
+    /// The command line of the action: shown in the window of MarSpace, and where a custom command line starts from
     var commandLine: String {
         if case .custom(let line) = self { return line }
         let line = words.joinArgs()

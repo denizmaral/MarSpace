@@ -19,8 +19,8 @@ aerospace search [-h|--help]
 // tag::body[]
 {manpurpose}
 
-A panel opens over all apps. It finds a window by its app and its title, and a workspace by its name. The arrow keys
-choose, Return goes there, Escape closes the panel and leaves everything as it was. Running the command again closes it too.
+A panel opens over all apps. It finds a window by its app and its title, and a workspace by its name or by
+the apps on it. The arrow keys choose, Return goes there, Escape closes the panel and leaves everything as it was. Running the command again closes it too.
 
 Before anything is typed, the panel has the windows in the order in which they were used last: Return goes back to the window
 before.

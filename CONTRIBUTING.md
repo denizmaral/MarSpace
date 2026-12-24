@@ -19,7 +19,7 @@ If you're unsure about anything, open an issue and ask. There are no silly quest
 Open an issue on [GitHub](https://github.com/denizmaral/MarSpace/issues). These help a lot:
 
 - What you did, what you expected, and what happened instead
-- A screenshot or a short screen recording, if it's about windows or the settings window
+- A screenshot or a short screen recording, if it's about windows or the window of MarSpace
 - The output of `aerospace debug-windows`, if a window is handled wrongly
 - The relevant settings: a screenshot of the settings pane is perfect (the settings file is binary, there is no config
   to paste)
@@ -33,7 +33,7 @@ Alternatives you considered, and how other window managers solve it, are welcome
 A few principles guide what gets in:
 
 - Practical features first, looks second
-- Settings are edited in the settings window, never in a text file
+- Settings are edited in the window of MarSpace, never in a text file
 - No "dark magic": MarSpace uses public macOS APIs (and the one private call it already has), and never asks you to
   disable System Integrity Protection
 - Changes that break existing setups only with very good reasons and a helpful migration
@@ -64,7 +64,8 @@ in [dev-docs/development.md](./dev-docs/development.md).
 ### Find your way around
 
 - `Sources/AppBundle`: the app. Nearly everything happens here
-  - `settings/`: the settings model, its storage, and the settings window (`settings/ui`)
+  - `settings/`: the settings model and its storage
+  - `ui/`: the menu bar item and the window of MarSpace (`ui/window`), where the settings are edited
   - `tree/`: workspaces, containers and windows
   - `layout/`: turning the tree into window frames
   - `mouse/`: focus follows mouse, mouse moves and resizes

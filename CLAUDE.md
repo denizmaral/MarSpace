@@ -164,6 +164,7 @@ Read the file of the area before working in it:
 - `docs/rules/testing.md`: `Sources/AppBundleTests`, `Sources/ReleaseToolTests`.
 - `docs/rules/release.md`: `Sources/ReleaseTool`, `Sources/AppUpdate`, `generate.sh`, messages that tell the user what to run.
 - `docs/rules/performance.md`: new code paths in `Sources/AppBundle`.
+- `docs/rules/window.md`: `Sources/AppBundle/ui` and `Sources/AppBundle/settings`.
 
 ## Contributing conventions
 

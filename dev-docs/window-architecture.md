@@ -39,7 +39,10 @@ The settings, their file format, the window engine and the CLI stay as they are.
 | A setting, its limits | `Settings`, next to the field | the compiler, the catalog, the controls |
 | Which settings exist for the user, their names, their place | `SettingItem`, one enum in `ui/window` | the pages, the search |
 | A failed save or load of the settings | `SettingsStore` | a popup alone |
-| Whether all is fine | `Health`, computed, never stored | `settingsHaveProblems`, which goes |
+| Whether all is fine | `Health`, computed, never stored | a flag that somebody has to keep up to date |
+| Whether the settings in use are on the disk | `SettingsStore` | its timer: a save that failed isn't waiting anymore |
+| Why something that was asked for didn't happen | `WindowModel.refusal`, drawn by `WindowView` over every place | the place that asked |
+| What every change of the windows is followed by in the model | `settleWindows()` in `layout/refresh.swift` | the picture of the drop, the tests |
 | Which window the mouse holds, over which workspace, and how it lands | `Hand` | the map, which only tells it the steps of the mouse |
 | What is under the mouse on a picture, and where a window is on it | `DeskSurface`, from the picture and the plan of the map | the gesture, the views |
 | The desk as it is after the drop | `Desk.pictureOfTheDrop` | the map |
@@ -157,7 +160,7 @@ most (`docs/rules/performance.md`).
 layout of a workspace. It has the ids of what it is about and one function that returns the typed `Command`, built from its
 args, not from a string (like `Action.command`). It runs through `Shell.cmd` in a light session: the reset of the closed
 windows cache, the dialogs that go along and the refresh come from there. Its answer is the `CmdResult`: a drop that is refused
-shows the message of the command (`moveWindowFromPanel` drops it today).
+shows the message of the command at the lower edge of the window for a while, wherever the user is in it.
 
 - **A drop teaches no window rule.** Only a shortcut does, as today (`assignAppWorkspace(of:_:)`). Dragging one window on a map
   is about this window.
@@ -246,7 +249,7 @@ dialog of the window (⌘K, everything), and a panel over all apps (an `Action` 
 a window or a workspace goes there on the screen (`DeskAction`), on anything else to its place in the window. The panel exists only while
 it is open.
 
-The titles come from the apps, so `Desk` asks for them only while a search is open (`watchTitles`), each app on its own: one that hangs
+The titles come from the apps, so `Desk` asks for them only while a search or a workspace is open (`watchTitles`), each app on its own: one that hangs
 keeps nobody else's titles back. The order in which the windows were used last is also `Desk`'s, the trees know it within a workspace only.
 
 ### The keyboard

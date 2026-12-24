@@ -197,7 +197,7 @@ enum TrackpadColumnScrolling {
         var screens: [Rect] = []
         /// Windows over the columns that keep their gestures: the floating windows
         var excluded: [Rect] = []
-        /// The windows of MarSpace that take the mouse (the settings window, the panel of the menu bar), wherever they are
+        /// The windows of MarSpace that take the mouse (the window of MarSpace, the panel of the menu bar), wherever they are
         /// in the stacking: a gesture over one of them is its own where it's in front, not where the window of another app
         /// covers it (see ``isOwnWindowInFront(at:of:)``)
         var ownWindows: [OwnWindow] = [] {

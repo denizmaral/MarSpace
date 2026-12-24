@@ -19,7 +19,7 @@ aerospace reload-config [-h|--help] [--no-gui] [--dry-run] [--warnings-as-errors
 // tag::body[]
 {manpurpose}
 
-The settings are read from the disk again and applied. MarSpace applies every change of the settings window right away:
+The settings are read from the disk again and applied. MarSpace applies every change of the window of MarSpace right away:
 the command is for scripts, and for settings that were put there by hand (a backup, another Mac).
 
 Errors are the parts of the settings that can't be applied (they are left out): they are printed to stdout, and the exit

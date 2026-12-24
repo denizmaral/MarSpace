@@ -26,7 +26,7 @@ struct SettingsStoreTest {
         let store = SettingsStore(settings: settings(), repository: nil, applyToEngine: { applied.append($0) })
         store.update { $0.appearance.gaps.innerHorizontal = 5 }
         store.update { $0.appearance.gaps.innerHorizontal = 6 } // E.g. a slider is dragged
-        store.settings.appearance.gaps.innerHorizontal = 7 // A binding of the settings window
+        store.settings.appearance.gaps.innerHorizontal = 7 // A binding of the window of MarSpace
         try await Task.sleep(for: .milliseconds(600))
         assertEquals(applied.map(\.appearance.gaps.innerHorizontal), [7])
     }
@@ -327,7 +327,7 @@ struct SettingsStoreTest {
 
 
 
-    /// The mode that the user is in is removed in the settings window: its shortcuts are gone, the one that leaves it too
+    /// The mode that the user is in is removed in the window of MarSpace: its shortcuts are gone, the one that leaves it too
     @Test func testARemovedActiveModeFallsBackToMain() async {
         func compiled(modes: [String]) -> Config {
             var settings = Settings()
