@@ -49,7 +49,7 @@ Open it from the menu bar panel, or open MarSpace again while it runs.
 
 ## Building
 
-MarSpace is built from source, with Xcode and Swift 6.4:
+MarSpace needs macOS 26 or later. It's built from source, with Xcode and Swift 6.4:
 
 ```
 swift run -c release ReleaseTool build --codesign-identity <your code signing identity>

@@ -380,45 +380,29 @@ func moveWindowFromPanel(_ windowId: OpaqueWindowId, to workspace: String) {
 
 // MARK: - The focus and the favorites of a tile
 
-/// The focused workspace: tinted glass that flows to the next focused tile (macOS 26), or the blue outline that slides
-/// to it
+/// The focused workspace: tinted glass that flows to the next focused tile
 struct FocusHighlight: ViewModifier {
     let isFocused: Bool
     let shape: RoundedRectangle
     let namespace: Namespace.ID
 
     func body(content: Content) -> some View {
-        if #available(macOS 26, *) {
-            if isFocused {
-                content
-                    .glassEffect(.regular.tint(Color.accentColor.opacity(0.45)).interactive(), in: shape)
-                    .glassEffectID("focus", in: namespace)
-            } else {
-                content
-            }
+        if isFocused {
+            content
+                .glassEffect(.regular.tint(Color.accentColor.opacity(0.45)).interactive(), in: shape)
+                .glassEffectID("focus", in: namespace)
         } else {
-            content.background {
-                if isFocused {
-                    shape
-                        .fill(Color.accentColor.opacity(0.22))
-                        .strokeBorder(Color.accentColor, lineWidth: 1.5)
-                        .matchedGeometryEffect(id: "focus", in: namespace)
-                }
-            }
+            content
         }
     }
 }
 
-/// The tiles share their glass (macOS 26): the focus flows from one to the next
+/// The tiles share their glass: the focus flows from one to the next
 struct TileGlassContainer<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        if #available(macOS 26, *) {
-            GlassEffectContainer(spacing: 8) { content }
-        } else {
-            content
-        }
+        GlassEffectContainer(spacing: 8) { content }
     }
 }
 

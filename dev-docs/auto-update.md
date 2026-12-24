@@ -56,7 +56,7 @@ A library target `AppUpdate` (Foundation, Security, `Common`) holds what the app
 
 - **The swap is atomic:** `/Applications/MarSpace.app` is always one whole app, also through a power loss.
 - **The minimum macOS** (owned by `MACOS_MIN_DEPLOYMENT_TARGET` in `generate.sh`) is in the asset name,
-  `MarSpace-vX.Y.Z-macos15.0.dmg`, which the release tool takes from the built app's `LSMinimumSystemVersion`. A release
+  `MarSpace-vX.Y.Z-macosA.B.dmg`, which the release tool takes from the built app's `LSMinimumSystemVersion`. A release
   that needs a newer macOS is never downloaded. The staged bundle's value is compared again (the sealed truth). Installed
   versions parse this name, so its format is frozen.
 
@@ -207,16 +207,16 @@ swift run -c release ReleaseTool publish --notes notes.md --codesign-identity <i
 1. `./generate.sh`, then refuse uncommitted files. `generate.sh` needs bash 5 and swiftly.
 2. Version from `xcode/project.yml`; the build-info file (version, commit, short commit).
 3. CLI: universal, warnings as errors, build info linked in. App: `xcodebuild clean build`, log kept.
-4. Fresh `.release/`; strip the CLI's non-portable rpaths; CLI into `Contents/Helpers`; sign inside out (libraries, CLI,
+4. Fresh `.release/`; strip the CLI's non-portable rpaths; CLI into `Contents/Helpers`; sign inside out (CLI,
    app). The tool does all the signing, `xcodebuild` signs ad hoc. The app gets the entitlements of `resources/AeroSpace.entitlements`, not those that Xcode gave it, which may
    have `get-task-allow` (0.0.7 has it; notarization refuses it).
 5. Validate: bundle layout (with `Helpers`), rpaths, linked libraries, universal, signatures, commit hash in both. The
-   former script's library lists were older than the app: they are taken from the 0.0.7 binaries.
+   former script's library lists were older than the app: they are taken from the 0.0.7 binaries, without the library that the
+   compiler adds to the app for macOS before 26.
 
-`publish` signs for a release: hardened runtime and a secure timestamp, on the libraries, the CLI, the app and the disk
-image. Only `publish` does: Apple's timestamp server may not serve a certificate that Apple didn't issue, and under the
-hardened runtime an app with a self-signed certificate can't load its own library (library validation wants the same
-team), so `build`'s signature stays as it was.
+`publish` signs for a release: hardened runtime and a secure timestamp, on the CLI, the app and the disk
+image. Only `publish` does: Apple's timestamp server may not serve a certificate that Apple didn't issue, so `build`'s
+signature stays as it was.
 
 6. **Before the build**, which takes minutes: refuses an identity that isn't a **Developer ID Application** certificate,
    uncommitted files, a commit that isn't `origin/main`, an existing tag, a version not newer than the latest release.
@@ -241,7 +241,7 @@ The ticket is stapled to the disk image, not to the app in it: the first start o
 image asks Apple once, and needs the network. (An updater's download has no quarantine, so nothing asks.)
 
 **Entitlements under the hardened runtime.** MarSpace itself needs none: the accessibility API, the event tap and the
-hotkeys need no entitlement, it loads only its own library (same team) and system ones, and it has no JIT and reads no
+hotkeys need no entitlement, it loads only system libraries, and it has no JIT and reads no
 `DYLD_` variables. But `exec-and-forget` runs the user's scripts, and macOS holds MarSpace responsible for what they
 do: a script that sends Apple events (`osascript -e 'tell application …'`) needs
 `com.apple.security.automation.apple-events` and `NSAppleEventsUsageDescription` on MarSpace, or it is refused without a
@@ -349,7 +349,7 @@ With a throwaway build whose feed points at test releases (never released), sign
 1. The DMG signed with the app's identifier passes the installed app's requirement, also after stapling (tried ad hoc
    only, without a ticket).
 2. After the update the permission is still granted, without a prompt. On **27.2.1** (this Mac). **27.3, whose permission
-   works differently, is unverified** and needs a Mac that has it; so is macOS 15.
+   works differently, is unverified** and needs a Mac that has it; so is macOS 26.
 3. macOS doesn't block the swap ("App Management"): an app may update itself when the team is the same.
 4. No Gatekeeper dialog at the relaunch (a `URLSession` download from a probe had no quarantine attribute), and none
    beyond "downloaded from the internet" when the first Developer ID release is installed by hand.

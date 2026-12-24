@@ -236,7 +236,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.denizmaral.MarSpace.debug;
 				PRODUCT_NAME = "MarSpace-Debug";
 				SDKROOT = macosx;
@@ -317,7 +317,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
 				OTHER_LDFLAGS = "$(inherited) $(AEROSPACE_BUILD_INFO_LDFLAGS)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.denizmaral.MarSpace;
 				PRODUCT_NAME = MarSpace;

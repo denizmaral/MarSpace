@@ -19,8 +19,7 @@ enum Signing {
     /// For this Mac, with any identity
     case local
     /// What notarization asks for: the hardened runtime and a timestamp from Apple's server. Not for every identity: the
-    /// server may not serve a certificate that Apple didn't issue, and an app with the hardened runtime loads its own
-    /// library only if both have the same team, which a self-signed certificate doesn't have
+    /// server may not serve a certificate that Apple didn't issue
     case release
 }
 
@@ -124,12 +123,6 @@ struct Repository {
 ///
 /// - Parameter entitlements: of the app. Those that Xcode gave it aren't kept: they may have `get-task-allow`
 func sign(_ app: URL, _ identity: String, _ signing: Signing, entitlements: URL) throws {
-    let frameworks = app.appending(path: "Contents/Frameworks")
-    if FileManager.default.fileExists(atPath: frameworks.path) {
-        for library in try FileManager.default.contentsOfDirectory(at: frameworks, includingPropertiesForKeys: nil) {
-            try codesign(library, identity, signing, ["--preserve-metadata=identifier"])
-        }
-    }
     try codesign(app.appending(path: cliPathInBundle), identity, signing, ["--identifier", cliName])
     try codesign(app, identity, signing, ["--entitlements", entitlements.path])
 }
