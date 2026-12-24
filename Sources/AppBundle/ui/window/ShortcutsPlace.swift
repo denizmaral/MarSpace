@@ -156,7 +156,6 @@ struct ShortcutsPlace: View {
                 MainLabel(title: "Add Shortcut", symbol: "plus", isSymbolOnly: model.open != nil)
             }
             .fixedSize()
-            .accessibilityLabel("Add Shortcut")
             .help("Choose what it does, then press its keys")
         }
         .padding(.horizontal, KeyView.gap)

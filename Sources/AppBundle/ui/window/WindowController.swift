@@ -21,6 +21,9 @@ final class WindowController: NSObject, NSWindowDelegate {
     /// The settings window before this one took at least that long, this one half of it (`dev-docs/window-architecture.md`, "Measured")
     private static let slowOpening: Duration = .milliseconds(400)
 
+    /// The size from which on everything has its room: a workspace from close by, or the keyboard, beside its column
+    nonisolated static let smallest = CGSize(width: 1040, height: 700)
+
     init(store: SettingsStore = .shared, defaults: UserDefaults = .standard) {
         (self.store, self.defaults) = (store, defaults)
     }
@@ -65,7 +68,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         let content = NSHostingView(rootView: WindowView().environment(model))
         content.sizingOptions = [] // The window has its own smallest size
         window.contentView = content
-        window.contentMinSize = NSSize(width: 1040, height: 700)
+        window.contentMinSize = Self.smallest
         window.isReleasedWhenClosed = false
         window.delegate = self
         window.center()

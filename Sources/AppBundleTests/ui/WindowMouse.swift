@@ -1,4 +1,5 @@
 import AppKit
+import HotKey
 import SwiftUI
 import Testing
 
@@ -9,9 +10,11 @@ struct WindowMouse {
     private let height: CGFloat
     private static let steps = 10
 
-    /// The window is there, but nobody sees it: one that isn't on the screen gets no events
+    /// The window is there, but nobody sees it, and the real mouse doesn't find it: one that isn't on the screen gets no events. A menu can't be
+    /// opened here: it would be on the screen of whoever works at the Mac, and take their keyboard
     init(_ window: NSWindow) async throws {
         window.alphaValue = 0
+        window.ignoresMouseEvents = true
         window.orderBack(nil)
         window.layoutIfNeeded()
         // What VoiceOver does: SwiftUI makes the elements that ``frame(of:)`` looks for only then. It's no public API of AppKit
@@ -35,8 +38,9 @@ struct WindowMouse {
     /// - Returns: from the top left corner
     func frame(of label: String) throws -> CGRect {
         func find(_ element: NSObject) -> CGRect? {
-            // A text that is only read has it as its value
-            if ["accessibilityLabel", "accessibilityValue"].contains(where: { (element.accessibilityFact($0) as? String)?.hasPrefix(label) == true }) {
+            // A menu has it as its title, a text that is only read as its value
+            let names = ["accessibilityLabel", "accessibilityTitle", "accessibilityValue"].lazy.map(element.accessibilityFact)
+            if names.contains(where: { ($0 as? String ?? ($0 as? NSAttributedString)?.string)?.hasPrefix(label) == true }) {
                 return (element.accessibilityFact("accessibilityFrame") as? NSValue)?.rectValue
             }
             return (element.accessibilityFact("accessibilityChildren") as? [NSObject])?.lazy.compactMap(find).first
@@ -54,6 +58,14 @@ struct WindowMouse {
     func click(_ point: CGPoint) async throws {
         try await send(.leftMouseDown, point)
         try await release(at: point)
+    }
+
+    /// Through the app, as the keyboard does it: what listens to the keys of the app gets it too
+    func press(_ key: Key, _ modifiers: NSEvent.ModifierFlags) throws {
+        NSApplication.shared.sendEvent(try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: UInt16(key.carbonKeyCode),
+        )))
     }
 
     /// The button stays down

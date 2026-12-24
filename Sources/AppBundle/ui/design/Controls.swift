@@ -233,7 +233,7 @@ struct ChoiceLabel: View {
     var body: some View {
         HStack(spacing: 6) {
             Text(value).font(.body14).foregroundStyle(ink).lineLimit(1)
-            Image(systemName: "chevron.up.chevron.down").font(.micro).foregroundStyle(.faint)
+            Image(systemName: "chevron.up.chevron.down").font(.micro).foregroundStyle(.faint).accessibilityHidden(true) // Not a menu of its own
         }
         .contentShape(.rect)
     }
@@ -357,7 +357,8 @@ struct MainLabel: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            if let symbol { Image(systemName: symbol).font(.caption13.weight(.semibold)).accessibilityHidden(true) }
+            // Alone it has the name: a menu whose label is all hidden isn't there for VoiceOver
+            if let symbol { Image(systemName: symbol).font(.caption13.weight(.semibold)).accessibilityLabel(title).accessibilityHidden(!isSymbolOnly) }
             if !isSymbolOnly { Text(title).font(.body14.weight(.semibold)) }
         }
         .foregroundStyle(.onAccent)

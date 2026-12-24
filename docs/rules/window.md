@@ -18,5 +18,7 @@ paths:
   rules and places are in `settings/`, a view in `ui/design`. A rule that is written down is checked against the code first. Evidence: this one
   wasn't true of the search when it was added.
 - Fonts, corners and colors come from `ui/design/Ink.swift`. A size that is missing there is added there, with a name.
+- A menu whose label is all hidden from VoiceOver isn't there for it, with or without an `accessibilityLabel` on the menu: a symbol that stands alone
+  has the name. Evidence: "Add Shortcut" beside an open column (`WindowPagesTest.testAFreeKeyOffersAShortcut`).
 - A view that takes the mouse is tried in a window that isn't in front (`WindowMouse` does): a scroll view refuses the first click there unless
   the window has `allowsWindowActivationEvents`. Evidence: `WindowPagesTest`.
