@@ -70,7 +70,39 @@ struct DeskActionTest {
         #expect(DeskAction.moveWorkspace("b", toMonitor: monitors[2].position).command == nil)
     }
 
+    /// The window that had the focus is moved: the next one gets the focus of MarSpace, but the keyboard only if the user isn't in the
+    /// window of MarSpace
+    @Test(arguments: [true, false])
+    func testWhoGetsTheKeyboardAfterAMove(isInMarSpace: Bool) async throws {
+        let (moved, next) = (TestWindow.new(id: 1, parent: a.rootTilingContainer), TestWindow.new(id: 2, parent: a.rootTilingContainer))
+        #expect(moved.focusWindow())
+        moved.nativeFocus()
+        let result = try await DeskAction.moveWindow(1, toWorkspace: "b").run(isInMarSpace: isInMarSpace)
+        assertEquals(result?.exitCode.rawValue, 0)
+        assertEquals(moved.nodeWorkspace?.name, "b") // The session made it again: it was empty
+        assertEquals(globalFocus.windowOrNil, next)
+        assertEquals(TestApp.shared.focusedWindow, isInMarSpace ? moved : next)
+    }
 
+    /// The user leaves the window of MarSpace for that one
+    @Test func testGoingToAWindowGivesItTheKeyboard() async throws {
+        let (first, second) = (TestWindow.new(id: 1, parent: a.rootTilingContainer), TestWindow.new(id: 2, parent: b.rootTilingContainer))
+        #expect(first.focusWindow())
+        first.nativeFocus()
+        _ = try await DeskAction.goToWindow(2).run(isInMarSpace: true)
+        assertEquals(globalFocus.workspace, b)
+        assertEquals(TestApp.shared.focusedWindow, second)
+    }
+
+    /// Otherwise a window that comes back (after the lock screen) went to where it was before the move
+    @Test func testAMoveForgetsWhereTheClosedWindowsWere() async throws {
+        defer { resetClosedWindowsCache() }
+        let (moved, closed) = (TestWindow.new(id: 1, parent: a.rootTilingContainer), TestWindow.new(id: 2, parent: a.rootTilingContainer))
+        #expect(moved.focusWindow())
+        cacheClosedWindowIfNeeded()
+        _ = try await DeskAction.moveWindow(1, toWorkspace: "b").run(isInMarSpace: true)
+        #expect(try await !restoreClosedWindowsCacheIfNeeded(newlyDetectedWindow: closed))
+    }
 
     @Test func testNothingHappensWhileMarSpaceIsDisabled() async throws {
         EngineState.shared.isEnabled = false

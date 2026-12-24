@@ -8,6 +8,18 @@ import Testing
 @MainActor
 @Suite(.serializedGlobally)
 struct SettingsTest {
+    /// The first one that is connected counts: a change of one keeps the others for when it isn't
+    @Test func testAChangeOfOneMonitorKeepsTheOthers() {
+        var assignment = Settings.MonitorAssignment(workspace: "1", monitors: [.nameMatching("BenQ"), .secondary, .main])
+        assignment.replaceMonitor(at: 0, with: .number(2))
+        assertEquals(assignment.monitors, [.number(2), .secondary, .main])
+        assignment.removeMonitor(at: 1)
+        assertEquals(assignment.monitors, [.number(2), .main])
+        assignment.replaceMonitor(at: 2, with: .secondary) // Its menu was still open
+        assignment.removeMonitor(at: 2)
+        assertEquals(assignment.monitors, [.number(2), .main])
+    }
+
     init() { setUpWorkspacesForTests() }
 
     /// A typed action builds its command without the parser: exactly the command that its command line parses to. What it

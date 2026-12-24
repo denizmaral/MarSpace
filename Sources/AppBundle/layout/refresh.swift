@@ -273,7 +273,7 @@ private func layoutWorkspaces() async throws {
         let corner = monitorToOptimalHideCorner[monitor.position] ?? .bottomRightCorner
         let tiles = workspace.tileSizesWhileHidden()
         for window in workspace.windowsToHideInCorner {
-            try await (window as! MacWindow).hideInCorner(corner, tile: tiles[window], on: monitor) // todo as!
+            try await window.hideInCorner(corner, tile: tiles[window], on: monitor)
         }
     }
 }

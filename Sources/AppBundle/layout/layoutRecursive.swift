@@ -10,7 +10,7 @@ extension Workspace {
     }
 
     /// The sizes of the tiles of the tiling windows, laid out as if the workspace was shown. While the workspace isn't
-    /// shown, its windows wait in a corner of the screen with these sizes (see `MacWindow.hideInCorner`): showing it only
+    /// shown, its windows wait in a corner of the screen with these sizes (see `Window.hideInCorner`): showing it only
     /// moves them, and a window that went to the workspace meanwhile, or that MarSpace found there when it started (it
     /// had the size that it had when the previous run first saw it), isn't resized when it's shown.
     ///

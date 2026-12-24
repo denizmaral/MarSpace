@@ -6,6 +6,12 @@ import Common
 /// Not private for the tests: what the refresh sessions make of it (see ``resetFocusFollowsMouse(because:)``)
 @MainActor var mouseTracker = FocusFollowsMouseTracker()
 
+/// A panel of MarSpace that takes the keyboard for a moment (the search, the one of the menu bar item) keeps it while the mouse moves
+/// - Parameter keyWindow: of MarSpace
+@MainActor func focusMayFollowTheMouse(keyWindow: NSWindow?) -> Bool {
+    !MissionControl.isActive && !(keyWindow is NSPanel)
+}
+
 @MainActor func syncFocusFollowsMouse(_ config: Config) {
     if config.focusFollowsMouse == (focusFollowsMouseMonitor != nil) {
         return
@@ -23,10 +29,9 @@ import Common
     // Interestingly, this callback seems to not fire when the mouse is down which is good,
     // because this is how I want it to work for windows/tabs/files dragging
     focusFollowsMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { @MainActor event in
-        // A panel of MarSpace that takes the keyboard for a moment (the search, the one of the menu bar item) keeps it while the mouse moves
-        guard let token: RunSessionGuard = .isServerEnabled, !MissionControl.isActive, !(NSApp.keyWindow is NSPanel) else { return }
+        guard let token: RunSessionGuard = .isServerEnabled, focusMayFollowTheMouse(keyWindow: NSApp.keyWindow) else { return }
         let location = event.locationInWindow.withYAxisFlipped
-        // MarSpace's own windows (the settings window, the menu) are above the windows that it manages
+        // MarSpace's own windows (its main window, the menu) are above the windows that it manages
         let windows = isOverOwnWindow(event.locationInWindow) ? [] : location.monitorApproximation.visibleWorkspace.windowsThatTheMouseMayFocus(location)
         let move = mouseTracker.mouseMoved(
             over: windows, focused: globalFocus.windowOrNil, focusChanges: focusChangesByOtherMeans, now: .now,
@@ -359,7 +364,7 @@ private func frontmostWindow(of windows: [Window]) -> Window? {
     return nil
 }
 
-/// A window of MarSpace (the settings window, the menu) is the front most window under the mouse. One behind other windows
+/// A window of MarSpace (its main window, the menu) is the front most window under the mouse. One behind other windows
 /// doesn't count. The window server is asked only when one of them is under the mouse at all
 /// - Parameter cocoaLocation: in screen coordinates of AppKit (the origin at the bottom left)
 @MainActor

@@ -109,7 +109,7 @@ private struct MonitorAssignmentRow: View {
                             prefix: index == 0 ? "on" : "or on",
                             monitor: Binding(
                                 get: { assignment.monitors.getOrNil(atIndex: index) ?? .main },
-                                set: { if assignment.monitors.indices.contains(index) { assignment.monitors[index] = $0 } },
+                                set: { assignment.replaceMonitor(at: index, with: $0) },
                             ),
                             remove: assignment.monitors.count > 1 ? { if assignment.monitors.indices.contains(index) { assignment.monitors.remove(at: index) } } : nil,
                         )

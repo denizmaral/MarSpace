@@ -385,7 +385,7 @@ struct RefusedTileSizeTest {
         let settings = systemSettings(2, workspace.rootTilingContainer)
         try await layoutTwice(workspace)
 
-        for window in [appStore, settings] { window.setAxFrame(CGPoint(x: 1919, y: 1079), nil, readBack: false) } // MacWindow.hideInCorner
+        for window in [appStore, settings] { window.setAxFrame(CGPoint(x: 1919, y: 1079), nil, readBack: false) } // Window.hideInCorner
         let sentBefore = settings.sentFrames.count
         try await workspace.layoutWorkspace()
         assertEquals(settings.sentFrames.dropFirst(sentBefore).map(\.topLeft), [CGPoint(x: 1000, y: 0)])
@@ -681,7 +681,7 @@ struct RefusedTileSizeTest {
         assertEquals(window.fit(forTile: tileSize)?.height, .fits)
 
         window.minimumSizeForTest = CGSize(width: 0, height: 1080)
-        window.setAxFrame(CGPoint(x: 1919, y: 1079), window.request(forTile: tileSize)) // MacWindow.hideInCorner
+        window.setAxFrame(CGPoint(x: 1919, y: 1079), window.request(forTile: tileSize)) // Window.hideInCorner
         assertEquals(window.fit(forTile: tileSize)?.height, .fits)
         assertEquals(layoutsAskedForByReadBacks, 0)
     }

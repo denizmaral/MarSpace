@@ -34,12 +34,13 @@ enum DeskAction: Equatable {
     }
 
     /// In a session of its own. nil: there was nothing to do it with, or MarSpace is disabled. Otherwise a command that refuses says why
+    /// - Parameter isInMarSpace: the user is in a window of MarSpace. If the window that is moved had the focus, another one gets it, and the
+    ///   user goes on where they are all the same
     @MainActor
     @discardableResult
-    func run() async throws -> CmdResult? {
+    func run(isInMarSpace: Bool = NSApplication.shared.isActive) async throws -> CmdResult? {
         guard let token: RunSessionGuard = .isServerEnabled else { return nil }
-        // If the window that is moved had the focus, another one gets it. The user goes on in the window of MarSpace all the same
-        let event = RefreshSessionEvent.deskAction(keepsTheKeyboard: !goesThere && NSApplication.shared.isActive)
+        let event = RefreshSessionEvent.deskAction(keepsTheKeyboard: !goesThere && isInMarSpace)
         return try await runLightSession(event, token) { await command?.run(.defaultEnv, .emptyStdin) }
     }
 
