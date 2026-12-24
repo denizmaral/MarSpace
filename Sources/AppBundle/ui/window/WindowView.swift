@@ -58,26 +58,28 @@ struct WindowView: View {
                 if let search = model.search {
                     Rectangle().fill(.shade).contentShape(.rect).onTapGesture(perform: model.toggleSearch).accessibilityHidden(true).transition(.opacity)
                     SearchView(model: search, prompt: "Windows, workspaces, shortcuts, settings")
-
                         .padding(.top, proxy.size.height / 6)
                         .frame(width: proxy.size.width)
                         .transition(OpacityTransition().combined(with: ScaleTransition(0.97)))
                 }
-                if let removal = model.store.removal {
-                    UndoNote(message: removal.message, undo: model.store.undoRemoval)
-                        .frame(width: proxy.size.width, height: proxy.size.height - WindowGeometry.margin / 2, alignment: .bottom)
-                        .transition(OpacityTransition().combined(with: OffsetTransition(CGSize(width: 0, height: 24))))
+                VStack(spacing: 12) {
+                    if let refusal = model.refusal { FloatingNote(message: refusal).transition(Self.fromBelow) }
+                    if let removal = model.store.removal {
+                        FloatingNote(message: removal.message, button: ("Undo", model.store.undoRemoval)).transition(Self.fromBelow)
+                    }
                 }
+                .frame(width: proxy.size.width, height: proxy.size.height - WindowGeometry.margin / 2, alignment: .bottom)
             }
             .animation(Motion.surface.allowed, value: model.store.removal)
+            .animation(Motion.surface.allowed, value: model.refusal)
         }
         .ignoresSafeArea()
         .onChange(of: model.store.settings.appearance.gaps, initial: true) { model.showGaps() }
         .environment(model.store)
         .tint(Color(nsColor: .controlAccentColor))
+        .allowsWindowActivationEvents() // The first click already does something: it isn't only for bringing the window to the front
     }
 
-        .allowsWindowActivationEvents() // The first click already does something: it isn't only for bringing the window to the front
     /// A page comes a little closer, and is gone before the map is back
     private static var page: some Transition {
         AsymmetricTransition(
@@ -85,6 +87,8 @@ struct WindowView: View {
             removal: OpacityTransition().animation(Motion.leave.allowed),
         )
     }
+
+    private static var fromBelow: some Transition { OpacityTransition().combined(with: OffsetTransition(CGSize(width: 0, height: 24))) }
 
     /// What stands beside a workspace comes in once the camera is nearly there
     static var beside: some Transition {

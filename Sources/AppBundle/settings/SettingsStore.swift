@@ -52,15 +52,15 @@ final class SettingsStore {
     /// Why the settings in use aren't those on the disk, until a save or a load works
     private(set) var fileProblem: SettingsFileNotice? = nil
 
-    /// The last removal (a rule, a shortcut, a workspace, …): the settings window offers to undo it for a while
-    private(set) var removal: Removal? = nil
+    /// The last removal (a rule, a shortcut, a workspace, …): the window of MarSpace offers to undo it for a while
+    var removal: Removal? { lastRemoval.value }
+    private let lastRemoval = ForAWhile<Removal>()
 
     struct Removal: Equatable {
         /// For the Edit menu: "Undo Delete Rule"
         let actionName: String
         /// For the banner: "Rule deleted"
         let message: String
-        let id: Int
     }
 
     /// The undo manager of the settings window: ⌘Z, ⇧⌘Z and the Edit menu
@@ -95,7 +95,6 @@ final class SettingsStore {
     @ObservationIgnored private var hasUnsavedChange = false
     @ObservationIgnored private var commitTask: Task<(), any Error>? = nil
     @ObservationIgnored private var editBurst: Task<(), any Error>? = nil
-    @ObservationIgnored private var removalCount = 0
 
     /// - Parameters:
     ///   - repository: where the settings are saved. nil: not saved (tests)
@@ -144,13 +143,7 @@ final class SettingsStore {
         let before = current
         update(actionName, change)
         guard current != before else { return }
-        removalCount += 1
-        let id = removalCount
-        removal = Removal(actionName: actionName, message: message, id: id)
-        Task.startUnstructured { @MainActor in
-            try await Task.sleep(for: .seconds(8))
-            if self.removal?.id == id { self.removal = nil }
-        }
+        lastRemoval.show(Removal(actionName: actionName, message: message))
     }
 
     /// The Undo button of the banner
@@ -171,7 +164,7 @@ final class SettingsStore {
         var value = step.settings
         for assignment in assignments.dropFirst(step.assignmentCount) { value.make(assignment) }
         set(value)
-        removal = nil
+        lastRemoval.clear()
         registerUndo(undone, step.actionName) // The redo, while undoing
     }
 
@@ -253,7 +246,7 @@ final class SettingsStore {
         fileProblem = loaded.notice.flatMap { $0.isProblem ? $0 : nil }
         current = loaded.settings
         compiled = loadedCompiled
-        removal = nil
+        lastRemoval.clear()
         undoManager?.removeAllActions() // Nothing of the window is meaningful for the settings of the disk
         assignments = [] // Only its steps needed them
         await applyToEngine(current)

@@ -63,4 +63,20 @@ struct WindowPagesTest {
             assertEquals(model.keyboard.open, .chord(KeyChord([.control, .option, .shift], .leftArrow)))
         }
     }
+
+    /// A window that was closed while it was dragged: the map has no column that could say why nothing moved
+    @Test func testARefusalIsShownOnTheMap() async throws {
+        try await withTheWindow(at: .workspaces) { model, mouse in
+            #expect(model.open(Desk.shared.picture) == nil)
+            model.run(.moveWindow(99, toWorkspace: "b"))
+            for _ in 0 ..< 100 where model.refusal == nil { try await Task.sleep(for: .milliseconds(20)) }
+            let refusal = try #require(model.refusal)
+            #expect(!refusal.isEmpty)
+            try await Task.sleep(for: .milliseconds(400))
+            let note = try mouse.frame(of: refusal)
+            #expect(CGRect(x: 0, y: 0, width: 1280, height: 860).contains(note) && note.minY > 700, "\(note)")
+            model.go(to: .rules)
+            #expect(model.refusal == nil) // The user went on
+        }
+    }
 }
