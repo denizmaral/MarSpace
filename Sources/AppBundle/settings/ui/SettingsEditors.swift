@@ -141,7 +141,7 @@ struct ActionEditor: View {
                 .labelsHidden().fixedSize()
             case .custom(let line): CustomCommandField(line: line) { action = .custom($0) }
             case .focusBackAndForth, .workspaceBackAndForth, .tileFloatingWindows, .flattenWorkspaceTree, .balanceSizes, .closeWindow, .closeAllWindowsButCurrent,
-                 .reloadSettings:
+                 .search, .reloadSettings:
                 EmptyView()
         }
     }

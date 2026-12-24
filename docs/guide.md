@@ -15,6 +15,7 @@ window. Change them in Settings › Shortcuts; settings that exist already keep 
 | ⌃⌥ and 1 … 9 or A … Z | Go to the workspace with that name |
 | ⌃⌥⇧ and 1 … 9 or A … Z | Move the window to that workspace |
 | ⌃⌥ ⇥ | Go back to the previous workspace |
+| ⌃⌥ ↩ | Search for a window or a workspace and go there |
 | ⌃⌥⇧ ⇥ | Move the workspace to the next monitor |
 | ⌃⌥ − and ⌃⌥ = | Make the window smaller or bigger, again and again while the keys are held |
 | ⌃⌥ / | Tiles: side by side, or on top of each other |
@@ -268,6 +269,13 @@ the wrong window and things get slow.
 | Stability and speed | Focus and speed problems happen | Better |
 | A monitor in macOS fullscreen | The other monitor still works | The other monitor is black |
 | The menu bar | On every monitor | Only on the main monitor |
+
+### Search
+
+The action "Search for a window or a workspace" (`aerospace search`, ⌃⌥↩ in a new installation) opens a search over all
+apps. It finds a window by its app and its title, and a workspace by its name and the apps on it. The arrow keys choose, ↩ goes
+there, and Escape leaves everything as it was. Before you type anything, the windows are in the order in which you used them
+last: ↩ right away goes back to the window before.
 
 ### There and back with one shortcut
 

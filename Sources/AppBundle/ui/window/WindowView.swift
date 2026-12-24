@@ -44,6 +44,14 @@ struct WindowView: View {
                 if model.place == .rules { RulesPlace(size: proxy.size, model: model.rules).transition(Self.page) }
                 if model.place == .behavior { BehaviorPlace(size: proxy.size).transition(Self.page) }
                 WindowBar(isOpen: model.isClose(picture)).frame(width: proxy.size.width)
+                if let search = model.search {
+                    Rectangle().fill(.shade).contentShape(.rect).onTapGesture(perform: model.toggleSearch).accessibilityHidden(true).transition(.opacity)
+                    SearchView(model: search, prompt: "Windows, workspaces, shortcuts, settings")
+                        .onExitCommand(perform: model.toggleSearch)
+                        .padding(.top, proxy.size.height / 6)
+                        .frame(width: proxy.size.width)
+                        .transition(OpacityTransition().combined(with: ScaleTransition(0.97)))
+                }
                 if let removal = model.store.removal {
                     UndoNote(message: removal.message, undo: model.store.undoRemoval)
                         .frame(width: proxy.size.width, height: proxy.size.height - WindowGeometry.margin / 2, alignment: .bottom)

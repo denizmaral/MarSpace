@@ -49,6 +49,8 @@ enum Action: Codable, Sendable, Equatable {
     case closeAllWindowsButCurrent
     case enterMode(String)
     case reloadSettings
+    /// Finds a window or a workspace and goes there, over all apps
+    case search
     case moveMouse(MouseTarget)
     /// Any command line, e.g. `exec-and-forget open -a Terminal`
     case custom(String)
@@ -120,6 +122,7 @@ enum Action: Codable, Sendable, Equatable {
             case .closeAllWindowsButCurrent: ["close-all-windows-but-current"]
             case .enterMode(let name): ["mode", name]
             case .reloadSettings: ["reload-config"]
+            case .search: ["search"]
             case .moveMouse(let target): ["move-mouse", target.rawValue]
             case .custom: []
         }
@@ -204,6 +207,7 @@ enum Action: Codable, Sendable, Equatable {
             case .closeAllWindowsButCurrent: args = CloseAllWindowsButCurrentCmdArgs(rawArgs: rawArgs.slice)
             case .enterMode(let name): args = ModeCmdArgs(rawArgs: rawArgs.slice).with(\.targetMode, .initialized(name))
             case .reloadSettings: args = ReloadConfigCmdArgs(rawArgs: rawArgs.slice)
+            case .search: args = SearchCmdArgs(rawArgs: rawArgs.slice)
             case .moveMouse(let target): args = MoveMouseCmdArgs(rawArgs: rawArgs, mouseTarget: target)
             case .custom(let line): return parseCommand(line, allowExecAndForget: true, allowEval: false)
         }

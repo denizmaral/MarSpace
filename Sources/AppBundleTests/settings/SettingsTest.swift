@@ -28,7 +28,7 @@ struct SettingsTest {
             .popOut(.toggle), .popOut(.on), .popOut(.off),
             .tileFloatingWindows, .flattenWorkspaceTree, .balanceSizes, .closeWindow, .closeAllWindowsButCurrent,
             .enterMode("service"), .enterMode("main"), .enterMode("it's a mode"),
-            .reloadSettings,
+            .search, .reloadSettings,
         ] + MouseTarget.allCases.map(Action.moveMouse)
         assertEquals(Set(actions.map(ActionKind.init)), Set(ActionKind.allCases).subtracting([.custom]))
         for action in actions {
@@ -139,7 +139,7 @@ struct SettingsTest {
         let (config, problems, _) = Settings.defaults.compile(keyForCharacter: { keyNotationToKeyCode[$0.lowercased()] })
         assertEquals(problems, [])
         assertEquals(config.modes.keys.sorted(), [mainModeId])
-        assertEquals(config.modes[mainModeId]?.bindings.count, 16 + 35 + 35) // The shortcuts, going to and moving to 35 workspaces
+        assertEquals(config.modes[mainModeId]?.bindings.count, 17 + 35 + 35) // The shortcuts, going to and moving to 35 workspaces
         assertEquals(config.persistentWorkspaces.count, 35)
         let bindings = config.modes[mainModeId]?.bindings ?? [:]
         // The arrow keys, not H, J, K and L: those are workspaces like the other letters

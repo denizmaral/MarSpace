@@ -33,6 +33,7 @@ extension Settings {
                 shortcut(controlOptionShift, .downArrow, .move(.down)),
                 shortcut(controlOptionShift, .upArrow, .move(.up)),
                 shortcut(controlOptionShift, .rightArrow, .move(.right)),
+                shortcut(controlOption, .return, .search), // Not ⌃⌥Space: macOS switches the keyboard layout with it
                 shortcut(controlOption, .minus, .resize(.smart, .subtract(50))),
                 shortcut(controlOption, .equal, .resize(.smart, .add(50))),
                 shortcut(controlOption, .slash, .layout([.tiles, .horizontal, .vertical])),

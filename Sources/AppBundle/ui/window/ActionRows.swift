@@ -56,6 +56,17 @@ private struct ActionRow: View {
     }
 }
 
+/// The name of a workspace on a small tile, where an app has its icon
+struct WorkspaceFace: View {
+    let name: String
+
+    var body: some View {
+        Text(name).font(.caption13.weight(.semibold)).foregroundStyle(.text).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 3)
+            .frame(width: ActionFace.size, height: ActionFace.size)
+            .background(.line, in: .rect(cornerRadius: 7, style: .continuous)) // Not a well: it also stands on one, in a chosen row
+    }
+}
+
 /// The name of its workspace, or its symbol
 struct ActionFace: View {
     let action: Action?
@@ -64,9 +75,7 @@ struct ActionFace: View {
     var body: some View {
         Group {
             if let workspace = action?.workspace {
-                Text(workspace).font(.caption13.weight(.semibold)).minimumScaleFactor(0.5).padding(.horizontal, 3)
-                    .frame(width: Self.size, height: Self.size)
-                    .background(.well, in: .rect(cornerRadius: 7, style: .continuous))
+                WorkspaceFace(name: workspace)
             } else {
                 Image(systemName: action?.symbol ?? "questionmark").font(.subtitle).frame(width: Self.size, height: Self.size)
             }
@@ -143,7 +152,7 @@ private struct ActionParameters: View {
             case .moveMouse(let target): line("To the center of") { Choice(title: "To the center of", options: Self.mouseTargets, selection: binding(target) { .moveMouse($0) }) }
             case .custom(let line): Field(title: "Command", text: binding(line) { .custom($0) }, prompt: "exec-and-forget open -a Terminal", font: .body14.monospaced())
             case .focusBackAndForth, .workspaceBackAndForth, .tileFloatingWindows, .flattenWorkspaceTree, .balanceSizes, .closeWindow, .closeAllWindowsButCurrent,
-                 .reloadSettings:
+                 .search, .reloadSettings:
                 EmptyView()
         }
     }
