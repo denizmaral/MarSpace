@@ -16,6 +16,7 @@ final class ForAWhile<Value> {
         self.value = value
         end = Task.startUnstructured { @MainActor [weak self, duration] in
             try await Task.sleep(for: duration)
+            try Task.checkCancellation() // Another one was told after the sleep, before this task had its turn
             self?.value = nil
         }
     }
