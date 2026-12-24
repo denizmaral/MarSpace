@@ -20,6 +20,21 @@ struct WindowModelTest {
 
     private var picture: DeskPicture { Desk.shared.picture }
 
+    /// "Go to", the layout and the monitor beside a workspace, ↩ and what the search found all go this way
+    @Test func testTheUserIsToldWhyNothingHappened() async throws {
+        func refusal(_ action: DeskAction) async throws -> String? {
+            let model = WindowModel()
+            model.run(action)
+            for _ in 0 ..< 100 where model.refusal == nil { try await Task.sleep(for: .milliseconds(20)) }
+            return model.refusal
+        }
+        assertEquals(try await refusal(.moveWorkspace("a", toMonitor: MonitorPosition(topLeftCorner: CGPoint(x: 9999, y: 0)))), DeskAction.Refusal.monitorIsGone.message)
+        EngineState.shared.isEnabled = false
+        defer { EngineState.shared.isEnabled = true }
+        assertEquals(try await refusal(.goToWorkspace("b")), DeskAction.Refusal.marSpaceIsOff.message)
+        assertEquals(try await refusal(.setLayout(.scrolling, ofWorkspace: "a")), DeskAction.Refusal.marSpaceIsOff.message)
+    }
+
     @Test func testBackIsOneStep() {
         let model = WindowModel()
         #expect(model.closeTo(picture) == nil)
