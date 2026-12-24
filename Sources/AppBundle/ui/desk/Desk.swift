@@ -142,8 +142,9 @@ final class Desk {
         if watches.contains(where: { $0.watch != nil }) { takePicture() }
     }
 
-    /// A session takes up to two pictures, on the main actor, which draws the frames of the animations too, one every 16 ms: together they
-    /// take at most a quarter of a frame. A picture took 0.3 ms with 31 workspaces and 51 windows in a debug build (2026-12-23)
+    /// For one picture, on the main actor, which draws the frames of the animations too. A session takes up to two of the desk, and one of the drop
+    /// with each while a window is held: with this budget they take at most half of a frame of 60 Hz. What they take:
+    /// `dev-docs/window-architecture.md`, "Measured"
     private static let budget: Duration = .milliseconds(2)
 
     private func log(_ name: String, _ picture: DeskPicture, _ duration: Duration) {
