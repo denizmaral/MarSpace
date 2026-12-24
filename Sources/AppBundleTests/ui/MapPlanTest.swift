@@ -46,6 +46,29 @@ struct MapPlanTest {
         }
     }
 
+    /// One display and a workspace for every letter and digit: the prototype put the empty ones into one row, and shrank the map until it
+    /// fitted
+    @Test func testManyEmptyWorkspacesLeaveTheOthersLarge() throws {
+        let display = CGSize(width: 2560, height: 1670)
+        let area = CGRect(x: 40, y: 66, width: 1050, height: 726)
+        let plan = MapPlan(desk([display], [5], empty: 26), in: area)
+        let screens = plan.screens.filter { !$0.key.hasPrefix("empty") }.values
+        #expect(try #require(screens.map(\.maxX).max()) - #require(screens.map(\.minX).min()) > 0.95 * area.width)
+        assertEquals(Set(plan.screens.filter { $0.key.hasPrefix("empty") }.map(\.value.minY)).count, 2)
+    }
+
+    /// From afar and from close by. The prototype placed it on the small map and enlarged it with the camera
+    @Test(arguments: [CGRect(x: 40, y: 200, width: 60, height: 39), CGRect(x: 40, y: 220, width: 670, height: 437)])
+    func testTheFocusIsOnTheWindowInFront(screen: CGRect) throws {
+        let workspace = WorkspacePicture(
+            name: "T", isEffectivelyEmpty: false, windows: [WindowPicture(id: 1), WindowPicture(id: 2)], frontToBack: [2, 1],
+            places: [1: CGRect(x: 0.01, y: 0.01, width: 0.48, height: 0.98), 2: CGRect(x: 0.51, y: 0.01, width: 0.48, height: 0.98)],
+        )
+        let front = try #require(workspace.tiles(in: screen.size).first { $0.window.id == 2 })
+        assertEquals(workspace.focusFrame(on: screen), front.rect.offsetBy(dx: screen.minX, dy: screen.minY))
+        assertEquals(WorkspacePicture(name: "A", isEffectivelyEmpty: true).focusFrame(on: screen), screen)
+    }
+
     /// One sees at once which one is on the screen: it's the largest of its monitor, and the rows beside it end with it
     @Test func testTheWorkspaceOnTheScreenIsTheLargeOne() throws {
         let plan = MapPlan(desk([Self.laptop], [5]), in: Self.areas[1])
