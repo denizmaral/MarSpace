@@ -219,6 +219,13 @@ control of another setting. The places draw their rows from the items of their p
 - A problem of the compiled settings names its place by the id of the rule or the shortcut, not by a text with an index that two
   files build the same way: the places are merged and renamed here, and a problem has to find its key on the keyboard.
 
+### The search
+
+What can be found and how it is ranked is one value, made from `Desk`, the catalog, the shortcuts and the rules. Two surfaces show it: the
+dialog of the window (⌘K, everything), and a panel over all apps (an `Action` with keys of its own, windows and workspaces only). ↩ on
+a window or a workspace goes there on the screen (`DeskAction`), on anything else to its place in the window. The panel exists only while
+it is open.
+
 ### The keyboard
 
 What each chord does and where it comes from (a shortcut, the shortcuts of the workspaces, a conflict of both) is one table that

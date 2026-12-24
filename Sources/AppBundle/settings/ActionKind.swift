@@ -131,6 +131,17 @@ enum ActionKind: String, CaseIterable, Identifiable {
     }
 }
 
+extension Collection<Action> {
+    /// What happens, one after the other: "Pop the window out, then pin the window"
+    var summary: String {
+        guard let first else { return "Does nothing yet" }
+        return dropFirst().reduce(first.summary) { text, action in
+            let next = action.summary
+            return text + ", then " + (ActionKind(action) == .custom ? next : next.prefix(1).lowercased() + next.dropFirst())
+        }
+    }
+}
+
 extension Action {
     /// For a list: e.g. "Focus left", "Go to workspace T"
     var summary: String {
@@ -158,11 +169,11 @@ extension Action {
             case .enterFullscreen(.macOSNative): "Enter macOS fullscreen"
             case .exitFullscreen(.marSpace): "Exit fullscreen"
             case .exitFullscreen(.macOSNative): "Exit macOS fullscreen"
-            case .pin(.toggle): "Pin or unpin the floating window"
-            case .pin(.on): "Pin the floating window: on every workspace"
+            case .pin(.toggle): "Pin or unpin the window"
+            case .pin(.on): "Pin the window"
             case .pin(.off): "Unpin the window"
             case .popOut(.toggle): "Pop the window out or back in"
-            case .popOut(.on): "Pop the window out: floating in the middle of the screen"
+            case .popOut(.on): "Pop the window out"
             case .popOut(.off): "Pop the window back into its tile"
             case .tileFloatingWindows: "Tile all floating windows"
             case .flattenWorkspaceTree: "Reset the layout"

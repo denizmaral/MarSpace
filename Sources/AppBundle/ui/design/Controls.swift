@@ -3,17 +3,22 @@ import SwiftUI
 /// A box of rows (``paneRow()``) with hairlines between them. The one kind of box there is
 struct Pane<Content: View>: View {
     var title: String? = nil
+    var note: String? = nil
     @ViewBuilder let content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let title {
-                Text(title).font(.subtitle).foregroundStyle(.text).padding(.horizontal, 4).accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.subtitle).foregroundStyle(.text).accessibilityAddTraits(.isHeader)
+                    if let note { Text(note).note() }
+                }
+                .padding(.horizontal, 4)
             }
             Group(subviews: content) { rows in
                 VStack(spacing: 0) {
                     ForEach(rows) { row in
-                        if row.id != rows.first?.id { Rectangle().fill(.line).frame(height: 1).padding(.leading, 16) }
+                        if row.id != rows.first?.id { Rectangle().fill(.line).frame(height: PaneLine.height).padding(.leading, 16) }
                         row
                     }
                 }
@@ -21,6 +26,11 @@ struct Pane<Content: View>: View {
             }
         }
     }
+}
+
+/// Between two rows of a ``Pane``
+enum PaneLine {
+    static let height: CGFloat = 1
 }
 
 extension View {
@@ -229,6 +239,18 @@ struct QuietButton: View {
         }
         .buttonStyle(Pressed())
         .accessibilityLabel(title)
+    }
+}
+
+/// Takes something out of a row
+struct RemoveButton: View {
+    let what: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { Image(systemName: "xmark").font(.micro).foregroundStyle(.faint).frame(width: 24, height: 24).contentShape(.rect) }
+            .buttonStyle(Pressed())
+            .accessibilityLabel("Remove \(what)")
     }
 }
 

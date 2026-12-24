@@ -39,19 +39,14 @@ struct ShortcutsPlace: View {
             }
             .frame(width: Keyboard.size.width * unit)
             if let open = model.open {
-                ScrollView {
-                    Group {
-                        switch open {
-                            case .chord(let chord): ChordColumn(chord: chord, model: model)
-                            case .workspaces: WorkspaceKeysColumn()
-                        }
+                Group {
+                    switch open {
+                        case .chord(let chord): ChordColumn(chord: chord, model: model)
+                        case .workspaces: WorkspaceKeysColumn()
                     }
-                    .frame(width: WindowGeometry.column, alignment: .leading)
-                    .padding(.bottom, WindowGeometry.margin)
                 }
-                .scrollIndicators(.never)
-                .scrollBounceBehavior(.basedOnSize)
-                .frame(width: WindowGeometry.column, height: size.height - top)
+                .scrollsAsColumn(bottom: WindowGeometry.margin)
+                .frame(height: size.height - top)
                 .transition(WindowView.beside)
             }
         }
@@ -268,17 +263,19 @@ private struct KeyView: View {
 /// The keys of a shortcut, each on a cap of its own
 struct ChordCaps: View {
     let chord: KeyChord
+    /// In a row
+    var isSmall = false
 
     var body: some View {
         HStack(spacing: 4) {
             ForEach(chord.modifiers.symbols + [KeyLabels.label(chord.key)], id: \.self) { cap in
                 Text(cap)
-                    .font(.subtitle)
+                    .font(isSmall ? .caption13.weight(.medium) : .subtitle)
                     .foregroundStyle(.text)
-                    .frame(minWidth: 18)
-                    .padding(.horizontal, 8)
-                    .frame(height: 34)
-                    .background(.well, in: .rect(cornerRadius: Corner.highlight, style: .continuous))
+                    .frame(minWidth: isSmall ? 14 : 18)
+                    .padding(.horizontal, isSmall ? 6 : 8)
+                    .frame(height: isSmall ? 26 : 34)
+                    .background(.well, in: .rect(cornerRadius: isSmall ? Corner.cap : Corner.highlight, style: .continuous))
             }
         }
         .accessibilityElement(children: .ignore)
@@ -296,7 +293,7 @@ extension ShortcutTable {
 }
 
 extension ShortcutTable.Claim {
-    var summary: String { actions.isEmpty ? "Does nothing yet" : actions.map(\.summary).joined(separator: ", then ") }
+    var summary: String { actions.summary }
 }
 
 extension KeyChord.Modifiers {

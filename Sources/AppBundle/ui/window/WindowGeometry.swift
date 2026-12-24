@@ -1,4 +1,4 @@
-import CoreGraphics
+import SwiftUI
 
 /// Where the parts of the window stand
 struct WindowGeometry: Equatable {
@@ -26,5 +26,15 @@ struct WindowGeometry: Equatable {
         let width = min(room.width, room.height * aspect)
         let height = width / aspect
         return CGRect(x: (size.width - width - Self.margin - Self.column) / 2, y: Self.bar + (size.height - Self.bar - height) / 2, width: width, height: height)
+    }
+}
+
+extension View {
+    /// What may be higher than the window: a list, or what stands beside something
+    func scrollsAsColumn(width: CGFloat = WindowGeometry.column, top: CGFloat = 0, bottom: CGFloat) -> some View {
+        ScrollView { frame(width: width, alignment: .leading).padding(.top, top).padding(.bottom, bottom) }
+            .scrollIndicators(.never)
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(width: width)
     }
 }

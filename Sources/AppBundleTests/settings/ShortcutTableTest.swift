@@ -26,6 +26,19 @@ struct ShortcutTableTest {
         assertEquals(table.claims(chord, inMode: "another"), [])
     }
 
+    /// The workspace says which keys lead to it. Those that another shortcut took don't anymore
+    @Test func testTheKeysThatDoSomething() {
+        func goThere(_ table: ShortcutTable) -> [KeyChord] { table.chords(inMode: mainModeId) { $0 == .workspace("1") } }
+        let (command, function) = (KeyChord([.command], .one), KeyChord([], .f13))
+        assertEquals(goThere(compile([]).shortcuts), [chord])
+        assertEquals(goThere(compile([
+            Settings.Shortcut(chord: command, actions: [.workspace("1"), .closeWindow]),
+            Settings.Shortcut(chord: function, actions: [.workspace("1")]),
+            Settings.Shortcut(chord: KeyChord([.command], .two), actions: [.closeWindow, .workspace("1")]), // Closes a window, first of all
+        ]).shortcuts), [function, command, chord])
+        assertEquals(goThere(compile([Settings.Shortcut(chord: chord, actions: [.balanceSizes])]).shortcuts), [])
+    }
+
     /// Both are there to be seen: the one that lost its keys has no other place where the user finds it
     @Test func testTheLastShortcutOfAChordWinsAndTheOthersStay() {
         let shortcuts: IdentifiedList = [
