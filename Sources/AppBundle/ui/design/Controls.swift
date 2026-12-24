@@ -421,7 +421,7 @@ struct Mark: View {
             RoundedRectangle(cornerRadius: Corner.mark, style: .continuous)
             VStack(spacing: 2) {
                 RoundedRectangle(cornerRadius: Corner.mark, style: .continuous)
-                RoundedRectangle(cornerRadius: Corner.mark, style: .continuous).opacity(0.45)
+                RoundedRectangle(cornerRadius: Corner.mark, style: .continuous).opacity(Pale.tileOfTheMark)
             }
         }
         .foregroundStyle(.text)
