@@ -26,42 +26,39 @@ struct DeskActionTest {
             (.setLayout(.scrolling, ofWorkspace: "b"), "workspace-layout --workspace b scrolling"),
         ]
         for (action, commandLine) in actions {
-            let command = try #require(action.command)
+            let command = try #require(try action.command)
             #expect(Shell.cmd(command).strictEquals(parseCommand(commandLine).cmdOrDie), "\(command) is not \(commandLine)")
         }
     }
 
-    @Test func testNoWorkspaceHasAReservedName() {
-        #expect(DeskAction.goToWorkspace("next").command == nil) // Not the next one
+    @Test func testNoWorkspaceHasAReservedName() async throws {
+        guard case .refused(.words(let words)) = await DeskAction.goToWorkspace("next").perform() else { throw "It went to the next one" }
+        #expect(words.contains("next"))
     }
 
     @Test func testAWindowGoesToAnotherWorkspace() async {
         let window = TestWindow.new(id: 1, parent: a.rootTilingContainer)
-        let result = await DeskAction.moveWindow(1, toWorkspace: "b").command?.run(.defaultEnv, .emptyStdin)
-        assertEquals(result?.exitCode.rawValue, 0)
+        assertEquals(await DeskAction.moveWindow(1, toWorkspace: "b").perform(), .done)
         assertEquals(window.nodeWorkspace, b)
         assertEquals(globalFocus.workspace, a) // The user stays
     }
 
     /// Closed while it was dragged: refused with words, and nothing moves
-    @Test func testAWindowThatIsGone() async throws {
+    @Test func testAWindowThatIsGone() async {
         TestWindow.new(id: 1, parent: a.rootTilingContainer)
-        for action in [DeskAction.moveWindow(2, toWorkspace: "b"), .goToWindow(2)] {
-            let result = try #require(await action.command?.run(.defaultEnv, .emptyStdin))
-            assertEquals(action.refusal(result), "This window is closed already")
+        for action in [DeskAction.moveWindow(2, toWorkspace: "b"), .goToWindow(2), .placeWindow(2, .edge(a, .left))] {
+            assertEquals(await action.perform(), .refused(.windowIsClosed))
         }
         assertEquals(a.rootTilingContainer.layoutDescription, .h_tiles([.window(1)]))
         #expect(b.isEffectivelyEmpty)
     }
 
     /// The other window was closed between the last picture and the drop
-    @Test func testAPlaceThatIsGone() async throws {
+    @Test func testAPlaceThatIsGone() async {
         TestWindow.new(id: 1, parent: a.rootTilingContainer)
         let other = TestWindow.new(id: 2, parent: a.rootTilingContainer)
-        let action = DeskAction.placeWindow(1, .swap(other))
         other.unbindFromParent()
-        let result = try #require(await action.perform())
-        assertEquals(action.refusal(result), "The windows there have changed meanwhile")
+        assertEquals(await DeskAction.placeWindow(1, .swap(other)).perform(), .refused(.placeIsGone))
         assertEquals(a.rootTilingContainer.layoutDescription, .h_tiles([.window(1)]))
     }
 
@@ -72,10 +69,9 @@ struct DeskActionTest {
         config.workspaceToMonitorForceAssignment = ["b": [.sequenceNumber(1)]]
         TestWindow.new(id: 1, parent: b.rootTilingContainer)
         let action = DeskAction.moveWorkspace("b", toMonitor: globalSortedMonitorInfos[1].position)
-        let result = try #require(await action.command?.run(.defaultEnv, .emptyStdin))
-        assertEquals(action.refusal(result), result.stderr.joined(separator: "\n"))
-        #expect(action.refusal(result)?.contains("b") == true)
-        assertEquals(DeskAction.goToWorkspace("b").refusal(CmdResult(stdout: [], stderr: [], exitCode: .succ)), nil)
+        let result = try #require(await (try action.command)?.run(.defaultEnv, .emptyStdin))
+        #expect(!result.stderr.isEmpty)
+        assertEquals(await action.perform(), .refused(.words(result.stderr.joined(separator: "\n"))))
     }
 
     /// The test monitors are equal displays: same name, same size
@@ -86,27 +82,25 @@ struct DeskActionTest {
         let monitors = globalSortedMonitorInfos
         assertEquals(monitors.count, 3)
         for monitor in monitors.reversed() {
-            let result = await DeskAction.moveWorkspace("b", toMonitor: monitor.position).command?.run(.defaultEnv, .emptyStdin)
-            assertEquals(result?.exitCode.rawValue, 0)
+            assertEquals(await DeskAction.moveWorkspace("b", toMonitor: monitor.position).perform(), .done)
             assertEquals(b.workspaceMonitorInfo.position, monitor.position)
         }
         setTestMonitorSizes([CGSize(width: 1920, height: 1080)]) // Unplugged while the menu was open
         gcMonitors()
-        #expect(DeskAction.moveWorkspace("b", toMonitor: monitors[2].position).command == nil)
+        assertEquals(await DeskAction.moveWorkspace("b", toMonitor: monitors[2].position).perform(), .refused(.monitorIsGone))
     }
 
     /// The window that had the focus is moved: the next one gets the focus of MarSpace, but the keyboard only if the user isn't in the
     /// window of MarSpace
-    @Test(arguments: [true, false])
-    func testWhoGetsTheKeyboardAfterAMove(isInMarSpace: Bool) async throws {
+    @Test(arguments: [(true, 1), (false, 2)] as [(Bool, OpaqueWindowId)])
+    func testWhoGetsTheKeyboardAfterAMove(isInMarSpace: Bool, _ expected: OpaqueWindowId) async throws {
         let (moved, next) = (TestWindow.new(id: 1, parent: a.rootTilingContainer), TestWindow.new(id: 2, parent: a.rootTilingContainer))
         #expect(moved.focusWindow())
         moved.nativeFocus()
-        let result = try await DeskAction.moveWindow(1, toWorkspace: "b").run(isInMarSpace: isInMarSpace)
-        assertEquals(result?.exitCode.rawValue, 0)
+        assertEquals(try await DeskAction.moveWindow(1, toWorkspace: "b").run(isInMarSpace: isInMarSpace), .done)
         assertEquals(moved.nodeWorkspace?.name, "b") // The session made it again: it was empty
         assertEquals(globalFocus.windowOrNil, next)
-        assertEquals(TestApp.shared.focusedWindow, isInMarSpace ? moved : next)
+        assertEquals(TestApp.shared.focusedWindow?.windowId, expected)
     }
 
     /// The user leaves the window of MarSpace for that one
@@ -132,8 +126,7 @@ struct DeskActionTest {
     @Test func testNothingHappensWhileMarSpaceIsDisabled() async throws {
         EngineState.shared.isEnabled = false
         defer { EngineState.shared.isEnabled = true }
-        let result = try await DeskAction.goToWorkspace("b").run()
-        #expect(result == nil)
+        assertEquals(try await DeskAction.goToWorkspace("b").run(), .refused(.marSpaceIsOff))
         assertEquals(globalFocus.workspace, a)
     }
 }

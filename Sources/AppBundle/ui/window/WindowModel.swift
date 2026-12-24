@@ -225,11 +225,9 @@ final class WindowModel {
     }
 
     private func perform(_ action: DeskAction) async throws {
-        let result = try await action.run()
-        if let refusal = result.flatMap(action.refusal) {
-            lastRefusal.show(refusal)
-        } else {
-            lastRefusal.clear()
+        switch try await action.run() {
+            case .done: lastRefusal.clear()
+            case .refused(let refusal): lastRefusal.show(refusal.message)
         }
     }
 }

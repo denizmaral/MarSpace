@@ -79,8 +79,7 @@ struct DeskPreviewTest {
         assertEquals(State([a, b]), before) // It was only tried
         assertEquals(Desk.shared.picture, picture)
 
-        let result = await DeskAction.moveWindow(1, toWorkspace: "b").command?.run(.defaultEnv, .emptyStdin)
-        assertEquals(result?.exitCode.rawValue, 0)
+        assertEquals(await DeskAction.moveWindow(1, toWorkspace: "b").perform(), .done)
         await settle()
         assertEquals(Desk.shared.picture, promised)
         assertEquals(Desk.shared.pictureOfTheDrop, nil) // It's there
@@ -109,8 +108,7 @@ struct DeskPreviewTest {
                     let promised = try #require(Desk.shared.pictureOfTheDrop)
                     assertEquals(State([a, b]), before) // It was only tried
                     assertEquals(Desk.shared.picture, picture)
-                    let result = await action.perform()
-                    assertEquals(result?.exitCode, .succ)
+                    assertEquals(await action.perform(), .done)
                     Desk.shared.letGo()
                     await settle()
                     assertEquals(Desk.shared.picture, promised, additionalMsg: "\(action) at \(x) \(y)")
@@ -195,7 +193,7 @@ struct DeskPreviewTest {
         assertEquals(State([a, b]), before)
         assertEquals(promised.workspaces.first { $0.name == "a" }?.windows.map(\.id), [1, 2])
         assertEquals(promised.workspaces.first { $0.name == "b" }?.windows.map(\.id), [3])
-        _ = await DeskAction.moveWindow(2, toWorkspace: "b").command?.run(.defaultEnv, .emptyStdin)
+        assertEquals(await DeskAction.moveWindow(2, toWorkspace: "b").perform(), .done)
         await settle()
         assertEquals(Desk.shared.picture, promised)
         Desk.shared.letGo()
