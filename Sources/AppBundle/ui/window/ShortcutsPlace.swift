@@ -100,14 +100,19 @@ struct ShortcutsPlace: View {
                 headline(of: KeyChord(model.modifiers, key))
             } else {
                 switch model.recording {
-                    case .look: headline("Press the keys", "Esc cancels")
-                    case .shortcut: headline("Press the new keys, or click them", "Esc cancels")
-                    case .new(let action): headline("Press the keys for “\(ActionKind(action).title)”", "Or click them. Esc cancels")
+                    case .look: headline("Press the keys", howToEnd)
+                    case .shortcut: headline("Press the new keys, or click them", howToEnd)
+                    case .new(let action): headline("Press the keys for “\(ActionKind(action).title)”", "Or click them. \(howToEnd)")
+                    case nil where !model.isInUse(model.modifiers):
+                        let keys = model.modifiers.symbols.joined(separator: " ")
+                        headline(keys.isEmpty ? "No shortcut is on a key alone" : "Nothing is on \(keys) yet", "Click a key to give it a shortcut, or hold other keys")
                     case nil: headline("Hold ⌃, ⌥, ⇧ or ⌘ to see what the keys do", "Click a key to change what it does, or a free one to give it a shortcut")
                 }
             }
         }
     }
+
+    private var howToEnd: String { model.wasRefused ? "These keys can't be a shortcut, try others. Esc cancels" : "Esc cancels" }
 
     private func headline(of chord: KeyChord) -> some View {
         let compiled = store.compiled

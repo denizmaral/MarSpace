@@ -76,6 +76,11 @@ struct SettingsBindingTest {
         assertEquals(RecordedKeys(keyCode: 53, [.control]), .chord(KeyChord(.control, .escape))) // ⌃Esc is a shortcut
         assertEquals(RecordedKeys(keyCode: 53, [.capsLock, .shift]), .chord(KeyChord(.shift, .escape)))
         assertEquals(RecordedKeys(keyCode: 0, [.capsLock]), .chord(KeyChord([], .a)))
+        assertEquals(RecordedKeys(keyCode: 49, [.function]), .unknown) // fn Space isn't Space
+        assertEquals(RecordedKeys(keyCode: 49, [.function, .control]), .unknown)
+        assertEquals(RecordedKeys(keyCode: 49, [.option, .command]), .chord(KeyChord([.option, .command], .space)))
+        assertEquals(RecordedKeys(keyCode: 123, [.function, .numericPad, .control]), .chord(KeyChord(.control, .leftArrow))) // It always has the flag
+        assertEquals(RecordedKeys(keyCode: 96, [.function]), .chord(KeyChord([], .f5)))
         assertEquals(RecordedKeys(keyCode: 200, [.control]), .unknown) // No key that a shortcut can have
     }
 }

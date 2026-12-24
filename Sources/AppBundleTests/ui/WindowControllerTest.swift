@@ -101,6 +101,19 @@ struct WindowControllerTest {
         #expect(model.open(Desk.shared.picture) == nil)
     }
 
+    /// The keys that were pressed opened something of macOS: MarSpace has its shortcuts back
+    @Test func testARecordingEndsWhenAnotherWindowGetsTheKeyboard() throws {
+        let controller = controller()
+        let window = controller.makeWindow()
+        defer { window.close() }
+        let model = try #require(controller.model)
+        model.keyboard.record(.look)
+        #expect(areHotkeysPaused)
+        controller.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
+        assertEquals(model.keyboard.recording, nil)
+        #expect(!areHotkeysPaused)
+    }
+
     /// macOS goes back to the window that had the keyboard before. That one was moved away meanwhile: the one that has the focus gets it
     @Test(arguments: [(true, true, 2), (true, false, 1), (false, true, 1)] as [(Bool, Bool, OpaqueWindowId)])
     func testWhoGetsTheKeyboardWhenItCloses(hasIt: Bool, focusMoves: Bool, _ expected: OpaqueWindowId) {

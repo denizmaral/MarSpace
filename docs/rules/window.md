@@ -20,5 +20,9 @@ paths:
 - Fonts, corners and colors come from `ui/design/Ink.swift`. A size that is missing there is added there, with a name.
 - A menu whose label is all hidden from VoiceOver isn't there for it, with or without an `accessibilityLabel` on the menu: a symbol that stands alone
   has the name. Evidence: "Add Shortcut" beside an open column (`WindowPagesTest.testAFreeKeyOffersAShortcut`).
+- What waits for keys ends when the window loses the keyboard (`loseTheKeyboard`): the keys may have opened something of macOS, and nobody tells the window that
+  they were let go. Evidence: a recording kept MarSpace's shortcuts off while the user was in another app.
+- A page that shows a part of what there is says which part, and never comes to an empty one by itself. Evidence: after fn Space the keyboard showed the keys
+  without a modifier, and the owner took all shortcuts for deleted.
 - A view that takes the mouse is tried in a window that isn't in front (`WindowMouse` does): a scroll view refuses the first click there unless
   the window has `allowsWindowActivationEvents`. Evidence: `WindowPagesTest`.

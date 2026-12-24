@@ -82,6 +82,8 @@ final class WindowController: NSObject, NSWindowDelegate {
         focusBefore = globalFocus.windowOrNil?.windowId
     }
 
+    func windowDidResignKey(_ notification: Notification) { model?.keyboard.loseTheKeyboard() }
+
     func windowWillClose(_ notification: Notification) {
         giveTheKeyboardBack(hasIt: window?.isKeyWindow == true)
         if let model {
