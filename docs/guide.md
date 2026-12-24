@@ -18,8 +18,8 @@ settings: **Shortcuts**, **Rules**, **Look** and **Behavior** (⌘1 to ⌘5).
 - **Shortcuts** is a drawing of your keyboard. Hold ⌃, ⌥, ⇧ or ⌘, or click them there, and it shows what the other keys do
   with them. Click a key to change what it does, or a free one to give it a shortcut. **Add Shortcut** goes the other way: choose what
   is to happen, then press the keys for it.
-- ⌘K finds windows, workspaces, shortcuts, rules and settings by their names. ↩ goes there: to the real window or workspace on
-  the screen, to anything else in this window.
+- ⌘K finds windows, workspaces, shortcuts, rules and settings by their names, also with a typo: "terminla" finds Terminal. ↩ goes
+  there: to the real window or workspace on the screen, to anything else in this window.
 - **All fine** at the top right says what was checked. If something is wrong (a shortcut that can't run, an app that doesn't
   answer), it says how many problems there are, and a click on one leads to it.
 
@@ -294,7 +294,7 @@ the wrong window and things get slow.
 
 The action "Search for a window or a workspace" (`aerospace search`, ⌃⌥↩ in a new installation) opens the search over all
 apps, without the window. It finds a window by its app and its title, and a workspace by its name and the apps on it. The arrow keys choose, ↩ goes
-there, and Escape leaves everything as it was. Before you type anything, the windows are in the order in which you used them
+there, and Escape leaves everything as it was. A typo is forgiven from four letters on, in the title of a window from five. Before you type anything, the windows are in the order in which you used them
 last: ↩ right away goes back to the window before.
 
 ### There and back with one shortcut
