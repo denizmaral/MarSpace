@@ -16,6 +16,9 @@ paths:
   was tested with the letters A to T, and W is wider (`MenuBarItemTest.testTheDialIsAlwaysEquallyWideWithNamesOfOneLetter`).
 - A test of something drawn looks at its pixels. That two states differ doesn't show what is drawn. Evidence:
   `MenuBarItemTest.testTheAppInFrontIsOnTopOfTheDeck` compared two states, and stayed green with the cards in the wrong order.
+- What the mouse does in a view is tested with its events, sent to the window that has the view (`WindowMouse`), not only with the
+  model behind it. Evidence: `HandTest` was green while a view that only watches the pointer kept every click and drag on a workspace
+  with two windows (`WorkspaceMapTest`).
 - A sample that stands for the answer of an outside tool or service says whether it was recorded or written by hand, and
   no document calls a written one recorded.
 - A test of a function doesn't compare two of its own results: both sides have the same mistake. It compares with a value or goes
