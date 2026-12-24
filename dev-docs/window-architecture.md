@@ -160,7 +160,7 @@ most (`docs/rules/performance.md`).
 layout of a workspace. It has the ids of what it is about and one function that returns the typed `Command`, built from its
 args, not from a string (like `Action.command`). It runs through `Shell.cmd` in a light session: the reset of the closed
 windows cache, the dialogs that go along and the refresh come from there. Its answer is the `CmdResult`: a drop that is refused
-shows the message of the command at the lower edge of the window for a while, wherever the user is in it.
+says why, in the words of the window if its window was closed meanwhile, else in those of the command, at the lower edge of the window for a while, wherever the user is in it.
 
 - **A drop teaches no window rule.** Only a shortcut does, as today (`assignAppWorkspace(of:_:)`). Dragging one window on a map
   is about this window.
