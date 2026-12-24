@@ -3,10 +3,12 @@ import SwiftUI
 /// The one bar: what leads back on the left, the places in the middle
 struct WindowBar: View {
     let isOpen: Bool
+    let health: Health
     @Environment(WindowModel.self) private var model
     @Namespace private var namespace
     /// The close, minimize and zoom buttons of the window
     private static let windowButtons: CGFloat = 86
+    static let trailing: CGFloat = 16
 
     var body: some View {
         ZStack {
@@ -48,9 +50,10 @@ struct WindowBar: View {
                 .keyboardShortcut("k", modifiers: .command)
                 .help("Search ⌘K")
                 .accessibilityLabel("Search")
+                HealthButton(health: health, isOpen: model.isHealthShown, toggle: model.toggleHealth)
             }
             .padding(.leading, Self.windowButtons)
-            .padding(.trailing, 16)
+            .padding(.trailing, Self.trailing)
         }
         .frame(height: WindowGeometry.bar)
     }

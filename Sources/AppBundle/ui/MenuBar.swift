@@ -60,7 +60,7 @@ struct MenuBarPanel: View {
             if !engine.mayControlWindows {
                 PermissionCallout(procedure: .ofThisMac)
             } else {
-                if viewModel.settingsHaveProblems {
+                if Health.needsTheUser() {
                     configWarnings
                 }
                 if engine.isEnabled {
@@ -102,7 +102,7 @@ struct MenuBarPanel: View {
                 .help("Copy the version")
             }
             Spacer()
-            Toggle("Enabled", isOn: Binding(get: { engine.isEnabled }, set: { _ in toggleEnabled() }))
+            Toggle("Enabled", isOn: Binding(get: { engine.isEnabled }, set: { EnableCommand.start($0 ? .on : .off) }))
                 .toggleStyle(.switch)
                 .controlSize(.small)
                 .labelsHidden()
@@ -186,14 +186,6 @@ struct MenuBarPanel: View {
             if isStylePickerShown {
                 MenuBarStylePicker()
                     .transition(reduceMotion ? AnyTransition(OpacityTransition()) : AnyTransition(OpacityTransition().combined(with: MoveTransition(edge: .top))))
-            }
-        }
-    }
-
-    private func toggleEnabled() {
-        Task.startUnstructured {
-            try await runLightSession(.menuBarButton, .forceRun) {
-                _ = await EnableCommand(args: EnableCmdArgs(rawArgs: [], targetState: .toggle)).run(.defaultEnv, .emptyStdin)
             }
         }
     }

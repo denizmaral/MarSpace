@@ -143,13 +143,13 @@ struct WorkspaceKeysColumn: View {
 struct ProblemNote: View {
     let message: String
 
-    init(problem: SettingsProblem) { self.init(problem.message) }
+    init(problem: SettingsProblem) { self.init(problem.reason) }
     init(_ message: String) { self.message = message }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Circle().fill(.waiting).frame(width: 7, height: 7)
-            Text(message.prefix { $0 != "\n" }).note() // Below it a command lists what it takes
+            Text(message).note()
         }
         .padding(.horizontal, 16)
         .accessibilityElement(children: .combine)

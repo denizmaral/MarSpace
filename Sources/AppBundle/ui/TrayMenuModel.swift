@@ -7,7 +7,7 @@ public final class TrayMenuModel: ObservableObject {
     private init() {}
 
     @Published var experimentalUISettings: ExperimentalUISettings = ExperimentalUISettings()
-    @Published var settingsHaveProblems: Bool = false
+
     /// See ``previewMenuBarStyle(_:)``. Never saved
     @Published private(set) var previewStyle: MenuBarStyle? = nil
 
@@ -17,7 +17,7 @@ public final class TrayMenuModel: ObservableObject {
     @MainActor private var shownStyle: MenuBarStyle { previewStyle ?? experimentalUISettings.displayStyle }
 
     /// What the menu bar item shows. A change of it is animated by the item (see ``MenuBarAnimator/follow(_:)``)
-    @MainActor var menuBarState: MenuBarState { menuBarState(in: shownStyle, settingsHaveProblems: settingsHaveProblems) }
+    @MainActor var menuBarState: MenuBarState { menuBarState(in: shownStyle, needsTheUser: Health.needsTheUser()) }
 
     /// The state for the item itself, which draws it now: what its style shows is watched from here on, and not any more after the
     /// style changed to one that doesn't show it
@@ -26,14 +26,14 @@ public final class TrayMenuModel: ObservableObject {
         return menuBarState
     }
 
-    /// The item in a style, for the panel: without the warning about the settings, which every style shows
-    @MainActor func menuBarStateForPreview(in style: MenuBarStyle) -> MenuBarState { menuBarState(in: style, settingsHaveProblems: false) }
+    /// The item in a style, for the panel: without the warning, which every style shows
+    @MainActor func menuBarStateForPreview(in style: MenuBarStyle) -> MenuBarState { menuBarState(in: style, needsTheUser: false) }
 
-    @MainActor private func menuBarState(in style: MenuBarStyle, settingsHaveProblems: Bool) -> MenuBarState {
+    @MainActor private func menuBarState(in style: MenuBarStyle, needsTheUser: Bool) -> MenuBarState {
         MenuBarState(
             style: style,
             desk: Desk.shared.picture,
-            settingsHaveProblems: settingsHaveProblems,
+            needsTheUser: needsTheUser,
             favorites: experimentalUISettings.favoriteWorkspaces,
             groupsByMonitor: experimentalUISettings.groupsWorkspacesByMonitor,
         )

@@ -40,6 +40,7 @@ final class WindowModel {
     private(set) var refusal: String? = nil
     /// ⌘K. nil: it isn't open
     private(set) var search: SearchModel? = nil
+    private(set) var isHealthShown = false
     let store: SettingsStore
     let keyboard: KeyboardModel
     let rules: RulesModel
@@ -103,7 +104,32 @@ final class WindowModel {
 
     func toggleSearch() {
         Motion.surface.run {
+            isHealthShown = false
             search = search == nil ? SearchModel(.everything(store), desk: desk) { [weak self] in self?.open($0) } : nil
+        }
+    }
+
+    func toggleHealth() {
+        Motion.surface.run { isHealthShown.toggle() }
+    }
+
+    /// Where it can be put right
+    func show(_ place: SettingsPlace) {
+        isHealthShown = false
+        switch place {
+            case .workspace: go(to: SettingItem.persistentWorkspaces.section.place)
+            case .workspaceShortcuts:
+                go(to: .shortcuts)
+                keyboard.show(.workspaces)
+            case .modes: go(to: .shortcuts)
+            case .shortcut(let id):
+                for mode in store.settings.modes {
+                    if let shortcut = mode.shortcuts[id: id] { return show(shortcut.chord, mode: mode.name) }
+                }
+            case .windowRule(let id): show(rule: id)
+            case .automation(let event):
+                go(to: .rules)
+                rules.show(.event(event))
         }
     }
 
@@ -132,7 +158,9 @@ final class WindowModel {
 
     /// One step, whatever is open
     func stepBack() {
-        if let closeWhatIsOpen {
+        if isHealthShown {
+            toggleHealth()
+        } else if let closeWhatIsOpen {
             closeWhatIsOpen()
         } else if opened != nil {
             Motion.back.run { (opened, refusal) = (nil, nil) }

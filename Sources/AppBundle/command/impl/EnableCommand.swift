@@ -37,4 +37,14 @@ struct EnableCommand: Command {
         }
         return .succ
     }
+
+    /// The switch in the panel and in the window. The one command that runs while MarSpace is off
+    @MainActor
+    static func start(_ state: EnableCmdArgs.State) {
+        Task.startUnstructured {
+            try await runLightSession(.menuBarButton, .forceRun) {
+                _ = await EnableCommand(args: EnableCmdArgs(rawArgs: [], targetState: state)).run(.defaultEnv, .emptyStdin)
+            }
+        }
+    }
 }

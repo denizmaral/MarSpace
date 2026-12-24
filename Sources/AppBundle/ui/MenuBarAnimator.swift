@@ -9,16 +9,17 @@ struct MenuBarState: Equatable {
     /// With the favorites, and without the order and the places of the windows if the style doesn't show them: the item isn't drawn
     /// again for another window in front, or for one that moved
     let desk: DeskPicture
-    let settingsHaveProblems: Bool
+    /// See ``Health/Trouble/needsTheUser``
+    let needsTheUser: Bool
     /// See ``ExperimentalUISettings/favoriteWorkspaces``
     let favorites: [String]
     /// See ``ExperimentalUISettings/groupsWorkspacesByMonitor``
     let groupsByMonitor: Bool
 
-    init(style: MenuBarStyle, desk: DeskPicture, settingsHaveProblems: Bool, favorites: [String], groupsByMonitor: Bool) {
+    init(style: MenuBarStyle, desk: DeskPicture, needsTheUser: Bool, favorites: [String], groupsByMonitor: Bool) {
         self.style = style
         self.desk = desk.with(favorites: favorites).with(style.facts)
-        self.settingsHaveProblems = settingsHaveProblems
+        self.needsTheUser = needsTheUser
         self.favorites = favorites
         self.groupsByMonitor = groupsByMonitor
     }

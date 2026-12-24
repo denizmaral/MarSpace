@@ -243,8 +243,9 @@ the compiler makes and the drawn keyboard reads.
 ### The status
 
 `Health` is computed from its owners when a view reads it: the permission (`EngineState`), the problems of the settings and a
-failed save or load (`SettingsStore`, which keeps it until a save or load works; it is only a popup today), the apps that don't
-answer. The bar and the panel show the same. Each owner tells the views when it changes: `EngineState` and `SettingsStore` are observable,
+failed save or load (`SettingsStore.fileProblem`, kept until a save or load works; a popup tells about a failed save once), the apps that don't
+answer. The bar and the panel show the same. The menu bar item shows a sign for what needs the user (`Health.needsTheUser`), not for an app
+that doesn't answer: it mostly does again by itself, and the sign would come and go. While MarSpace is off, the map is pale and the list has the switch. Each owner tells the views when it changes: `EngineState` and `SettingsStore` are observable,
 and the apps that don't answer are one set of process ids in `EngineState`. That set is the state: `AppAnswers.isDegraded` reads it and has no
 copy. An app comes into it when it misses the deadline, and leaves it when it recovers, or in `MacApp.destroy()`: a hung app mostly
 ends by being force-quit, and never recovers. An app that hasn't registered in time after its launch isn't in it: it mostly is just

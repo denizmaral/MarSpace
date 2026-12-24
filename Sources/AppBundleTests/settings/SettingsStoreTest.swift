@@ -99,6 +99,20 @@ struct SettingsStoreTest {
         assertEquals(store.settings.appearance.gaps.innerHorizontal, 11)
     }
 
+    /// The disk doesn't have the change that couldn't be saved: loading it would lose the change
+    @Test func testLoadKeepsAChangeThatCantBeSaved() async throws {
+        let repository = repository()
+        try repository.save(settings())
+        let store = SettingsStore(settings: settings(), repository: repository, applyToEngine: { _ in })
+        store.update { $0.appearance.gaps.innerHorizontal = 11 }
+        try FileManager.default.removeItem(at: repository.directory)
+        try Data().write(to: repository.directory) // A file where the folder has to be
+        let loaded = await store.load(dryRun: false)
+        assertEquals(store.settings.appearance.gaps.innerHorizontal, 11)
+        assertEquals(loaded.notice, store.fileProblem)
+        assertEquals(loaded.notice?.isProblem, true)
+    }
+
     /// The editor of a rule closes right after the rule was changed: the engine gets the rule as it is before it runs
     @Test func testAnEditedRuleRunsAfterItIsApplied() async throws {
         var events: [String] = []

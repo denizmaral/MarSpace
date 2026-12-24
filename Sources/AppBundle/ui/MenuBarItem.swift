@@ -39,7 +39,7 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
             TrayMenuModel.shared.objectWillChange.sink(receiveValue: scheduleUpdate),
             MenuBarAnimator.shared.objectWillChange.sink(receiveValue: scheduleUpdate),
         ]
-        afterEveryChange(of: { _ = (EngineState.shared.isEnabled, EngineState.shared.mayControlWindows, Desk.shared.picture) }) { [weak self] in self?.update() }
+        afterEveryChange(of: { _ = (EngineState.shared.isEnabled, EngineState.shared.mayControlWindows, Desk.shared.picture, Health.needsTheUser()) }) { [weak self] in self?.update() }
         appearanceObservation = item.button?.observe(\.effectiveAppearance) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.scheduleUpdate() }
         }
