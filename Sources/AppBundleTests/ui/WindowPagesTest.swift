@@ -20,11 +20,14 @@ struct WindowPagesTest {
         Desk.shared.takePicture()
     }
 
-    private func withTheWindow(_ settings: AppBundle.Settings = .defaults, at place: WindowPlace, _ body: (WindowModel, WindowMouse) async throws -> Void) async throws {
+    private func withTheWindow(
+        _ settings: AppBundle.Settings = .defaults, at place: WindowPlace, size: CGSize = CGSize(width: 1280, height: 860),
+        _ body: (WindowModel, WindowMouse) async throws -> Void,
+    ) async throws {
         let controller = WindowController(store: SettingsStore(settings: settings, repository: nil, applyToEngine: { _ in }), defaults: defaults)
         let window = controller.makeWindow()
         defer { window.close() }
-        window.setContentSize(CGSize(width: 1280, height: 860))
+        window.setContentSize(size)
         let model = try #require(controller.model)
         model.go(to: place)
         let mouse = try await WindowMouse(window)
@@ -61,6 +64,35 @@ struct WindowPagesTest {
             try await mouse.click(try mouse.middle(of: KeyLabels.label(.shift)))
             try await mouse.click(try mouse.middle(of: KeyLabels.label(.leftArrow)))
             assertEquals(model.keyboard.open, .chord(KeyChord([.control, .option, .shift], .leftArrow)))
+        }
+    }
+
+    /// Both ways to a new shortcut are there, in the smallest window too: what a free key does, and the keys for something. They are menus, which
+    /// a test doesn't open (see ``WindowMouse``)
+    @Test(arguments: [WindowController.smallest, CGSize(width: 1280, height: 860)])
+    func testAFreeKeyOffersAShortcut(in size: CGSize) async throws {
+        try await withTheWindow(at: .shortcuts, size: size) { model, mouse in
+            let window = CGRect(origin: .zero, size: size)
+            #expect(window.contains(try mouse.frame(of: "Add Shortcut")))
+            try await mouse.click(try mouse.middle(of: KeyLabels.label(.f5)))
+            assertEquals(model.keyboard.open, .chord(KeyChord([.control, .option], .f5)))
+            try await Task.sleep(for: .milliseconds(600)) // The column has come in
+            #expect(window.contains(try mouse.frame(of: "Choose what it does")))
+            #expect(window.contains(try mouse.frame(of: "Add Shortcut"))) // Without room for its words it still has its name
+        }
+    }
+
+    /// Once it's chosen what the shortcut does, the keys that are pressed on the real keyboard are its keys
+    @Test func testAnActionGetsTheKeysThatArePressed() async throws {
+        try await withTheWindow(at: .shortcuts) { model, mouse in
+            let before = model.store.settings.modes[0].shortcuts.count
+            model.keyboard.record(.new(.balanceSizes))
+            try mouse.press(.f5, [.control, .option])
+            assertEquals(model.keyboard.recording, nil)
+            let shortcuts = model.store.settings.modes[0].shortcuts
+            assertEquals(shortcuts.count, before + 1)
+            assertEquals(shortcuts.last?.chord, KeyChord([.control, .option], .f5))
+            assertEquals(shortcuts.last.map { Array($0.actions) }, [.balanceSizes])
         }
     }
 
