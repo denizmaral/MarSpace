@@ -43,10 +43,8 @@ struct DeskPreviewTest {
     }
 
     /// What a session does after a command
-    private func settle() {
-        Workspace.garbageCollectUnusedWorkspaces()
-        Workspace.applyFloatingLayouts()
-        for workspace in Workspace.all { workspace.normalizeContainers() }
+    private func settle() async {
+        await refreshModel_nonCancellable()
         Desk.shared.takePicture()
     }
 
@@ -73,7 +71,7 @@ struct DeskPreviewTest {
         TestWindow.new(id: 2, parent: root)
         #expect(window.focusWindow())
         await buildTarget(target)
-        settle()
+        await settle()
         let (before, picture) = (State([a, b]), Desk.shared.picture)
         Desk.shared.hold(1, over: "b")
         let promised = try #require(Desk.shared.pictureOfTheDrop)
@@ -83,7 +81,7 @@ struct DeskPreviewTest {
 
         let result = await DeskAction.moveWindow(1, toWorkspace: "b").command?.run(.defaultEnv, .emptyStdin)
         assertEquals(result?.exitCode.rawValue, 0)
-        settle()
+        await settle()
         assertEquals(Desk.shared.picture, promised)
         assertEquals(Desk.shared.pictureOfTheDrop, nil) // It's there
         #expect(Desk.shared.picture.workspaces.first { $0.name == "b" }?.places?[1] != nil)
@@ -97,7 +95,7 @@ struct DeskPreviewTest {
         let tiled = try #require(b.floatingWindows.first)
         #expect(tiled.focusWindow())
         await parseCommand("layout tiling").cmdOrDie.run(.defaultEnv, .emptyStdin)
-        settle()
+        await settle()
         assertEquals(tiled.tiledOnFloatingWorkspace, b)
         let other = try #require(b.floatingWindows.first { $0.isFloatedByWorkspaceLayout })
         let before = State([a, b])
@@ -109,12 +107,12 @@ struct DeskPreviewTest {
         Desk.shared.letGo()
     }
 
-    @Test func testItsDialogsGoAlong() throws {
+    @Test func testItsDialogsGoAlong() async throws {
         TestWindow.new(id: 1, parent: a.rootTilingContainer)
         let dialog = TestWindow.new(id: 2, parent: a.floatingWindowsContainer)
         dialog.dialogLink = DialogLink(of: 2, isModal: false, mainWindow: 1, lastFocused: nil)
         TestWindow.new(id: 3, parent: a.rootTilingContainer)
-        settle()
+        await settle()
         Desk.shared.hold(1, over: "b")
         let promised = try #require(Desk.shared.pictureOfTheDrop)
         assertEquals(Set(promised.workspaces.first { $0.name == "b" }?.windows.map(\.id) ?? []), [1, 2])
@@ -123,17 +121,36 @@ struct DeskPreviewTest {
         Desk.shared.letGo()
     }
 
-    /// The desk goes on while the window is held
-    @Test func testItFollowsTheDesk() {
+    /// It's on every workspace that is shown: the session takes it back from one that isn't
+    @Test func testAPinnedWindowStaysOnTheWorkspaceThatIsShown() async throws {
         TestWindow.new(id: 1, parent: a.rootTilingContainer)
-        settle()
+        let pinned = TestWindow.new(id: 2, parent: a.floatingWindowsContainer)
+        pinned.isPinned = true
+        TestWindow.new(id: 3, parent: b.rootTilingContainer)
+        await settle()
+        let before = State([a, b])
+        Desk.shared.hold(2, over: "b")
+        let promised = try #require(Desk.shared.pictureOfTheDrop)
+        assertEquals(State([a, b]), before)
+        assertEquals(promised.workspaces.first { $0.name == "a" }?.windows.map(\.id), [1, 2])
+        assertEquals(promised.workspaces.first { $0.name == "b" }?.windows.map(\.id), [3])
+        _ = await DeskAction.moveWindow(2, toWorkspace: "b").command?.run(.defaultEnv, .emptyStdin)
+        await settle()
+        assertEquals(Desk.shared.picture, promised)
+        Desk.shared.letGo()
+    }
+
+    /// The desk goes on while the window is held
+    @Test func testItFollowsTheDesk() async {
+        TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        await settle()
         Desk.shared.hold(1, over: "b")
         assertEquals(Desk.shared.pictureOfTheDrop?.workspaces.first { $0.name == "b" }?.windows.map(\.id), [1])
         TestWindow.new(id: 2, parent: b.rootTilingContainer) // Opened meanwhile
-        settle()
+        await settle()
         assertEquals(Set(Desk.shared.pictureOfTheDrop?.workspaces.first { $0.name == "b" }?.windows.map(\.id) ?? []), [1, 2])
         Window.get(byId: 1)?.unbindFromParent() // Closed
-        settle()
+        await settle()
         #expect(Desk.shared.pictureOfTheDrop == nil)
         Desk.shared.letGo()
         Desk.shared.hold(2, over: "b") // Where it came from

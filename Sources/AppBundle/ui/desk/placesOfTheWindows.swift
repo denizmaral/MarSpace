@@ -18,15 +18,13 @@ extension Workspace {
     ///
     /// They are those of ``windowsOfThePanel``. Without a place: a floating window that no session has seen on the screen yet.
     /// The places come from the layout, which is tried (see `tryOut`): nothing changes, no app is asked
+    /// - Parameter gaps: nil: those of the engine
     @MainActor
-    func placesOfTheWindows(pixels: CGSize, gaps: Gaps = config.gaps) -> [OpaqueWindowId: CGRect] {
+    func placesOfTheWindows(pixels: CGSize, gaps: Gaps? = nil) -> [OpaqueWindowId: CGRect] {
         let windows = windowsOfThePanel
         if windows.isEmpty { return [:] }
         let screen = workspaceMonitorInfo.visibleRect
-        let applied = config.gaps
-        config.gaps = gaps
-        defer { config.gaps = applied }
-        return tryOut([self]) {
+        return tryOut([self], gaps: gaps) {
             takeWindowsOfHiddenSpacesAsThere()
             let tiles = tilesOnTheStrip()
             return windows.reduce(into: [:]) { places, window in
