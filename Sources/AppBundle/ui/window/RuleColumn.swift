@@ -45,7 +45,7 @@ struct RuleColumn: View {
         if !missing.isEmpty {
             Menu {
                 ForEach(missing) { part in
-                    Button(part.title) { Motion.surface.run { condition.wrappedValue.add(part, workspace: store.settings.workspaces.persistent.first ?? "1") } }
+                    Button(part.title) { Motion.surface.run { condition.wrappedValue.add(part, workspace: store.settings.workspaces.suggested) } }
                 }
             } label: { AddRow(title: "Only if") }
                 .menuStyle(.button).buttonStyle(.plain)

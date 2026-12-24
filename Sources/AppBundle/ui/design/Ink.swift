@@ -54,9 +54,17 @@ extension ShapeStyle where Self == Ink {
 
 /// The corners: the larger the thing, the rounder
 enum Corner {
+    /// The tiles of the mark of MarSpace
+    static let mark: CGFloat = 2.5
+    /// A window in a small picture
+    static let miniature: CGFloat = 5
+    /// What stands where an app has its icon
+    static let face: CGFloat = 7
     static let cap: CGFloat = 8
     static let highlight: CGFloat = 10
     static let key: CGFloat = 11
+    /// A small picture of a screen
+    static let picture: CGFloat = 13
     static let pane: CGFloat = 20
     static let dialog: CGFloat = 26
 }
@@ -71,4 +79,13 @@ extension Font {
     static let heading = Font.system(size: 26, weight: .semibold)
     /// The name of a workspace, once one is close to it
     static let hero = Font.system(size: 64, weight: .semibold)
+
+    // What is drawn larger and smaller with the thing that it's on
+
+    /// A symbol that stands for the icon of an app
+    static func symbol(inPlaceOfAnIcon side: CGFloat) -> Font { .system(size: side * 0.65) }
+    /// - Parameter unit: the side of a key with a letter
+    static func key(_ unit: CGFloat) -> Font { .system(size: unit * 0.24, weight: .medium) }
+    /// Under the picture of what the key does
+    static func keyWithPicture(_ unit: CGFloat) -> Font { .system(size: unit * 0.19, weight: .semibold) }
 }

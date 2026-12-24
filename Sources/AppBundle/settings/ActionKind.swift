@@ -47,8 +47,6 @@ enum ActionKind: String, CaseIterable, Identifiable {
         }
     }
 
-
-
     /// Separators in the menu
     static let groups: [[ActionKind]] = [
         [.focus, .cycleFocus, .focusBackAndForth],

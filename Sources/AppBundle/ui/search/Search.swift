@@ -96,8 +96,7 @@ extension Search {
             )
         }
         entries = ofWindows + picture.workspaces.map { workspace in
-            let apps = workspace.windows.compactMap(\.appName).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-            return Entry(.workspace(workspace.name), .workspace(workspace.name), title: "Workspace \(workspace.name)", place: apps.joined(separator: ", "), shortName: workspace.name)
+            Entry(.workspace(workspace.name), .workspace(workspace.name), title: "Workspace \(workspace.name)", place: workspace.appNames.joined(separator: ", "), shortName: workspace.name)
         }
         suggestions = ofWindows.filter { $0.target != focused.map(Target.window) }
     }

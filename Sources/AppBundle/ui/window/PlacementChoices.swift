@@ -20,7 +20,6 @@ private struct PlacementPicture: View {
     let choose: () -> Void
     @State private var hasNew = true
     @State private var plays = 0
-    private static let corner: CGFloat = 13
 
     var body: some View {
         Button(action: choose) {
@@ -35,8 +34,8 @@ private struct PlacementPicture: View {
                 }
                 .padding(8)
                 .frame(height: 112)
-                .background(.desktop, in: .rect(cornerRadius: Self.corner, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: Self.corner, style: .continuous).strokeBorder(isChosen ? .accent : .line, lineWidth: isChosen ? 2 : 1) }
+                .background(.desktop, in: .rect(cornerRadius: Corner.picture, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: Corner.picture, style: .continuous).strokeBorder(isChosen ? .accent : .line, lineWidth: isChosen ? 2 : 1) }
                 Text(placement.title).font(.caption13).foregroundStyle(isChosen ? .text : .quiet).multilineTextAlignment(.center)
             }
             .contentShape(.rect)
@@ -53,7 +52,7 @@ private struct PlacementPicture: View {
     }
 
     private func window(_ rect: CGRect, isNew: Bool) -> some View {
-        RoundedRectangle(cornerRadius: 5, style: .continuous)
+        RoundedRectangle(cornerRadius: Corner.miniature, style: .continuous)
             .fill(isNew ? .accent : .windowFill)
             .strokeBorder(.windowEdge, lineWidth: isNew ? 0 : 0.75)
             .frame(width: rect.width, height: rect.height)
