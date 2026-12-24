@@ -455,9 +455,9 @@ enum TrackpadColumnScrolling {
         let isContinuous = event.getIntegerValueField(.scrollWheelEventIsContinuous) != 0
         let location = event.location
         let modifiers = event.flags.intersection([.maskAlternate, .maskCommand, .maskControl, .maskShift])
-        // At the beginning of a gesture over a window of MarSpace, the window server tells whether it's in front there (the
-        // settings window behind the windows of another app would take the gestures over most of the screen). Asked
-        // outside the lock: the main actor writes the state meanwhile
+        // At the beginning of a gesture over a window of MarSpace, the window server tells whether it's in front there
+        // (behind the windows of another app it would take the gestures over most of the screen). Asked outside the lock:
+        // the main actor writes the state meanwhile
         for _ in 0 ..< 3 {
             let (own, generation) = shared.withLock { $0.ownWindowsToAsk(phase, at: location) }
             let inFront = !own.isEmpty && isOwnWindowInFront(at: location, ownWindowNumbers: own.lazy.map(\.number))

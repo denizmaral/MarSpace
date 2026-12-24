@@ -37,7 +37,7 @@ func initTerminationHandler() {
 @MainActor var didRunTerminationHandler = false
 
 /// Puts the windows back on screen before MarSpace quits, however it quits: "Quit" in the menu, ⌘Q or the Dock while the
-/// settings window is open, logging out, `kill`. Only once: "Quit" runs it and then terminates the app, which runs it again
+/// window is open, logging out, `kill`. Only once: "Quit" runs it and then terminates the app, which runs it again
 @MainActor
 func runTerminationHandlerOnce() {
     if didRunTerminationHandler { return }

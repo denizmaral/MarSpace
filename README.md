@@ -32,8 +32,8 @@ need to disable SIP) and its `aerospace` CLI, and replaces the config file with 
 - **Windows stay where they belong.** After a restart of MarSpace, windows return to their workspaces and to their
   places in the layout. After fullscreen, minimize or hide, they return to their place too.
 - **Menu bar panel** with the workspaces and their apps.
-- **Fast and light.** Only changed window frames are sent to apps, the window takes memory only while it's open, and the
-  settings file is checksummed, written atomically and backed up.
+- **Fast and light.** Only changed window frames are sent to apps, the window gives most of its memory back when it's closed, and
+  the settings file is checksummed, written atomically and backed up.
 
 ## The window
 

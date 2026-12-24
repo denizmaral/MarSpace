@@ -161,7 +161,7 @@ condition and the row's text; part 4 adds the conditions of "by itself".
 | `WindowServerBlindness`: locked, displays asleep, session off the console | no | yes |
 | Input idle for less than half the display sleep time | no | yes |
 | An app keeps the display awake (video, call: IOPM assertion) | no | yes |
-| The settings window is open | no | yes |
+| The window of MarSpace is open | no | yes |
 
 - A blocked click doesn't install later by surprise: the row says why, the button stays.
 - **The idle time follows the Mac.** The display's sleep time is read with `IOPMGetAggressiveness(kPMMinutesToDim)` (public;

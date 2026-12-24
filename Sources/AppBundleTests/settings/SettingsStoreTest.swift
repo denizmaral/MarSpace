@@ -325,8 +325,6 @@ struct SettingsStoreTest {
         assertEquals(config.modes[mainModeId]?.bindings.values.map(\.commands.shellOfCommandsDescription).sorted(), ["focus down", "focus up"])
     }
 
-
-
     /// The mode that the user is in is removed in the window of MarSpace: its shortcuts are gone, the one that leaves it too
     @Test func testARemovedActiveModeFallsBackToMain() async {
         func compiled(modes: [String]) -> Config {
