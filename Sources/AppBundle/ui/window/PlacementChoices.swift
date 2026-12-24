@@ -35,7 +35,7 @@ private struct PlacementPicture: View {
                 .padding(8)
                 .frame(height: 112)
                 .background(.desktop, in: .rect(cornerRadius: Corner.picture, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: Corner.picture, style: .continuous).strokeBorder(isChosen ? .accent : .line, lineWidth: isChosen ? 2 : 1) }
+                .overlay { RoundedRectangle(cornerRadius: Corner.picture, style: .continuous).strokeBorder(isChosen ? .accent : .line, lineWidth: isChosen ? Line.strong : Line.thin) }
                 Text(placement.title).font(.caption13).foregroundStyle(isChosen ? .text : .quiet).multilineTextAlignment(.center)
             }
             .contentShape(.rect)
@@ -46,7 +46,7 @@ private struct PlacementPicture: View {
         .task(id: plays) {
             guard plays > 0 else { return }
             hasNew = false
-            try? await Task.sleep(for: .milliseconds(180)) // Long enough to see the two alone
+            try? await Task.sleep(for: Motion.look) // At the two alone
             Motion.settle.run { hasNew = true }
         }
     }
@@ -54,7 +54,7 @@ private struct PlacementPicture: View {
     private func window(_ rect: CGRect, isNew: Bool) -> some View {
         RoundedRectangle(cornerRadius: Corner.miniature, style: .continuous)
             .fill(isNew ? .accent : .windowFill)
-            .strokeBorder(.windowEdge, lineWidth: isNew ? 0 : 0.75)
+            .strokeBorder(.windowEdge, lineWidth: isNew ? 0 : Line.windowEdge)
             .frame(width: rect.width, height: rect.height)
             .offset(x: rect.minX, y: rect.minY)
     }

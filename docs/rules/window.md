@@ -21,8 +21,8 @@ paths:
 - `ui/desk`, `ui/map`, `ui/search` and `ui/design` know nothing of `ui/window`. What two of them need goes below both: the names of settings,
   rules and places are in `settings/`, a view in `ui/design`. A rule that is written down is checked against the code first. Evidence: this one
   wasn't true of the search when it was added.
-- Fonts, corners, colors and shadows (`Elevation`) come from `ui/design/Ink.swift`, times from `Motion.swift`. One that is missing there is added there, with a name; a factor with its
-  reason. A view that has to be as large as another one asks that one (`SearchView.greatestHeight`).
+- Fonts, corners, colors, lines (`Line`), shadows (`Elevation`) and how pale something is (`Pale`) come from `ui/design/Ink.swift`, all times from `Motion.swift`. One that is missing
+  there is added there, with a name; a factor with its reason. How large something is, where it stands and how far it moves belongs to its view. A view that has to be as large as another one asks that one (`SearchView.greatestHeight`).
 - Who renames or removes a place of the window searches the documents and comments for its old name, `docs/aerospace-*.adoc` too. Evidence: six commands named pages that
   were gone.
 - A menu whose label is all hidden from VoiceOver isn't there for it, with or without an `accessibilityLabel` on the menu: a symbol that stands alone

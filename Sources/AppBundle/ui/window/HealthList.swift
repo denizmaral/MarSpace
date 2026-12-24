@@ -38,9 +38,9 @@ struct HealthList: View {
             }
             ForEach(Array(health.facts.enumerated()), id: \.element) { index, fact in
                 HStack(spacing: 10) {
-                    CheckMark().trim(from: 0, to: isDrawn ? 1 : 0).stroke(.good, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    CheckMark().trim(from: 0, to: isDrawn ? 1 : 0).stroke(.good, style: StrokeStyle(lineWidth: Line.strong, lineCap: .round, lineJoin: .round))
                         .frame(width: 12, height: 9)
-                        .animation(Motion.surface.allowed?.delay(Double(index) * 0.05), value: isDrawn)
+                        .animation(Motion.surface.allowed?.delay(Motion.delay(ofRow: index)), value: isDrawn)
                         .accessibilityHidden(true)
                     Text(fact).font(.body14).foregroundStyle(.text)
                 }

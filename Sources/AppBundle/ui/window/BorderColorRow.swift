@@ -32,7 +32,7 @@ struct BorderColorRow: View {
     private func swatch(_ style: AnyShapeStyle, title: String, isChosen: Bool, _ choose: @escaping () -> Void) -> some View {
         Button { Motion.surface.run(choose) } label: {
             Circle().fill(style).frame(width: 22, height: 22).padding(4)
-                .overlay { Circle().strokeBorder(.accent, lineWidth: 2).opacity(isChosen ? 1 : 0) }
+                .overlay { Circle().strokeBorder(.accent, lineWidth: Line.strong).opacity(isChosen ? 1 : 0) }
                 .contentShape(.circle)
         }
         .buttonStyle(Pressed())

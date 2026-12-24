@@ -18,17 +18,36 @@ enum Motion {
 
     var animation: Animation {
         switch self {
-            case .press: .timingCurve(0.22, 1, 0.36, 1, duration: 0.16)
-            case .surface: .timingCurve(0.22, 1, 0.36, 1, duration: 0.28)
-            case .travel: .timingCurve(0.3, 0.9, 0.25, 1, duration: 0.52)
-            case .back: .timingCurve(0.35, 0.2, 0.15, 1, duration: 0.38)
-            case .settle: .timingCurve(0.34, 1.4, 0.64, 1, duration: 0.36)
-            case .leave: .timingCurve(0.4, 0, 1, 1, duration: 0.14)
+            case .press, .surface: .timingCurve(0.22, 1, 0.36, 1, duration: duration)
+            case .travel: .timingCurve(0.3, 0.9, 0.25, 1, duration: duration)
+            case .back: .timingCurve(0.35, 0.2, 0.15, 1, duration: duration)
+            case .settle: .timingCurve(0.34, 1.4, 0.64, 1, duration: duration)
+            case .leave: .timingCurve(0.4, 0, 1, 1, duration: duration)
         }
     }
 
-    /// Light goes over the drawn keyboard: the key that is farthest away, 17 keys, has it after a fifth of a second
+    /// Seconds
+    private var duration: Double {
+        switch self {
+            case .press: 0.16
+            case .surface: 0.28
+            case .travel: 0.52
+            case .back: 0.38
+            case .settle: 0.36
+            case .leave: 0.14
+        }
+    }
+
+    // What comes after something else
+
+    /// The camera is nearly there: with the curve of ``travel`` nine tenths of its way take four tenths of the time
+    static let delayUntilNearlyThere = travel.duration * 0.4
+    /// Light goes over the drawn keyboard: the key that is farthest away, 15 keys, has it after a fifth of a second
     static func delay(ofKeysAway distance: Double) -> Double { distance * 0.013 }
+    /// The rows of a list one after the other. A short list: ten of them take half a second
+    static func delay(ofRow index: Int) -> Double { Double(index) * 0.05 }
+    /// Long enough to see how it is before something comes to it
+    static let look: Duration = .milliseconds(180)
 
     /// The one place that knows Reduce Motion: with it every change is there at once
     @MainActor
