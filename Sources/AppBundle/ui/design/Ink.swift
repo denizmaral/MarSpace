@@ -67,6 +67,7 @@ extension Font {
     static let caption13 = Font.system(size: 13)
     static let body14 = Font.system(size: 14)
     static let subtitle = Font.system(size: 15, weight: .semibold)
+    static let search = Font.system(size: 18)
     static let heading = Font.system(size: 26, weight: .semibold)
     /// The name of a workspace, once one is close to it
     static let hero = Font.system(size: 64, weight: .semibold)

@@ -17,6 +17,16 @@ enum WindowPlace: String, CaseIterable, Identifiable {
             case .behavior: "Behavior"
         }
     }
+
+    var symbol: String {
+        switch self {
+            case .workspaces: "square.grid.2x2"
+            case .shortcuts: "keyboard"
+            case .rules: "macwindow"
+            case .look: "paintbrush"
+            case .behavior: "slider.horizontal.3"
+        }
+    }
 }
 
 /// Where the user is in the window. What is on the workspaces belongs to ``Desk``, the settings to ``SettingsStore``. Lives as long as the
@@ -28,6 +38,8 @@ final class WindowModel {
     private var opened: String? = nil
     /// Why the last thing that was asked for didn't happen
     private(set) var refusal: String? = nil
+    /// ⌘K. nil: it isn't open
+    private(set) var search: SearchModel? = nil
     let store: SettingsStore
     let keyboard: KeyboardModel
     let rules: RulesModel
@@ -89,9 +101,27 @@ final class WindowModel {
         }
     }
 
-    func show(_ chord: KeyChord) {
+    func toggleSearch() {
+        Motion.surface.run {
+            search = search == nil ? SearchModel(.everything(store), desk: desk) { [weak self] in self?.open($0) } : nil
+        }
+    }
+
+    /// A window and a workspace on the screen, everything else in this window
+    private func open(_ found: Search.Target) {
+        Motion.leave.run { search = nil }
+        switch found {
+            case .window(let id): run(.goToWindow(id))
+            case .workspace(let name): run(.goToWorkspace(name))
+            case .setting(let item): go(to: item.section.place)
+            case .shortcut(let chord, let mode): show(chord, mode: mode)
+            case .rule(let id): show(rule: id)
+        }
+    }
+
+    func show(_ chord: KeyChord, mode: String = mainModeId) {
         go(to: .shortcuts)
-        keyboard.show(mode: mainModeId)
+        keyboard.show(mode: mode)
         keyboard.show(.chord(chord))
     }
 

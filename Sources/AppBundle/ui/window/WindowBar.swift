@@ -41,8 +41,16 @@ struct WindowBar: View {
                 .help("All workspaces")
                 .accessibilityLabel("All workspaces")
                 Spacer()
+                Button(action: model.toggleSearch) {
+                    Image(systemName: "magnifyingglass").font(.subtitle).foregroundStyle(.text).frame(width: 36, height: 32).contentShape(.rect)
+                }
+                .buttonStyle(Pressed())
+                .keyboardShortcut("k", modifiers: .command)
+                .help("Search ⌘K")
+                .accessibilityLabel("Search")
             }
             .padding(.leading, Self.windowButtons)
+            .padding(.trailing, 16)
         }
         .frame(height: WindowGeometry.bar)
     }

@@ -23,7 +23,8 @@ import Common
     // Interestingly, this callback seems to not fire when the mouse is down which is good,
     // because this is how I want it to work for windows/tabs/files dragging
     focusFollowsMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { @MainActor event in
-        guard let token: RunSessionGuard = .isServerEnabled, !MissionControl.isActive else { return }
+        // A panel of MarSpace that takes the keyboard for a moment (the search, the one of the menu bar item) keeps it while the mouse moves
+        guard let token: RunSessionGuard = .isServerEnabled, !MissionControl.isActive, !(NSApp.keyWindow is NSPanel) else { return }
         let location = event.locationInWindow.withYAxisFlipped
         // MarSpace's own windows (the settings window, the menu) are above the windows that it manages
         let windows = isOverOwnWindow(event.locationInWindow) ? [] : location.monitorApproximation.visibleWorkspace.windowsThatTheMouseMayFocus(location)

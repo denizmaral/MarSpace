@@ -232,6 +232,9 @@ dialog of the window (⌘K, everything), and a panel over all apps (an `Action` 
 a window or a workspace goes there on the screen (`DeskAction`), on anything else to its place in the window. The panel exists only while
 it is open.
 
+The titles come from the apps, so `Desk` asks for them only while a search is open (`watchTitles`), each app on its own: one that hangs
+keeps nobody else's titles back. The order in which the windows were used last is also `Desk`'s, the trees know it within a workspace only.
+
 ### The keyboard
 
 What each chord does and where it comes from (a shortcut, the shortcuts of the workspaces, a conflict of both) is one table that

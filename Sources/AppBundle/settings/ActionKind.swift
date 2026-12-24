@@ -12,7 +12,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
     case workspace, workspaceBackAndForth, moveWindowToWorkspace, moveWorkspaceToMonitor
     case workspaceLayout, layout, fullscreen, pin, popOut, tileFloatingWindows, flattenWorkspaceTree, balanceSizes
     case closeWindow, closeAllWindowsButCurrent
-    case enterMode, reloadSettings, moveMouse, custom
+    case search, enterMode, reloadSettings, moveMouse, custom
 
     var id: Self { self }
 
@@ -39,6 +39,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .balanceSizes: "Balance the window sizes"
             case .closeWindow: "Close the window"
             case .closeAllWindowsButCurrent: "Close the other windows"
+            case .search: "Search for a window or a workspace"
             case .enterMode: "Switch to a mode"
             case .reloadSettings: "Reload the settings"
             case .moveMouse: "Move the mouse"
@@ -64,7 +65,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
         [.workspace, .workspaceBackAndForth, .moveWindowToWorkspace, .moveWorkspaceToMonitor],
         [.workspaceLayout, .layout, .fullscreen, .pin, .popOut, .tileFloatingWindows, .flattenWorkspaceTree, .balanceSizes],
         [.closeWindow, .closeAllWindowsButCurrent],
-        [.enterMode, .moveMouse], // Settings apply right away: reloading them is only kept for existing shortcuts
+        [.search, .enterMode, .moveMouse], // Settings apply right away: reloading them is only kept for existing shortcuts
         [.custom],
     ]
 
@@ -91,6 +92,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .balanceSizes: .balanceSizes
             case .closeWindow: .closeWindow
             case .closeAllWindowsButCurrent: .closeAllWindowsButCurrent
+            case .search: .search
             case .enterMode: .enterMode
             case .reloadSettings: .reloadSettings
             case .moveMouse: .moveMouse
@@ -123,6 +125,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .balanceSizes: .balanceSizes
             case .closeWindow: .closeWindow
             case .closeAllWindowsButCurrent: .closeAllWindowsButCurrent
+            case .search: .search
             case .enterMode: .enterMode(mode)
             case .reloadSettings: .reloadSettings
             case .moveMouse: .moveMouse(.windowLazyCenter)
@@ -180,6 +183,7 @@ extension Action {
             case .balanceSizes: "Balance the sizes"
             case .closeWindow: "Close the window"
             case .closeAllWindowsButCurrent: "Close the other windows"
+            case .search: "Search for a window or a workspace"
             case .enterMode(let name): "Switch to the \(name) mode"
             case .reloadSettings: "Reload the settings"
             case .moveMouse: "Move the mouse"
@@ -222,6 +226,7 @@ extension Action {
             case .balanceSizes: "equal"
             case .closeWindow, .closeAllWindowsButCurrent: "xmark"
             case .enterMode: "switch.2"
+            case .search: "magnifyingglass"
             case .reloadSettings: "arrow.clockwise"
             case .moveMouse: "cursorarrow"
             case .custom: "terminal"

@@ -39,6 +39,7 @@ public enum CmdKind: String, CaseIterable, Equatable, Sendable {
     case reloadConfig = "reload-config"
     case resize
     case runCallback = "run-callback"
+    case search
     case split
     case subscribe
     case summonWorkspace = "summon-workspace"
@@ -134,6 +135,8 @@ func initSubcommands() -> [String: any SubCommandParserProtocol] {
                 result[kind.rawValue] = SubCommandParser(ReloadConfigCmdArgs.init)
             case .resize:
                 result[kind.rawValue] = SubCommandParser(parseResizeCmdArgs)
+            case .search:
+                result[kind.rawValue] = SubCommandParser(SearchCmdArgs.init)
             case .runCallback:
                 result[kind.rawValue] = SubCommandParser(parseRunCallbackCmdArgs)
             case .split:

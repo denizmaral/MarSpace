@@ -437,7 +437,7 @@ private enum ShortcutGroup: CaseIterable, Identifiable {
                  .closeAllWindowsButCurrent: .windows
             case .workspace, .workspaceBackAndForth, .moveWindowToWorkspace, .moveWorkspaceToMonitor: .workspaces
             case .workspaceLayout, .layout, .tileFloatingWindows, .flattenWorkspaceTree, .balanceSizes: .layout
-            case .enterMode, .reloadSettings, .moveMouse, .custom: .other
+            case .search, .enterMode, .reloadSettings, .moveMouse, .custom: .other
         }
     }
 }
