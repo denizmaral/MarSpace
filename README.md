@@ -7,18 +7,19 @@ them and between workspaces with the keyboard, or just by moving the mouse.
 
 MarSpace is built on [AeroSpace](https://github.com/nikitabobko/AeroSpace) by Nikita Bobko and its contributors
 (MIT license, see [LICENSE.txt](./LICENSE.txt)). It keeps AeroSpace's tree of windows, its emulated workspaces (no
-need to disable SIP) and its `aerospace` CLI, and replaces the config file with a settings window.
+need to disable SIP) and its `aerospace` CLI, and replaces the config file with a window: a live map of your workspaces, with the settings beside it.
 
 ![MarSpace: three windows in a dwindle layout, the focused one with a gradient border, and the menu bar panel with the workspaces and their apps](./docs/screenshots/desktop.png)
 
 ## Highlights
 
-- **Settings window instead of a config file.** Shortcuts, window rules, workspaces, gaps, the focus border and
-  automation, all edited in a native window. Changes apply right away, and invalid ones are shown where they are and
-  left out until they're fixed.
-- **Shortcuts that know your keyboard.** Shortcuts are recorded by their physical keys and shown with the labels of
-  your keyboard layout (QWERTY, QWERTZ, AZERTY, Dvorak, …). Actions are picked from menus; any `aerospace` command is
-  still possible as a custom action.
+- **A map of your workspaces.** All workspaces with their real windows, live. Click one to come closer, drag a window to
+  another one, and ⌘K finds every window, workspace, shortcut and setting.
+- **No config file.** Shortcuts, rules, workspaces, gaps, the focus border and automation are edited in the same window.
+  Changes apply right away, and invalid ones are shown where they are and left out until they're fixed.
+- **Shortcuts on a drawing of your keyboard.** Hold the modifier keys and see what each key does, with the labels of your
+  keyboard layout (QWERTY, QWERTZ, AZERTY, Dvorak, …). Click a key to change it. Actions are picked from menus; any
+  `aerospace` command is still possible as a custom action.
 - **One rule for all workspace shortcuts.** For example ⌃⌥ plus the workspace's key goes there, ⌃⌥⇧ moves the window
   there, for every workspace named with one key.
 - **Window rules with an app picker.** For example "Terminal opens a window: move it to workspace T", or "Zen opens a
@@ -31,10 +32,10 @@ need to disable SIP) and its `aerospace` CLI, and replaces the config file with 
 - **Windows stay where they belong.** After a restart of MarSpace, windows return to their workspaces and to their
   places in the layout. After fullscreen, minimize or hide, they return to their place too.
 - **Menu bar panel** with the workspaces and their apps.
-- **Fast and light.** Only changed window frames are sent to apps, the settings window keeps its panes, and the
+- **Fast and light.** Only changed window frames are sent to apps, the window takes memory only while it's open, and the
   settings file is checksummed, written atomically and backed up.
 
-## The settings window
+## The window
 
 Open it from the menu bar panel, or open MarSpace again while it runs.
 
