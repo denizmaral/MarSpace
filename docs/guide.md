@@ -87,7 +87,7 @@ the focus border (also while the border is off) shows where the window goes when
 macOS tiles windows itself when you drag them to an edge of the screen or onto the menu bar, or hold Option while
 dragging. Its preview may show along with MarSpace's: you can turn it off in System Settings › Desktop & Dock › Windows.
 
-Shortcuts can also do what Hyprland users know by other names (in Shortcuts, the menu of the actions):
+Shortcuts can also do what Hyprland users know by other names (in Shortcuts, search for them under **Add Shortcut**):
 
 - **Cycle through the windows**: the next or the previous window of the workspace, and around at the end (`cyclenext`)
 - **Focus the last focused window**: back to the window that had the focus before, and forth again (`focuscurrentorlast`)

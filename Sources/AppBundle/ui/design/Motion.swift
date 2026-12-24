@@ -27,6 +27,9 @@ enum Motion {
         }
     }
 
+    /// Light goes over the drawn keyboard: the key that is farthest away, 17 keys, has it after a fifth of a second
+    static func delay(ofKeysAway distance: Double) -> Double { distance * 0.013 }
+
     /// The one place that knows Reduce Motion: with it every change is there at once
     @MainActor
     var allowed: Animation? { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : animation }

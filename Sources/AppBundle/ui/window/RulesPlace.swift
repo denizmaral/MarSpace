@@ -124,7 +124,7 @@ private struct ReorderableRows<ID: Hashable & Sendable, Row: View>: View {
             row(id)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights[id] = $0 + PaneLine.height }
                 .background {
-                    RoundedRectangle(cornerRadius: Corner.pane, style: .continuous).fill(.raised).shadow(color: .black.opacity(0.3), radius: 12, y: 6).opacity(isCarried ? 1 : 0)
+                    RoundedRectangle(cornerRadius: Corner.pane, style: .continuous).fill(.raised).elevated(.carried).opacity(isCarried ? 1 : 0)
                 }
                 .offset(y: isCarried ? reordering?.offset ?? 0 : 0)
                 .transaction { if isCarried { $0.animation = nil } } // It's held: only the others move by themselves

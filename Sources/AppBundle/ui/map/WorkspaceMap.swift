@@ -91,7 +91,7 @@ private struct HeldTile: View {
         let frame = CGRect(origin: .zero, size: held.size)
         WindowTile(tile: .init(window: held.window, rect: frame, visible: frame, coversAnother: false), corner: corner)
             .compositingGroup()
-            .shadow(color: .black.opacity(held.isLanding ? 0 : 0.35), radius: 14, y: 8)
+            .elevated(.carried, !held.isLanding)
             .offset(x: -held.size.width / 2, y: -held.size.height / 2)
             .offset(held.grip) // On its own: it still moves to the pointer while the pointer moves on
             .offset(x: held.pointer.x, y: held.pointer.y)
@@ -141,7 +141,7 @@ private struct WorkspaceCard: View {
                 }
             }
             .overlay { shape.strokeBorder(isLit ? .lineStrong : .line, lineWidth: isTarget ? 2 : 1) }
-            .background { shape.fill(.desktop).shadow(color: .black.opacity(isLit && isLabeled ? 0.28 : 0), radius: 18, y: 10) }
+            .background { shape.fill(.desktop).elevated(.pointed, isLit && isLabeled) }
             .overlay(alignment: .bottomLeading) {
                 if !isSmall {
                     HStack(spacing: 8) {

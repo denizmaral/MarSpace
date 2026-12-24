@@ -18,8 +18,8 @@ need to disable SIP) and its `aerospace` CLI, and replaces the config file with 
 - **No config file.** Shortcuts, rules, workspaces, gaps, the focus border and automation are edited in the same window.
   Changes apply right away, and invalid ones are shown where they are and left out until they're fixed.
 - **Shortcuts on a drawing of your keyboard.** Hold the modifier keys and see what each key does, with the labels of your
-  keyboard layout (QWERTY, QWERTZ, AZERTY, Dvorak, …). Click a key to change it. Actions are picked from menus; any
-  `aerospace` command is still possible as a custom action.
+  keyboard layout (QWERTY, QWERTZ, AZERTY, Dvorak, …). Click a key to change it. What it does is picked in
+  a search over all actions; any `aerospace` command is still possible as a custom one.
 - **One rule for all workspace shortcuts.** For example ⌃⌥ plus the workspace's key goes there, ⌃⌥⇧ moves the window
   there, for every workspace named with one key.
 - **Window rules with an app picker.** For example "Terminal opens a window: move it to workspace T", or "Zen opens a

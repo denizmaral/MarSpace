@@ -67,6 +67,7 @@ enum KeyLabels {
 
     static func label(_ key: Key) -> String {
         if let special = special[key] { return special }
+        if let modifier = KeyChord.Modifiers(key: key) { return modifier.symbols.joined() }
         _ = layout.changes // Who shows it hears about another layout
         if let label = labels[key.carbonKeyCode] { return label }
         let label = typedCharacter(key.carbonKeyCode).map { $0.uppercased() } ?? key.description
@@ -78,8 +79,7 @@ enum KeyLabels {
         .return: "↩", .tab: "⇥", .space: "Space", .delete: "⌫", .forwardDelete: "⌦", .escape: "⎋",
         .leftArrow: "←", .rightArrow: "→", .upArrow: "↑", .downArrow: "↓",
         .home: "↖", .end: "↘", .pageUp: "⇞", .pageDown: "⇟", .keypadEnter: "⌤",
-        .capsLock: "⇪", .function: "fn", .control: "⌃", .option: "⌥", .shift: "⇧", .command: "⌘",
-        .rightControl: "⌃", .rightOption: "⌥", .rightShift: "⇧", .rightCommand: "⌘",
+        .capsLock: "⇪", .function: "fn",
     ]
 
     /// The character that the key types without modifiers on the current keyboard layout

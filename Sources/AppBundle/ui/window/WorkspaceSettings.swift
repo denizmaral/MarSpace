@@ -163,7 +163,7 @@ private struct MonitorMenu<Label: View>: View {
             }
             Button("Another Name…") { choose(.nameMatching("")) }
             Divider()
-            ForEach(1 ... max(monitors.count, 3), id: \.self) { number in Button(MonitorSelector.number(number).title) { choose(.number(number)) } }
+            ForEach(MonitorSelector.numbers, id: \.self) { number in Button(MonitorSelector.number(number).title) { choose(.number(number)) } }
         } label: { label }
             .menuStyle(.button).buttonStyle(.plain).fixedSize()
             .accessibilityLabel(title)

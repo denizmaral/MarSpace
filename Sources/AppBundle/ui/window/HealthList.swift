@@ -48,7 +48,7 @@ struct HealthList: View {
         }
         .padding(18)
         .frame(width: Self.width, alignment: .leading)
-        .floats(RoundedRectangle(cornerRadius: Corner.pane, style: .continuous), shadow: 24)
+        .floats(RoundedRectangle(cornerRadius: Corner.pane, style: .continuous), .popover)
         .onAppear { isDrawn = true }
     }
 

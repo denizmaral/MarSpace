@@ -70,6 +70,9 @@ enum Action: Codable, Sendable, Hashable {
         case add(UInt)
         case subtract(UInt)
         case set(UInt)
+
+        /// Of one press, unless the user sets another one. In points, as in the first config of AeroSpace
+        static let step: UInt = 50
     }
 
     enum PinState: String, Codable, Sendable, CaseIterable {

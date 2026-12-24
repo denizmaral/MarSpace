@@ -1,7 +1,7 @@
 import AppKit
 import Common
 
-/// Draws the focus border (Settings › Appearance) around the focused window.
+/// Draws the focus border (Look in the window of MarSpace) around the focused window.
 ///
 /// The border is drawn by a click-through panel that is `width` points bigger than the window on every side, so the
 /// border lives in the gap around the window. The panel is right below the window, the border shows in the gap: nothing
@@ -304,7 +304,7 @@ extension MacWindow {
 
 /// The windows that a move put elsewhere (`swap`, `move`) flash for a moment in the look of the focus border, twice as
 /// wide: the eye follows them to their new places, also the window that went where the focused window was. Only with the
-/// focus border (Settings › Appearance)
+/// focus border
 @MainActor
 final class MoveFlash {
     static let shared = MoveFlash()

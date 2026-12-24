@@ -109,7 +109,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .move: .move(.left)
             case .swap: .swap(.left)
             case .joinWith: .joinWith(.left)
-            case .resize: .resize(.smart, .add(Self.resizeStep))
+            case .resize: .resize(.smart, .add(Action.ResizeAmount.step))
             case .moveWindowToMonitor: .moveWindowToMonitor(.next, follows: context == .shortcut) // A rule moves a window without the user
             case .workspace: .workspace(workspace)
             case .workspaceBackAndForth: .workspaceBackAndForth
@@ -136,9 +136,6 @@ enum ActionKind: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Points, as in the first config of AeroSpace
-    private static let resizeStep: UInt = 50
-
     /// One for each value that has a name of its own ("Focus left", "Go to workspace T"), so that it's found by that name. nil: there is only the
     /// default one, what can be set is set once it's chosen
     func namedActions(modes: [String], workspaces: [String], context: ActionContext) -> [Action]? {
@@ -149,7 +146,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .move: CardinalDirection.allCases.map(Action.move)
             case .swap: CardinalDirection.allCases.map(Action.swap)
             case .joinWith: CardinalDirection.allCases.map(Action.joinWith)
-            case .resize: [.resize(.smart, .add(Self.resizeStep)), .resize(.smart, .subtract(Self.resizeStep))]
+            case .resize: [.resize(.smart, .add(Action.ResizeAmount.step)), .resize(.smart, .subtract(Action.ResizeAmount.step))]
             case .moveWindowToMonitor: Action.MonitorStep.allCases.map { .moveWindowToMonitor($0, follows: context == .shortcut) }
             case .workspace: workspaces.map(Action.workspace)
             case .moveWindowToWorkspace: workspaces.map(Action.moveWindowToWorkspace)

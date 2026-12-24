@@ -8,9 +8,12 @@ struct SearchView: View {
     /// The rows also move under a mouse that lies still: that chooses nothing
     @State private var mouse = NSEvent.mouseLocation
     static let width: CGFloat = 600
+    /// With as many rows as it shows at once
+    static let greatestHeight = fieldHeight + PaneLine.height + highestList
+    private static let fieldHeight: CGFloat = 60
     private static let space: CGFloat = 2
     private static let edge: CGFloat = 8
-    /// It fits into the smallest window
+    /// With it the search fits into the smallest window of MarSpace (`WindowPagesTest`)
     private static let highestList: CGFloat = 440
 
     var body: some View {
@@ -31,7 +34,7 @@ struct SearchView: View {
             .onChange(of: model.query) { scroll(list) }
         }
         .frame(width: Self.width)
-        .floats(RoundedRectangle(cornerRadius: Corner.dialog, style: .continuous), shadow: 40)
+        .floats(RoundedRectangle(cornerRadius: Corner.dialog, style: .continuous), .dialog)
     }
 
     private func field(_ list: ScrollViewProxy) -> some View {
@@ -46,7 +49,7 @@ struct SearchView: View {
                 .onKeyPress(.tab) { step(1, list) }
         }
         .padding(.horizontal, 20)
-        .frame(height: 60)
+        .frame(height: Self.fieldHeight)
     }
 
     private func rows(_ found: [Search.Entry]) -> some View {

@@ -104,7 +104,7 @@ struct Segmented<Value: Hashable>: View {
                         .frame(height: 28)
                         .background {
                             if isSelected {
-                                Capsule().fill(.chosen).shadow(color: .black.opacity(0.12), radius: 1.5, y: 0.5).matchedGeometryEffect(id: "ground", in: namespace)
+                                Capsule().fill(.chosen).elevated(.part).matchedGeometryEffect(id: "ground", in: namespace)
                             }
                         }
                         .contentShape(.capsule)
@@ -143,7 +143,7 @@ struct Switch: View {
                 .overlay(alignment: isOn ? .trailing : .leading) {
                     Capsule()
                         .fill(.white)
-                        .shadow(color: .black.opacity(0.22), radius: 2, y: 1)
+                        .elevated(.knob)
                         .frame(width: configuration.isPressed ? 30 : 25, height: Switch.size.height - 2 * Self.edge)
                         .padding(Self.edge)
                 }
@@ -181,7 +181,7 @@ struct NumberSlider<Accessory: View>: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(.track).frame(height: 5)
                 Capsule().fill(.tint).frame(width: way * part + knob / 2, height: 5)
-                Circle().fill(.white).shadow(color: .black.opacity(0.25), radius: 2, y: 1).frame(width: knob, height: knob).offset(x: way * part)
+                Circle().fill(.white).elevated(.knob).frame(width: knob, height: knob).offset(x: way * part)
             }
             .frame(maxHeight: .infinity)
             .contentShape(.rect)
@@ -402,14 +402,14 @@ struct FloatingNote: View {
         .padding(.horizontal, 20)
         .frame(maxWidth: Self.width)
         .fixedSize(horizontal: true, vertical: false)
-        .floats(Capsule(), shadow: 16)
+        .floats(Capsule(), .note)
     }
 }
 
 extension View {
     /// Over the page, with a line around it. Only its ground has the shadow, not what is written on it
-    func floats(_ shape: some InsettableShape, shadow: CGFloat) -> some View {
-        background { shape.fill(.floating).shadow(color: .black.opacity(0.35), radius: shadow, y: shadow / 2) }
+    func floats(_ shape: some InsettableShape, _ elevation: Elevation) -> some View {
+        background { shape.fill(.floating).elevated(elevation) }
             .overlay { shape.strokeBorder(.lineStrong, lineWidth: 1).allowsHitTesting(false) }
     }
 }

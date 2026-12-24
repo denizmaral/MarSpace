@@ -381,7 +381,9 @@ Each test fails without its change.
 | 2 | `PlacesOfTheWindowsTest` | the places are those of the layout for tiling, scrolling, accordion, floating and hidden workspaces; a tree with nested containers whose windows are all on a hidden Space has the same places as when they are alive; the window that is resized has its place; taking a picture changes nothing |
 | 2 | `MenuBarStyleTest` | each of the six saved strings, an unknown one and none are read as in the table above, one argument each |
 | 2 | `MenuBarItemTest` | a change of the focus within a workspace leaves the state of “Workspace and apps” equal, and its icons where they are; a moved window changes the state of Map only, without a transition; Map draws the windows where they are; the card in front of Deck covers the next one; Dial is equally wide with every letter, also while it turns, and wider with a longer name; the item has the places while its style is Map, and gives them back |
-| 3 | `DeskActionTest` | each action does what its command does, and resets the closed windows cache; nothing if its window or monitor is gone; the right one of two equal monitors; refused while MarSpace is disabled |
+| 3 | `DeskActionTest` | each action does what its command does, and resets the closed windows cache; the right one of two equal monitors; refused with a reason if its window, its monitor or its place is gone, and while MarSpace is off |
+| 3 | `WindowModelTest` | back is one step, the keys on the map; the user is told why nothing happened |
+| 3 | `InkTest` | what is written is readable on every surface, light and dark (contrast 4.5:1) |
 | 3 | `DeskPreviewTest` | the place shown while dragging is the place where the window lands: with a dialog, a pinned window, on a floating and on a scrolling workspace, on one with nested containers. A drop on its own workspace, all over it, ends as its picture showed, also where the workspace isn't shown. It changes nothing, also not a window that the user tiled on a floating workspace (`testPreviewsChangeNothing`) |
 | 3 | `HandTest` | the window lands where the picture showed it, the user stays; a pinned window flies to the workspace that is shown; Esc and a drop beside the workspaces change nothing. On its own workspace it trades places, rearranges once the mouse was still, and the focus stays |
 | 3 | `WorkspaceMapTest` | the events of a mouse, sent to the window: a click comes closer wherever it is on a workspace, a window is picked up, carried and dropped, also from close by, and Esc puts it back |
@@ -392,7 +394,7 @@ Each test fails without its change.
 | 3 | `DeskTitlesTest` | a window that joins the picture gets its title; a watch of the menu bar item asks for none |
 | 3 | `SettingItemTest` | every key has one item, writing through an item changes the keys of that item only |
 | 3 | `ShortcutTableTest`, `SettingsTest` | what a chord does, a conflict; a problem is found by its id after the list was sorted |
-| 3 | `HealthTest` | each owner alone makes it not fine, and the views are told (`withObservationTracking`); a save that works again makes it fine, and so does an app that quits while it doesn't answer |
+| 3 | `HealthTest` | each owner alone makes it not fine, and the views are told (`withObservationTracking`); a shortcut or a rule without an action isn't counted, and nothing is said about them while MarSpace is off; a save that works again makes it fine, and so does an app that quits while it doesn't answer |
 
 - The characterization test of the user's settings stays unchanged: the new window changes no setting by being there.
 - Measured and compared with the settings window before it: see “Measured”. For part 2, how long the menu bar item takes to follow a switch of
@@ -418,8 +420,9 @@ quiet one. The old and the new window were measured side by side, five times eac
 - **A picture**, 32 workspaces with places and 51 windows, median of 200: 0.26 to 0.29 ms of the desk, 0.41 to 0.49 ms of a drop. In a debug build 1.0 and 1.5 ms.
 - **A step of the mouse** over the workspace of the window that is held, which tries the layout of that one: 0.12 ms where a picture of the desk took 0.55 ms (debug build, 6 windows).
 - **The search panel**, until it is drawn: 148 ms the first time in a process, of which the main thread worked 116 ms, then 26 to 33 ms. Open: the first one is over
-  the limit of 100 ms, so it can log an error once after a start, and what is typed before the panel is there goes to the app in front. To be measured in the
-  app itself, which has drawn views before. What is found
+  the limit of 100 ms, so it can log an error once after a start, and what is typed before the panel is there goes to the app in front. **Open** until it is measured in the
+  app itself, which has drawn views before: before the release with this window is published, its log is read after the first openings (`log show --predicate 'eventMessage
+  CONTAINS "slow: search panel"'`). If it has such a line, the panel is made ahead, after the startup session. What is found
   for a query, for every key: 0.2 to 0.7 ms on the desk, 0.3 to 1.1 ms with the settings. That is without slips. Looking for them takes twice the instructions, with the desk of
   `SearchSlipsTest` 11.7 instead of 6.1 million, 0.8 instead of 0.3 ms (the search alone in a small optimized program, the best of 300). The limit is 4 ms.
 - **The zoom**, 74 motions: the main thread worked at most 13 to 36 ms for a frame, and on many of them longer than the 10 ms of the display. That was under

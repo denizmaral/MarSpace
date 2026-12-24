@@ -87,8 +87,9 @@ struct ShortcutsPlace: View {
 
     /// The light goes out from the modifier keys at the lower left
     private static func delay(_ rect: CGRect) -> Double {
+        // The keyboard is much wider than high: a row counts more than a key, or the light would only go sideways
         let (dx, dy) = (rect.midX - 1.5, (rect.midY - Keyboard.size.height) * 1.6)
-        return (dx * dx + dy * dy).squareRoot() * 0.013
+        return Motion.delay(ofKeysAway: (dx * dx + dy * dy).squareRoot())
     }
 
     /// What the key under the mouse does, or what can be done here
@@ -153,7 +154,7 @@ struct ShortcutsPlace: View {
             }
             modifierSets
             Spacer(minLength: 0)
-            QuietButton(title: "Workspaces", symbol: "square.grid.2x2", isSymbolOnly: model.open != nil) { if model.open == .workspaces { model.close() } else { model.show(.workspaces) } }
+            QuietButton(title: WindowPlace.workspaces.title, symbol: WindowPlace.workspaces.symbol, isSymbolOnly: model.open != nil) { if model.open == .workspaces { model.close() } else { model.show(.workspaces) } }
                 .help("The keys that every workspace has")
             QuietButton(title: "Find", symbol: "keyboard", isSymbolOnly: model.open != nil) { model.record(.look) }
                 .help("Press the keys of a shortcut to see what they do")
@@ -247,7 +248,7 @@ private struct KeyView: View {
     static let gap: CGFloat = 3
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: min(Corner.key, size.height * 0.26), style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Corner.key(ofHeight: size.height), style: .continuous)
         Button(action: press) {
             ZStack {
                 shape.fill(.pane)

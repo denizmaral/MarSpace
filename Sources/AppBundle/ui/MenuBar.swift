@@ -139,7 +139,7 @@ struct MenuBarPanel: View {
 
     private var actions: some View {
         HStack(spacing: 8) {
-            Button { WindowController.shared.show() } label: { Label("Open \(aeroSpaceAppName)…", systemImage: "square.grid.2x2") }
+            Button { WindowController.shared.show() } label: { Label("Open \(aeroSpaceAppName)…", systemImage: WindowPlace.workspaces.symbol) }
                 .help("The workspaces, the shortcuts, the rules, the look, …")
             Spacer()
             Button {

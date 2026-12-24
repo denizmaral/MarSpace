@@ -22,13 +22,13 @@ aerospace run-callback [-h|--help] (on-focus-changed|on-focused-monitor-changed)
 
 The command lets you manually re-run what MarSpace normally runs in response to events:
 
-* `on-window-detected` - the window rules (Settings › Window Rules).
+* `on-window-detected` - the rules for new windows (Rules in the window of MarSpace).
   By default the rules are run for the focused window only.
   Pass `--for-every-window` to apply the rules to every currently known window
   (useful right after `reload-config` to retroactively apply new rules to already open windows),
   or pass `--window-id` to target a specific window.
-* `on-focus-changed` - the actions of Settings › Automation › When the focus changes.
-* `on-focused-monitor-changed` - the actions of Settings › Automation › When the focused monitor changes.
+* `on-focus-changed` - the actions of "When the focus changes", in the same place.
+* `on-focused-monitor-changed` - the actions of "When the focused monitor changes", in the same place.
 
 The command forwards stdout and stderr of all commands run in the callback.
 That opens up one more usecase - you can use this command to see the output of your callbacks.

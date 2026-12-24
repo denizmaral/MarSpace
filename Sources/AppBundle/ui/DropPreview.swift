@@ -2,7 +2,7 @@ import AppKit
 import Common
 
 /// Shows where a window that is dragged with the mouse goes (see ``WindowDrag``): the space that it gets, in the colors of
-/// the focus border (Settings › Appearance, also while the border is off). A swap outlines the places of both windows,
+/// the focus border (also while the border is off). A swap outlines the places of both windows,
 /// dashed and with ⇄. A change of the layout fills the space that the window gets. The panels are right below the dragged
 /// window, over the other windows
 @MainActor

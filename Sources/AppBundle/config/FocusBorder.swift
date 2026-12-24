@@ -1,7 +1,7 @@
 import AppKit
 import Common
 
-/// The focus border (Settings › Appearance): a colored border around the focused window, drawn by MarSpace itself
+/// The focus border (Look in the window of MarSpace): a colored border around the focused window, drawn by MarSpace itself
 struct FocusBorder: Withable, Equatable {
     var enabled: Bool = false
     var color: FocusBorderColor = .solid(0xFF33_CCFF)
