@@ -3,7 +3,8 @@ import Foundation
 
 private let appExecutable = "Contents/MacOS/MarSpace"
 
-/// What a release is made of
+/// What a release is made of. For older versions of macOS the compiler adds libraries of its own: this list and the ones below are those of
+/// `MACOS_MIN_DEPLOYMENT_TARGET`
 private let bundleLayout: Set<String> = [
     "Contents",
     "Contents/_CodeSignature",
@@ -15,8 +16,6 @@ private let bundleLayout: Set<String> = [
     "Contents/Resources",
     "Contents/Resources/AppIcon.icns",
     "Contents/Resources/Assets.car",
-    "Contents/Frameworks",
-    "Contents/Frameworks/libswiftCompatibilitySpan.dylib",
     "Contents/Info.plist",
     "Contents/PkgInfo",
 ]
@@ -37,7 +36,6 @@ private let appLibraries: Set<String> = cliLibraries.union([
     "/System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement",
     "/System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI",
     "/System/Library/Frameworks/Symbols.framework/Versions/A/Symbols",
-    "@rpath/libswiftCompatibilitySpan.dylib",
 ])
 private let cliLibraries: Set<String> = [
     "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",

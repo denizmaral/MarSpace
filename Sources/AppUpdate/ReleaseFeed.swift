@@ -16,7 +16,7 @@ public struct ReleaseAsset: Equatable, Sendable {
     public let size: Int
 
     public enum Kind: Equatable, Sendable {
-        /// `MarSpace-vX.Y.Z-macos15.0.dmg`. Installed versions read the name: its format is frozen
+        /// `MarSpace-vX.Y.Z-macosA.B.dmg`. Installed versions read the name: its format is frozen
         case diskImage(minimumMacOS: MacOSVersion)
         /// `MarSpace-vX.Y.Z.zip`, the releases up to 0.0.7
         case legacyZip

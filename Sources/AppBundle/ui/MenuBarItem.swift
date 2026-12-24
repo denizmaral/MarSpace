@@ -172,17 +172,13 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
 /// The window of the panel: no title bar, above the other windows like a menu, and it takes the keyboard (⌘Q, Escape, the
 /// keys of the workspaces: see ``PanelKeyAction``)
 final class MenuBarPanelWindow: NSPanel {
-    /// The panels of macOS 26 are rounder. The tiles inside are concentric with it (see ``innerCornerRadius``)
-    static var cornerRadius: CGFloat {
-        if #available(macOS 26, *) { 24 } else { 14 }
-    }
+    /// Of our design, macOS doesn't tell that of its own panels. The tiles inside are concentric with it (see ``innerCornerRadius``)
+    private static let cornerRadius: CGFloat = 24
     static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: cornerRadius, style: .continuous) }
     /// Between the edge of the panel and its content
     static let padding: CGFloat = 14
-    /// The tiles and the strip, ``padding`` in from the edge: concentric with the panel (macOS 26)
-    static var innerCornerRadius: CGFloat {
-        if #available(macOS 26, *) { max(6, cornerRadius - padding) } else { 10 }
-    }
+    /// The tiles and the strip, ``padding`` in from the edge: concentric with the panel
+    static let innerCornerRadius = cornerRadius - padding
 
     /// What its screen has under the menu bar item (see ``MenuBarPanelFrame``)
     let maxHeight: CGFloat

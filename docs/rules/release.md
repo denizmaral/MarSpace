@@ -12,3 +12,5 @@ paths:
 - An override waives the one failure that it's named for, an error case of its own, never every error of a check.
 - The tool is tried by the command that the documentation names, `swift run` of swiftly. Evidence: started by Xcode's swift it
   worked, and with the `TOOLCHAINS` that swiftly sets, `xcodebuild` couldn't read the package.
+- What a release contains depends on `MACOS_MIN_DEPLOYMENT_TARGET`: a change of it is tried with a whole release build. Evidence: with 26
+  the compiler no longer adds `libswiftCompatibilitySpan.dylib`, and `Validation.swift` refused the app without it.
