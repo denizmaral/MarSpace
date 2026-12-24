@@ -147,6 +147,47 @@ final class KeyboardModelTest {
         assertEquals(pauses, [true, false])
     }
 
+    /// First what it does, then the keys: pressed or clicked. One step of undo takes it back
+    @Test func testANewShortcutGetsTheRecordedKeys() {
+        let f13 = KeyChord([.command], .f13)
+        event {
+            model.record(.new(.balanceSizes))
+            assertEquals(pauses, [true])
+            assertEquals(shortcuts().count, 1) // Nothing is there until it has keys
+            model.recorded(.chord(f13))
+        }
+        assertEquals(store.compiled.shortcuts.winner(f13, inMode: mainModeId)?.actions, [.balanceSizes])
+        assertEquals(model.open, .chord(f13))
+        assertEquals(pauses, [true, false])
+        undoManager.undo()
+        assertEquals(shortcuts().map(\.actions), [[.closeWindow]])
+        event {
+            model.record(.new(.balanceSizes))
+            model.press(.shift)
+            model.press(.b)
+        }
+        assertEquals(store.compiled.shortcuts.winner(KeyChord([.command, .shift], .b), inMode: mainModeId)?.actions, [.balanceSizes])
+    }
+
+    /// The keys do the new thing, and the shortcut that had them is still there to get others
+    @Test func testANewShortcutTakesTheKeysOfAnotherOne() {
+        event {
+            model.record(.new(.balanceSizes))
+            model.recorded(.chord(a))
+        }
+        assertEquals(store.compiled.shortcuts.winner(a, inMode: mainModeId)?.actions, [.balanceSizes])
+        assertEquals(shortcuts().map(\.actions), [[.closeWindow], [.balanceSizes]])
+        #expect(!store.compiled.problems.isEmpty)
+    }
+
+    @Test func testACanceledNewShortcutIsNowhere() {
+        let before = store.settings
+        model.record(.new(.balanceSizes))
+        model.recorded(.cancel)
+        assertEquals(store.settings, before)
+        assertEquals(pauses, [true, false])
+    }
+
     /// MarSpace's own shortcuts would stay off
     @Test func testARecordingEndsWithWhatItIsFor() throws {
         let id = try #require(shortcuts().lastId)

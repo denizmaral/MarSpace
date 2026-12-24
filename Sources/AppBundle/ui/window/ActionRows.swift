@@ -86,7 +86,8 @@ struct ActionFace: View {
     }
 }
 
-private struct ActionKindMenu<Label: View>: View {
+/// What a shortcut or a rule can do
+struct ActionKindMenu<Label: View>: View {
     /// nil: it's a new one
     let previous: Action?
     let context: ActionContext
