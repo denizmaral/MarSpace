@@ -57,7 +57,7 @@ struct SearchTest {
         var settings = Settings()
         settings.modes[0].shortcuts = [Settings.Shortcut(chord: KeyChord([.option], .b), actions: [.balanceSizes])]
         settings.windowRules = [Settings.WindowRule(condition: .init(appBundleId: "com.example.zebra"), actions: [.moveWindowToWorkspace("M")])]
-        assertEquals(targets("balance", settings), [.shortcut(KeyChord([.option], .b), mode: mainModeId)])
+        assertEquals(targets("balance", settings), [.shortcut(settings.modes[0].shortcuts.ids[0])])
         assertEquals(targets("zebra", settings), [.rule(settings.windowRules.ids[0])])
         assertEquals(targets("follows the mouse", settings), [.setting(.focusFollowsMouse)])
         assertEquals(targets("gaps", settings), [.setting(.gapsBetweenWindows), .setting(.gapsAtTheEdges), .setting(.noGapsAroundSingleWindow)]) // By their heading
@@ -97,6 +97,26 @@ struct SearchModelTest {
         model.step(1)
         model.openChosen()
         assertEquals(opened.count, 1)
+    }
+
+    /// The settings allow the same keys twice, and both are found
+    @Test func testTheArrowsPassTwoShortcutsWithTheSameKeys() {
+        let chord = KeyChord([.option], .b)
+        var settings = Settings()
+        settings.modes[0].shortcuts = [
+            Settings.Shortcut(chord: chord, actions: [.balanceSizes]), Settings.Shortcut(chord: chord, actions: [.balanceSizes, .pin(.on)]),
+            Settings.Shortcut(chord: KeyChord([.option], .c), actions: [.balanceSizes]),
+        ]
+        var opened: [Search.Target] = []
+        let model = SearchModel(.everything(SettingsStore(settings: settings, repository: nil, applyToEngine: { _ in }))) { opened.append($0) }
+        model.query = "balance"
+        let shortcuts = settings.modes[0].shortcuts.ids.map(Search.Target.shortcut)
+        assertEquals(model.found.map(\.target), shortcuts)
+        for _ in shortcuts {
+            model.openChosen()
+            model.step(1)
+        }
+        assertEquals(opened, shortcuts)
     }
 
     /// The shortcut opens it, and closes it again

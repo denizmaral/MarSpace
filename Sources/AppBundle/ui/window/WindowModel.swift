@@ -152,7 +152,7 @@ final class WindowModel {
             case .window(let id): run(.goToWindow(id))
             case .workspace(let name): run(.goToWorkspace(name))
             case .setting(let item): go(to: item.section.place)
-            case .shortcut(let chord, let mode): show(chord, mode: mode)
+            case .shortcut(let id): show(.shortcut(id))
             case .rule(let id): show(rule: id)
         }
     }
