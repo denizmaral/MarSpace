@@ -21,7 +21,7 @@ Open an issue on [GitHub](https://github.com/denizmaral/MarSpace/issues). These 
 - What you did, what you expected, and what happened instead
 - A screenshot or a short screen recording, if it's about windows or the window of MarSpace
 - The output of `aerospace debug-windows`, if a window is handled wrongly
-- The relevant settings: a screenshot of the settings pane is perfect (the settings file is binary, there is no config
+- The relevant settings: a screenshot of the page in the window of MarSpace is perfect (the settings file is binary, there is no config
   to paste)
 - Your MarSpace version (`aerospace --version`) and your macOS version
 

@@ -35,16 +35,14 @@ struct WorkspaceScreen: View {
 
 /// The corners of what is drawn, for the scale of the screen
 struct MapCorners: Equatable {
-    /// Rounder than to scale: they wouldn't be seen
     let ofAWindow: CGFloat
-    /// They go around those of its windows
     let ofTheScreen: CGFloat
 
     /// - Parameter radius: of the border of the focused window, in points of the monitor. It follows the corners of the windows
     /// - Parameter scale: points of the picture per point of the monitor
     init(radius: Int, scale: CGFloat) {
-        ofAWindow = radius == 0 ? 0 : max(CGFloat(radius) * scale * 2.2, 5)
-        ofTheScreen = max(ofAWindow + 2, 7)
+        ofAWindow = Corner.window(CGFloat(radius), scale: scale)
+        ofTheScreen = Corner.screen(around: ofAWindow)
     }
 }
 
@@ -97,7 +95,7 @@ struct WindowTile: View {
                 shape.fill(slot.color.style).opacity(0.14)
                 shape.strokeBorder(slot.color.style, lineWidth: 1.5)
             } else {
-                shape.fill(.windowFill).shadow(color: .black.opacity(tile.coversAnother ? 0.35 : 0), radius: min(size.height * 0.08, 14), y: min(size.height * 0.03, 5))
+                shape.fill(.windowFill).elevated(.window(ofHeight: size.height), tile.coversAnother)
                 shape.strokeBorder(.windowEdge, lineWidth: 0.75)
                 if let url = tile.window.appBundleUrl, let bitmap = AppIconCache.bitmap(url, side: Int(Self.largestIcon * 2)) {
                     Image(decorative: bitmap, scale: 2).resizable().interpolation(.high).frame(width: icon, height: icon)
@@ -129,7 +127,7 @@ struct FocusRing: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: corner, style: .continuous)
-            .strokeBorder(border.color.style, lineWidth: max(CGFloat(border.width) * scale * 1.4, 1.5))
+            .strokeBorder(border.color.style, lineWidth: Ring.width(CGFloat(border.width), scale: scale))
             .frame(width: rect.width, height: rect.height)
             .offset(x: rect.minX, y: rect.minY)
             .opacity(border.isEnabled ? 1 : 0)

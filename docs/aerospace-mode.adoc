@@ -19,7 +19,7 @@ aerospace mode [-h|--help] [--] <binding-mode>
 // tag::body[]
 {manpurpose}
 
-A binding mode is a set of shortcuts (Settings › Shortcuts). The command fails if the mode doesn't exist: a mode
+A binding mode is a set of shortcuts (Shortcuts in the window of MarSpace). The command fails if the mode doesn't exist: a mode
 without shortcuts couldn't be left again
 // end::body[]
 

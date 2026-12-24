@@ -36,9 +36,9 @@ extension ShapeStyle where Self == Ink {
     static var floating: Ink { Ink(light: 0xFFFF_FFFF, dark: 0x1C1C_1EFF) }
 
     static var text: Ink { Ink(light: 0x1D1D_1FFF, dark: 0xF5F5_F7FF) }
-    /// Both read at 4.5:1 or more on every surface
+    /// Both read at 4.5:1 or more on every surface but `chosen`, which has `text` (`InkTest`)
     static var quiet: Ink { Ink(light: 0x5858_5DFF, dark: 0xAEAE_B2FF) }
-    static var faint: Ink { Ink(light: 0x6868_6DFF, dark: 0x8E8E_93FF) }
+    static var faint: Ink { Ink(light: 0x6666_6BFF, dark: 0x9696_9BFF) }
 
     static var line: Ink { Ink(light: 0x0000_0014, dark: 0xFFFF_FF17) }
     static var lineStrong: Ink { Ink(light: 0x0000_0029, dark: 0xFFFF_FF33) }
@@ -67,6 +67,56 @@ enum Corner {
     static let picture: CGFloat = 13
     static let pane: CGFloat = 20
     static let dialog: CGFloat = 26
+
+    // What is drawn larger and smaller with the thing that it's on
+
+    /// The tops of a low key would be half circles
+    static func key(ofHeight height: CGFloat) -> CGFloat { min(key, height * 0.26) }
+
+    /// A window on a picture. To scale one wouldn't see that it has round corners: on the map it's a tenth as large as on the screen
+    /// - Parameter radius: on the screen. 0: the user wants none
+    /// - Parameter scale: points of the picture per point of the screen
+    static func window(_ radius: CGFloat, scale: CGFloat) -> CGFloat { radius == 0 ? 0 : max(radius * scale * 2.2, miniature) }
+
+    /// The screen on a picture: it goes around the corners of its windows
+    static func screen(around window: CGFloat) -> CGFloat { max(window + 2, face) }
+}
+
+/// The border of the focused window on a picture: a little stronger than to scale, and never too thin to have its color
+enum Ring {
+    static func width(_ width: CGFloat, scale: CGFloat) -> CGFloat { max(width * scale * 1.4, 1.5) }
+}
+
+/// How far something is over what it stands on: the farther, the larger and lower its shadow. No other shadow
+struct Elevation {
+    let opacity: Double
+    let radius: CGFloat
+    let y: CGFloat
+
+    /// The chosen part of a control
+    static let part = Elevation(opacity: 0.12, radius: 1.5, y: 0.5)
+    static let knob = Elevation(opacity: 0.25, radius: 2, y: 1)
+    /// What the mouse is over
+    static let pointed = Elevation(opacity: 0.28, radius: 18, y: 10)
+    /// What the mouse carries
+    static let carried = Elevation(opacity: 0.35, radius: 14, y: 8)
+    static let note = floating(16)
+    static let popover = floating(24)
+    static let dialog = floating(40)
+
+    private static func floating(_ radius: CGFloat) -> Elevation { Elevation(opacity: 0.35, radius: radius, y: radius / 2) }
+
+    /// A window in front of another one on a picture. It grows with the picture, up to that of a carried one
+    static func window(ofHeight height: CGFloat) -> Elevation { Elevation(opacity: 0.35, radius: min(height * 0.08, carried.radius), y: min(height * 0.03, 5)) }
+
+    /// How far the shadow goes at most
+    var reach: CGFloat { radius + y }
+}
+
+extension View {
+    func elevated(_ elevation: Elevation, _ isElevated: Bool = true) -> some View {
+        shadow(color: .black.opacity(isElevated ? elevation.opacity : 0), radius: elevation.radius, y: elevation.y)
+    }
 }
 
 /// The type scale. No other size

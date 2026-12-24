@@ -54,13 +54,13 @@ struct ShortcutTableTest {
     }
 
     /// A shortcut without an action yet, or with an invalid one, takes no keys: the workspace keeps its shortcut
-    @Test(arguments: [[], [Action.custom("focus nowhere")]] as [IdentifiedList<Action>])
-    func testAShortcutThatDoesNothingTakesNoKeys(_ actions: IdentifiedList<Action>) {
+    @Test(arguments: [([], problems: 0), ([.custom("focus nowhere")], problems: 1)] as [(IdentifiedList<Action>, problems: Int)])
+    func testAShortcutThatDoesNothingTakesNoKeys(_ actions: IdentifiedList<Action>, problemsOfTheShortcut: Int) {
         let shortcuts: IdentifiedList = [Settings.Shortcut(chord: chord, actions: actions)]
         let (config, problems, table) = compile(shortcuts)
         assertEquals(table.claims(chord, inMode: mainModeId).map(\.source), [.workspace("1"), .shortcut(shortcuts.ids[0])])
         assertEquals(table.winner(chord, inMode: mainModeId)?.source, .workspace("1"))
         assertEquals(config.modes[mainModeId]?.bindings["alt-ctrl-1"]?.commands.shellOfCommandsDescription, "workspace 1")
-        assertEquals(problems.map(\.place), actions.isEmpty ? [] : [.shortcut(shortcuts.ids[0])])
+        assertEquals(problems.map(\.place), Array(repeating: .shortcut(shortcuts.ids[0]), count: problemsOfTheShortcut))
     }
 }

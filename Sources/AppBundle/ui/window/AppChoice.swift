@@ -30,7 +30,7 @@ struct AppChoice<Label: View>: View {
 /// The icon of an app, or what stands for any app, or for one that isn't on this Mac
 struct AppFace: View {
     let bundleId: String?
-    var size: CGFloat = 24
+    var size = WorkspaceFace.size
 
     var body: some View {
         Group {

@@ -5,7 +5,7 @@ import Testing
 
 /// A tiling window that is dragged with the mouse takes its new place when the button is released, and a preview shows
 /// the place meanwhile (see WindowDrag). A quick drag swaps it with the window under the mouse, a drag that held the mouse
-/// still for a moment (¾ of a second by default, Settings › General) rearranges the layout. The preview is the tile that
+/// still for a moment (¾ of a second by default) rearranges the layout. The preview is the tile that
 /// the window gets: the drop is tried on the trees and taken back, nobody sees it. The test monitor is 1920x1080, with
 /// the owner's settings: both normalizations, 10 pt gaps
 @MainActor

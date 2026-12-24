@@ -20,7 +20,7 @@ aerospace exec-and-forget <bash-script>
 Run `/bin/bash -c '<bash-script>'`, and *don't wait for the command termination*.
 *Stdout, stderr and exit code are ignored*.
 
-For example, a shortcut with this custom command line launches an application (Settings › Shortcuts):
+For example, a shortcut with this custom command line launches an application (Shortcuts in the window of MarSpace):
 
 ----
 exec-and-forget open -n /System/Applications/Utilities/Terminal.app

@@ -211,6 +211,10 @@ enum MonitorSelector: Codable, Sendable, Equatable {
     case number(Int)
     /// Case-insensitive regular expression for the monitor name
     case nameMatching(String)
+
+    /// The numbers that can be chosen, whichever monitors are connected now: the settings may be for another desk. One digit, further
+    /// ones have a name
+    static let numbers = 1 ... 9
 }
 
 /// A key and its modifiers. The key is stored by its virtual key code (the physical key), shown by the name of the

@@ -114,7 +114,6 @@ final class WindowDrag {
     var releasePointerForTest: CGPoint? = nil
     /// Counts the drags: the poll of a drag that is over stops
     private var generation: UInt = 0
-    private var poll: Task<(), any Error>? = nil
 
     private init() {}
 
@@ -127,7 +126,7 @@ final class WindowDrag {
         let generation = generation
         // Not a part of the session that began the drag, which may still hold the queue of the sessions when the drop
         // comes: the session of the drop waits for it (see SessionQueue)
-        poll = SessionQueue.$holderId.withValue(nil) { Task.startUnstructured { @MainActor in
+        SessionQueue.$holderId.withValue(nil) { _ = Task.startUnstructured { @MainActor in
             while self.generation == generation { // The singleton
                 guard isLeftMouseButtonDown else {
                     // The release wasn't seen (the global monitor doesn't see it over MarSpace's own windows)
@@ -203,8 +202,7 @@ final class WindowDrag {
 
     /// The drag is over, or it's a resize after all
     func end() {
-        generation &+= 1
-        poll = nil // It stops by itself, also if it's running the session after a release that it saw
+        generation &+= 1 // The poll stops by itself, also if it's running the session after a release that it saw
         window = nil
         drop = nil
         preview = []

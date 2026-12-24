@@ -45,8 +45,8 @@ final class SearchPanel: NSObject, NSWindowDelegate {
         // As large as the search can get: it's empty where nothing is drawn, a click there goes to what is under it
         window.contentView = NSHostingView(rootView: SearchView(model: model)
             .tint(Color(nsColor: .controlAccentColor))
-            .frame(width: SearchPanelWindow.size.width, height: SearchPanelWindow.size.height, alignment: .top)
             .padding(.top, SearchPanelWindow.shadow)
+            .frame(width: SearchPanelWindow.size.width, height: SearchPanelWindow.size.height, alignment: .top)
             .onExitCommand { [weak self] in self?.close() })
         window.setFrame(SearchPanelWindow.frame(on: screen, mainMonitorHeight: mainMonitorInfo.height), display: false)
         return window
@@ -77,8 +77,8 @@ final class SearchPanel: NSObject, NSWindowDelegate {
 
 final class SearchPanelWindow: NSPanel {
     /// Room for the shadow
-    static let shadow: CGFloat = 60
-    static let size = CGSize(width: SearchView.width + 2 * shadow, height: 520)
+    static let shadow = Elevation.dialog.reach
+    static let size = CGSize(width: SearchView.width + 2 * shadow, height: SearchView.greatestHeight + 2 * shadow)
 
     init() {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: true)
@@ -96,8 +96,7 @@ final class SearchPanelWindow: NSPanel {
     /// In the middle, a fifth of the screen from its top, where the eyes are
     static func frame(on screen: Rect, mainMonitorHeight: CGFloat) -> CGRect {
         // Monitor rects have their origin in the top left corner of the main monitor, AppKit in the bottom left one
-        let height = size.height + shadow
         let top = screen.minY + screen.height / 5 - shadow
-        return CGRect(x: screen.minX + (screen.width - size.width) / 2, y: mainMonitorHeight - top - height, width: size.width, height: height)
+        return CGRect(x: screen.minX + (screen.width - size.width) / 2, y: mainMonitorHeight - top - size.height, width: size.width, height: size.height)
     }
 }

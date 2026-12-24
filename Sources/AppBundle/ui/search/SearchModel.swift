@@ -91,7 +91,8 @@ final class SearchModel {
 
     func open(_ entry: Search.Entry) { open(entry.target) }
 
-    /// It runs for every key that is typed, on the main actor: it may take a quarter of a frame, like the pictures of the desk
+    /// It runs for every key that is typed, on the main actor: at most half of a frame of a display with 120 Hz, the rest is for
+    /// drawing what was found. What it takes: `dev-docs/window-architecture.md`, "Measured"
     private static let budget: Duration = .milliseconds(4)
 
     private func log(_ duration: Duration, found count: Int) {

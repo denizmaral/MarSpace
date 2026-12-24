@@ -165,7 +165,7 @@ extension Search {
         let modes = settings.modes.map(\.name)
         func entry(_ action: Action, _ kind: ActionKind, title: String, hasKeys: Bool) -> Entry {
             Entry(
-                .action(action), action.workspace.map(Face.workspace) ?? action.symbol.map(Face.symbol) ?? .symbol(Self.symbolOfWorkspaces), title: title,
+                .action(action), Face(action), title: title,
                 place: hasKeys ? keys[action.withoutSwitches].map(KeyLabels.symbols) ?? "" : "", heading: kind.title, note: action.commandLine,
             )
         }
@@ -177,15 +177,21 @@ extension Search {
                 let named = kind.namedActions(modes: modes, workspaces: workspaces, context: context)
                 var suggestion = entry(standard, kind, title: kind.title, hasKeys: named == nil)
                 entries += named?.map { entry($0, kind, title: $0.summary, hasKeys: true) } ?? [suggestion]
-                if named != nil { suggestion.face = .symbol(standard.symbol ?? Self.symbolOfWorkspaces) } // Not one of the workspaces: any
+                if named != nil { suggestion.face = .kind(of: standard) }
                 suggestion.section = kind == kinds.first ? section : nil
                 suggestions.append(suggestion)
             }
         }
         (self.suggestions, self.entries) = (suggestions, entries)
     }
+}
 
-    private static let symbolOfWorkspaces = "square.grid.2x2"
+extension Search.Face {
+    /// The workspace that it's about, or its symbol
+    init(_ action: Action) { self = action.workspace.map(Self.workspace) ?? .kind(of: action) }
+
+    /// Not one of the workspaces: any
+    fileprivate static func kind(of action: Action) -> Self { .symbol(action.symbol ?? WindowPlace.workspaces.symbol) }
 }
 
 extension Search.Entry {
@@ -194,6 +200,6 @@ extension Search.Entry {
     init?(commandLine: String) {
         let action = Action.custom(commandLine)
         guard case .cmd = action.command else { return nil }
-        self.init(.action(action), action.symbol.map(Search.Face.symbol) ?? .symbol("terminal"), title: commandLine, place: "Command")
+        self.init(.action(action), .init(action), title: commandLine, place: "Command")
     }
 }

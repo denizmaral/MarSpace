@@ -32,7 +32,7 @@ struct ColumnScrollGestureTest {
         assertEquals(gesture.handle(.changed, dx: 120, dy: 2, isWanted: true, swipeUser: .columns).columns, -1)
     }
 
-    /// Settings › General › Reverse direction: the fingers going left bring the columns on the left
+    /// "Reverse direction": the fingers going left bring the columns on the left
     @Test func testTheDirectionCanBeReversed() {
         let screen = Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080)
         let center = CGPoint(x: 960, y: 540)

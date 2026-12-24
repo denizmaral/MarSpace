@@ -88,6 +88,13 @@ struct ActionSearchTest {
         search(context).found(by: query, limit: .max).map(\.target).compactMap { if case .action(let action) = $0 { action } else { nil } }
     }
 
+    /// What the first start sets is found with its keys
+    @Test func testTheDefaultShortcutsHaveTheirKeys() {
+        let keys = Settings.defaults.compile().shortcuts.chords(ofActionsInMode: mainModeId)
+        let sizes = ActionKind.resize.namedActions(modes: [], workspaces: [], context: .shortcut) ?? []
+        assertEquals(sizes.map { keys[$0] }, [KeyChord([.control, .option], .equal), KeyChord([.control, .option], .minus)])
+    }
+
     /// One of each kind, in sections, to look through
     @Test func testBeforeAnythingIsTyped() {
         let all = search().found(by: "", limit: .max)
