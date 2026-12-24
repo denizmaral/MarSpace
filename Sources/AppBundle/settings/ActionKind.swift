@@ -175,3 +175,45 @@ extension Action {
         }
     }
 }
+
+extension Action {
+    /// The workspace that it goes to, or moves the window to
+    var workspace: String? {
+        switch self {
+            case .workspace(let name), .toggleWorkspace(let name), .moveWindowToWorkspace(let name), .moveWindowToWorkspaceAndFollow(let name): name
+            default: nil
+        }
+    }
+
+    /// An SF Symbol. nil: its workspace stands for it
+    var symbol: String? {
+        switch self {
+            case .focus(let direction): "arrow.\(direction.rawValue)"
+            case .cycleFocus(let step): step == .next ? "arrow.forward.to.line" : "arrow.backward.to.line"
+            case .focusBackAndForth: "arrow.uturn.backward.square"
+            case .move(let direction): "arrow.\(direction.rawValue).square"
+            case .swap: "arrow.left.arrow.right.square"
+            case .joinWith: "rectangle.split.2x1"
+            case .resize(_, .add): "plus"
+            case .resize(_, .subtract): "minus"
+            case .resize(_, .set): "arrow.left.and.right"
+            case .workspaceBackAndForth: "arrow.uturn.backward"
+            case .moveWorkspaceToMonitor: "display.2"
+            case .layout(let options): options.first == .accordion ? "square.stack" : options.first == .floating ? "macwindow.on.rectangle" : "square.grid.2x2"
+            case .workspaceLayout: "rectangle.split.3x1"
+            case .fullscreen, .enterFullscreen: "arrow.up.left.and.arrow.down.right"
+            case .exitFullscreen: "arrow.down.right.and.arrow.up.left"
+            case .pin(let state): state == .off ? "pin.slash" : "pin"
+            case .popOut(let state): state == .off ? "pip.enter" : "pip.exit"
+            case .tileFloatingWindows: "rectangle.split.2x1"
+            case .flattenWorkspaceTree: "arrow.triangle.2.circlepath"
+            case .balanceSizes: "equal"
+            case .closeWindow, .closeAllWindowsButCurrent: "xmark"
+            case .enterMode: "switch.2"
+            case .reloadSettings: "arrow.clockwise"
+            case .moveMouse: "cursorarrow"
+            case .custom: "terminal"
+            case .workspace, .toggleWorkspace, .moveWindowToWorkspace, .moveWindowToWorkspaceAndFollow: nil
+        }
+    }
+}

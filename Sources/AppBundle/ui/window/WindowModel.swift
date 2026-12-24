@@ -28,6 +28,7 @@ final class WindowModel {
     private var opened: String? = nil
     /// Why the last thing that was asked for didn't happen
     private(set) var refusal: String? = nil
+    let keyboard = KeyboardModel()
     @ObservationIgnored private let watch: DeskWatch
 
     init(desk: Desk = .shared) {

@@ -223,10 +223,6 @@ private struct WorkspaceShortcutRow: View {
     @Binding var modifiers: KeyChord.Modifiers?
     let defaultModifiers: KeyChord.Modifiers
 
-    private static let all: [(modifier: KeyChord.Modifiers, symbol: String, name: String)] = [
-        (.control, "⌃", "Control"), (.option, "⌥", "Option"), (.shift, "⇧", "Shift"), (.command, "⌘", "Command"),
-    ]
-
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
@@ -238,7 +234,7 @@ private struct WorkspaceShortcutRow: View {
             Spacer(minLength: 12)
             if let modifiers {
                 HStack(spacing: 3) {
-                    ForEach(Self.all, id: \.symbol) { item in
+                    ForEach(KeyChord.Modifiers.named, id: \.symbol) { item in
                         let isOn = modifiers.contains(item.modifier)
                         Button {
                             self.modifiers = modifiers.symmetricDifference(item.modifier)
@@ -353,7 +349,7 @@ struct ActionIcon: View {
                         .minimumScaleFactor(0.5)
                         .padding(2)
                 default:
-                    Image(systemName: symbol).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+                    Image(systemName: action?.symbol ?? "questionmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
             }
             if case .moveWindowToWorkspace = action {
                 Image(systemName: "arrow.down.right")
@@ -372,35 +368,6 @@ struct ActionIcon: View {
             case .workspaces: .teal
             case .layout: .purple
             case .other, nil: .gray
-        }
-    }
-
-    private var symbol: String {
-        switch action {
-            case .focus(let direction): "arrow.\(direction.rawValue)"
-            case .cycleFocus(let step): step == .next ? "arrow.forward.to.line" : "arrow.backward.to.line"
-            case .focusBackAndForth: "arrow.uturn.backward.square"
-            case .move(let direction): "arrow.\(direction.rawValue).square"
-            case .swap: "arrow.left.arrow.right.square"
-            case .joinWith: "rectangle.split.2x1"
-            case .resize: "arrow.left.and.right"
-            case .workspaceBackAndForth: "arrow.uturn.backward"
-            case .moveWorkspaceToMonitor: "display.2"
-            case .layout: "square.grid.2x2"
-            case .workspaceLayout: "rectangle.split.3x1"
-            case .fullscreen, .enterFullscreen: "arrow.up.left.and.arrow.down.right"
-            case .exitFullscreen: "arrow.down.right.and.arrow.up.left"
-            case .pin(let state): state == .off ? "pin.slash" : "pin"
-            case .popOut(let state): state == .off ? "pip.enter" : "pip.exit"
-            case .tileFloatingWindows: "rectangle.split.2x1"
-            case .flattenWorkspaceTree: "arrow.triangle.2.circlepath"
-            case .balanceSizes: "equal"
-            case .closeWindow, .closeAllWindowsButCurrent: "xmark"
-            case .enterMode: "switch.2"
-            case .reloadSettings: "arrow.clockwise"
-            case .moveMouse: "cursorarrow"
-            case .custom: "terminal"
-            case .workspace, .toggleWorkspace, .moveWindowToWorkspace, .moveWindowToWorkspaceAndFollow, nil: "questionmark"
         }
     }
 }

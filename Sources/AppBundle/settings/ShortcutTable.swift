@@ -23,6 +23,12 @@ struct ShortcutTable: Equatable, Sendable {
     /// The one that the chord runs: the last one that works, so that a shortcut of the user wins over the one of a workspace
     func winner(_ chord: KeyChord, inMode mode: String) -> Claim? { claims(chord, inMode: mode).last { $0.binding != nil } }
 
+    /// The modifier keys that do something with another key, those with the most shortcuts first
+    func modifierSets(ofMode mode: String) -> [KeyChord.Modifiers] {
+        let counts = (claims[mode] ?? [:]).keys.reduce(into: [:]) { $0[$1.modifiers, default: 0] += 1 }
+        return counts.sorted { ($1.value, $0.key.rawValue) < ($0.value, $1.key.rawValue) }.map(\.key)
+    }
+
     func bindings(ofMode mode: String) -> [String: HotkeyBinding] {
         (claims[mode] ?? [:]).keys.reduce(into: [:]) { bindings, chord in
             guard let binding = winner(chord, inMode: mode)?.binding else { return }

@@ -9,12 +9,7 @@ import HotKey
 enum KeyLabels {
     /// E.g. ⌃⌥Z on a Swiss German keyboard for the key that is Y on a US keyboard
     static func symbols(_ chord: KeyChord) -> String {
-        var result = ""
-        if chord.modifiers.contains(.control) { result += "⌃" }
-        if chord.modifiers.contains(.option) { result += "⌥" }
-        if chord.modifiers.contains(.shift) { result += "⇧" }
-        if chord.modifiers.contains(.command) { result += "⌘" }
-        return result + label(chord.key)
+        chord.modifiers.symbols.joined() + label(chord.key)
     }
 
     /// Per key code, for the current keyboard layout: asking the layout is expensive, a list shows hundreds of keys
@@ -72,6 +67,8 @@ enum KeyLabels {
         .return: "↩", .tab: "⇥", .space: "Space", .delete: "⌫", .forwardDelete: "⌦", .escape: "⎋",
         .leftArrow: "←", .rightArrow: "→", .upArrow: "↑", .downArrow: "↓",
         .home: "↖", .end: "↘", .pageUp: "⇞", .pageDown: "⇟", .keypadEnter: "⌤",
+        .capsLock: "⇪", .function: "fn", .control: "⌃", .option: "⌥", .shift: "⇧", .command: "⌘",
+        .rightControl: "⌃", .rightOption: "⌥", .rightShift: "⇧", .rightCommand: "⌘",
     ]
 
     /// The character that the key types without modifiers on the current keyboard layout
@@ -92,6 +89,26 @@ enum KeyLabels {
         guard status == noErr, length > 0 else { return nil }
         let text = String(decoding: characters.prefix(length), as: UTF16.self).trimmingCharacters(in: .whitespacesAndNewlines.union(.controlCharacters))
         return text.isEmpty ? nil : text
+    }
+}
+
+extension KeyChord.Modifiers {
+    /// In the order of the menus of macOS
+    static let named: [(modifier: Self, symbol: String, name: String)] = [
+        (.control, "⌃", "Control"), (.option, "⌥", "Option"), (.shift, "⇧", "Shift"), (.command, "⌘", "Command"),
+    ]
+
+    var symbols: [String] { Self.named.filter { contains($0.modifier) }.map(\.symbol) }
+
+    /// Of the modifier key itself. nil: another key. Right and left are the same to a shortcut
+    init?(key: Key) {
+        switch key {
+            case .control, .rightControl: self = .control
+            case .option, .rightOption: self = .option
+            case .shift, .rightShift: self = .shift
+            case .command, .rightCommand: self = .command
+            default: return nil
+        }
     }
 }
 

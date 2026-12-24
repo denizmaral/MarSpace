@@ -40,6 +40,13 @@ final class SettingsStore {
         }
 
         func problems(at place: SettingsPlace) -> [SettingsProblem] { problemsByPlace[place] ?? [] }
+
+        func problems(of claim: ShortcutTable.Claim) -> [SettingsProblem] {
+            switch claim.source {
+                case .shortcut(let id): problems(at: .shortcut(id))
+                case .workspace: [] // Those of all workspaces are at ``SettingsPlace/workspaceShortcuts``
+            }
+        }
     }
 
     /// The last removal (a rule, a shortcut, a workspace, …): the settings window offers to undo it for a while
