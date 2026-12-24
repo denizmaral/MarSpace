@@ -233,8 +233,8 @@ final class WindowModel {
 
     private func perform(_ action: DeskAction) async throws {
         let result = try await action.run()
-        if let result, result.exitCode.rawValue != EXIT_CODE_ZERO {
-            lastRefusal.show(result.stderr.joined(separator: "\n"))
+        if let refusal = result.flatMap(action.refusal) {
+            lastRefusal.show(refusal)
         } else {
             lastRefusal.clear()
         }

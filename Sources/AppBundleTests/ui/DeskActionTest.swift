@@ -42,15 +42,27 @@ struct DeskActionTest {
     }
 
     /// Closed while it was dragged: refused with words, and nothing moves
-    @Test func testAWindowThatIsGone() async {
+    @Test func testAWindowThatIsGone() async throws {
         TestWindow.new(id: 1, parent: a.rootTilingContainer)
         for action in [DeskAction.moveWindow(2, toWorkspace: "b"), .goToWindow(2)] {
-            let result = await action.command?.run(.defaultEnv, .emptyStdin)
-            #expect(result?.exitCode.rawValue != 0)
-            #expect(result?.stderr.isEmpty == false)
+            let result = try #require(await action.command?.run(.defaultEnv, .emptyStdin))
+            assertEquals(action.refusal(result), "This window is closed already")
         }
         assertEquals(a.rootTilingContainer.layoutDescription, .h_tiles([.window(1)]))
         #expect(b.isEffectivelyEmpty)
+    }
+
+    /// The settings keep the workspace on its monitor: the command has the words
+    @Test func testARefusalInTheWordsOfTheCommand() async throws {
+        setTestMonitorSizes(Array(repeating: CGSize(width: 1920, height: 1080), count: 2))
+        gcMonitors()
+        config.workspaceToMonitorForceAssignment = ["b": [.sequenceNumber(1)]]
+        TestWindow.new(id: 1, parent: b.rootTilingContainer)
+        let action = DeskAction.moveWorkspace("b", toMonitor: globalSortedMonitorInfos[1].position)
+        let result = try #require(await action.command?.run(.defaultEnv, .emptyStdin))
+        assertEquals(action.refusal(result), result.stderr.joined(separator: "\n"))
+        #expect(action.refusal(result)?.contains("b") == true)
+        assertEquals(DeskAction.goToWorkspace("b").refusal(CmdResult(stdout: [], stderr: [], exitCode: .succ)), nil)
     }
 
     /// The test monitors are equal displays: same name, same size

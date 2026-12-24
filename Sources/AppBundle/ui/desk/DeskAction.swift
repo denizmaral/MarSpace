@@ -44,6 +44,22 @@ enum DeskAction: Equatable {
         return try await runLightSession(event, token) { await command?.run(.defaultEnv, .emptyStdin) }
     }
 
+    /// What the user is told about the answer of ``run(isInMarSpace:)``. A command speaks to who typed it: that the window of a picture was
+    /// closed meanwhile is said here. nil: it's done
+    @MainActor
+    func refusal(_ result: CmdResult) -> String? {
+        if result.exitCode.rawValue == EXIT_CODE_ZERO { return nil }
+        if let window, Window.get(byId: window) == nil { return "This window is closed already" }
+        return result.stderr.joined(separator: "\n")
+    }
+
+    private var window: OpaqueWindowId? {
+        switch self {
+            case .goToWindow(let window), .moveWindow(let window, _): window
+            case .goToWorkspace, .moveWorkspace, .setLayout: nil
+        }
+    }
+
     /// The user leaves the picture for what is on the screen
     var goesThere: Bool {
         switch self {
