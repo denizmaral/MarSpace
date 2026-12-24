@@ -136,7 +136,6 @@ final class MacWindow: Window {
         return true
     }
 
-
     /// The native state that the window is in for MarSpace: the container that it's in. What `getMacosWindowNativeState`
     /// answers while the app doesn't, so that nothing changes until it does
     @MainActor

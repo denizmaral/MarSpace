@@ -10,6 +10,9 @@ final class SearchPanel: NSObject, NSWindowDelegate {
 
     private(set) var model: SearchModel? = nil
     private var window: NSPanel? = nil
+    /// The keys that follow the shortcut are typed into it: a fast typist presses the next one a tenth of a second later. What it takes:
+    /// `dev-docs/window-architecture.md`, "Measured"
+    private static let slowOpening: Duration = .milliseconds(100)
 
     private override init() {}
 
@@ -23,6 +26,19 @@ final class SearchPanel: NSObject, NSWindowDelegate {
         let model = SearchModel(.desk) { [weak self] target in self?.go(to: target) }
         self.model = model
         if isUnitTest { return }
+        let window = makeWindow(for: model)
+        window.makeKeyAndOrderFront(nil)
+        self.window = window
+        let duration = ContinuousClock.now - start
+        let message = "search panel: ms=\(duration.milliseconds) footprintMB=\(MemoryFootprint.megabytes ?? -1)"
+        if duration > Self.slowOpening {
+            perfLogger.error("slow: \(message, privacy: .public)")
+        } else {
+            perfLogger.debug("\(message, privacy: .public)")
+        }
+    }
+
+    func makeWindow(for model: SearchModel) -> NSPanel {
         let screen = globalFocus.workspace.workspaceMonitorInfo.visibleRect
         let window = SearchPanelWindow()
         window.delegate = self
@@ -33,12 +49,7 @@ final class SearchPanel: NSObject, NSWindowDelegate {
             .padding(.top, SearchPanelWindow.shadow)
             .onExitCommand { [weak self] in self?.close() })
         window.setFrame(SearchPanelWindow.frame(on: screen, mainMonitorHeight: mainMonitorInfo.height), display: false)
-        window.makeKeyAndOrderFront(nil)
-        self.window = window
-        let duration = ContinuousClock.now - start
-        perfLogger.debug("search panel: ms=\(duration.milliseconds) footprintMB=\(MemoryFootprint.megabytes ?? -1)")
-        // The keys that follow the shortcut are typed into it: from about a tenth of a second on, one waits for it
-        if duration > .milliseconds(100) { perfLogger.error("slow: search panel: ms=\(duration.milliseconds)") }
+        return window
     }
 
     func close() {

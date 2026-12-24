@@ -347,9 +347,11 @@ Each test fails without its change.
 | 2 | `MenuBarStyleTest` | each of the six saved strings, an unknown one and none are read as in the table above, one argument each |
 | 2 | `MenuBarItemTest` | a change of the focus within a workspace leaves the state of “Workspace and apps” equal, and its icons where they are; a moved window changes the state of Map only, without a transition; Map draws the windows where they are; the card in front of Deck covers the next one; Dial is equally wide with every letter, also while it turns, and wider with a longer name; the item has the places while its style is Map, and gives them back |
 | 3 | `DeskActionTest` | each action does what its command does, and resets the closed windows cache; nothing if its window or monitor is gone; the right one of two equal monitors; refused while MarSpace is disabled |
-| 3 | `DeskPreviewTest` | the place shown while dragging is the place where the window lands: with a dialog, on a floating and on a scrolling workspace, on one with nested containers. It changes nothing, also not a window that the user tiled on a floating workspace (`testPreviewsChangeNothing`) |
-| 3 | `HandTest` | the window lands where the picture showed it, the user stays; Esc and a drop beside the workspaces change nothing |
+| 3 | `DeskPreviewTest` | the place shown while dragging is the place where the window lands: with a dialog, a pinned window, on a floating and on a scrolling workspace, on one with nested containers. It changes nothing, also not a window that the user tiled on a floating workspace (`testPreviewsChangeNothing`) |
+| 3 | `HandTest` | the window lands where the picture showed it, the user stays; a pinned window flies to the workspace that is shown; Esc and a drop beside the workspaces change nothing |
 | 3 | `WorkspaceMapTest` | the events of a mouse, sent to the window: a click comes closer wherever it is on a workspace, a window is picked up, carried and dropped, and Esc puts it back |
+| 3 | `WindowPagesTest` | the events of a mouse in a window that isn't in front: a rule is carried to another place, the first click opens a rule and presses a drawn key; a refusal is shown on the map |
+| 3 | `ForAWhileTest` | what is told goes away by itself, and the last one counts |
 | 3 | `DeskTitlesTest` | a window that joins the picture gets its title; a watch of the menu bar item asks for none |
 | 3 | `SettingItemTest` | every key has one item, writing through an item changes the keys of that item only |
 | 3 | `ShortcutTableTest`, `SettingsTest` | what a chord does, a conflict; a problem is found by its id after the list was sorted |
@@ -363,7 +365,7 @@ Each test fails without its change.
 
 ### Measured
 
-2026-12-24, release builds, Apple M5 Pro, display with 100 Hz. Other programs kept the Mac busy (load 270 to 830), so the times are longer than on a
+2026-12-24, release builds, Apple M5 Pro, display with 100 Hz. Other programs kept the Mac busy (load 270 to 830, the processor 87 % busy), so the times are longer than on a
 quiet one. The old and the new window were measured side by side, five times each, every time in a new process.
 
 | | Settings window before | This window |
@@ -376,8 +378,10 @@ quiet one. The old and the new window were measured side by side, five times eac
 | Closed | 44 to 45 MB | 38 MB |
 
 - **The peak after the opening** is Core Animation's: 83 MB are buffers in the size of the window that it gives back by itself (`footprint`, debug build).
-- **A picture**, 32 workspaces with places and 51 windows, median of 200: 0.26 ms of the desk, 0.41 ms of a drop. In a debug build 1.0 and 1.5 ms.
-- **The zoom**, 44 motions: the main thread worked at most 13 to 36 ms for a frame, and on many of them longer than the 10 ms of the display. That was under
+- **A picture**, 32 workspaces with places and 51 windows, median of 200: 0.26 to 0.29 ms of the desk, 0.41 to 0.49 ms of a drop. In a debug build 1.0 and 1.5 ms.
+- **The search panel**, until it is drawn: 148 ms the first time in a process, of which the main thread worked 116 ms, then 26 to 33 ms. What is found
+  for a query, for every key: 0.2 to 0.7 ms on the desk, 0.3 to 1.1 ms with the settings.
+- **The zoom**, 74 motions: the main thread worked at most 13 to 36 ms for a frame, and on many of them longer than the 10 ms of the display. That was under
   a load of 800, mostly on the slower cores. A frame takes about 58 million instructions, whatever the load. From that, about 6 ms
   on a quiet Mac: an estimate, still to be measured there. The dots, the shadows and the labels together are at most a tenth of it (switched off one by one and all together, debug build), the rest
   is SwiftUI's own work for a frame.
