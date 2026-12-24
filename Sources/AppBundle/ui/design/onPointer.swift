@@ -25,6 +25,9 @@ private struct PointerArea: NSViewRepresentable {
         @available(*, unavailable)
         required init?(coder: NSCoder) { fatalError("Not made from a file") }
 
+        /// It only watches. AppKit gave it the clicks and the drags of what it's behind, also where SwiftUI draws over it
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
         override func mouseEntered(with event: NSEvent) { action?(true) }
         override func mouseExited(with event: NSEvent) { action?(false) }
     }
