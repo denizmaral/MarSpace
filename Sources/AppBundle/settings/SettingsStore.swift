@@ -24,12 +24,23 @@ final class SettingsStore {
         set { update { $0 = newValue } }
     }
 
-    private(set) var problems: [SettingsProblem] {
-        didSet { problemsByLocation = Self.byLocation(problems) }
+    /// What the window shows of the compiled settings. The config is made again for the engine, when they are applied
+    private(set) var compiled: Compiled
+
+    struct Compiled {
+        let problems: [SettingsProblem]
+        let shortcuts: ShortcutTable
+        /// Each row of the window looks its problems up, without a pass over all of them
+        private let problemsByPlace: [SettingsPlace: [SettingsProblem]]
+
+        @MainActor
+        init(_ settings: Settings) {
+            (_, problems, shortcuts) = settings.compile()
+            problemsByPlace = Dictionary(grouping: problems, by: \.place)
+        }
+
+        func problems(at place: SettingsPlace) -> [SettingsProblem] { problemsByPlace[place] ?? [] }
     }
-    /// The problems at each location or below it, see ``problems(at:)``: each row of the settings window looks its problems
-    /// up, without a pass over all problems
-    private var problemsByLocation: [String: [SettingsProblem]] = [:]
 
     /// The last removal (a rule, a shortcut, a workspace, …): the settings window offers to undo it for a while
     private(set) var removal: Removal? = nil
@@ -83,31 +94,10 @@ final class SettingsStore {
         runWindowRule: @escaping @MainActor (IdentifiedList<Settings.WindowRule>.ID) async -> Void = { _ in },
     ) {
         current = settings
-        let problems = settings.compile().problems
-        self.problems = problems
+        compiled = Compiled(settings)
         self.repository = repository
         self.applyToEngine = applyToEngine
         self.runWindowRule = runWindowRule
-        problemsByLocation = Self.byLocation(problems) // An initializer doesn't run `didSet`
-    }
-
-    /// At the location, or below it: "Window rules › 1" has the problems of "Window rules › 1 › Action 2" too. In their order
-    func problems(at location: String) -> [SettingsProblem] { problemsByLocation[location] ?? [] }
-
-    /// Each problem is at its location and at every location above it: each part of the location before a " › "
-    static func byLocation(_ problems: [SettingsProblem]) -> [String: [SettingsProblem]] {
-        let separator = " › "
-        var result: [String: [SettingsProblem]] = [:]
-        for problem in problems {
-            let location = problem.location
-            result[location, default: []].append(problem)
-            var start = location.startIndex
-            while let range = location.range(of: separator, range: start ..< location.endIndex) {
-                result[String(location[..<range.lowerBound]), default: []].append(problem)
-                start = location.index(after: range.lowerBound)
-            }
-        }
-        return result
     }
 
     // MARK: Changes
@@ -158,7 +148,7 @@ final class SettingsStore {
 
     private func set(_ value: Settings) {
         current = value
-        problems = value.compile().problems
+        compiled = Compiled(value)
         scheduleCommit()
     }
 
@@ -237,20 +227,20 @@ final class SettingsStore {
             try? repository?.save(current)
         }
         let loaded = loadSettings(store: repository ?? .applicationSupport, dryRun: dryRun)
-        let loadedProblems = loaded.settings.compile().problems
-        if dryRun { return (loadedProblems, loaded.notices) }
+        let loadedCompiled = Compiled(loaded.settings)
+        if dryRun { return (loadedCompiled.problems, loaded.notices) }
         current = loaded.settings
-        problems = loadedProblems
+        compiled = loadedCompiled
         removal = nil
         undoManager?.removeAllActions() // Nothing of the window is meaningful for the settings of the disk
         assignments = [] // Only its steps needed them
         await applyToEngine(current)
-        return (loadedProblems, loaded.notices)
+        return (compiled.problems, loaded.notices)
     }
 
     /// The same settings compile to other keys: the keyboard layout of macOS changed
     func reapply() async {
-        problems = current.compile().problems
+        compiled = Compiled(current)
         await applyToEngine(current)
     }
 }
@@ -264,7 +254,7 @@ extension Settings {
 /// The compiled settings become the configuration of the engine. The next refresh session lays the windows out
 @MainActor
 func applySettingsToEngine(_ settings: Settings) async {
-    let (config, problems) = settings.compile()
+    let (config, problems, _) = settings.compile()
     TrayMenuModel.shared.settingsHaveProblems = !problems.isEmpty
     await applyConfig_nonCancellable(config)
     scheduleCancellableCompleteRefreshSession(.settingsChanged) // Gaps, border, layout

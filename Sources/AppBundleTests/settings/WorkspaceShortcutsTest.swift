@@ -25,7 +25,7 @@ struct WorkspaceShortcutsTest {
     }
 
     @Test func testShortcutsOfTheWorkspaces() {
-        let (config, problems) = settings(["1", "T", "Mail"]).compile(keyForCharacter: qwerty)
+        let (config, problems, _) = settings(["1", "T", "Mail"]).compile(keyForCharacter: qwerty)
         assertEquals(problems, [])
         assertEquals(commands(config, [.control, .option], .one), "workspace 1")
         assertEquals(commands(config, [.control, .option], .t), "workspace T")
@@ -36,14 +36,14 @@ struct WorkspaceShortcutsTest {
     /// The key that types the name on the keyboard layout: on a Swiss German keyboard, Z is where a US keyboard has Y
     @Test func testKeyOfTheNameOnTheKeyboardLayout() {
         let swiss: @MainActor (String) -> Key? = { ["Z": .y, "Y": .z][$0] }
-        let (config, _) = settings(["Z"]).compile(keyForCharacter: swiss)
+        let (config, _, _) = settings(["Z"]).compile(keyForCharacter: swiss)
         assertEquals(commands(config, [.control, .option], .y), "workspace Z")
     }
 
     @Test func testModifiersMustDifferAndNotBeEmpty() {
         var same = settings(["1"])
         same.workspaceShortcuts = .init(goTo: [.option], moveWindowTo: [.option])
-        let (config, problems) = same.compile(keyForCharacter: qwerty)
+        let (config, problems, _) = same.compile(keyForCharacter: qwerty)
         assertEquals(problems.map(\.location), ["Shortcuts › main › Workspaces"])
         assertEquals(commands(config, [.option], .one), "workspace 1") // Going there wins
 
@@ -61,7 +61,7 @@ struct WorkspaceShortcutsTest {
         conflict.modes = [Settings.BindingMode(name: mainModeId, shortcuts: [
             Settings.Shortcut(chord: KeyChord([.control, .option], .one), actions: [.focus(.left)]),
         ])]
-        let (config, problems) = conflict.compile(keyForCharacter: qwerty)
+        let (config, problems, _) = conflict.compile(keyForCharacter: qwerty)
         assertEquals(problems.map(\.message), ["It's also the shortcut of a workspace"])
         assertEquals(commands(config, [.control, .option], .one), "focus left") // The explicit shortcut wins
     }
@@ -71,7 +71,7 @@ struct WorkspaceShortcutsTest {
         var settings = settings(["1", "T"])
         assertEquals(commands(settings.compile(keyForCharacter: qwerty).config, [.control, .option], .t), "workspace T")
         settings.workspaceShortcuts.goToTogglesBack = true
-        let (config, problems) = settings.compile(keyForCharacter: qwerty)
+        let (config, problems, _) = settings.compile(keyForCharacter: qwerty)
         assertEquals(problems, [])
         assertEquals(commands(config, [.control, .option], .t), "workspace --auto-back-and-forth T")
         assertEquals(commands(config, [.control, .option, .shift], .t), "move-node-to-workspace T")

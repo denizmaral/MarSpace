@@ -35,7 +35,7 @@ final class SettingsModel {
         self.onRecordingChange = onRecordingChange
     }
 
-    func problems(at location: String) -> [SettingsProblem] { store.problems(at: location) }
+    func problems(at place: SettingsPlace) -> [SettingsProblem] { store.compiled.problems(at: place) }
 
     /// See ``SettingsStore/removing(_:_:_:)``
     func removing(_ actionName: String, _ message: String, _ change: (inout Settings) -> Void) {

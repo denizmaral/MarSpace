@@ -34,7 +34,7 @@ struct SettingsCharacterizationTest {
 
     /// Everything the engine gets, in a stable order. The keys of the workspace shortcuts are those of a US keyboard
     static func snapshot(of settings: Settings) throws -> String {
-        let (config, problems) = settings.compile(keyForCharacter: { keyNotationToKeyCode[$0.lowercased()] })
+        let (config, problems, _) = settings.compile(keyForCharacter: { keyNotationToKeyCode[$0.lowercased()] })
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         var lines = ["problems: \(problems.map(\.description))"]

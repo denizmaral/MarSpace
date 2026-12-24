@@ -79,7 +79,7 @@ struct ShortcutsPane: View {
                         title: "Move the window to a workspace", symbol: "macwindow.and.cursorarrow",
                         modifiers: $model.settings.workspaceShortcuts.moveWindowTo, defaultModifiers: [.control, .option, .shift],
                     )
-                    ForEach(model.problems(at: "Shortcuts › \(mainModeId) › Workspaces"), id: \.message) { problem in
+                    ForEach(model.problems(at: .workspaceShortcuts), id: \.message) { problem in
                         Label(problem.message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                     }
                 } header: {
@@ -141,17 +141,13 @@ struct ShortcutsPane: View {
     }
 
     private func row(_ id: IdentifiedList<Settings.Shortcut>.ID, _ shortcut: Settings.Shortcut) -> some View {
-        let keyNames = KeyNames.standard
-        return ShortcutRow(
-            shortcut: shortcut,
-            problem: model.problems(at: "Shortcuts › \(state.modeName) › \(keyNames.notation(shortcut.chord))").first,
-        )
-        .contentShape(Rectangle())
-        .onTapGesture { editing = id }
-        .popover(isPresented: Binding(get: { editing == id }, set: { if !$0 { editing = nil } }), arrowEdge: .trailing) {
-            // Built again while it closes, after the shortcut may have been removed
-            if let current = currentShortcut(id) { shortcutEditor(id, current) }
-        }
+        ShortcutRow(shortcut: shortcut, problem: model.problems(at: .shortcut(id)).first)
+            .contentShape(Rectangle())
+            .onTapGesture { editing = id }
+            .popover(isPresented: Binding(get: { editing == id }, set: { if !$0 { editing = nil } }), arrowEdge: .trailing) {
+                // Built again while it closes, after the shortcut may have been removed
+                if let current = currentShortcut(id) { shortcutEditor(id, current) }
+            }
     }
 
     /// The shortcut of the shown mode with the id. nil: it was removed
@@ -552,8 +548,8 @@ struct WindowRulesPane: View {
 extension WindowRulesPane {
     @ViewBuilder
     private func row(_ id: IdentifiedList<Settings.WindowRule>.ID) -> some View {
-        if let index = model.settings.windowRules.index(of: id) {
-            WindowRuleRow(rule: model.settings.windowRules[index], hasProblem: !model.problems(at: "Window rules › \(index + 1)").isEmpty)
+        if let rule = model.settings.windowRules[id: id] {
+            WindowRuleRow(rule: rule, hasProblem: !model.problems(at: .windowRule(id)).isEmpty)
                 .contentShape(Rectangle())
                 .onTapGesture { editing = id }
                 .popover(isPresented: Binding(get: { editing == id }, set: { if !$0 { editing = nil } }), arrowEdge: .trailing) {
@@ -566,7 +562,7 @@ extension WindowRulesPane {
     private func editor(_ id: IdentifiedList<Settings.WindowRule>.ID) -> some View {
         WindowRuleEditor(
             rule: $model.settings.windowRules.element(id, or: Settings.WindowRule()),
-            problems: model.problems(at: "Window rules › \((model.settings.windowRules.index(of: id) ?? 0) + 1)"),
+            problems: model.problems(at: .windowRule(id)),
             modes: model.settings.modes.map(\.name),
             workspaces: model.settings.workspaces.persistent,
             remove: {
@@ -864,23 +860,20 @@ struct AutomationPane: View {
 
     var body: some View {
         Form {
-            automation("When MarSpace starts", \.afterStartup, "Automation › After startup")
-            automation("When the focus changes", \.onFocusChanged, "Automation › Focus changed")
-            automation("When the focused monitor changes", \.onFocusedMonitorChanged, "Automation › Focused monitor changed")
-            automation("When the mode changes", \.onModeChanged, "Automation › Mode changed")
+            ForEach(AutomationEvent.allCases) { automation($0) }
         }
         .formStyle(.grouped)
     }
 
-    private func automation(_ title: String, _ keyPath: WritableKeyPath<Settings.Automation, IdentifiedList<Action>>, _ location: String) -> some View {
-        Section(title) {
+    private func automation(_ event: AutomationEvent) -> some View {
+        Section(event.title) {
             ActionListEditor(
-                actions: Binding(get: { model.settings.automation[keyPath: keyPath] }, set: { model.settings.automation[keyPath: keyPath] = $0 }),
+                actions: Binding(get: { model.settings.automation[keyPath: event.actions] }, set: { model.settings.automation[keyPath: event.actions] = $0 }),
                 modes: model.settings.modes.map(\.name),
                 workspaces: model.settings.workspaces.persistent,
                 context: .event,
             )
-            ForEach(model.problems(at: location), id: \.message) { problem in
+            ForEach(model.problems(at: .automation(event)), id: \.message) { problem in
                 Label(problem.message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
             }
         }
