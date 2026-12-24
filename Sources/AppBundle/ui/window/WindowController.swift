@@ -62,7 +62,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         // The bar is where the title bar is. In a movable window a press there drags the window and never reaches a button; the empty part of
         // the bar drags it instead (see WindowBar). A window manager can move the window all the same
         window.isMovable = false
-        let content = WindowContent(rootView: WindowView().environment(model))
+        let content = NSHostingView(rootView: WindowView().environment(model))
         content.sizingOptions = [] // The window has its own smallest size
         window.contentView = content
         window.contentMinSize = NSSize(width: 1040, height: 700)
@@ -99,11 +99,6 @@ final class WindowController: NSObject, NSWindowDelegate {
         model = nil
         perfLogger.debug("window closed: footprintMB=\(MemoryFootprint.megabytes ?? -1)")
     }
-}
-
-/// The first click already does something: it isn't only for bringing the window to the front
-private final class WindowContent<Content: View>: NSHostingView<Content> {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
 /// Its keys come before the views: SwiftUI may keep keys that nothing handles

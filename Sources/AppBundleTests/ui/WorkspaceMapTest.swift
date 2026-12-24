@@ -92,7 +92,7 @@ struct WorkspaceMapTest {
         let watch = Desk.shared.watch(.all, pixels: Self.size)
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: Self.size), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.contentView = FirstMouseHost(rootView: MapOfTheDesk(hand: hand, size: Self.size))
+        window.contentView = NSHostingView(rootView: MapOfTheDesk(hand: hand, size: Self.size))
         defer { window.close() }
         let mouse = try await WindowMouse(window)
         let end = try middle(of: "b")
@@ -113,6 +113,7 @@ struct WorkspaceMapTest {
                 picture: Desk.shared.picture, drop: Desk.shared.pictureOfTheDrop, titles: [:], hand: hand, movesWindows: true, size: size,
                 area: WindowGeometry(size: size).map, closeUp: nil, border: AppBundle.Settings.Appearance.FocusBorder(), ringed: "a",
             ) { _ in }
+                .allowsWindowActivationEvents() // Like the window
         }
     }
 }

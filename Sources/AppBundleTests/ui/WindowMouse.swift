@@ -14,6 +14,8 @@ struct WindowMouse {
         window.alphaValue = 0
         window.orderBack(nil)
         window.layoutIfNeeded()
+        // What VoiceOver does: SwiftUI makes the elements that ``frame(of:)`` looks for only then. It's no public API of AppKit
+        _ = unsafe NSApplication.shared.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: "AXEnhancedUserInterface" as NSString)
         self.window = window
         height = try #require(window.contentView).bounds.height
         try await Task.sleep(for: .milliseconds(100)) // SwiftUI has drawn it
@@ -26,6 +28,27 @@ struct WindowMouse {
             windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1,
         )))
         try await Task.sleep(for: .milliseconds(10))
+    }
+
+    /// The element with the name, as VoiceOver finds it: where it's drawn, without the numbers of the layout
+    /// - Parameter label: what its name begins with
+    /// - Returns: from the top left corner
+    func frame(of label: String) throws -> CGRect {
+        func find(_ element: NSObject) -> CGRect? {
+            // A text that is only read has it as its value
+            if ["accessibilityLabel", "accessibilityValue"].contains(where: { (element.accessibilityFact($0) as? String)?.hasPrefix(label) == true }) {
+                return (element.accessibilityFact("accessibilityFrame") as? NSValue)?.rectValue
+            }
+            return (element.accessibilityFact("accessibilityChildren") as? [NSObject])?.lazy.compactMap(find).first
+        }
+        let onScreen = try #require(window.contentView.flatMap(find), "nothing is called \(label)")
+        let frame = window.convertFromScreen(onScreen)
+        return CGRect(x: frame.minX, y: height - frame.maxY, width: frame.width, height: frame.height)
+    }
+
+    func middle(of label: String) throws -> CGPoint {
+        let frame = try frame(of: label)
+        return CGPoint(x: frame.midX, y: frame.midY)
     }
 
     func click(_ point: CGPoint) async throws {
@@ -45,7 +68,9 @@ struct WindowMouse {
     func release(at point: CGPoint) async throws { try await send(.leftMouseUp, point) }
 }
 
-/// The first click in a window that isn't in front does something, like in the window of MarSpace
-final class FirstMouseHost<Content: View>: NSHostingView<Content> {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+extension NSObject {
+    /// The elements of SwiftUI have these properties, but don't say that they are an `NSAccessibilityProtocol`
+    fileprivate func accessibilityFact(_ key: String) -> Any? {
+        responds(to: NSSelectorFromString(key)) ? value(forKey: key) : nil
+    }
 }
