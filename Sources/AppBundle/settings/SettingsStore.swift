@@ -49,6 +49,9 @@ final class SettingsStore {
         }
     }
 
+    /// Why the settings in use aren't those on the disk, until a save or a load works
+    private(set) var fileProblem: SettingsFileNotice? = nil
+
     /// The last removal (a rule, a shortcut, a workspace, …): the settings window offers to undo it for a while
     private(set) var removal: Removal? = nil
 
@@ -200,17 +203,23 @@ final class SettingsStore {
     /// - Returns: false if they can't be saved: they aren't applied either
     @discardableResult
     private func commit() async -> Bool {
-        do {
-            try repository?.save(current)
-        } catch {
-            MessageModel.shared.message = Message(
-                description: "\(aeroSpaceAppName) Settings",
-                body: "The settings can't be saved: \(error.localizedDescription)",
-            )
-            return false
-        }
+        guard save() else { return false }
         await applyToEngine(current)
         return true
+    }
+
+    private func save() -> Bool {
+        do {
+            try repository?.save(current)
+            fileProblem = nil
+            return true
+        } catch {
+            let problem = SettingsFileNotice.notSaved(reason: error.localizedDescription)
+            // Once: the window and the menu bar item show it as long as it lasts
+            if problem != fileProblem { MessageModel.shared.message = Message(description: "\(aeroSpaceAppName) Settings", body: problem.message) }
+            fileProblem = problem
+            return false
+        }
     }
 
     /// The user changed a window rule in the settings window and closed its editor: the rule runs on the open windows that
@@ -226,23 +235,25 @@ final class SettingsStore {
     }
 
     /// Loads the settings from the disk and applies them right away: the startup, `reload-config`. A change that waits is
-    /// saved first. Not undoable: the undo of the settings window is cleared. A dry run only reads them
-    func load(dryRun: Bool) async -> (problems: [SettingsProblem], notices: [String]) {
+    /// saved first, and if it can't be, the settings stay as they are: the disk doesn't have it. Not undoable: the undo of the settings
+    /// window is cleared. A dry run only reads them
+    func load(dryRun: Bool) async -> (problems: [SettingsProblem], notice: SettingsFileNotice?) {
         if !dryRun, commitTask != nil {
             commitTask?.cancel()
             commitTask = nil
-            try? repository?.save(current)
+            guard save() else { return (compiled.problems, fileProblem) }
         }
         let loaded = loadSettings(store: repository ?? .applicationSupport, dryRun: dryRun)
         let loadedCompiled = Compiled(loaded.settings)
-        if dryRun { return (loadedCompiled.problems, loaded.notices) }
+        if dryRun { return (loadedCompiled.problems, loaded.notice) }
+        fileProblem = loaded.notice.flatMap { $0.isProblem ? $0 : nil }
         current = loaded.settings
         compiled = loadedCompiled
         removal = nil
         undoManager?.removeAllActions() // Nothing of the window is meaningful for the settings of the disk
         assignments = [] // Only its steps needed them
         await applyToEngine(current)
-        return (compiled.problems, loaded.notices)
+        return (compiled.problems, loaded.notice)
     }
 
     /// The same settings compile to other keys: the keyboard layout of macOS changed
@@ -261,8 +272,7 @@ extension Settings {
 /// The compiled settings become the configuration of the engine. The next refresh session lays the windows out
 @MainActor
 func applySettingsToEngine(_ settings: Settings) async {
-    let (config, problems, _) = settings.compile()
-    TrayMenuModel.shared.settingsHaveProblems = !problems.isEmpty
+    let (config, _, _) = settings.compile()
     await applyConfig_nonCancellable(config)
     scheduleCancellableCompleteRefreshSession(.settingsChanged) // Gaps, border, layout
 }

@@ -18,7 +18,7 @@ struct MenuBarItemContent: View {
 
     var body: some View {
         HStack(spacing: Self.spacing) {
-            if state.settingsHaveProblems {
+            if state.needsTheUser {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .resizable()
                     .aspectRatio(contentMode: .fit)
@@ -95,7 +95,7 @@ struct MenuBarItemContent: View {
             case .workspaceApps, .deck, .map, .systemText: [WorkspaceSlot]()
         }
         if slots.isEmpty { return [] }
-        var x: CGFloat = state.settingsHaveProblems ? height + spacing : 0
+        var x: CGFloat = state.needsTheUser ? height + spacing : 0
         if let mode = state.desk.mode { x += width(of: modeView(mode, color)) + spacing }
         return slots.map { WorkspaceSlot(name: $0.name, minX: $0.minX + x, maxX: $0.maxX + x) }
     }

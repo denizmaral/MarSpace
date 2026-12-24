@@ -115,7 +115,7 @@ extension Search {
         } + zip(settings.windowRules.ids, settings.windowRules).map { id, rule in
             Entry(
                 .rule(id), rule.condition.appBundleId.flatMap(AppCatalog.url(of:)).map(Face.app) ?? .symbol(WindowPlace.rules.symbol),
-                title: "\(rule.condition.app) opens", place: rule.actions.summary, words: WindowPlace.rules.title,
+                title: rule.title, place: rule.actions.summary, words: WindowPlace.rules.title,
             )
         }
     }

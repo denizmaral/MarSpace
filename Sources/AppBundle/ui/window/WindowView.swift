@@ -6,6 +6,7 @@ struct WindowView: View {
 
     var body: some View {
         let picture = Desk.shared.picture
+        let health = Health.now(store: model.store)
         let close = model.closeTo(picture)
         let showsMap = model.place == .workspaces || model.place == .look
         GeometryReader { proxy in
@@ -20,7 +21,8 @@ struct WindowView: View {
                     ringed: model.place == .look ? close : picture.focusedWorkspace,
                 ) { model.comeCloser(to: $0.name) }
                     .animation(Motion.surface.allowed, value: picture) // What happens on the desk moves here too
-                    .opacity(showsMap ? 1 : 0)
+                    .compositingGroup() // A window that covers another one covers it also while the map is pale
+                    .opacity(!showsMap ? 0 : health.isOn ? 1 : 0.45)
                     .scaleEffect(showsMap ? 1 : 0.94)
                     .allowsHitTesting(showsMap)
                     .accessibilityHidden(!showsMap)
@@ -43,7 +45,15 @@ struct WindowView: View {
                 }
                 if model.place == .rules { RulesPlace(size: proxy.size, model: model.rules).transition(Self.page) }
                 if model.place == .behavior { BehaviorPlace(size: proxy.size).transition(Self.page) }
-                WindowBar(isOpen: model.isClose(picture)).frame(width: proxy.size.width)
+                WindowBar(isOpen: model.isClose(picture), health: health).frame(width: proxy.size.width)
+                if model.isHealthShown {
+                    // Like under a menu: a click beside it only closes it
+                    Rectangle().fill(.clear).contentShape(.rect).onTapGesture(perform: model.toggleHealth).accessibilityHidden(true)
+                    HealthList(health: health, show: { model.show($0) })
+                        .frame(width: proxy.size.width - 2 * WindowBar.trailing, alignment: .trailing)
+                        .padding(.top, WindowGeometry.bar)
+                        .transition(OpacityTransition().combined(with: ScaleTransition(0.96, anchor: .topTrailing)))
+                }
                 if let search = model.search {
                     Rectangle().fill(.shade).contentShape(.rect).onTapGesture(perform: model.toggleSearch).accessibilityHidden(true).transition(.opacity)
                     SearchView(model: search, prompt: "Windows, workspaces, shortcuts, settings")

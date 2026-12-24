@@ -38,13 +38,14 @@ struct ReloadConfigResult: Equatable {
 @MainActor func reloadConfig_nonCancellable(args: ReloadConfigCmdArgs = ReloadConfigCmdArgs(rawArgs: [])) async -> ReloadConfigResult {
     let loaded = await SettingsStore.shared.load(dryRun: args.dryRun)
     let errors = loaded.problems.map(\.description)
+    let warnings = [loaded.notice?.message].filterNotNil()
     if !args.noGui {
-        let lines = loaded.notices + errors
+        let lines = warnings + errors
         MessageModel.shared.message = lines.isEmpty
             ? nil
             : Message(description: "\(aeroSpaceAppName) Settings", body: lines.joined(separator: "\n\n"))
     }
-    return ReloadConfigResult(errors: errors, warnings: loaded.notices, warningsAsErrors: args.warningsAsErrors)
+    return ReloadConfigResult(errors: errors, warnings: warnings, warningsAsErrors: args.warningsAsErrors)
 }
 
 /// Applies a compiled config, by what changed (dev-docs/settings-architecture.md): the hotkeys of keys that no mode uses

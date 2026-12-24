@@ -18,17 +18,21 @@ extension String {
         split(separator: "\n", omittingEmptySubsequences: false).map { with + $0 }.joined(separator: "\n")
     }
 
+    public var firstLine: String { String(prefix { !$0.isNewline }) }
     public var singleQuoted: String { "'" + self + "'" }
     public var doubleQuoted: String { "\"" + self + "\"" }
 }
 
 extension [String] {
+    /// Before each of the errors
+    public static let errorMark = "ERROR: "
+
     public func joinErrors() -> String { // todo reuse in config parsing?
         map { (error: String) -> String in
             error.split(separator: "\n").enumerated().lazy
                 .map { (i, line) in
                     i == 0
-                        ? "ERROR: " + line
+                        ? Self.errorMark + line
                         : "       " + line
                 }
                 .joined(separator: "\n")

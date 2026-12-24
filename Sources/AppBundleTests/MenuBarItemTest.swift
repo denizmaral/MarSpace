@@ -25,7 +25,7 @@ struct MenuBarItemTest {
         return MenuBarState(
             style: style,
             desk: DeskPicture(mode: mode, monitors: monitors, workspaces: workspaces),
-            settingsHaveProblems: false,
+            needsTheUser: false,
             favorites: favorites,
             groupsByMonitor: groupsByMonitor,
         )

@@ -163,6 +163,12 @@ extension AutomationEvent {
     }
 }
 
+extension Settings.WindowRule {
+    /// Where it isn't in the list of the rules
+    @MainActor
+    var title: String { "\(condition.app) opens" }
+}
+
 extension Settings.WindowCondition {
     @MainActor
     var app: String { appBundleId.map(AppCatalog.name(of:)) ?? "Any app" }

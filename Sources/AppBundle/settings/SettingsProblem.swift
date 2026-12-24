@@ -1,12 +1,18 @@
 /// A part of the settings that can't be compiled: e.g. an invalid custom command line, or a window title pattern that
 /// isn't a regular expression. The part is left out, the rest works
-struct SettingsProblem: Equatable, Sendable, CustomStringConvertible {
+struct SettingsProblem: Hashable, Sendable, CustomStringConvertible {
     let place: SettingsPlace
     /// The place in words, for `reload-config`: e.g. "Shortcuts › main › ctrl-alt-h"
     let location: String
     let message: String
 
     var description: String { "\(location): \(message)" }
+
+    /// The message for the window. The parser of the commands marks it as an error, and lists below it what the command takes
+    var reason: String {
+        let line = message.firstLine
+        return line.hasPrefix([String].errorMark) ? String(line.dropFirst([String].errorMark.count)) : line
+    }
 }
 
 /// What a problem is about. A shortcut and a rule by their id: their index is another one once the list was sorted
