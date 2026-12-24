@@ -39,7 +39,7 @@ enum KeyLabels {
         if keysByLabel == nil {
             let keypad = UInt32(kVK_ANSI_KeypadDecimal) ... UInt32(kVK_ANSI_Keypad9)
             let labels = (UInt32(0) ..< 128).compactMap { code -> (Key, String)? in
-                guard !keypad.contains(code), let key = Key(carbonKeyCode: code), special[key] == nil else { return nil }
+                guard !keypad.contains(code), let key = Key(carbonKeyCode: code), special[key] == nil, KeyChord.Modifiers(key: key) == nil else { return nil }
                 return (key, label(key))
             }
             keysByLabel = keysByCharacter(labels)

@@ -23,6 +23,10 @@ struct KeyLabelsTest {
         for character in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" {
             #expect(KeyLabels.key(typing: String(character)) != nil, "no key for \(character)")
         }
+        // These don't type their label: a workspace with such a name has no key
+        for key in [Key.command, .rightCommand, .control, .option, .shift, .return, .escape, .function] {
+            assertEquals(KeyLabels.key(typing: KeyLabels.label(key)), nil)
+        }
     }
 
     /// The user switches the layout while the window is open
