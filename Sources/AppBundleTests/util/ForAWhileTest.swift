@@ -4,6 +4,7 @@ import Foundation
 import Testing
 
 @MainActor
+@Suite(.serializedGlobally)
 struct ForAWhileTest {
     @Test func testItGoesAwayByItself() async throws {
         let told = ForAWhile<String>(.milliseconds(20))

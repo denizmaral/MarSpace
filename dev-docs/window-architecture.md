@@ -379,7 +379,9 @@ quiet one. The old and the new window were measured side by side, five times eac
 
 - **The peak after the opening** is Core Animation's: 83 MB are buffers in the size of the window that it gives back by itself (`footprint`, debug build).
 - **A picture**, 32 workspaces with places and 51 windows, median of 200: 0.26 to 0.29 ms of the desk, 0.41 to 0.49 ms of a drop. In a debug build 1.0 and 1.5 ms.
-- **The search panel**, until it is drawn: 148 ms the first time in a process, of which the main thread worked 116 ms, then 26 to 33 ms. What is found
+- **The search panel**, until it is drawn: 148 ms the first time in a process, of which the main thread worked 116 ms, then 26 to 33 ms. Open: the first one is over
+  the limit of 100 ms, so it can log an error once after a start, and what is typed before the panel is there goes to the app in front. To be measured in the
+  app itself, which has drawn views before. What is found
   for a query, for every key: 0.2 to 0.7 ms on the desk, 0.3 to 1.1 ms with the settings.
 - **The zoom**, 74 motions: the main thread worked at most 13 to 36 ms for a frame, and on many of them longer than the 10 ms of the display. That was under
   a load of 800, mostly on the slower cores. A frame takes about 58 million instructions, whatever the load. From that, about 6 ms
