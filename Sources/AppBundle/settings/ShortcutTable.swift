@@ -1,4 +1,4 @@
-/// What the keys do, per mode. The compiler makes it: the engine gets its bindings from it, the settings window what it shows on the
+/// What the keys do, per mode. The compiler makes it: the engine gets its bindings from it, the window of MarSpace what it shows on the
 /// keyboard and next to a workspace
 struct ShortcutTable: Equatable, Sendable {
     /// Something that is to happen when the chord is pressed

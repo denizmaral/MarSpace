@@ -6,7 +6,7 @@ struct WindowDetectedCallback: Withable, Equatable {
     var matcher = WindowMatcher()
     var checkFurtherCallbacks: Bool = false
     var run: Shell<any Command>
-    /// The id of the rule in the settings window (see ``runChangedWindowRule(_:)``). Like the ids of the settings, it
+    /// The id of the rule in the window of MarSpace (see ``runChangedWindowRule(_:)``). Like the ids of the settings, it
     /// exists only in memory: two callbacks that do the same are equal
     var ruleId: UUID? = nil
 

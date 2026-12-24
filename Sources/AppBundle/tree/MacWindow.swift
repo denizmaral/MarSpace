@@ -317,7 +317,7 @@ func onWindowDetected(_ env: CmdEnv, _ io: CmdIo, _ window: Window) async -> Int
     return lastExitCode
 }
 
-/// The user changed a window rule in the settings window: it runs on the open windows that it matches, as if they had just
+/// The user changed a window rule in the window of MarSpace: it runs on the open windows that it matches, as if they had just
 /// opened (they don't have to be closed and opened again). Only this rule runs, on the windows that it would get: the first
 /// rule that matches a window runs, the next ones only after rules that check them too
 @MainActor

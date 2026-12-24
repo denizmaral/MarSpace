@@ -3,7 +3,7 @@ import Common
 import Testing
 
 /// A window moved to a workspace with a shortcut makes it the window rule of its app ("Mail: move the window to workspace
-/// M"), like a rule made in the settings window. Moves by window rules or the CLI don't
+/// M"), like a rule made in the window of MarSpace. Moves by window rules or the CLI don't
 @MainActor
 @Suite(.serializedGlobally)
 struct AppWorkspacesTest {

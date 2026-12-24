@@ -55,7 +55,7 @@ struct ReloadConfigResult: Equatable {
     let oldConfig = config
     config = newConfig
     removeHotkeys(notIn: Set(newConfig.modes.values.flatMap(\.bindings.keys)))
-    // The active mode may be gone (removed in the settings window): its shortcuts are, and the one that leaves it too
+    // The active mode may be gone (removed in the window of MarSpace): its shortcuts are, and the one that leaves it too
     await activateMode_nonCancellable(activeMode.map { newConfig.modes[$0] != nil ? $0 : mainModeId })
     if newConfig.startAtLogin != oldConfig.startAtLogin || !isLoginItemSynced {
         isLoginItemSynced = true

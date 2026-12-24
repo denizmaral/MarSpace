@@ -2,7 +2,7 @@ import AppKit
 import Common
 import HotKey
 
-/// Everything the user can configure. It's edited in the settings window and stored by ``SettingsRepository``: the user never
+/// Everything the user can configure. It's edited in the window of MarSpace and stored by ``SettingsRepository``: the user never
 /// edits a file. The runtime ``Config`` is compiled from it (``Settings/compile()``).
 ///
 /// Typed throughout: actions, keys, layouts and directions are enums. Strings are only user data: workspace and mode
@@ -275,7 +275,7 @@ extension Settings.Shortcut {
 
 extension Settings {
     /// The user moved a window of the app to a workspace with a shortcut: the window rule of the app moves its windows
-    /// there, like a rule made in the settings window. Its existing rule (the one for the app alone) gets the workspace
+    /// there, like a rule made in the window of MarSpace. Its existing rule (the one for the app alone) gets the workspace
     /// - Parameter newRuleId: of the rule, if the app has none yet
     /// - Returns: the id of its rule
     @discardableResult

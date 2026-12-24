@@ -60,7 +60,7 @@ struct ColumnScrollGestureTest {
         assertEquals(columns(at: CGPoint(x: 2500, y: 540)), 0) // Another monitor
     }
 
-    /// A window of MarSpace keeps the gestures where it's in front: the settings window behind the windows of another app
+    /// A window of MarSpace keeps the gestures where it's in front: the window of MarSpace behind the windows of another app
     /// would take them over most of the screen. The window server is asked only when a gesture begins over one of them
     @Test func testOwnWindowsKeepTheGesturesWhereTheyAreInFront() {
         let screen = Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080)
@@ -74,28 +74,28 @@ struct ColumnScrollGestureTest {
             let columns = shared.handle(.changed, dx: -120, dy: 0, at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: generation, isOwnWindowInFront: inFront, copy: nil)?.columns
             return (columns, asked)
         }
-        // A part of the settings window that is in front: its own
+        // A part of the window of MarSpace that is in front: its own
         assertEquals(swipe(at: over, inFront: true).columns, 0)
         assertEquals(swipe(at: over, inFront: true).asked, [settings])
         // Covered by the window of another app: the columns move
         assertEquals(swipe(at: over, inFront: false).columns, 1)
-        // Beyond the settings window: nothing to ask the window server
+        // Beyond the window of MarSpace: nothing to ask the window server
         let elsewhere = swipe(at: CGPoint(x: 1500, y: 800), inFront: true)
         assertEquals(elsewhere.columns, 1)
         assertEquals(elsewhere.asked, [])
     }
 
-    /// The settings window moves while the window server is asked (outside the lock): the answer is about the old place,
+    /// The window of MarSpace moves while the window server is asked (outside the lock): the answer is about the old place,
     /// the tap asks again
     @Test func testTheWindowServerIsAskedAgainWhenTheOwnWindowsChangedMeanwhile() {
         let screen = Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080)
         let location = CGPoint(x: 1000, y: 300)
         var shared = TrackpadColumnScrolling.Shared(screens: [screen], ownWindows: [])
         let (asked, generation) = shared.ownWindowsToAsk(.began, at: location)
-        assertEquals(asked, []) // Not over the settings window yet
+        assertEquals(asked, []) // Not over the window of MarSpace yet
         shared.ownWindows = [TrackpadColumnScrolling.OwnWindow(number: 7, rect: Rect(topLeftX: 600, topLeftY: 0, width: 800, height: 600))]
         #expect(shared.beginWhereNothingUsesSwipes(at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: generation, isOwnWindowInFront: false) == nil)
-        // Asked again: the settings window is in front there, the gesture is its own
+        // Asked again: the window of MarSpace is in front there, the gesture is its own
         let again = shared.ownWindowsToAsk(.began, at: location)
         assertEquals(again.windows.map(\.number), [7])
         _ = shared.beginWhereNothingUsesSwipes(at: location, modifiers: [], isContinuous: true, ownWindowsGeneration: again.generation, isOwnWindowInFront: true)
