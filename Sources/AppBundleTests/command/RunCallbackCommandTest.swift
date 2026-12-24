@@ -57,4 +57,13 @@ struct RunCallbackCommandTest {
             exitCode: 2,
         )
     }
+
+    /// Nothing to do is no failure: a script that asks for the exit code goes on
+    @Test(arguments: ["run-callback on-window-detected", "run-callback --for-every-window on-window-detected"])
+    func testNoRuleForTheWindow(_ command: String) async {
+        config.onWindowDetected = []
+        assertEquals(TestWindow.new(id: 1, parent: globalFocus.workspace.rootTilingContainer).focusWindow(), true)
+        let result = await parseCommand(command).cmdOrDie.run(.defaultEnv, .emptyStdin)
+        assertEquals(result, CmdResult(stdout: [], stderr: [], exitCode: Int32ExitCode(rawValue: EXIT_CODE_ZERO)))
+    }
 }
