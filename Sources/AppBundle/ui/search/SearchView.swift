@@ -4,53 +4,124 @@ import SwiftUI
 /// The field and what it finds. The arrow keys choose, ↩ or a click opens
 struct SearchView: View {
     @Bindable var model: SearchModel
-    let prompt: String
     @FocusState private var isTyping: Bool
+    /// The rows also move under a mouse that lies still: that chooses nothing
+    @State private var mouse = NSEvent.mouseLocation
     static let width: CGFloat = 600
+    private static let space: CGFloat = 2
+    private static let edge: CGFloat = 8
+    /// It fits into the smallest window
+    private static let highestList: CGFloat = 440
 
     var body: some View {
         let found = model.found
-        let chosen = model.chosen(of: found)?.target
-        VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                Image(systemName: "magnifyingglass").font(.search).foregroundStyle(.faint).accessibilityHidden(true)
-                TextField("Search", text: $model.query, prompt: Text(prompt).foregroundStyle(.faint))
-                    .textFieldStyle(.plain).labelsHidden().font(.search).foregroundStyle(.text)
-                    .focused($isTyping)
-                    .onSubmit(model.openChosen)
-                    .onKeyPress(.downArrow) { step(1) }
-                    .onKeyPress(.upArrow) { step(-1) }
-                    .onKeyPress(.tab) { step(1) }
-            }
-            .padding(.horizontal, 20)
-            .frame(height: 60)
-            if !found.isEmpty || !model.query.isEmpty { Rectangle().fill(.line).frame(height: PaneLine.height) }
-            if found.isEmpty, !model.query.isEmpty {
-                Text("Nothing has “\(model.query)” in it").font(.body14).foregroundStyle(.quiet).lineLimit(1).frame(height: 56)
-            }
-            VStack(spacing: 2) {
-                ForEach(found) { entry in
-                    SearchRow(entry: entry, isChosen: entry.target == chosen, choose: { model.choose(entry) }, open: { model.open(entry) })
+        ScrollViewReader { list in
+            VStack(spacing: 0) {
+                field(list)
+                if !found.isEmpty || !model.query.isEmpty { Rectangle().fill(.line).frame(height: PaneLine.height) }
+                if found.isEmpty, !model.query.isEmpty {
+                    Text("Nothing has “\(model.query)” in it").font(.body14).foregroundStyle(.quiet).lineLimit(1).frame(height: 56)
                 }
+                if !found.isEmpty { rows(found) }
             }
-            .padding(found.isEmpty ? 0 : 8)
+            .onAppear {
+                isTyping = true
+                scroll(list)
+            }
+            .onChange(of: model.query) { scroll(list) }
         }
         .frame(width: Self.width)
         .floats(RoundedRectangle(cornerRadius: Corner.dialog, style: .continuous), shadow: 40)
-        .onAppear { isTyping = true }
     }
 
-    private func step(_ by: Int) -> KeyPress.Result {
+    private func field(_ list: ScrollViewProxy) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "magnifyingglass").font(.search).foregroundStyle(.faint).accessibilityHidden(true)
+            TextField("Search", text: $model.query, prompt: Text(model.scope.prompt).foregroundStyle(.faint))
+                .textFieldStyle(.plain).labelsHidden().font(.search).foregroundStyle(.text)
+                .focused($isTyping)
+                .onSubmit(model.openChosen)
+                .onKeyPress(.downArrow) { step(1, list) }
+                .onKeyPress(.upArrow) { step(-1, list) }
+                .onKeyPress(.tab) { step(1, list) }
+        }
+        .padding(.horizontal, 20)
+        .frame(height: 60)
+    }
+
+    private func rows(_ found: [Search.Entry]) -> some View {
+        let chosen = model.chosen(of: found)?.target
+        let (height, isAll) = Self.height(of: found)
+        return ScrollView {
+            LazyVStack(spacing: Self.space) {
+                ForEach(found) { entry in
+                    VStack(spacing: 0) {
+                        if let section = entry.section { SearchHeading(title: section) }
+                        SearchRow(entry: entry, isChosen: entry.target == chosen, point: { point(at: entry) }, open: { model.open(entry) })
+                    }
+                }
+            }
+            .padding(Self.edge)
+        }
+        .scrollDisabled(isAll)
+        .frame(height: height)
+        .clipShape(.rect(cornerRadii: .init(bottomLeading: Corner.dialog, bottomTrailing: Corner.dialog), style: .continuous))
+    }
+
+    /// If not all of it fits, it ends in the middle of a row: one sees that it goes on
+    private static func height(of found: [Search.Entry]) -> (CGFloat, isAll: Bool) {
+        var (bottom, cut) = (edge, edge)
+        for entry in found {
+            if entry.section != nil { bottom += SearchHeading.height }
+            let middle = bottom + SearchRow.height / 2
+            if middle <= highestList { cut = middle }
+            bottom += SearchRow.height + space
+        }
+        let all = bottom - space + edge
+        return all <= highestList ? (all, true) : (cut, false)
+    }
+
+    private func point(at entry: Search.Entry) {
+        let now = NSEvent.mouseLocation
+        if now == mouse { return }
+        mouse = now
+        model.choose(entry)
+    }
+
+    private func step(_ by: Int, _ list: ScrollViewProxy) -> KeyPress.Result {
         model.step(by)
+        scroll(list)
         return .handled
+    }
+
+    /// The chosen one is in sight. The mouse is where it was
+    private func scroll(_ list: ScrollViewProxy) {
+        mouse = NSEvent.mouseLocation
+        if let chosen = model.chosen(of: model.found) { list.scrollTo(chosen.id) }
+    }
+}
+
+/// Over the first row of a section
+private struct SearchHeading: View {
+    let title: String
+    static let height: CGFloat = 34
+
+    var body: some View {
+        Text(title).font(.caption13.weight(.medium)).foregroundStyle(.faint).lineLimit(1)
+            .padding(.horizontal, 12).padding(.bottom, 6)
+            .frame(maxWidth: .infinity, alignment: .bottomLeading)
+            .frame(height: Self.height, alignment: .bottom)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
 private struct SearchRow: View {
     let entry: Search.Entry
     let isChosen: Bool
-    let choose: () -> Void
+    /// The mouse is over it
+    let point: () -> Void
     let open: () -> Void
+    static let height: CGFloat = 42
 
     var body: some View {
         HStack(spacing: 12) {
@@ -66,10 +137,10 @@ private struct SearchRow: View {
         }
         .lineLimit(1)
         .padding(.horizontal, 12)
-        .frame(height: 42)
+        .frame(height: Self.height)
         .background { RoundedRectangle(cornerRadius: Corner.highlight, style: .continuous).fill(.well).opacity(isChosen ? 1 : 0) }
         .contentShape(.rect)
-        .onContinuousHover { phase in if case .active = phase, !isChosen { choose() } }
+        .onContinuousHover { phase in if case .active = phase, !isChosen { point() } }
         .onTapGesture(perform: open)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)

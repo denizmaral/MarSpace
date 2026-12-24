@@ -40,8 +40,9 @@ struct SettingsTest {
             .popOut(.toggle), .popOut(.on), .popOut(.off),
             .tileFloatingWindows, .flattenWorkspaceTree, .balanceSizes, .closeWindow, .closeAllWindowsButCurrent,
             .enterMode("service"), .enterMode("main"), .enterMode("it's a mode"),
-            .search, .reloadSettings,
-        ] + MouseTarget.allCases.map(Action.moveMouse)
+            .search, .reloadSettings, .minimizeWindow, .focusMonitor(.next), .focusMonitor(.prev), .summonWorkspace("T"), .summonWorkspace("1#main"),
+            .moveWindowToMonitor(.next, follows: false), .moveWindowToMonitor(.prev, follows: true),
+        ] + MouseTarget.allCases.map(Action.moveMouse) + Action.VolumeStep.allCases.map(Action.volume)
         assertEquals(Set(actions.map(ActionKind.init)), Set(ActionKind.allCases).subtracting([.custom]))
         for action in actions {
             guard case .cmd(let built) = action.command,

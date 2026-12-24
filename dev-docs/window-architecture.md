@@ -253,12 +253,17 @@ it: it is in the user defaults, and chosen in the panel (part 4).
 ### The search
 
 What can be found and how it is ranked is one value, made from `Desk`, the catalog, the shortcuts and the rules. Two surfaces show it: the
-dialog of the window (⌘K, everything), and a panel over all apps (an `Action` with keys of its own, windows and workspaces only). ↩ on
+dialog of the window (⌘K, everything), and a panel over all apps (an `Action` with keys of its own, windows and workspaces only). With what a shortcut or a
+rule can do as its content (`SearchModel.Scope.actions`), the dialog is also where that is chosen, everywhere (`ActionChooser`). ↩ on
 a window or a workspace goes there on the screen (`DeskAction`), on anything else to its place in the window. The panel exists only while
 it is open.
 
 The titles come from the apps, so `Desk` asks for them only while a search or a workspace is open (`watchTitles`), each app on its own: one that hangs
 keeps nobody else's titles back. The order in which the windows were used last is also `Desk`'s, the trees know it within a workspace only.
+
+**What a shortcut or a rule can do:** before anything is typed one row for each `ActionKind`, in its sections. What is typed finds the actions with their values
+(`ActionKind.namedActions`): "Focus left", "Go to workspace T", with the keys that do it already. The one that is replaced stands for its kind, with all that is set. If nothing is
+found, but it is a command line, it is a custom command. `ActionKindTest` compares the list with all commands: one that is missing has its reason there.
 
 **Slips of the fingers** (`TypedWord`): a letter that is wrong, missing or too many, or two that are swapped, each counts as one. Each word that was typed has to begin a word of
 the entry, but for its slips, so it works while the word is only half typed.
@@ -380,8 +385,9 @@ Each test fails without its change.
 | 3 | `DeskPreviewTest` | the place shown while dragging is the place where the window lands: with a dialog, a pinned window, on a floating and on a scrolling workspace, on one with nested containers. A drop on its own workspace, all over it, ends as its picture showed, also where the workspace isn't shown. It changes nothing, also not a window that the user tiled on a floating workspace (`testPreviewsChangeNothing`) |
 | 3 | `HandTest` | the window lands where the picture showed it, the user stays; a pinned window flies to the workspace that is shown; Esc and a drop beside the workspaces change nothing. On its own workspace it trades places, rearranges once the mouse was still, and the focus stays |
 | 3 | `WorkspaceMapTest` | the events of a mouse, sent to the window: a click comes closer wherever it is on a workspace, a window is picked up, carried and dropped, also from close by, and Esc puts it back |
-| 3 | `WindowPagesTest` | the events of a mouse in a window that isn't in front: a rule is carried to another place, the first click opens a rule and presses a drawn key; both ways to a new shortcut are there in the smallest window too, and the keys that are pressed are its keys; a refusal is shown on the map |
+| 3 | `WindowPagesTest` | the events of a mouse in a window that isn't in front: a rule is carried to another place, the first click opens a rule and presses a drawn key; both ways to a new shortcut go through the search, in the smallest window too, and the keys that are pressed are its keys; a refusal is shown on the map |
 | 3 | `ForAWhileTest` | what is told goes away by itself, and the last one counts |
+| 3 | `ActionKindTest`, `ActionSearchTest` | every command is offered, or is none for a shortcut; what is offered works and has a name of its own; it is found by its value, its kind and its command, with its keys |
 | 3 | `SearchTest`, `SearchSlipsTest`, `TypedWordTest` | what is found and what is first; each kind of slip still finds it, at every key; what is typed right is alone; short words, numbers and things that aren't there show nothing |
 | 3 | `DeskTitlesTest` | a window that joins the picture gets its title; a watch of the menu bar item asks for none |
 | 3 | `SettingItemTest` | every key has one item, writing through an item changes the keys of that item only |

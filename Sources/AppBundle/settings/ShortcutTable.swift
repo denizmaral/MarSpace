@@ -35,6 +35,14 @@ struct ShortcutTable: Equatable, Sendable {
             .sorted { ($0.modifiers.rawValue.nonzeroBitCount, $0.modifiers.rawValue, $0.key.carbonKeyCode) < ($1.modifiers.rawValue.nonzeroBitCount, $1.modifiers.rawValue, $1.key.carbonKeyCode) }
     }
 
+    /// The keys of what is all that they do. Of several, those with the fewest modifier keys
+    func chords(ofActionsInMode mode: String) -> [Action: KeyChord] {
+        chords(inMode: mode) { _ in true }.reduce(into: [:]) { chords, chord in
+            guard let actions = winner(chord, inMode: mode)?.actions, let action = actions.singleOrNil() else { return }
+            chords[action.withoutSwitches] = chords[action.withoutSwitches] ?? chord
+        }
+    }
+
     func bindings(ofMode mode: String) -> [String: HotkeyBinding] {
         (claims[mode] ?? [:]).keys.reduce(into: [:]) { bindings, chord in
             guard let binding = winner(chord, inMode: mode)?.binding else { return }

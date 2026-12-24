@@ -18,8 +18,8 @@ public struct MoveNodeToMonitorCmdArgs: CmdArgs {
         ],
     )
 
-    public init(target: MonitorTarget) {
-        self.commonState = .init([])
+    public init(rawArgs: StrArrSlice = [], target: MonitorTarget) {
+        self.commonState = .init(rawArgs)
         self.target = .initialized(target)
     }
 

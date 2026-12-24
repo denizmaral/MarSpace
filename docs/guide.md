@@ -17,7 +17,8 @@ settings: **Shortcuts**, **Rules**, **Look** and **Behavior** (⌘1 to ⌘5).
   still for a moment, it goes beside that window or along a whole edge. That works on workspaces that aren't shown too.
 - **Shortcuts** is a drawing of your keyboard. Hold ⌃, ⌥, ⇧ or ⌘, or click them there, and it shows what the other keys do
   with them. Click a key to change what it does, or a free one to give it a shortcut. **Add Shortcut** goes the other way: choose what
-  is to happen, then press the keys for it.
+  is to happen, then press the keys for it. What it can be is in a list that you can search: type "focus left" or "workspace t". It shows the keys that
+  do it already. A whole command line (`exec-and-forget open -a Terminal`) is taken as it is.
 - ⌘K finds windows, workspaces, shortcuts, rules and settings by their names, also with a typo: "terminla" finds Terminal. ↩ goes
   there: to the real window or workspace on the screen, to anything else in this window.
 - **All fine** at the top right says what was checked. If something is wrong (a shortcut that can't run, an app that doesn't

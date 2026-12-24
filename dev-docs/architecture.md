@@ -42,7 +42,7 @@ shortcut, a window rule or an automation does; `.custom` is the escape hatch for
 - Checklist for a new command:
   - its documentation in `docs/aerospace-<command>.adoc` (the CLI help is generated from it: run `generate.sh`)
   - do `--window-id` and `--workspace` make sense for it?
-  - an `Action` case, if it should be pickable in the window
+  - an `Action` case, if it should be pickable in the window, else its reason in `ActionKindTest`
 
 ## Tree, layout, focus
 

@@ -67,33 +67,51 @@ struct WindowPagesTest {
         }
     }
 
-    /// Both ways to a new shortcut are there, in the smallest window too: what a free key does, and the keys for something. They are menus, which
-    /// a test doesn't open (see ``WindowMouse``)
+    /// First the key, then what it does
     @Test(arguments: [WindowController.smallest, CGSize(width: 1280, height: 860)])
-    func testAFreeKeyOffersAShortcut(in size: CGSize) async throws {
+    func testAFreeKeyGetsAShortcut(in size: CGSize) async throws {
         try await withTheWindow(at: .shortcuts, size: size) { model, mouse in
-            let window = CGRect(origin: .zero, size: size)
-            #expect(window.contains(try mouse.frame(of: "Add Shortcut")))
             try await mouse.click(try mouse.middle(of: KeyLabels.label(.f5)))
             assertEquals(model.keyboard.open, .chord(KeyChord([.control, .option], .f5)))
             try await Task.sleep(for: .milliseconds(600)) // The column has come in
-            #expect(window.contains(try mouse.frame(of: "Choose what it does")))
-            #expect(window.contains(try mouse.frame(of: "Add Shortcut"))) // Without room for its words it still has its name
+            #expect(CGRect(origin: .zero, size: size).contains(try mouse.frame(of: "Add Shortcut"))) // Without room for its words it still has its name
+            try await mouse.click(try mouse.middle(of: "Choose what it does"))
+            try await choose("focus left", "Focus left", model, mouse, size)
+            assertEquals(model.keyboard.recording, nil) // It has its keys
+            try assertTheLastShortcut(model, KeyChord([.control, .option], .f5), .focus(.left))
         }
     }
 
-    /// Once it's chosen what the shortcut does, the keys that are pressed on the real keyboard are its keys
-    @Test func testAnActionGetsTheKeysThatArePressed() async throws {
-        try await withTheWindow(at: .shortcuts) { model, mouse in
-            let before = model.store.settings.modes[0].shortcuts.count
-            model.keyboard.record(.new(.balanceSizes))
+    /// First what it does, then its keys: those that are pressed on the real keyboard
+    @Test(arguments: [WindowController.smallest, CGSize(width: 1280, height: 860)])
+    func testAnActionGetsTheKeysThatArePressed(in size: CGSize) async throws {
+        try await withTheWindow(at: .shortcuts, size: size) { model, mouse in
+            try await mouse.click(try mouse.middle(of: "Add Shortcut"))
+            try await choose("minimize", "Minimize the window", model, mouse, size)
+            assertEquals(model.keyboard.recording, .new(.minimizeWindow))
             try mouse.press(.f5, [.control, .option])
             assertEquals(model.keyboard.recording, nil)
-            let shortcuts = model.store.settings.modes[0].shortcuts
-            assertEquals(shortcuts.count, before + 1)
-            assertEquals(shortcuts.last?.chord, KeyChord([.control, .option], .f5))
-            assertEquals(shortcuts.last.map { Array($0.actions) }, [.balanceSizes])
+            try assertTheLastShortcut(model, KeyChord([.control, .option], .f5), .minimizeWindow)
         }
+    }
+
+    /// The list that is there before anything is typed fits into the window, and so does what was found
+    private func choose(_ query: String, _ title: String, _ model: WindowModel, _ mouse: WindowMouse, _ size: CGSize) async throws {
+        let search = try #require(model.search)
+        try await Task.sleep(for: .milliseconds(400)) // It has come in
+        let window = CGRect(origin: .zero, size: size)
+        #expect(window.contains(try mouse.frame(of: try #require(ActionKind.sections.first).title)))
+        #expect(window.contains(try mouse.frame(of: ActionKind.focus.title)))
+        search.query = query
+        try await Task.sleep(for: .milliseconds(200))
+        try await mouse.click(try mouse.middle(of: title))
+        #expect(model.search == nil)
+    }
+
+    private func assertTheLastShortcut(_ model: WindowModel, _ chord: KeyChord, _ action: Action) throws {
+        let shortcut = try #require(model.store.settings.modes[0].shortcuts.last)
+        assertEquals(shortcut.chord, chord)
+        assertEquals(Array(shortcut.actions), [action])
     }
 
     /// A window that was closed while it was dragged: the map has no column that could say why nothing moved
