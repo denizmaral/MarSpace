@@ -15,6 +15,8 @@ settings: **Shortcuts**, **Rules**, **Look** and **Behavior** (⌘1 to ⌘5).
 - Drag a window to another place on its own workspace, on the whole map or from close by, and it does what
   [dragging it on the screen](#windows-live-in-a-tree) does: it trades places with the window under the mouse, and once you hold the mouse
   still for a moment, it goes beside that window or along a whole edge. That works on workspaces that aren't shown too.
+- With more than one monitor, drag a workspace by its name (or an empty place on it) to another monitor: it's shown there, with all its
+  windows. While you hold it, the map shows how it will be. The panel of the menu bar item does the same.
 - **Shortcuts** is a drawing of your keyboard. Hold ⌃, ⌥, ⇧ or ⌘, or click them there, and it shows what the other keys do
   with them. Click a key to change what it does, or a free one to give it a shortcut. **Add Shortcut** goes the other way: choose what
   is to happen, then press the keys for it. What it can be is in a list that you can search: type "focus left" or "workspace t". It shows the keys that
@@ -31,8 +33,8 @@ window. Change them in Shortcuts; settings that exist already keep their shortcu
 
 | Shortcut | What it does |
 |---|---|
-| ⌃⌥ ← ↓ ↑ → | Focus the window in that direction |
-| ⌃⌥⇧ ← ↓ ↑ → | Move the window: it trades places with the window in that direction, and takes the whole edge at the edge of the screen |
+| ⌃⌥ ← ↓ ↑ → | Focus the window in that direction, also on the next monitor |
+| ⌃⌥⇧ ← ↓ ↑ → | Move the window: it trades places with the window in that direction. At the edge of the screen it goes on to the next monitor, or takes the whole edge |
 | ⌃⌥ and 1 … 9 or A … Z | Go to the workspace with that name |
 | ⌃⌥⇧ and 1 … 9 or A … Z | Move the window to that workspace |
 | ⌃⌥ ⇥ | Go back to the previous workspace |
@@ -66,7 +68,7 @@ You move around the tree in four directions with the **Focus** shortcuts, and ch
 **Move** trades the places of the window and its neighbor: the tiles stay where they are, the windows (and their
 sizes) change places. The neighbor is the window on that side that shares the most of the edge, the top or left one if
 several share the same. Right after the window traded places, the opposite direction moves it back. At the edge of the
-workspace, where the window has no neighbor, it takes the whole edge: e.g. two windows side by side are put on top of
+workspace, where nothing is beside the window, it goes on to the monitor in that direction. If there is none, it takes the whole edge: e.g. two windows side by side are put on top of
 each other, and a window at the bottom becomes a row as wide as the screen. The command line `move left` (a custom
 action) moves a window through the tree like i3 does. With the focus border (Look › Focused window), the windows that a
 move put elsewhere flash for a moment in its colors. With focus-follows-mouse, the mouse pointer on the window goes along
@@ -321,7 +323,11 @@ workspaces), pressing the shortcut of a workspace twice looks at it and comes ba
 - Every workspace belongs to a monitor, the main one unless you assign another (Behavior › Monitors)
 
 Going to a workspace shows it on its monitor and focuses it. You can also move the focused workspace to the next or
-previous monitor.
+previous monitor, or drag a workspace there on the map.
+
+The arrow shortcuts treat your monitors as one big screen: at the edge of a monitor, **Focus** goes on to the nearest
+window of the next one, and **Move** takes the window along to the workspace shown there. Such a move makes no rule for
+the app, unlike the shortcuts that move a window to a workspace or a monitor.
 
 This fits the way most people use a second monitor: a few dedicated workspaces there (a browser, logs, a dashboard),
 and everything else on the main monitor.

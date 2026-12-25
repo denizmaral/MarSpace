@@ -107,10 +107,13 @@ extension MonitorInfo {
         return container.setVisibleWorkspace(workspace)
     }
 
-    /// The workspace comes from the monitor that it's on, which shows another one if it showed this one
+    /// The workspace comes from the monitor that it's on, which shows another one if it showed this one. If the one whose place it takes had the
+    /// focus, it gets it: nobody sees the other one anymore
     /// - Returns: false if the settings assign the workspace to another monitor: nothing changes
     @MainActor func takeWorkspace(_ workspace: Workspace) -> Bool {
         let source = workspace.isVisible ? workspace.workspaceMonitorInfo : nil
+        let focused = globalFocus.workspace
+        let takesThePlaceOfTheFocus = focused != workspace && focused.isVisible && focused.workspaceMonitorInfo.position == position
         guard setVisibleWorkspace(workspace) else { return false }
         if let source, source.position != position {
             let stubWorkspace = getStubWorkspace(for: source)
@@ -119,7 +122,7 @@ extension MonitorInfo {
                 "getStubWorkspace generated incompatible stub workspace (\(stubWorkspace)) for the monitor (\(source))",
             )
         }
-        return true
+        return !takesThePlaceOfTheFocus || workspace.focusWorkspace()
     }
 
     @MainActor func bindWorkspace(_ workspace: Workspace) -> Bool {

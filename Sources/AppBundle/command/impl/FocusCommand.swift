@@ -72,36 +72,15 @@ struct FocusCommand: Command {
     _ args: FocusCmdArgs,
     _ direction: CardinalDirection,
 ) -> BinaryExitCode {
-    switch args.boundaries {
-        case .workspace:
-            return switch args.boundariesAction {
-                case .stop: .succ
-                case .fail: .fail
-                case .wrapAroundTheWorkspace: wrapAroundTheWorkspace(target, io, direction)
-                case .wrapAroundAllMonitors: .fail(io.err("Must be discarded by args parser"))
-            }
-        case .allMonitorsOuterFrame:
-            let currentMonitor = target.workspace.workspaceMonitorInfo
-            guard let (monitors, index) = currentMonitor.findRelativeMonitor(inDirection: direction) else {
-                return .fail(io.err(bugPrompt("Should never happen. Can't find the current monitor")))
-            }
-
-            if let targetMonitor = monitors.getOrNil(atIndex: index) {
-                return .from(bool: targetMonitor.visibleWorkspace.focusWorkspace())
-            } else {
-                guard let wrapped = monitors.get(wrappingIndex: index) else { return .fail(io.err(bugPrompt("\(index) \(monitors)"))) }
-                return hitAllMonitorsOuterFrameBoundaries(target, io, args, direction, wrapped)
-            }
+    if args.boundaries == .allMonitorsOuterFrame {
+        guard let (monitors, index) = target.workspace.workspaceMonitorInfo.findRelativeMonitor(inDirection: direction) else {
+            return .fail(io.err(bugPrompt("Should never happen. Can't find the current monitor")))
+        }
+        let wrapsAround = args.boundariesAction == .wrapAroundAllMonitors
+        if let monitor = wrapsAround ? monitors.get(wrappingIndex: index) : monitors.getOrNil(atIndex: index) {
+            return focus(monitor, from: target.workspace, direction)
+        }
     }
-}
-
-@MainActor private func hitAllMonitorsOuterFrameBoundaries(
-    _ target: LiveFocus,
-    _ io: CmdIo,
-    _ args: FocusCmdArgs,
-    _ direction: CardinalDirection,
-    _ wrappedMonitor: MonitorInfo,
-) -> BinaryExitCode {
     switch args.boundariesAction {
         case .stop:
             return .succ
@@ -110,8 +89,25 @@ struct FocusCommand: Command {
         case .wrapAroundTheWorkspace:
             return wrapAroundTheWorkspace(target, io, direction)
         case .wrapAroundAllMonitors:
-            wrappedMonitor.visibleWorkspace.findInhabitedLeafWindowRecursive(snappedTo: direction.opposite)?.markAsMostRecentChild()
-            return .from(bool: wrappedMonitor.visibleWorkspace.focusWorkspace())
+            return .fail(io.err(bugPrompt("Must be discarded by args parser")))
+    }
+}
+
+/// A step in this direction comes to the monitor: the next one, or the first one after the last one, which may be the same
+@MainActor private func focus(_ monitor: MonitorInfo, from source: Workspace, _ direction: CardinalDirection) -> BinaryExitCode {
+    let workspace = monitor.visibleWorkspace
+    let window = workspace == source ? source.findInhabitedLeafWindowRecursive(snappedTo: direction.opposite) : workspace.windowToEnter(direction)
+    return .from(bool: window?.focusWindow() ?? workspace.focusWorkspace())
+}
+
+extension Workspace {
+    /// The window that a step in this direction comes to from another monitor: the nearest tile. nil: the last used window. So where the tiles
+    /// aren't all in sight (one of them fills the workspace, or the columns go on beside the screen), and where there are none
+    @MainActor
+    fileprivate func windowToEnter(_ direction: CardinalDirection) -> Window? {
+        let isOneInSight = rootTilingContainer.windowThatFillsTheWorkspace != nil || mostRecentWindowRecursive?.parent is MacosFullscreenWindowsContainer
+        if isOneInSight || rootTilingContainer.layout == .scrolling { return nil }
+        return findInhabitedLeafWindowRecursive(snappedTo: direction.opposite)
     }
 }
 

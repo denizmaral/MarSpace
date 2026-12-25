@@ -6,6 +6,7 @@ import Common
 /// A typed action builds its engine command from its values (``command``), without the parser: the same commands as the
 /// CLI, nothing is implemented twice
 enum Action: Codable, Sendable, Hashable {
+    /// At the edge of the workspace it goes on to the monitor in that direction, if there is one
     case focus(CardinalDirection)
     /// The next or the previous window of the workspace, and around at the end (Hyprland's `cyclenext`)
     case cycleFocus(Cycle)
@@ -13,8 +14,8 @@ enum Action: Codable, Sendable, Hashable {
     case focusBackAndForth
     /// What is shown on the next monitor, after the last one on the first one
     case focusMonitor(MonitorStep)
-    /// The window trades places with its neighbor (`swap`). At the edge of the workspace, where it has no neighbor, it takes
-    /// the whole edge (`move`): e.g. two windows side by side are put on top of each other
+    /// The window trades places with its neighbor (`swap`). At the edge of the workspace, where it has no neighbor, it goes on to the monitor
+    /// in that direction, or takes the whole edge (`move`): e.g. two windows side by side are put on top of each other
     case move(CardinalDirection)
     /// The window and its neighbor change places, their containers stay as they are (Hyprland's `swapwindow`)
     case swap(CardinalDirection)
@@ -108,11 +109,11 @@ enum Action: Codable, Sendable, Hashable {
     /// The command and its arguments, as the CLI takes them (not quoted). Empty for a custom command line
     private var words: [String] {
         switch self {
-            case .focus(let direction): ["focus", direction.rawValue]
+            case .focus(let direction): ["focus", "--boundaries", FocusCmdArgs.Boundaries.allMonitorsOuterFrame.rawValue, direction.rawValue]
             case .cycleFocus(let step): ["focus", "--boundaries-action", "wrap-around-the-workspace", step.dfsDirection.rawValue]
             case .focusBackAndForth: ["focus-back-and-forth"]
             case .focusMonitor(let step): ["focus-monitor", "--wrap-around", step.rawValue]
-            case .move(let direction): ["move", direction.rawValue]
+            case .move(let direction): ["move", "--boundaries", MoveCmdArgs.Boundaries.allMonitorsOuterFrame.rawValue, direction.rawValue]
             case .swap(let direction): ["swap", direction.rawValue]
             case .joinWith(let direction): ["join-with", direction.rawValue]
             case .resize(let dimension, let amount):
@@ -179,13 +180,14 @@ enum Action: Codable, Sendable, Hashable {
         let rawArgs = Array(words.dropFirst())
         let args: any CmdArgs
         switch self {
-            case .focus(let direction): args = FocusCmdArgs(rawArgs: rawArgs.slice, cardinalOrDfsDirection: .direction(direction))
+            case .focus(let direction):
+                args = FocusCmdArgs(rawArgs: rawArgs.slice, cardinalOrDfsDirection: .direction(direction)).with(\.rawBoundaries, .allMonitorsOuterFrame)
             case .cycleFocus(let step):
                 args = FocusCmdArgs(rawArgs: rawArgs.slice, cardinalOrDfsDirection: .dfsNextPrev(step.dfsDirection))
                     .with(\.rawBoundariesAction, .wrapAroundTheWorkspace)
             case .focusBackAndForth: args = FocusBackAndForthCmdArgs(rawArgs: rawArgs.slice)
             case .focusMonitor(let step): args = FocusMonitorCmdArgs(rawArgs: rawArgs.slice, target: .relative(step.nextPrev)).with(\.wrapAround, true)
-            case .move(let direction): args = MoveCmdArgs(rawArgs: rawArgs, direction: direction)
+            case .move(let direction): args = MoveCmdArgs(rawArgs: rawArgs, direction: direction).with(\.rawBoundaries, .allMonitorsOuterFrame)
             case .swap(let direction): args = SwapCmdArgs(rawArgs: rawArgs.slice).with(\.target, .initialized(.direction(direction)))
             case .joinWith(let direction): args = JoinWithCmdArgs(rawArgs: rawArgs, direction: direction)
             case .resize(let dimension, let amount):

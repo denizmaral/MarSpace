@@ -34,7 +34,7 @@ struct PanelView: View {
         .background { shape.fill(.floating) }
         .clipShape(shape)
         .overlay { shape.strokeBorder(.lineStrong, lineWidth: Line.thin).allowsHitTesting(false) }
-        .tint(Color(nsColor: .controlAccentColor))
+        .tint(.colorOfTheUser)
         .allowsWindowActivationEvents() // The first click already does something: MarSpace may not be the active app yet
     }
 

@@ -47,7 +47,7 @@ The settings, their file format, the window engine and the CLI stay as they are.
 | Which workspace a typed key means | `WorkspaceKey` | the window, the panel |
 | How large everything on the map is, and where | `MapPlan`, for a `MapStage` | the views, the hand |
 | Where the user is in the panel, and when it closes by itself | `PanelModel` | the menu bar item, which only opens it |
-| What every change of the windows is followed by in the model | `settleWindows()` in `layout/refresh.swift` | the picture of the drop, the tests |
+| What every change of the windows is followed by in the model | `settleWindows()` in `layout/refresh.swift`. After a command `settleWorkspaces()` comes first: which workspaces there are, and where | the picture of the drop, the tests |
 | Which window the mouse holds, over which workspace, and how it lands | `Hand` | the map, which only tells it the steps of the mouse |
 | What is under the mouse on a picture, and where a window is on it | `DeskSurface`, from the picture and the plan of the map | the gesture, the views |
 | The desk as it is after the drop | `Desk.pictureOfTheDrop` | the map |
@@ -163,7 +163,7 @@ most (`docs/rules/performance.md`).
 workspace to a monitor, change the layout of a workspace. It has the ids of what it is about and one function that returns the typed
 `Command`, built from its args, not from a string (like `Action.command`). It runs through `Shell.cmd` in a light session: the reset of the closed
 windows cache, the dialogs that go along and the refresh come from there. What became of it is an
-`Outcome`, never nil: done, or refused with a typed `Refusal` (MarSpace is off, the monitor, the window or the place is gone, or the words of the command). Who shows the picture
+`Outcome`, never nil: done, or refused with a typed `Refusal` (MarSpace is off, the monitor, the window or the place is gone, the settings keep the workspace on its monitor, or the words of the command). Who shows the picture
 runs it through its `DeskRequests` and shows the reason at its lower edge for a while, wherever the user is in it: the window and the panel. The panel closes when the
 user went to a workspace, and stays if that was refused. The menu bar item has no place for a reason and uses `start()`, which nobody waits for.
 
@@ -176,30 +176,39 @@ user went to a workspace, and stays if that was refused. The menu bar item has n
   workspace doesn't have to be shown: `Workspace.drop(of:at:isRearranging:)` lays it out in a `tryOut` and asks `WindowDrop.at` there. One
   difference: a window that is dragged on the screen was clicked and has the focus, on the map what had the focus keeps it. Nothing is
   rearranged on a floating workspace, and a floating window goes back.
-- **Preview.** Where a dragged window would land is shown by trying the real change (`DeskAction.changeTheTrees()` in a `tryOut`, like `WindowDrop.tiles(of:)`). For
+- **Preview.** Where a dragged window or workspace would land is shown by trying the real change (`DeskAction.changeTheTrees()` in a `tryOut`, like `WindowDrop.tiles(of:)`). For
   that, `moveWindowToWorkspace` is split in two. The tree change includes the dialogs that go along (`takeAlong`), as in
   `WindowDrop.apply`. The rule, the focus and the messages stay outside. The try goes on like the session: the floating layout
   of the two workspaces (`applyFloatingLayout()`, the body of the loop of `applyFloatingLayouts()`), then the normalization. On
   a floating workspace the window is shown where it will float. What the floating layout changes and `tryOut` doesn't capture yet
   is captured: `isFloatedByWorkspaceLayout`, `tiledOnFloatingWorkspace`, `floatingFrameToApply`, `floatingFrameOfWorkspaceLayout`, the step
   of the cascade.
+- **A monitor that shows another workspace** is tried like that too: `tryOut` puts back which workspace each monitor shows (`WorkspacesContainer.ShownState`), which
+  workspaces there are (a monitor may need a new one) and the focus. If the workspace whose place is taken had the focus, the one that comes gets it
+  (`takeWorkspace(_:)`): the focus is never on a workspace that nobody sees. Every drop is followed by the steps of the session, `settleWorkspaces()` and `settleWindows()`: an
+  empty workspace that nothing keeps goes away in the picture too.
 - Moving a workspace to a monitor is a move of now, like the command. A workspace that the settings assign to a monitor can't be
-  moved, and the card says so. Remembering the monitor over docking and restarts is a feature of its own, which comes after
+  moved: the column says so, and a drop is refused with that reason (`Refusal.workspaceIsKept`). Remembering the monitor over docking and restarts is a feature of its own, which comes after
   this.
 - A move of a window has no undo: dragging it back is one. ⌘Z stays with the settings, as today.
 
-**The drag.** `Hand` holds the window from the first step of the mouse until it is at its new place, and is the only one that knows it:
+**The drag.** `Hand` holds a window, or a whole workspace, from the first step of the mouse until it is at its new place, and is the only one that knows it:
 
 - `Hand` asks `Desk` what a drop does where the mouse is (`action(dropping:on:at:isRearranging:)`) and has it hold the window for that
   (`hold(for:)`): `Desk` tries it and has the result as `pictureOfTheDrop`. What is shown and what is done is the same `DeskAction`. The place
   comes from the desk as it is, never from the picture of the drop: there the window is under the mouse already. The map draws that picture instead of the present one: the windows there make room, and the slot of the held window
   is where it lands. Every session takes both pictures again, so the picture under the mouse follows what happens meanwhile.
-- The workspaces stay where they were when the window was picked up (`HeldWindow.desk`): one that would become empty doesn't run away from
+- **A whole workspace** is held where no window is under the mouse: by its name, or its ground (`DeskSurface.thing(at:)`). Only a map with the workspaces of
+  several monitors has a place for it, so not from close by. The monitor whose workspaces are at the height of the mouse gets it (`MapPlan.monitor(at:)`). It's shown there already
+  while it's held, and the others make room. That monitor stays under the mouse on the map (`MapPlan.rearranged(for:keeping:)`; where the map has no room left it moves, by up to 60 points), and what the mouse means is decided on the one from before: nothing
+  runs away from the mouse. That map stays until it has landed (`HeldThing.mapOfTheDrop`): the desk has the workspace on the other monitor earlier. A workspace that can't go there stays where it is, and the drop says why.
+- The outline in the accent color of macOS says where what is held lands (`Hand.landingPlace`): around the workspace that gets the window, or around the workspace that is held.
+- The workspaces stay where they were when the window was picked up (`HeldThing.desk`): one that would become empty doesn't run away from
   the mouse. Once the window has landed, the map goes to its new plan.
 - Letting go is over when two things are: the picture of the window has flown to its slot, and the command has moved the real one. Until
   then the map shows the desk of the drop, so nothing jumps back in between.
 - Esc, a drop beside the workspaces, and a gesture that macOS ends put the window back. Nothing is moved.
-- If the window is gone when it is dropped, the drop is refused, and nothing is moved.
+- If the window or the monitor is gone when it is dropped, the drop is refused, and nothing is moved.
 - Only the held tile reads where the mouse is: a step of the mouse doesn't draw the map again.
 - No event comes while the mouse is still. `Hand` asks again every 30 ms, like `WindowDrag`: a drag that rests begins to rearrange, and the
   place follows a desk that changes under the mouse.
@@ -380,6 +389,7 @@ styles), `CLAUDE.md`, `settings-architecture.md`.
    it is merged.
 4. **The panel. Done.** The same map with a plan of its own. The old panel is deleted, with what only it had: the star, the context menu and the double tiles, the string that a
    dragged window was, the item drawn large at its top. The workspaces of the row are chosen on the page of the menu bar item.
+5. **Between monitors.** The arrow shortcuts go on to the next monitor, and a workspace is dragged to another one on the map.
 
 ## How it is checked
 
@@ -417,6 +427,8 @@ Each test fails without its change.
 | 4 | `PanelTest` | every style fits the built-in display on both pages; as high for every style under the mouse, and the palette stays under it; the steps to the permission keep it open |
 | 4 | `BorrowedKeyboardTest` | the last window of MarSpace that closes gives the keyboard to the window with the focus, or lets macOS go back; the panel hands it on to the search and the window; on an empty workspace the user stays; an app that gets it ends the loan for all of them |
 | 4 | `PanelMouseTest` | the events of a mouse and the keys: a click and a key go there and close it; a window is carried to another workspace, the panel stays, and the right window gets the keyboard in the end; while MarSpace is off it says so; each button leads where it says; a style is chosen, its preview ends |
+| 5 | `NextMonitorTest` | the arrow shortcuts at the edge of a monitor: the focus goes on to the nearest window and back, also around all monitors, and ends no fullscreen; a window goes on at once, also one of a column, comes in at the near side and makes no rule; without a monitor there it takes the edge |
+| 5 | `WorkspaceInTheHandTest`, `DeskPreviewTest`, `MapPlanTest` | a workspace is carried to another monitor in the window and in the panel, and lands where the picture showed it; that picture is the desk after it, and trying it changes nothing; the monitors stay where they are meanwhile; it goes back on its own one and with Esc; refused with the reason if the monitor is gone or the settings keep it |
 
 - The characterization test of the user's settings stays unchanged: the new window changes no setting by being there.
 - Measured and compared with the settings window before it: see “Measured”. For part 2, how long the menu bar item takes to follow a switch of

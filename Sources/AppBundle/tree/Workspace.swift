@@ -15,6 +15,12 @@ import Common
         sorted.insert(workspace, at: sorted.firstIndex { workspace < $0 } ?? sorted.endIndex)
     }
 
+    /// These and no others, in their order
+    static func restore(_ workspaces: [Workspace]) {
+        if sorted.elementsEqual(workspaces, by: ===) { return }
+        (byName, sorted) = (Dictionary(uniqueKeysWithValues: workspaces.map { ($0.name, $0) }), workspaces)
+    }
+
     /// All at once: one pass over `sorted`, however many there are
     static func remove(_ workspaces: [Workspace]) {
         for workspace in workspaces {
@@ -39,6 +45,9 @@ final class Workspace: TreeNode, NonLeafTreeNodeObject, Hashable, Comparable {
 
     /// Sorted by name
     @MainActor static var all: [Workspace] { Registry.sorted }
+
+    /// - Parameter workspaces: ``all`` as it was. Only for `tryOut`: a change that is taken back may have made new ones
+    @MainActor static func restore(all workspaces: [Workspace]) { Registry.restore(workspaces) }
 
     @MainActor static func get(byName name: String) -> Workspace {
         if let existing = Registry[name] {

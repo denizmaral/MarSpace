@@ -25,9 +25,10 @@ struct WorkspaceMap: View {
     var body: some View {
         let held = hand.held
         let shown = hand.pictureOfTheDrop ?? picture
-        let plan = MapPlan(held?.desk ?? picture, on: stage)
+        let planUnderTheMouse = MapPlan(held?.desk ?? picture, on: stage)
+        let plan = hand.planOfTheDrop(planUnderTheMouse)
         let camera = closeUp.flatMap { closeUp in plan.screens[closeUp.workspace].map { Camera(showing: $0, in: closeUp.place) } } ?? Camera()
-        let visiblePlan = closeUp.map { plan.seen(through: camera, closeTo: $0.workspace) } ?? plan
+        let visiblePlan = closeUp.map { planUnderTheMouse.seen(through: camera, closeTo: $0.workspace) } ?? planUnderTheMouse
         ZStack(alignment: .topLeading) {
             if case .window = stage { Dots(scale: camera.scale, x: camera.offset.x, y: camera.offset.y).opacity(closeUp == nil ? 1 : 0) }
             ForEach(picture.monitors, id: \.position) { monitor in
@@ -45,7 +46,7 @@ struct WorkspaceMap: View {
                     WorkspaceCard(
                         workspace: workspace, size: rect.size, label: CGSize(width: screen.width, height: plan.label), stage: stage, isLabeled: closeUp == nil,
                         corners: MapCorners(radius: border.radius, scale: rect.width / monitor.size.width),
-                        monitor: picture.nameOfMonitor(showing: workspace), slot: held?.window.id, isTarget: held.map { $0.target == workspace.name && $0.source != workspace.name } ?? false,
+                        monitor: picture.nameOfMonitor(showing: workspace), slot: held?.window?.id, isHeld: held?.workspace?.name == workspace.name, isTarget: hand.landingPlace == workspace.name,
                         border: border, titles: isClose ? titles : [:],
                     ) { choose(workspace) }
                         .offset(x: rect.minX, y: rect.minY)
@@ -63,7 +64,7 @@ struct WorkspaceMap: View {
                     .opacity(closeUp == nil || closeUp?.workspace == ringed.name ? 1 : 0)
                     .zIndex(1)
             }
-            if let held { HeldTile(held: held, corner: MapCorners(radius: border.radius, scale: 0).ofAWindow).zIndex(2) } // Like on the smallest workspace
+            if let held { HeldTile(held: held, stage: stage, label: plan.label, corners: MapCorners(radius: border.radius, scale: 0), border: border).zIndex(2) } // Like on the smallest workspace
         }
         .frame(width: size(plan).width, height: size(plan).height, alignment: .topLeading)
         .contentShape(.rect)
@@ -87,14 +88,17 @@ struct WorkspaceMap: View {
     }
 }
 
-/// The window that is held, over everything
+/// What is held, over everything
 private struct HeldTile: View {
-    let held: HeldWindow
-    let corner: CGFloat
+    let held: HeldThing
+    let stage: MapStage
+    /// The height of the name under a workspace
+    let label: CGFloat
+    let corners: MapCorners
+    let border: Settings.Appearance.FocusBorder
 
     var body: some View {
-        let frame = CGRect(origin: .zero, size: held.size)
-        WindowTile(tile: .init(window: held.window, rect: frame, visible: frame, coversAnother: false), corner: corner)
+        thing
             .compositingGroup()
             .elevated(.carried, !held.isLanding)
             .offset(x: -held.size.width / 2, y: -held.size.height / 2)
@@ -103,6 +107,29 @@ private struct HeldTile: View {
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
+
+    @ViewBuilder private var thing: some View {
+        switch held.thing {
+            case .window(let window):
+                let frame = CGRect(origin: .zero, size: held.size)
+                WindowTile(tile: .init(window: window, rect: frame, visible: frame, coversAnother: false), corner: corners.ofAWindow)
+            case .workspace(let workspace):
+                WorkspaceScreen(workspace: workspace, size: held.size, corners: corners, border: border, pointed: .constant(nil))
+                    .overlay { RoundedRectangle(cornerRadius: corners.ofTheScreen, style: .continuous).strokeBorder(.lineStrong, lineWidth: Line.thin) }
+                    .overlay(alignment: .bottomLeading) { // Without it, it could be one of its windows
+                        WorkspaceName(workspace: workspace, stage: stage).fixedSize().padding(.horizontal, 4).background(stage.ground, in: .rect(cornerRadius: Corner.miniature))
+                            .frame(height: label).offset(y: label)
+                    }
+        }
+    }
+}
+
+/// Where there is no room under it
+private struct NameOnAScreen: View {
+    let name: String
+    let isLit: Bool
+
+    var body: some View { Text(name).font(.caption13.weight(.medium)).foregroundStyle(isLit ? .text : .faint).lineLimit(1) }
 }
 
 extension WorkspacePicture {
@@ -127,7 +154,9 @@ private struct WorkspaceCard: View {
     let monitor: String?
     /// The window that is held
     let slot: OpaqueWindowId?
-    /// It gets that window
+    /// It's held itself: this is where it goes, or where it was
+    let isHeld: Bool
+    /// What is held lands here
     let isTarget: Bool
     let border: Settings.Appearance.FocusBorder
     let titles: [OpaqueWindowId: String]
@@ -145,10 +174,10 @@ private struct WorkspaceCard: View {
         WorkspaceScreen(workspace: workspace, size: size, corners: corners, slot: slot, border: border, titles: titles, pointed: $pointedWindow)
             .overlay {
                 if isSmall {
-                    Text(workspace.name).font(.caption13.weight(.medium)).foregroundStyle(isLit ? .text : .faint).lineLimit(1).opacity(isLabeled ? 1 : 0)
+                    NameOnAScreen(name: workspace.name, isLit: isLit).opacity(isLabeled ? 1 : 0)
                 }
             }
-            .overlay { shape.strokeBorder(isLit ? .lineStrong : .line, lineWidth: isTarget ? Line.strong : Line.thin) }
+            .overlay { shape.strokeBorder(isLit ? .lineStrong : .line, lineWidth: Line.thin) }
             .background { shape.fill(.desktop).elevated(.pointed, isLit && isLabeled) }
             .overlay(alignment: .bottomLeading) {
                 if !isSmall {
@@ -163,6 +192,8 @@ private struct WorkspaceCard: View {
                     .opacity(isLabeled ? 1 : 0)
                 }
             }
+            .opacity(isHeld ? Pale.carried : 1)
+            .overlay { if isTarget { shape.strokeBorder(.colorOfTheUser, lineWidth: Line.strong) } }
             .contentShape(.rect)
             .onPointer { inside in Motion.press.run { isPointed = inside } }
             .onTapGesture(perform: choose)

@@ -24,6 +24,7 @@ enum DeskAction: Equatable {
         case monitorIsGone
         case windowIsClosed
         case placeIsGone
+        case workspaceIsKept
         /// What the command said, or the name of the workspace is no name
         case words(String)
 
@@ -33,6 +34,7 @@ enum DeskAction: Equatable {
                 case .monitorIsGone: "This monitor isn't connected anymore"
                 case .windowIsClosed: "This window is closed already"
                 case .placeIsGone: "The windows there have changed meanwhile"
+                case .workspaceIsKept: "Your settings keep this workspace on its monitor"
                 case .words(let words): words.isEmpty ? "That isn't possible now" : words
             }
         }
@@ -86,7 +88,9 @@ enum DeskAction: Equatable {
             if let command = try command {
                 let result = await command.run(.defaultEnv, .emptyStdin)
                 // A command speaks to who typed it: that the window of a picture was closed meanwhile is said here
-                if result.exitCode.rawValue != EXIT_CODE_ZERO { throw isWindowClosed ? .windowIsClosed : .words(result.stderr.joined(separator: "\n")) }
+                if result.exitCode.rawValue != EXIT_CODE_ZERO {
+                    throw isWindowClosed ? .windowIsClosed : isWorkspaceKept ? .workspaceIsKept : .words(result.stderr.joined(separator: "\n"))
+                }
             } else if case .placeWindow(let id, let drop) = self {
                 guard changeTheTrees() else { throw isWindowClosed ? .windowIsClosed : .placeIsGone }
                 if let window = Window.get(byId: id) { MoveFlash.shared.flashAfterLayout(drop.movedWindows(window)) }
@@ -100,7 +104,7 @@ enum DeskAction: Equatable {
     }
 
     /// Only what a drop changes in the trees, also for the picture of what comes out (see ``DeskPicture/after(_:places:)``)
-    /// - Returns: false: nothing. The window is gone or there already, or the place is gone
+    /// - Returns: false: nothing. The window is gone or there already, the place is gone, or the settings keep the workspace on its monitor
     @MainActor
     func changeTheTrees() -> Bool {
         switch self {
@@ -114,7 +118,12 @@ enum DeskAction: Equatable {
                 guard let window = Window.get(byId: id), drop.canApply(to: window) else { return false }
                 drop.applyKeepingTheFocus(to: window)
                 return true
-            case .goToWorkspace, .goToWindow, .moveWorkspace, .setLayout: return false
+            case .moveWorkspace(let name, let position):
+                guard let workspace = Workspace.all.first(where: { $0.name == name }), workspace.workspaceMonitorInfo.position != position,
+                      let monitor = globalSortedMonitorInfos.first(where: { $0.position == position })
+                else { return false }
+                return monitor.takeWorkspace(workspace)
+            case .goToWorkspace, .goToWindow, .setLayout: return false
         }
     }
 
@@ -124,6 +133,13 @@ enum DeskAction: Equatable {
             case .goToWindow(let window), .moveWindow(let window, _), .placeWindow(let window, _): Window.get(byId: window) == nil
             case .goToWorkspace, .moveWorkspace, .setLayout: false
         }
+    }
+
+    /// The only reason why a monitor that is connected doesn't get it
+    @MainActor
+    private var isWorkspaceKept: Bool {
+        guard case .moveWorkspace(let name, _) = self else { return false }
+        return Workspace.all.first { $0.name == name }?.forceAssignedMonitorInfo != nil
     }
 
     /// The user leaves the picture for what is on the screen

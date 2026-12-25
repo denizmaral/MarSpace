@@ -247,7 +247,7 @@ struct SwapCommandTest {
         assertEquals(root.layoutDescription, .h_tiles([.window(3), .v_accordion([.window(2), .window(1)])]))
     }
 
-    /// The action "Move the window": a swap, and at the edge of the workspace the window takes the whole edge
+    /// The action "Move the window": a swap, and at the edge of the workspace, with no monitor behind it (`NextMonitorTest`), the window takes the whole edge
     @Test func testMoveAction_swapsAndTakesTheWholeEdgeAtTheEdge() async {
         config.enableNormalizationFlattenContainers = true
         let workspace = Workspace.get(byName: name)

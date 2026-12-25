@@ -40,7 +40,7 @@ final class SearchPanel: NSObject, NSWindowDelegate {
         window.delegate = self
         // As large as the search can get: it's empty where nothing is drawn, a click there goes to what is under it
         window.contentView = NSHostingView(rootView: SearchView(model: model)
-            .tint(Color(nsColor: .controlAccentColor))
+            .tint(.colorOfTheUser)
             .padding(.top, SearchPanelWindow.shadow)
             .frame(width: SearchPanelWindow.size.width, height: SearchPanelWindow.size.height, alignment: .top)
             .onExitCommand { [weak self] in self?.close() })

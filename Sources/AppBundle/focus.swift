@@ -56,6 +56,13 @@ private struct FrozenFocus: AeroAny, Equatable {
     return FrozenFocus(windowId: nil, workspaceName: monitor.visibleWorkspace.name, monitor: monitor.toMonitorOrRearrangeMonitors())
 }()
 
+/// Runs `change` and takes back what it does to the focus, see `tryOut`
+@MainActor func keepingTheFocus<T>(_ change: () -> T) -> T {
+    let focus = _focus
+    defer { _focus = focus }
+    return change()
+}
+
 /// Global focus.
 /// Commands must be cautious about accessing this property directly. There are legitimate cases.
 /// But, in general, commands must firstly check --window-id, --workspace, AEROSPACE_WINDOW_ID env and

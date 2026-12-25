@@ -10,8 +10,8 @@ import Common
 /// The layout leaves the window that is dragged or resized with the mouse alone. A try gives it its tile like any other one.
 ///
 /// `change` can't await: no session sees the trees that are tried. It must not send frames (lay out with
-/// `Workspace.tilesOnTheScreen()`, not with `layoutWorkspace()`), and it changes only the nodes of the workspaces and the
-/// minimized windows (a window that leaves its place gives its weight back to its dwindle split anchor, which may be
+/// `Workspace.tilesOnTheScreen()`, not with `layoutWorkspace()`), and it changes only the nodes of the workspaces, which one each monitor shows,
+/// which ones there are, the focus and the minimized windows (a window that leaves its place gives its weight back to its dwindle split anchor, which may be
 /// minimized, see `returnWeightToDwindleSplitAnchor()`)
 /// - Parameter gaps: what is tried is laid out with them. nil: with those of the engine
 @MainActor
@@ -29,9 +29,14 @@ func tryOut<T>(_ workspaces: [Workspace], gaps: Gaps? = nil, _ change: () -> T) 
         for parent in workspace.parents where seen.insert(ObjectIdentifier(parent)).inserted { nodes.append(parent) }
     }
     collect(macosMinimizedWindowsContainer)
+    for monitor in Monitor.all { // Also one that has no workspace yet
+        for node in [monitor] + monitor.children where seen.insert(ObjectIdentifier(node)).inserted { nodes.append(node) }
+    }
     let trees = nodes.map { ($0, $0.treeState) }
     let shapes = nodes.compactMap { $0 as? TilingContainer }.map { ($0, $0.shapeState) }
     let places = nodes.compactMap { $0 as? Window }.map { ($0, $0.placeState) }
+    let shown = nodes.compactMap { $0 as? WorkspacesContainer }.map { ($0, $0.shownState) }
+    let all = Workspace.all
     let memories = workspaceLayoutMemories // The next step of the cascade of a floating workspace
     let manipulated = currentlyManipulatedWithMouseWindowId
     currentlyManipulatedWithMouseWindowId = nil
@@ -44,7 +49,9 @@ func tryOut<T>(_ workspaces: [Workspace], gaps: Gaps? = nil, _ change: () -> T) 
         for (node, state) in trees { node.restore(state) }
         for (container, state) in shapes { container.restore(state) }
         for (window, state) in places { window.restore(state) }
+        for (container, state) in shown { container.restore(state) }
+        Workspace.restore(all: all)
         workspaceLayoutMemories = memories
     }
-    return change()
+    return keepingTheFocus(change)
 }

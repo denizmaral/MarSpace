@@ -44,7 +44,9 @@ include::util/conditional-options-header.adoc[]
 --boundaries <boundary>::
 Defines focus boundaries. +
 `<boundary>` possible values: `(workspace|all-monitors-outer-frame)`. +
-The default is: `workspace`
+The default is: `workspace` +
+`all-monitors-outer-frame`: at the edge of the workspace the focus goes on to the nearest tile of the monitor in that direction.
+It goes to the last used window there if one window fills the workspace, if the workspace scrolls, and if it has no tiles.
 
 --boundaries-action <action>::
 Defines the behavior when requested to cross the `<boundary>`. +

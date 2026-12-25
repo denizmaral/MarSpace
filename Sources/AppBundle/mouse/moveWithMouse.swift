@@ -241,11 +241,7 @@ extension CGPoint {
         virtual: Bool,
         fullscreenCoversAll: Bool,
     ) -> Window? {
-        if fullscreenCoversAll {
-            if let window = tree.mostRecentWindowRecursive, window.isFullscreen {
-                return window
-            }
-        }
+        if fullscreenCoversAll, let window = tree.windowThatFillsTheWorkspace { return window }
         return _findWindowRecursively(in: tree, virtual: virtual)
     }
 

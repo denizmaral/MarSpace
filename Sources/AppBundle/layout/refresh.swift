@@ -184,12 +184,18 @@ func refreshModel_nonCancellable() async {
         // last session of the drag may be still under way and mark the window again. A window that stayed marked wasn't
         // laid out, and the layout changes weren't persisted until the next click: a restart brought an old layout back
         if currentlyManipulatedWithMouseWindowId != nil && !isLeftMouseButtonDown { endManipulationWithMouse() }
-        Workspace.garbageCollectUnusedWorkspaces()
-        Workspace.forceAssignWorkspaces()
-        Workspace.movePinnedWindowsToVisibleWorkspaces() // The callbacks see them where the user does
+        settleWorkspaces() // The callbacks see them, and their windows, where the user does
         await checkOnFocusChangedCallbacks_nonCancellable()
         settleWindows() // E.g. a command moved a window to a floating workspace, or a callback showed another workspace
     }
+}
+
+/// What every command is followed by, before ``settleWindows()``: which workspaces there are, and on which monitor. Can be tried like that one
+@MainActor
+func settleWorkspaces() {
+    Workspace.garbageCollectUnusedWorkspaces()
+    Workspace.forceAssignWorkspaces()
+    Workspace.movePinnedWindowsToVisibleWorkspaces()
 }
 
 /// What every change of the windows is followed by: each one is where its workspace and its pin put it, and the trees are normalized.

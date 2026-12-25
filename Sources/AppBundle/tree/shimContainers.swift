@@ -10,6 +10,21 @@ final class WorkspacesContainer: TreeNode, NonLeafTreeNodeObject {
     /// What the monitor showed when the focus left it, see ``MonitorInfo/space``
     var spaceWhenTheFocusLeft: MonitorSpace = .desktop
     @MainActor init(parent: Monitor) { super.init(parent: parent, adaptiveWeight: 1, index: INDEX_BIND_LAST) }
+
+    /// What a change of the tree can change of it besides ``TreeNode/TreeState``
+    struct ShownState {
+        fileprivate let visible: String?
+        fileprivate let previous: String?
+        fileprivate let spaceWhenTheFocusLeft: MonitorSpace
+    }
+
+    @MainActor var shownState: ShownState {
+        ShownState(visible: visibleWorkspaceNameOrStale, previous: prevVisibleWorkspaceName, spaceWhenTheFocusLeft: spaceWhenTheFocusLeft)
+    }
+
+    @MainActor func restore(_ state: ShownState) {
+        (visibleWorkspaceNameOrStale, prevVisibleWorkspaceName, spaceWhenTheFocusLeft) = (state.visible, state.previous, state.spaceWhenTheFocusLeft)
+    }
 }
 
 final class MacosFullscreenWindowsContainer: TreeNode, NonLeafTreeNodeObject {

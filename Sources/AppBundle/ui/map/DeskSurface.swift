@@ -6,18 +6,35 @@ struct DeskSurface {
     let picture: DeskPicture
     let plan: MapPlan
 
+    /// What the mouse can carry
+    enum Thing: Equatable {
+        case window(WindowPicture)
+        case workspace(WorkspacePicture)
+    }
+
     struct Found {
-        let window: WindowPicture
+        let thing: Thing
+        /// The workspace that it is, or that it's on
         let workspace: String
         let frame: CGRect
     }
 
+    /// The window in front at the point. Where none is, on the ground of a workspace or on its name, the workspace, if there is another monitor
+    /// that it can go to
+    func thing(at point: CGPoint) -> Found? {
+        if let window = window(at: point) { return window }
+        guard plan.heights.count > 1, let workspace = picture.workspaces.first(where: { plan.card(of: $0.name)?.contains(point) == true }),
+              let screen = plan.screens[workspace.name]
+        else { return nil }
+        return Found(thing: .workspace(workspace), workspace: workspace.name, frame: screen)
+    }
+
     /// The window in front at the point
-    func window(at point: CGPoint) -> Found? {
+    private func window(at point: CGPoint) -> Found? {
         for workspace in picture.workspaces {
             guard let screen = plan.screens[workspace.name], screen.contains(point) else { continue }
             let tile = workspace.tiles(in: screen.size).last { $0.rect.offsetBy(dx: screen.minX, dy: screen.minY).contains(point) }
-            return tile.map { Found(window: $0.window, workspace: workspace.name, frame: $0.rect.offsetBy(dx: screen.minX, dy: screen.minY)) }
+            return tile.map { Found(thing: .window($0.window), workspace: workspace.name, frame: $0.rect.offsetBy(dx: screen.minX, dy: screen.minY)) }
         }
         return nil
     }

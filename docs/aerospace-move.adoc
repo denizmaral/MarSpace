@@ -34,7 +34,9 @@ include::./util/window-id-flag-desc.adoc[]
 --boundaries <boundary>::
 Defines move boundaries. +
 `<boundary>` possible values: `(workspace|all-monitors-outer-frame)`. +
-The default is: `workspace`
+The default is: `workspace` +
+`all-monitors-outer-frame`: a window that has no other one beside it in that direction goes on to the monitor there.
+Without a monitor there it moves within the workspace.
 
 --boundaries-action <boundary-action>::
 Defines the behavior when requested to move across the `<boundary>`. +

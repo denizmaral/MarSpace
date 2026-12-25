@@ -153,7 +153,7 @@ extension TreeNode {
                 window.isParkedOffTheScreen = false // Unless its column is off the screen, see layoutScrolling
                 if window.windowId == currentlyManipulatedWithMouseWindowId { return .zero } // Its size follows the mouse
                 lastAppliedLayoutVirtualRect = virtual
-                if window.isFullscreen && window == context.workspace.rootTilingContainer.mostRecentWindowRecursive {
+                if window.isFullscreen && window == context.workspace.rootTilingContainer.windowThatFillsTheWorkspace {
                     lastAppliedLayoutPhysicalRect = nil
                     if context.sendsNothing { // The containers don't move it
                         let rect = window.fullscreenRect(context)
@@ -264,6 +264,13 @@ extension TilingContainer {
         }
         return count
     }
+}
+
+extension TilingContainer {
+    /// Of a root container: the tile in the fullscreen of MarSpace, over all others. The last used one: one that was left for another tile
+    /// isn't fullscreen anymore (its next layout ends it)
+    @MainActor
+    var windowThatFillsTheWorkspace: Window? { mostRecentWindowRecursive?.takeIf(\.isFullscreen) }
 }
 
 private struct LayoutContext {

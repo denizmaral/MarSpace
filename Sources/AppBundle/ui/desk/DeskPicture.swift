@@ -19,6 +19,16 @@ struct DeskPicture: Equatable {
         return workspaces.filter { !$0.windows.isEmpty }.max { $0.windows.count < $1.windows.count } ?? focusedWorkspace
     }
 
+    /// - Parameter index: in ``monitors``
+    func workspace(shownOnMonitor index: Int) -> WorkspacePicture? { workspaces.first { $0.isVisible && $0.monitorIndex == index } }
+
+    /// What a workspace does that is dropped on a monitor: it's shown there. A monitor that is gone meanwhile refuses it
+    /// - Returns: nil: it's on that monitor already
+    func drop(of workspace: String, onMonitor position: MonitorPosition) -> DeskAction? {
+        let own = workspaces.first { $0.name == workspace }.flatMap { monitors.getOrNil(atIndex: $0.monitorIndex) }
+        return own?.position == position ? nil : .moveWorkspace(workspace, toMonitor: position)
+    }
+
     /// The name of the monitor that shows the workspace. nil if none does, or if there is only one: nothing to tell apart
     func nameOfMonitor(showing workspace: WorkspacePicture) -> String? {
         monitors.count > 1 && workspace.isVisible ? monitors.getOrNil(atIndex: workspace.monitorIndex)?.name : nil
@@ -28,7 +38,7 @@ struct DeskPicture: Equatable {
     /// are a window in the fullscreen of MarSpace
     var text: String {
         (mode.map { "(\($0)) " } ?? "") + monitors.indices.compactMap { index in
-            workspaces.first { $0.isVisible && $0.monitorIndex == index }.map { workspace in
+            workspace(shownOnMonitor: index).map { workspace in
                 (workspace.isFocused && monitors.count > 1 ? "*" : "") + (workspace.hasFullscreenWindows ? "[\(workspace.name)]" : workspace.name)
             }
         }.joined(separator: " │ ")
@@ -108,11 +118,12 @@ extension PlacesOfThePicture {
 extension DeskPicture {
     /// The picture that the desk will have after the action: its change is tried, with the steps that follow it in the session
     ///
-    /// - Returns: nil if nothing would change: the window is gone or there already, or the workspace is gone
+    /// - Returns: nil if nothing would change (``DeskAction/changeTheTrees()``)
     @MainActor
     static func after(_ action: DeskAction, places: PlacesOfThePicture?) -> DeskPicture? {
         tryOut(Workspace.all) { // A pinned window goes on to the workspace that is shown
             guard action.changeTheTrees() else { return nil }
+            settleWorkspaces()
             settleWindows()
             return now(places: places)
         }

@@ -52,6 +52,11 @@ extension ShapeStyle where Self == Ink {
     static var shade: Ink { Ink(light: 0x0000_002E, dark: 0x0000_00CC) }
 }
 
+extension ShapeStyle where Self == Color {
+    /// The accent color of macOS, which the user chose: what is switched on, and where something that is held lands
+    static var colorOfTheUser: Color { Color(nsColor: .controlAccentColor) }
+}
+
 /// The corners: the larger the thing, the rounder
 enum Corner {
     /// The tiles of the mark of MarSpace
@@ -85,7 +90,7 @@ enum Corner {
 /// How thick a line around something is
 enum Line {
     static let thin: CGFloat = 1
-    /// Around what is chosen, or gets the window that the mouse carries
+    /// Around what is chosen, and where something lands that the mouse carries
     static let strong: CGFloat = 2
     /// Around a window on a picture. Less than a point: the many small ones on the map would be a grid otherwise
     static let windowEdge: CGFloat = 0.75
@@ -106,6 +111,8 @@ enum Pale {
     static let idle = 0.55
     /// The ground of a row under the mouse, where the chosen one has all of it
     static let pointed = 0.5
+    /// A workspace on the map while the mouse carries it: it's in the hand, and one still sees what is on it
+    static let carried = 0.35
     /// The place that a carried window gets: the windows around it and the carried one over it stay clearer
     static let slot = 0.14
     /// The third tile of the mark of MarSpace, which the other two stand out from
