@@ -80,7 +80,7 @@ func leaveOnTheScreen(_ windows: [Window]) -> DispatchGroup {
 }
 
 extension Window {
-    /// nil: MarSpace never moved it, and doesn't now. The place of a popup is its app's: a widget on the desktop is one of Notification Center
+    /// nil: it stays where it is, a popup that doesn't wait in the corner. Its place is its app's: a widget on the desktop is one of Notification Center
     @MainActor
     var placeAtQuit: PlaceAtQuit? {
         if parent is MacosPopupWindowsContainer, !isHiddenInCorner { return nil }
