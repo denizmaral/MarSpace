@@ -78,8 +78,7 @@ final class SearchModel {
                     keys: context == .shortcut ? store.compiled.shortcuts.chords(ofActionsInMode: mode) : [:], previous: previous,
                 )
         }
-        var found = search.found(by: query, limit: scope.limit)
-        if found.isEmpty, case .actions = scope, let command = Search.Entry(commandLine: query) { found = [command] }
+        let found = search.found(by: query, limit: scope.limit)
         log(ContinuousClock.now - start, found: found.count)
         return found
     }

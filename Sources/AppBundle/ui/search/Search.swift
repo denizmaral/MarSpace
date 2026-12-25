@@ -40,6 +40,8 @@ struct Search {
         fileprivate let names: [String]
         /// All that finds it: the names, where it is, its note
         let texts: [(part: TypedWord.Part, text: String)]
+        /// What does the same. nil: nothing that one line does
+        fileprivate let commandLine: String?
 
         var id: Target { target }
 
@@ -47,9 +49,9 @@ struct Search {
         @MainActor
         fileprivate init(
             _ target: Target, _ face: Face, title: String, subtitle: String = "", place: String = "", keys: KeyChord? = nil,
-            shortName: String = "", heading: String = "", note: String = "",
+            shortName: String = "", heading: String = "", note: String = "", commandLine: String? = nil,
         ) {
-            (self.target, self.face, self.title, self.subtitle, self.place) = (target, face, title, subtitle, place)
+            (self.target, self.face, self.title, self.subtitle, self.place, self.commandLine) = (target, face, title, subtitle, place, commandLine)
             self.keys = keys.map(KeyLabels.symbols) ?? ""
             let (title, subtitle, shortName) = (title.folded, subtitle.folded, shortName.folded)
             names = [title, subtitle, shortName].filter { !$0.isEmpty }
@@ -61,14 +63,17 @@ struct Search {
         fileprivate init(_ target: Target, _ actions: [Action], _ kind: ActionKind, title: String, keys: KeyChord?) {
             self.init(
                 target, actions.first.map(Face.init) ?? .symbol(WindowPlace.shortcuts.symbol), title: title, keys: keys,
-                heading: kind.title, note: actions.map(\.commandLine).joined(separator: " "),
+                heading: kind.title, note: actions.map(\.commandLine).joined(separator: " "), commandLine: actions.singleOrNil()?.commandLine,
             )
         }
     }
 
     /// How well an entry fits what was typed, the best first. Letters in the middle of a word come after all beginnings: hardly anybody means them
     private enum Fit: Comparable {
-        case isTheName, beginsTheName, isWordsOfTheName, beginsWordsOfTheName, beginsWords, isInside
+        case isTheName, isItsCommandLine, beginsTheName, isWordsOfTheName, beginsWordsOfTheName, beginsWords
+        /// All of it can be run as it was typed, and no entry does just that
+        case isACommandLine
+        case isInside
         /// What was typed isn't there, but a word that is close to it
         case mistyped(slips: Int, TypedWord.Extent, TypedWord.Part)
     }
@@ -76,17 +81,26 @@ struct Search {
     private let entries: [Entry]
     /// What is shown before anything is typed
     private let suggestions: [Entry]
+    /// Whether what is typed can also be a command line. It has no entry before it's typed
+    private var takesCommandLines = false
 
-    /// - Parameter query: nothing typed yet: the windows, the last used one first. Each word has to be in the entry
-    func found(by query: String, limit: Int) -> [Entry] {
-        let query = query.folded.trimmingCharacters(in: .whitespaces)
+    /// - Parameter typed: nothing yet: the windows, the last used one first. Each word has to be in the entry
+    @MainActor
+    func found(by typed: String, limit: Int) -> [Entry] {
+        let line = typed.trimmingCharacters(in: .whitespaces)
+        let query = line.folded
         if query.isEmpty { return Array(suggestions.prefix(limit)) }
         let words = query.split(separator: " ").map(String.init)
-        var fits = entries.map { Self.fit($0, query, words) }
-        // Whatever begins something wasn't mistyped
-        if !fits.contains(where: { $0.map { $0 < .isInside } ?? false }) {
+        var entries = entries
+        var fits = entries.map { Self.fit($0, line, query, words) }
+        // Whatever begins something is meant as it was typed: neither as a command line nor as something else
+        if !fits.contains(where: { $0.map { $0 <= .beginsWords } ?? false }) {
+            if takesCommandLines, let command = Entry(commandLine: line) {
+                entries.append(command)
+                fits.append(.isACommandLine)
+            }
             var words = words.map { MistypedWord(TypedWord($0)) }
-            if words.contains(where: { $0.typed.slipsAllowed(in: .name) > 0 }) {
+            if words.contains(where: { $0.typed.slipsAllowed > 0 }) {
                 for index in entries.indices where fits[index] == nil { fits[index] = Self.fit(entries[index], &words) }
             }
         }
@@ -94,8 +108,9 @@ struct Search {
         return fitting.sorted(by: <).prefix(limit).map { entries[$0.index] }
     }
 
-    private static func fit(_ entry: Entry, _ query: String, _ words: [String]) -> Fit? {
+    private static func fit(_ entry: Entry, _ line: String, _ query: String, _ words: [String]) -> Fit? {
         if entry.names.contains(query) { return .isTheName }
+        if entry.commandLine == line { return .isItsCommandLine }
         if entry.names.contains(where: { $0.hasPrefix(query) }) { return .beginsTheName }
         guard words.allSatisfy({ word in entry.texts.contains { $0.text.contains(word) } }) else { return nil }
         let wordsOfTheName = Set(entry.names.flatMap(\.words))
@@ -110,7 +125,7 @@ struct Search {
         var worst = (slips: 0, extent: TypedWord.Extent.wholeWord, part: TypedWord.Part.name)
         for index in words.indices {
             let matches = texts.compactMap { text in
-                words[index].closest(of: text.words, slips: words[index].typed.slipsAllowed(in: text.part)).map { (slips: $0.slips, extent: $0.extent, part: text.part) }
+                words[index].closest(of: text.words).map { (slips: $0.slips, extent: $0.extent, part: text.part) }
             }
             guard let best = matches.min(by: <) else { return nil }
             worst = (worst.slips + best.slips, max(worst.extent, best.extent), max(worst.part, best.part))
@@ -204,7 +219,7 @@ extension Search {
                 suggestions.append(suggestion)
             }
         }
-        (self.suggestions, self.entries) = (suggestions, entries)
+        (self.suggestions, self.entries, takesCommandLines) = (suggestions, entries, true)
     }
 }
 

@@ -311,8 +311,8 @@ the wrong window and things get slow.
 
 The action "Search for windows, workspaces and commands" (`aerospace search`, ⌃⌥↩ in a new installation) opens the search over all
 apps, without the window. It finds a window by its app and its title, and a workspace by its name and the apps on it. The arrow keys choose, ↩ goes
-there, and Escape leaves everything as it was. A typo is forgiven from four letters on, in the title of a window from five. Before you type anything, the windows are in the order in which you used them
-last: ↩ right away goes back to the window before.
+there, and Escape leaves everything as it was. A typo is forgiven from three letters on. Before you type anything, the windows are in the order in which you used them last: ↩ right away goes
+back to the window before.
 
 It also finds everything that a shortcut can do, with its keys: type "balance", "move left" or "window to workspace t" if you forgot them. ↩ does it, for the
 window that you were in. Before you type anything, the commands are below the windows, to look through.

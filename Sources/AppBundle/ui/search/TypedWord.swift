@@ -17,15 +17,16 @@ struct TypedWord {
 
     init(_ word: String) { letters = Array(word.unicodeScalars) }
 
-    /// One of four letters may be a slip. With three letters and a slip only two right ones are left, and they fit something that nobody meant
-    /// most of the time: `dev-docs/window-architecture.md`, "The search", has the numbers
-    private static let lettersForASlip = 4
-    /// A sentence has more words that fit by chance than a name. A letter more makes up for it
-    private static let furtherLettersInASentence = 1
+    // The numbers behind both: `dev-docs/window-architecture.md`, "The search"
 
-    func slipsAllowed(in part: Part) -> Int {
-        guard letters.contains(where: \.properties.isAlphabetic) else { return 0 } // Another number is another thing
-        return (part == .sentence ? letters.count - Self.furtherLettersInASentence : letters.count) / Self.lettersForASlip
+    /// With fewer letters, a slip leaves a single right one. With three it's often a guess, but otherwise the list is empty, and it's the owner's choice
+    private static let fewestLettersWithASlip = 3
+    /// A longer word may have one for each so many letters. With one for each three, a word of six letters fits eight times as often by chance
+    private static let lettersForEachSlip = 4
+
+    var slipsAllowed: Int {
+        guard letters.count >= Self.fewestLettersWithASlip, letters.contains(where: \.properties.isAlphabetic) else { return 0 } // Another number is another thing
+        return max(1, letters.count / Self.lettersForEachSlip)
     }
 
     typealias Match = (slips: Int, extent: Extent)
@@ -67,21 +68,21 @@ struct TypedWord {
 /// again: each is compared once
 struct MistypedWord {
     let typed: TypedWord
-    /// By how many slips were allowed
-    private var known: [Int: [Substring: TypedWord.Match?]] = [:]
+    private var known: [Substring: TypedWord.Match?] = [:]
 
     init(_ typed: TypedWord) { self.typed = typed }
 
-    /// The closest of the words that this one begins with at most so many slips
-    mutating func closest(of words: [Substring], slips limit: Int) -> TypedWord.Match? {
+    /// The closest of the words that this one begins, with no more slips than it may have
+    mutating func closest(of words: [Substring]) -> TypedWord.Match? {
+        let limit = typed.slipsAllowed
         var closest: TypedWord.Match? = nil
         for word in words {
             let match: TypedWord.Match?
-            if let before = known[limit]?[word] {
+            if let before = known[word] {
                 match = before
             } else {
                 match = typed.match(word, slips: limit)
-                known[limit, default: [:]].updateValue(match, forKey: word)
+                known.updateValue(match, forKey: word)
             }
             if let match, closest.map({ match < $0 }) ?? true { closest = match }
         }

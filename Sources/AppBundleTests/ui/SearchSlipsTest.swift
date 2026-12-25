@@ -56,10 +56,22 @@ struct SearchSlipsTest {
         }
     }
 
+    /// Nobody types the whole word to find out whether the slip was forgiven. Reported by the owner: "Cls" and "Clsu" showed nothing, "Clsud" found "claude" in
+    /// the title of a window
+    @Test(arguments: [("fprecast", "forecast"), ("rwcipe", "Recipe"), ("huosehold", "Household"), ("fmily", "Family")])
+    func testASlipInATitleIsForgivenFromTheThirdLetterOn(typed: String, inTheTitle word: String) {
+        for count in 3 ... typed.count {
+            let typed = String(typed.prefix(count))
+            for search in [FullDesk.search, FullDesk.withCommands] {
+                #expect(search.found(by: typed, limit: .max).contains { $0.subtitle.contains(word) }, "\(typed)")
+            }
+        }
+    }
+
     /// Whoever types it right sees nothing else: "word" is only a slip away from each workspace
     @Test(arguments: ["Word", "Mail", "Notes", "Slack", "Finder", "Safari", "Preview", "Calendar", "Microsoft", "Screenshots"])
     func testWhatIsTypedRightIsAlone(name: String) {
-        for count in 4 ... name.count { // From here on a slip is allowed
+        for count in 3 ... name.count { // From here on a slip is allowed
             let typed = String(name.prefix(count))
             // Whatever has it as it's typed isn't a slip, also a setting that has it in its note
             let others = found(typed).filter { !$0.texts.contains { $0.text.localizedCaseInsensitiveContains(typed) } }
@@ -75,8 +87,7 @@ struct SearchSlipsTest {
     }
 
     @Test(arguments: [
-        "qz", "sfa", "mia", // Too short
-        "suop", // "Soup" is in the title of a window: it takes a letter more there
+        "qz", "xi", // A slip would leave a single right letter
         "photoshop 2025", "20261202", // Another number is another thing
         "safari inbix", // The slip is forgiven, but no window of Safari has an inbox
         "discord", "dropbox", "evernote", "todoist", "trello", "blender", "linear", "handbrake", "bitwarden", "jupyter", // Not on the desk
@@ -106,22 +117,18 @@ struct TypedWordTest {
 
     @Test func testTheClosestWordCounts() {
         var typed = MistypedWord(TypedWord("calender"))
-        func closest(_ words: [Substring], slips: Int = 2) -> TypedWord.Match? { typed.closest(of: words, slips: slips) }
+        func closest(_ words: [Substring]) -> TypedWord.Match? { typed.closest(of: words) }
         #expect(closest(["colander", "calendar"])! == (1, .wholeWord))
         #expect(closest(["calendars", "calendar", "colander"])! == (1, .wholeWord))
         #expect(closest(["calendars"])! == (1, .beginning))
         #expect(closest(["mail", "terminal"]) == nil)
-        #expect(closest(["colander"], slips: 1) == nil) // Two slips: it was close enough before
+        #expect(closest(["colander"])! == (2, .wholeWord))
     }
 
     @Test func testALongerWordMayHaveMoreSlips() {
-        func allowed(_ typed: String) -> [Int] { [.name, .place, .sentence].map(TypedWord(typed).slipsAllowed) }
-        assertEquals(allowed("abc"), [0, 0, 0])
-        assertEquals(allowed("abcd"), [1, 1, 0])
-        assertEquals(allowed("abcde"), [1, 1, 1])
-        assertEquals(allowed("abcdefgh"), [2, 2, 1])
-        assertEquals(allowed("abcdefghi"), [2, 2, 2])
-        assertEquals(allowed("12345678"), [0, 0, 0])
+        func allowed(_ typed: String) -> Int { TypedWord(typed).slipsAllowed }
+        assertEquals(["ab", "abc", "abcdefg", "abcdefgh", "abcdefghijkl"].map(allowed), [0, 1, 1, 2, 3])
+        assertEquals(["123", "12345678"].map(allowed), [0, 0])
     }
 }
 
