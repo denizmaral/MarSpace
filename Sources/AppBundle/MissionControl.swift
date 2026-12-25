@@ -6,6 +6,8 @@ import Common
 ///
 /// While Mission Control is shown, the focus border is hidden and focus-follows-mouse is suspended: the mouse moves over
 /// window thumbnails, not over the windows themselves.
+///
+/// The Dock doesn't tell that a click on the wallpaper shows the desktop (macOS 27.2). See ``UnderMouse/window(managed:)``
 @MainActor
 enum MissionControl {
     private(set) static var isActive = false

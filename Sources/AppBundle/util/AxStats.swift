@@ -9,7 +9,7 @@ import Synchronization
 /// A refresh session counts its own calls (``SessionAxCost``), also the ones that its jobs make on the threads of the
 /// apps after it's over (frames are sent without waiting, see `MacApp.setAxFrame`). Sessions run side by side (a
 /// hotkey while a complete refresh session waits for an app): each counts only its own calls. The calls outside of
-/// sessions (the notifications of the apps, focus follows mouse, Mission Control) are counted together.
+/// sessions (the notifications of the apps, Mission Control) are counted together. What runs beside them can count its own calls too (focus follows mouse).
 ///
 /// The counts are logged per refresh session at the debug level (zero cost unless the log is streamed):
 ///

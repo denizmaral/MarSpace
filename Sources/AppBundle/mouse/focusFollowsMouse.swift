@@ -49,15 +49,9 @@ import Common
         focusFollowsTask = Task.startUnstructured { @MainActor in
             // Ignores macOS menubar dropdown, but, unfortunately, it doesn't ignore non-native menu-like fake windows.
             // todo: It would be cool to somehow reuse isWindowHeuristic logic here
-            let real: Window? = switch await axWindowUnderMouse(location) {
-                case .notAWindow: nil // E.g. a menu or a popover is over the window
-                // Nothing if AeroSpace doesn't manage it
-                case .window(let nativeWindowId, let pid): Window.get(byNativeId: nativeWindowId, pid: pid)
-                case .unknown: windows.count == 1 ? windows.first : nil
-            }
-            try checkCancellation()
-            let target = mouseTracker.checked(real: real, focused: globalFocus.windowOrNil, focusChanges: focusChangesByOtherMeans, now: .now)
-            focusLogger.info("ffm checked: real \(real?.windowId.description ?? "nil", privacy: .public), focused \(globalFocus.windowOrNil?.windowId.description ?? "nil", privacy: .public), focus changes \(focusChangesByOtherMeans), focuses \(target?.windowId.description ?? "nothing", privacy: .public)")
+            let cost = SessionAxCost("window under the mouse") // Its calls and its duration are a line of the perf log
+            let target = try await AxStats.$session.withValue(cost) { try await windowToFocus(UnderMouse.look(at: location)) }
+            cost.sessionDidFinish()
             guard let target else { return }
             let checkpoint = FocusFollowsMouseCheckpoint.now
             // Not canceled by later mouse moves: the tracker took the window as the one under the mouse, it wouldn't try again
@@ -127,7 +121,7 @@ struct FocusFollowsMouseCheckpoint {
 /// - It's focused only if it's another window than the one that was really under the mouse before. Moving the mouse
 ///   doesn't steal the focus that was changed by other means (keyboard, Mission Control, cmd-tab) while the mouse stays
 ///   over the same window, also where it passes over the border of a window behind it
-/// - A check that started before the focus was changed by other means doesn't focus anything: the later action wins (the
+/// - A check of windows that the mouse entered before the focus was changed by other means doesn't focus anything: the later action wins (the
 ///   first accessibility call to an app can take a while)
 @MainActor
 struct FocusFollowsMouseTracker {
@@ -155,8 +149,12 @@ struct FocusFollowsMouseTracker {
     /// The earliest next check while no window that AeroSpace manages is found on top. nil: no check is needed, or one is
     /// running
     private var recheckAt: ContinuousClock.Instant? = nil
-    /// ``focusChangesByOtherMeans`` when the running check started
-    private var focusChangesAtCheckStart: UInt = 0
+    /// ``focusChangesByOtherMeans`` when the mouse entered the windows that are checked
+    private var focusChangesWhenEntered: UInt = 0
+    /// The previous check found a window that isn't one of the windows under the mouse: one in macOS fullscreen, whose Space was shown, or the edge
+    /// of the window next to them. The mouse enters them only when it's gone. Otherwise nothing that AeroSpace manages was on top (a menu, or
+    /// macOS showed the desktop): the mouse had entered them before, and a focus that was changed by other means since then stays
+    private var isOverAnotherWindow = false
     /// See ``takeTheNextWindowsAsTheyAre()``
     private var isBaselineNeeded = false
 
@@ -191,7 +189,7 @@ struct FocusFollowsMouseTracker {
         if windows.count == windowIds.count, windows.allSatisfy({ windowIds.contains($0.windowId) }) {
             guard let recheckAt, now >= recheckAt else { return .stay }
             self.recheckAt = nil
-            focusChangesAtCheckStart = focusChanges
+            if isOverAnotherWindow { focusChangesWhenEntered = focusChanges }
             return .recheck
         }
         windowIds = Set(windows.map(\.windowId))
@@ -209,7 +207,7 @@ struct FocusFollowsMouseTracker {
             isRealWindowKnown = true
             return .leave
         }
-        focusChangesAtCheckStart = focusChanges
+        focusChangesWhenEntered = focusChanges
         return .enter
     }
 
@@ -229,8 +227,10 @@ struct FocusFollowsMouseTracker {
         // Checked again on the next mouse moves while the check doesn't find one of the windows under the mouse: a menu over
         // the window (it's focused when the menu is closed), or the edge of a window next to it (macOS hit tests a margin
         // around a window for resizing: the first mouse position after leaving a window can still be in it)
-        recheckAt = real.map { windowIds.contains($0.windowId) } == true ? nil : now + Self.recheckInterval
-        guard let real, real != focused, previous.map({ real !== $0 }) ?? true, focusChanges == focusChangesAtCheckStart,
+        let isOneOfTheWindows = real.map { windowIds.contains($0.windowId) } == true
+        recheckAt = isOneOfTheWindows ? nil : now + Self.recheckInterval
+        isOverAnotherWindow = real != nil && !isOneOfTheWindows
+        guard let real, real != focused, previous.map({ real !== $0 }) ?? true, focusChanges == focusChangesWhenEntered,
               Self.mayFocus(real, from: focused)
         else { return nil }
         return real
@@ -303,79 +303,97 @@ extension TreeNode {
     }
 }
 
-private enum AxElementUnderMouse {
-    /// The topmost window at the location
-    case window(nativeWindowId: CGWindowID, pid: pid_t)
-    /// E.g. a menu or a popover
-    case notAWindow
-    /// The accessibility API failed
-    case unknown
-}
-
-@concurrent
-private nonisolated func axWindowUnderMouse(_ location: CGPoint) async -> AxElementUnderMouse {
-    guard let element = AXUIElement.at(location) else { return topmostWindow(at: location).map { .window(nativeWindowId: $0.id, pid: $0.pid) } ?? .unknown }
-    let window = element.get(Ax.roleAttr) == kAXWindowRole ? element : element.get(Ax.parentWindowRecursive)
-    guard let window else {
-        // The element has no window: a menu or a popover, or the content of System Settings (it's drawn by other
-        // processes, its elements have no window attribute). The topmost window of the app at the location tells
-        guard let pid = element.pid, let topmost = topmostWindow(at: location, of: pid) else { return .notAWindow }
-        return topmost.layer == 0 ? .window(nativeWindowId: topmost.id, pid: pid) : .notAWindow
+/// What is at a location, as the accessibility API and the window server say it
+struct UnderMouse {
+    enum Element: Equatable {
+        case window(nativeWindowId: CGWindowID)
+        /// Its window isn't known: a menu, a popover, or the content of System Settings (it's drawn by other processes, its elements have no window
+        /// attribute)
+        case partOfApp(pid_t)
+        /// It failed, or doesn't know the window
+        case unknown
     }
-    // The mouse over a sheet is over the window that the sheet is attached to. A sheet that its app draws: the file picker
-    // of a sandboxed app is drawn by another process (see above), its window isn't known here
-    guard let nativeWindowId = window.windowOfSheet?.windowId ?? window.containingNativeWindowId(), let pid = window.pid else {
-        return topmostWindow(at: location).map { .window(nativeWindowId: $0.id, pid: $0.pid) } ?? .unknown
+
+    let location: CGPoint
+    let element: Element
+    /// The windows of other apps on the whole screen, front to back
+    let windows: [WindowOnTheScreen]
+
+    @concurrent
+    nonisolated static func look(at location: CGPoint) async -> Self {
+        Self(location: location, element: .at(location), windows: WindowOnTheScreen.ofOtherApps())
     }
-    return .window(nativeWindowId: nativeWindowId, pid: pid)
-}
 
-/// The front most window at the location: of the app `pid` (any layer: its menus and popovers too), or of any other app
-/// than AeroSpace (the focus border) in the normal layer. The window server knows the z-order, no accessibility calls
-nonisolated func topmostWindow(at location: CGPoint, of pid: pid_t? = nil) -> WindowOnTheScreen? {
-    windowsOfOtherApps(at: location).first { pid == nil ? $0.layer == 0 : $0.pid == pid }
-}
+    /// nil: a menu or a popover is in front, or the window isn't on the screen
+    nonisolated private var top: WindowOnTheScreen? {
+        switch element {
+            case .window(let id): windows.first { $0.id == id } // Not only at the location: a sheet can be wider than its window
+            // The topmost window of the app tells
+            case .partOfApp(let pid): windows.at(location).first { $0.pid == pid }.flatMap { $0.isInTheNormalLayer ? $0 : nil }
+            case .unknown: windows.at(location).topmost
+        }
+    }
 
-/// The menu bar is in front there, no menu that is open: a click takes the keyboard from nobody. The items in it have no window of their own (macOS 27),
-/// so a click on the item of another app counts too, although what it opens may take the keyboard
-nonisolated func isMenuBar(at location: CGPoint) -> Bool { isMenuBarInFront(windowsOfOtherApps(at: location)) }
-
-/// - Parameter windows: front to back
-nonisolated func isMenuBarInFront(_ windows: [WindowOnTheScreen]) -> Bool { windows.first?.layer == Int(CGWindowLevelForKey(.mainMenuWindow)) }
-
-/// As the window server knows it
-struct WindowOnTheScreen {
-    let id: CGWindowID
-    let pid: pid_t
-    let layer: Int
-}
-
-/// All that are at the location, front to back
-nonisolated private func windowsOfOtherApps(at location: CGPoint) -> [WindowOnTheScreen] {
-    let infos = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-    return infos.compactMap { info in
-        guard let owner = info[kCGWindowOwnerPID as String] as? Int32, owner != myPid,
-              let layer = info[kCGWindowLayer as String] as? Int,
-              let id = info[kCGWindowNumber as String] as? Int,
-              let bounds = (info[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) }),
-              bounds.contains(location)
-        else { return nil }
-        return WindowOnTheScreen(id: CGWindowID(id), pid: owner, layer: layer)
+    /// The window on top. An app knows the frame that it gave its window, and not that macOS shows it somewhere else: a click on the wallpaper moves
+    /// all windows to the edges of the screen, and the first one that gets the focus brings all of them back. The Dock doesn't tell
+    /// ``MissionControl`` about that view (macOS 27.2). So a window that isn't where its app says isn't under the mouse
+    /// - Returns: nil also for a window that MarSpace doesn't manage
+    @MainActor
+    func window(managed: (WindowOnTheScreen) -> Window?) async throws -> Window? {
+        guard let top, let window = managed(top), let frame = try await window.getAxRect(.cancellable) else { return nil }
+        if frame.isAt(top.bounds) { return window }
+        focusLogger.info("window \(window.windowId, privacy: .public) isn't where its app says: \(String(describing: frame), privacy: .public), on the screen \(String(describing: top.bounds), privacy: .public)")
+        return nil
     }
 }
+
+extension UnderMouse.Element {
+    nonisolated fileprivate static func at(_ location: CGPoint) -> Self {
+        guard let element = AXUIElement.at(location) else { return .unknown }
+        let window = element.get(Ax.roleAttr) == kAXWindowRole ? element : element.get(Ax.parentWindowRecursive)
+        guard let window else { return element.pid.map(Self.partOfApp) ?? .unknown }
+        // The mouse over a sheet is over the window that the sheet is attached to. A sheet that its app draws: the file picker
+        // of a sandboxed app is drawn by another process (see above), its window isn't known here
+        return (window.windowOfSheet?.windowId ?? window.containingNativeWindowId()).map(Self.window) ?? .unknown
+    }
+}
+
+extension Rect {
+    /// The app and the window server may round a frame differently, by less than a point
+    fileprivate func isAt(_ bounds: CGRect) -> Bool {
+        abs(minX - bounds.minX) < 1 && abs(minY - bounds.minY) < 1 && abs(width - bounds.width) < 1 && abs(height - bounds.height) < 1
+    }
+}
+
+/// The end of a check of focus-follows-mouse
+/// - Returns: the window to focus
+@MainActor
+func windowToFocus(
+    _ underMouse: UnderMouse,
+    now: @autoclosure () -> ContinuousClock.Instant = .now,
+    managed: (WindowOnTheScreen) -> Window? = { Window.get(byNativeId: $0.id, pid: $0.pid) },
+) async throws -> Window? {
+    let real = try await underMouse.window(managed: managed)
+    try checkCancellation()
+    let focused = globalFocus.windowOrNil
+    let target = mouseTracker.checked(real: real, focused: focused, focusChanges: focusChangesByOtherMeans, now: now())
+    focusLogger.info("ffm checked: real \(real?.windowId.description ?? "nil", privacy: .public), focused \(focused?.windowId.description ?? "nil", privacy: .public), focus changes \(focusChangesByOtherMeans), focuses \(target?.windowId.description ?? "nothing", privacy: .public)")
+    return target
+}
+
+/// The front most window at the location in the normal layer, of any other app than AeroSpace (the focus border)
+nonisolated func topmostWindow(at location: CGPoint) -> WindowOnTheScreen? { WindowOnTheScreen.ofOtherApps().at(location).topmost }
+
+nonisolated func isMenuBar(at location: CGPoint) -> Bool { WindowOnTheScreen.ofOtherApps().at(location).isMenuBarInFront }
 
 /// The frontmost of the windows in the stacking of the window server. One query, no accessibility calls
 @MainActor
 private func frontmostWindow(of windows: [Window]) -> Window? {
-    var byNativeId: [Int: Window] = [:]
+    var byNativeId: [CGWindowID: Window] = [:]
     for case let window as MacWindow in windows {
-        if let nativeWindowId = window.macApp.nativeWindowId(of: window.windowId) { byNativeId[Int(nativeWindowId)] = window }
+        if let nativeWindowId = window.macApp.nativeWindowId(of: window.windowId) { byNativeId[nativeWindowId] = window }
     }
-    let infos = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-    for info in infos { // Front to back
-        if let number = info[kCGWindowNumber as String] as? Int, let window = byNativeId[number] { return window }
-    }
-    return nil
+    return WindowOnTheScreen.ofOtherApps().lazy.compactMap { byNativeId[$0.id] }.first
 }
 
 /// A window of MarSpace (its main window, the menu) is the front most window under the mouse. One behind other windows

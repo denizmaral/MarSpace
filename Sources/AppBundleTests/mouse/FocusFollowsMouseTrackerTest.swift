@@ -17,12 +17,12 @@ struct FocusFollowsMouseTrackerTest {
 
     /// As the window server lists them, front to back: the menu bar over the window of the Dock, which is as large as the screen (seen on macOS 27.2)
     @Test func testAClickOnTheMenuBarTakesTheKeyboardFromNobody() {
-        func windows(_ layers: Int...) -> [WindowOnTheScreen] { layers.map { WindowOnTheScreen(id: 1, pid: 1, layer: $0) } }
-        #expect(isMenuBarInFront(windows(24, 20)))
-        #expect(!isMenuBarInFront(windows(101, 24, 20))) // A menu that is open
-        #expect(!isMenuBarInFront(windows(20, 0)))
-        #expect(!isMenuBarInFront(windows(0)))
-        #expect(!isMenuBarInFront([]))
+        func windows(_ layers: Int...) -> [WindowOnTheScreen] { layers.map { WindowOnTheScreen(id: 1, pid: 1, layer: $0, bounds: .zero) } }
+        #expect(windows(24, 20).isMenuBarInFront)
+        #expect(!windows(101, 24, 20).isMenuBarInFront) // A menu that is open
+        #expect(!windows(20, 0).isMenuBarInFront)
+        #expect(!windows(0).isMenuBarInFront)
+        #expect(!windows().isMenuBarInFront)
     }
 
     /// The search over all apps is open: the mouse moves over a window on the way to it, and what is typed still goes into the search
