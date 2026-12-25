@@ -46,3 +46,5 @@ paths:
 - What macOS or an app does later, a test double can do later too. One that answers at once hides what happens in between: the user has gone
   on, and the answer to the request before arrives. Evidence: `TestWindow.nativeFocusForTest`, an app that came to the front late took
   the user off an empty workspace.
+- A check that looked at nothing must not pass for a clean one: read how many files it saw. Evidence: `format.sh` said "0 files formatted, 1 file skipped"
+  in every worktree below `.claude`, and four places went unnoticed.
