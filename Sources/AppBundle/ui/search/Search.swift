@@ -75,7 +75,7 @@ struct Search {
         case isACommandLine
         case isInside
         /// What was typed isn't there, but a word that is close to it
-        case mistyped(slips: Int, TypedWord.Extent, TypedWord.Part)
+        case mistyped(TypedWord.Slips, TypedWord.Extent, TypedWord.Part)
     }
 
     private let entries: [Entry]
@@ -84,9 +84,11 @@ struct Search {
     /// Whether what is typed can also be a command line. One that nothing offers has no entry before it's typed
     private var takesCommandLines = false
 
-    /// - Parameter typed: nothing yet: the windows, the last used one first. Each word has to be in the entry
+    /// - Parameters:
+    ///   - typed: nothing yet: the windows, the last used one first. Each word has to be in the entry
+    ///   - prices: asked for if slips are looked for
     @MainActor
-    func found(by typed: String, limit: Int) -> [Entry] {
+    func found(by typed: String, limit: Int, prices: @autoclosure () -> SlipPrices) -> [Entry] {
         let typed = typed.trimmingCharacters(in: .whitespaces)
         let line = takesCommandLines ? typed : nil
         let query = typed.folded
@@ -100,7 +102,8 @@ struct Search {
                 entries.append(command)
                 fits.append(.isACommandLine)
             }
-            var words = words.map { MistypedWord(TypedWord($0)) }
+            let prices = prices()
+            var words = typed.split(separator: " ").map { MistypedWord(TypedWord(String($0), prices)) }
             if words.contains(where: { $0.typed.slipsAllowed > 0 }) {
                 for index in entries.indices where fits[index] == nil { fits[index] = Self.fit(entries[index], &words) }
             }
@@ -123,7 +126,7 @@ struct Search {
     /// Each of the words begins one of the entry's words, but for its slips. The entry is as good as the worst of them
     private static func fit(_ entry: Entry, _ words: inout [MistypedWord]) -> Fit? {
         let texts = entry.texts.map { (part: $0.part, words: $0.text.words) }
-        var worst = (slips: 0, extent: TypedWord.Extent.wholeWord, part: TypedWord.Part.name)
+        var worst = (slips: TypedWord.Slips.none, extent: TypedWord.Extent.wholeWord, part: TypedWord.Part.name)
         for index in words.indices {
             let matches = texts.compactMap { text in
                 words[index].closest(of: text.words).map { (slips: $0.slips, extent: $0.extent, part: text.part) }
@@ -131,7 +134,7 @@ struct Search {
             guard let best = matches.min(by: <) else { return nil }
             worst = (worst.slips + best.slips, max(worst.extent, best.extent), max(worst.part, best.part))
         }
-        return .mistyped(slips: worst.slips, worst.extent, worst.part)
+        return .mistyped(worst.slips, worst.extent, worst.part)
     }
 
     /// Each of the words begins one of the texts' words
@@ -143,7 +146,7 @@ struct Search {
 
 extension String {
     /// "Écran" is found by "ecran"
-    fileprivate var folded: String { folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
+    var folded: String { folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
 
     fileprivate var words: [Substring] { split { !$0.isLetter && !$0.isNumber } }
 }

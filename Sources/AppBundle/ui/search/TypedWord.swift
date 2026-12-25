@@ -13,9 +13,31 @@ struct TypedWord {
     /// How much of the other word was typed, the best first
     enum Extent: Comparable { case wholeWord, beginning }
 
-    private let letters: [Unicode.Scalar]
+    /// Fewer are better, and of as many the likelier ones
+    struct Slips: Comparable {
+        private(set) var count = 0
+        private var price = 0.0
 
-    init(_ word: String) { letters = Array(word.unicodeScalars) }
+        static let none = Self()
+        static func one(_ price: Double) -> Self { Self(count: 1, price: price) }
+        static func + (some: Self, more: Self) -> Self { Self(count: some.count + more.count, price: some.price + more.price) }
+        static func < (one: Self, other: Self) -> Bool { (one.count, one.price) < (other.count, other.price) }
+    }
+
+    /// As they are compared with other words: without their accents
+    private let letters: [Unicode.Scalar]
+    /// What was typed for each of them. Ü is compared as U, but its key is the one beside P
+    private let typed: [Character]
+    private let prices: SlipPrices
+    /// Of each letter, if it's the one that is too many
+    private let tooMany: [Slips]
+
+    init(_ word: String, _ prices: SlipPrices) {
+        let folded = word.lowercased().flatMap { typed in String(typed).folded.unicodeScalars.map { (letter: $0, typed: typed) } }
+        let typed = folded.map(\.typed)
+        (letters, self.typed, self.prices) = (folded.map(\.letter), typed, prices)
+        tooMany = typed.indices.map { .one(prices.tooMany($0, of: typed)) }
+    }
 
     // The numbers behind both: `dev-docs/window-architecture.md`, "The search"
 
@@ -29,37 +51,41 @@ struct TypedWord {
         return max(1, letters.count / Self.lettersForEachSlip)
     }
 
-    typealias Match = (slips: Int, extent: Extent)
+    typealias Match = (slips: Slips, extent: Extent)
 
     /// nil: the other word doesn't begin with this one, not with so many slips either.
     ///
-    /// The table of the edit distance ("optimal string alignment"), with a row for each letter of the other word: `row[n]` is the number of
-    /// slips between that word so far and the first `n` letters that were typed. So the last cells of the rows are the distances to the
+    /// The table of the edit distance ("optimal string alignment"), with a row for each letter of the other word: `row[n]` is the best
+    /// way, in slips, from that word so far to the first `n` letters that were typed. So the last cells of the rows are the distances to the
     /// beginnings of the word. A row whose cells are all over the limit ends it: for most words the second or the third one
     func match(_ word: Substring, slips limit: Int) -> Match? {
         // A word with too few letters can't be it. It has at least as many bytes, and those needn't be counted
         guard word.utf8.count >= letters.count - limit else { return nil }
-        var row = Array(0 ... letters.count) // Nothing is read yet
+        var row = tooMany.reduce(into: [Slips.none]) { row, slip in row.append(row[row.count - 1] + slip) } // Nothing is read yet
         var (previous, beforePrevious) = (row, row)
-        var fewest = letters.count
+        var fewest = row[letters.count]
         var previousLetter: Unicode.Scalar? = nil
-        for (index, letter) in word.unicodeScalars.enumerated() {
+        for letter in word.unicodeScalars {
             (beforePrevious, previous, row) = (previous, row, beforePrevious)
-            row[0] = index + 1
+            row[0] = previous[0] + .one(SlipPrices.missing)
             var fewestOfTheRow = row[0]
             for (column, typed) in letters.enumerated() {
-                var slips = min(previous[column] + (typed == letter ? 0 : 1), previous[column + 1] + 1, row[column] + 1)
+                var slips = min(
+                    previous[column] + (typed == letter ? .none : .one(prices.wrong(self.typed[column], insteadOf: Character(letter)))),
+                    previous[column + 1] + .one(SlipPrices.missing),
+                    row[column] + tooMany[column],
+                )
                 if column > 0, typed == previousLetter, letters[column - 1] == letter {
-                    slips = min(slips, beforePrevious[column - 1] + 1)
+                    slips = min(slips, beforePrevious[column - 1] + .one(SlipPrices.swapped))
                 }
                 row[column + 1] = slips
                 fewestOfTheRow = min(fewestOfTheRow, slips)
             }
-            if fewestOfTheRow > limit { break }
+            if fewestOfTheRow.count > limit { break }
             fewest = min(fewest, row[letters.count])
             previousLetter = letter
         }
-        if fewest > limit { return nil }
+        if fewest.count > limit { return nil }
         return (slips: fewest, extent: row[letters.count] == fewest ? .wholeWord : .beginning)
     }
 }

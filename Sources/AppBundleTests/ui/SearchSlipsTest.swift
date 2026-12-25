@@ -1,6 +1,7 @@
 @testable import AppBundle
 import Common
 import Foundation
+import HotKey
 import Testing
 
 /// Slips of the fingers, on a full desk with the settings: what is found in spite of them, and what isn't shown because of them
@@ -9,7 +10,7 @@ import Testing
 struct SearchSlipsTest {
     init() { setUpWorkspacesForTests() }
 
-    private func found(_ query: String) -> [Search.Entry] { FullDesk.search.found(by: query, limit: .max) }
+    private func found(_ query: String) -> [Search.Entry] { FullDesk.search.found(by: query, limit: .max, prices: FullDesk.prices) }
 
     private func titles(_ query: String) -> [String] { found(query).map(\.title) }
 
@@ -34,7 +35,7 @@ struct SearchSlipsTest {
         ("visaul studio", "Visual Studio Code"), ("spoitfy", "Spotify"), ("focsu lfet", "Focus left"), ("balnce", "Balance the sizes"),
     ])
     func testASlipFindsItBesideTheCommands(typed: String, first: String) {
-        assertEquals(FullDesk.withCommands.found(by: typed, limit: 1).map(\.title), [first])
+        assertEquals(FullDesk.withCommands.found(by: typed, limit: 1, prices: FullDesk.prices).map(\.title), [first])
     }
 
     /// The gaps have their name from the heading above them. The whole word is before the beginning of another one, "pas" of 1Password
@@ -63,9 +64,32 @@ struct SearchSlipsTest {
         for count in 3 ... typed.count {
             let typed = String(typed.prefix(count))
             for search in [FullDesk.search, FullDesk.withCommands] {
-                #expect(search.found(by: typed, limit: .max).contains { $0.subtitle.contains(word) }, "\(typed)")
+                #expect(search.found(by: typed, limit: .max, prices: FullDesk.prices).contains { $0.subtitle.contains(word) }, "\(typed)")
             }
         }
+    }
+
+    /// Each of them is one slip away from other words too, but from this one a likely slip: the key beside the right one, a letter that is missing, two that are swapped
+    @Test(arguments: [("mwe", "Meeting notes"), ("sls", "Slack"), ("hpu", "Household"), ("fmi", "Family"), ("dsa", "Dashboard")])
+    func testTheLikelierSlipIsFirst(typed: String, inTheTitle words: String) {
+        let first = FullDesk.withCommands.found(by: typed, limit: 1, prices: FullDesk.prices).first
+        #expect(first?.subtitle.contains(words) == true, "\(typed): \(first?.title ?? "") \(first?.subtitle ?? "")")
+    }
+
+    /// Ü lies beside P, and U doesn't. It's compared without its dots, but that isn't the key that was pressed
+    @Test(arguments: ["üer", "ÜER"])
+    func testAnUmlautIsAnotherKey(typed: String) {
+        assertEquals(FullDesk.withCommands.found(by: typed, limit: 1, prices: FullDesk.germanPrices).map(\.subtitle), ["Personal"])
+    }
+
+    /// Who types it right waits for no prices
+    @Test func testNoSlipNoPrices() {
+        var asked = 0
+        func prices() -> SlipPrices { asked += 1; return FullDesk.prices }
+        for typed in ["", "saf", "focus left"] { _ = FullDesk.withCommands.found(by: typed, limit: 1, prices: prices()) }
+        assertEquals(asked, 0)
+        _ = FullDesk.withCommands.found(by: "sfa", limit: 1, prices: prices())
+        assertEquals(asked, 1)
     }
 
     /// Whoever types it right sees nothing else: "word" is only a slip away from each workspace
@@ -94,14 +118,14 @@ struct SearchSlipsTest {
     ])
     func testNoiseIsNotShown(typed: String) {
         assertEquals(titles(typed), [])
-        assertEquals(FullDesk.withCommands.found(by: typed, limit: .max).map(\.title), [])
+        assertEquals(FullDesk.withCommands.found(by: typed, limit: .max, prices: FullDesk.prices).map(\.title), [])
     }
 }
 
 /// How far a word is from others
 struct TypedWordTest {
     @Test func testTheSlipsAreCounted() {
-        func slips(_ typed: String, _ word: String) -> Int? { TypedWord(typed).match(word[...], slips: 2)?.slips }
+        func slips(_ typed: String, _ word: String) -> Int? { TypedWord(typed, FullDesk.prices).match(word[...], slips: 2)?.slips.count }
         assertEquals(slips("mail", "mail"), 0)
         assertEquals(slips("mal", "mail"), 1)
         assertEquals(slips("maul", "mail"), 1)
@@ -115,9 +139,18 @@ struct TypedWordTest {
         assertEquals(slips("щкола", "школа"), 1) // Letters, not bytes
     }
 
+    /// But one slip that is unlikely is closer than two that are likely
+    @Test func testOfAsManySlipsTheLikelierIsCloser() throws {
+        func slips(_ typed: String, _ word: String) throws -> TypedWord.Slips { try #require(TypedWord(typed, FullDesk.prices).match(word[...], slips: 2)?.slips) }
+        #expect(try slips("cls", "cla") < slips("cls", "clo")) // Beside it, far away
+        #expect(try slips("fro", "for") < slips("fro", "fri")) // Swapped, beside it
+        #expect(try slips("mail", "maiil") < slips("mail", "mapl")) // Missing, far away
+        #expect(try slips("mail", "mpil") < slips("mail", "nsil"))
+    }
+
     @Test func testTheClosestWordCounts() {
-        var typed = MistypedWord(TypedWord("calender"))
-        func closest(_ words: [Substring]) -> TypedWord.Match? { typed.closest(of: words) }
+        var typed = MistypedWord(TypedWord("calender", FullDesk.prices))
+        func closest(_ words: [Substring]) -> (Int, TypedWord.Extent)? { typed.closest(of: words).map { ($0.slips.count, $0.extent) } }
         #expect(closest(["colander", "calendar"])! == (1, .wholeWord))
         #expect(closest(["calendars", "calendar", "colander"])! == (1, .wholeWord))
         #expect(closest(["calendars"])! == (1, .beginning))
@@ -126,7 +159,7 @@ struct TypedWordTest {
     }
 
     @Test func testALongerWordMayHaveMoreSlips() {
-        func allowed(_ typed: String) -> Int { TypedWord(typed).slipsAllowed }
+        func allowed(_ typed: String) -> Int { TypedWord(typed, FullDesk.prices).slipsAllowed }
         assertEquals(["ab", "abc", "abcdefg", "abcdefgh", "abcdefghijkl"].map(allowed), [0, 1, 1, 2, 3])
         assertEquals(["123", "12345678"].map(allowed), [0, 0])
     }
@@ -177,6 +210,17 @@ enum FullDesk {
         let windows = zip(ids, windows).filter { $1.workspace == name }.map { WindowPicture(id: $0, appName: $1.app) }
         return WorkspacePicture(name: name, isEffectivelyEmpty: windows.isEmpty, windows: windows)
     })
+
+    /// Of a US keyboard
+    nonisolated static let prices = SlipPrices(Keyboard(.ansi)) { character(of: $0) }
+
+    /// Of a German one: Z and Y have changed places, and there are more letters
+    nonisolated static let germanPrices: SlipPrices = {
+        let others: [Key: Character] = [.y: "z", .z: "y", .leftBracket: "ü", .semicolon: "ö", .quote: "ä", .minus: "ß"]
+        return SlipPrices(Keyboard(.iso)) { others[$0] ?? character(of: $0) }
+    }()
+
+    nonisolated private static func character(of key: Key) -> Character? { key.description.count == 1 ? key.description.lowercased().first : nil }
 
     /// The search over all apps
     static let withCommands = Search(picture, titles: titles, recent: [], Settings.defaults.compile().shortcuts, modes: [mainModeId], mode: mainModeId, windowsAboveTheCommands: 7)

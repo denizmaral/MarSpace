@@ -24,7 +24,7 @@ struct SearchTest {
 
     private func targets(_ query: String, recent: [OpaqueWindowId] = [], _ settings: Settings? = nil) -> [Search.Target] {
         let search = if let settings { Search(picture, titles: titles, recent: recent, settings) } else { Search(picture, titles: titles, recent: recent) }
-        return search.found(by: query, limit: 5).map(\.target)
+        return search.found(by: query, limit: 5, prices: FullDesk.prices).map(\.target)
     }
 
     /// ↩ right away goes back to the window before: the one that has the focus isn't offered
@@ -86,7 +86,7 @@ struct ActionSearchTest {
     }
 
     private func actions(_ query: String, _ context: ActionContext = .shortcut) -> [Action] {
-        search(context).found(by: query, limit: .max).map(\.target).compactMap { if case .action(let action) = $0 { action } else { nil } }
+        search(context).found(by: query, limit: .max, prices: FullDesk.prices).map(\.target).compactMap { if case .action(let action) = $0 { action } else { nil } }
     }
 
     /// What the first start sets is found with its keys
@@ -98,7 +98,7 @@ struct ActionSearchTest {
 
     /// One of each kind, in sections, to look through
     @Test func testBeforeAnythingIsTyped() {
-        let all = search().found(by: "", limit: .max)
+        let all = search().found(by: "", limit: .max, prices: FullDesk.prices)
         assertEquals(all.map(\.title), ActionKind.sections.flatMap(\.kinds).map(\.title))
         assertEquals(all.compactMap(\.section), ActionKind.sections.map(\.title))
         assertEquals(all.first?.section, ActionKind.sections.first?.title)
@@ -136,18 +136,18 @@ struct ActionSearchTest {
 
     /// Whoever adds a shortcut sees that there is one. Not for the first of several things that a key does, and not for a kind that has many
     @Test func testTheKeysThatDoItAlready() {
-        func keys(_ query: String) -> String? { search().found(by: query, limit: 1).first?.keys }
+        func keys(_ query: String) -> String? { search().found(by: query, limit: 1, prices: FullDesk.prices).first?.keys }
         assertEquals(keys("balance"), "⌥B")
         assertEquals(keys("go to workspace t"), KeyLabels.symbols(KeyChord([.control], .t))) // Also if it goes back
         assertEquals(keys("close the window"), "")
-        let kinds = search().found(by: "", limit: .max)
+        let kinds = search().found(by: "", limit: .max, prices: FullDesk.prices)
         assertEquals(kinds.first { $0.title == ActionKind.balanceSizes.title }?.keys, "⌥B")
         assertEquals(kinds.first { $0.title == ActionKind.workspace.title }?.keys, "")
     }
 
     /// It keeps what is set, unless another one is chosen
     @Test func testWhatIsReplacedStandsForItsKind() {
-        let targets = search(previous: .toggleWorkspace("T")).found(by: "", limit: .max).map(\.target)
+        let targets = search(previous: .toggleWorkspace("T")).found(by: "", limit: .max, prices: FullDesk.prices).map(\.target)
         #expect(targets.contains(.action(.toggleWorkspace("T"))))
         #expect(!targets.contains(.action(.workspace("1"))))
         #expect(targets.contains(.action(.custom("workspace --auto-back-and-forth T"))))
@@ -197,7 +197,7 @@ struct CommandSearchTest {
     }
 
     private func first(_ query: String, mode: String = mainModeId) -> (title: String, keys: String, target: Search.Target)? {
-        search(mode: mode).found(by: query, limit: 1).first.map { ($0.title, $0.keys, $0.target) }
+        search(mode: mode).found(by: query, limit: 1, prices: FullDesk.prices).first.map { ($0.title, $0.keys, $0.target) }
     }
 
     /// Who forgot the keys finds them by what they do
@@ -213,12 +213,12 @@ struct CommandSearchTest {
         #expect(try #require(first("pop the window out or back in, then")) == ("Pop the window out or back in, then pin or unpin the window", "⌥P", .binding(bothWays)))
         assertEquals(first("open notes")?.keys, "⌥N")
         assertEquals(first("reload")?.keys, "⌥U")
-        assertEquals(search().found(by: "window to workspace t", limit: .max).count { $0.title.hasPrefix("Move the window to workspace T") }, 1)
+        assertEquals(search().found(by: "window to workspace t", limit: .max, prices: FullDesk.prices).count { $0.title.hasPrefix("Move the window to workspace T") }, 1)
     }
 
     /// The last used windows, then what can be done, in sections
     @Test func testTheCommandsAreThereToLookThrough() {
-        let all = search().found(by: "", limit: .max)
+        let all = search().found(by: "", limit: .max, prices: FullDesk.prices)
         assertEquals(all.compactMap(\.section), ActionKind.sections.map(\.title) + ["Other shortcuts"])
         assertEquals(Set(all.map(\.target)).count, all.count)
         let titles = all.map(\.title)
@@ -263,13 +263,13 @@ struct CommandSearchTest {
         )
         for (line, action) in [("close", Action.closeWindow), ("pin", .pin(.toggle))] {
             assertEquals(action.commandLine, line)
-            assertEquals(search.found(by: line, limit: 1).map(\.target), [.window(1)], additionalMsg: line)
+            assertEquals(search.found(by: line, limit: 1, prices: FullDesk.prices).map(\.target), [.window(1)], additionalMsg: line)
         }
     }
 
     /// Everything that is offered to a shortcut can be done here: a new kind of action needs no change of the search
     @Test func testNoKindIsForgotten() {
-        let targets = search().found(by: "", limit: .max).map(\.target) + ActionKind.allCases.flatMap { search().found(by: $0.title, limit: .max).map(\.target) }
+        let targets = search().found(by: "", limit: .max, prices: FullDesk.prices).map(\.target) + ActionKind.allCases.flatMap { search().found(by: $0.title, limit: .max, prices: FullDesk.prices).map(\.target) }
         let kinds = Set(targets.compactMap { target -> ActionKind? in
             switch target {
                 case .run(let action): ActionKind(action)
