@@ -40,7 +40,7 @@ struct Search {
         fileprivate let names: [String]
         /// All that finds it: the names, where it is, its note
         let texts: [(part: TypedWord.Part, text: String)]
-        /// What does the same. nil: nothing that one line does
+        /// What does the same, and finds it where a command line can be typed. nil: it isn't found by one
         fileprivate let commandLine: String?
 
         var id: Target { target }
@@ -81,21 +81,22 @@ struct Search {
     private let entries: [Entry]
     /// What is shown before anything is typed
     private let suggestions: [Entry]
-    /// Whether what is typed can also be a command line. It has no entry before it's typed
+    /// Whether what is typed can also be a command line. One that nothing offers has no entry before it's typed
     private var takesCommandLines = false
 
     /// - Parameter typed: nothing yet: the windows, the last used one first. Each word has to be in the entry
     @MainActor
     func found(by typed: String, limit: Int) -> [Entry] {
-        let line = typed.trimmingCharacters(in: .whitespaces)
-        let query = line.folded
+        let typed = typed.trimmingCharacters(in: .whitespaces)
+        let line = takesCommandLines ? typed : nil
+        let query = typed.folded
         if query.isEmpty { return Array(suggestions.prefix(limit)) }
         let words = query.split(separator: " ").map(String.init)
         var entries = entries
         var fits = entries.map { Self.fit($0, line, query, words) }
         // Whatever begins something is meant as it was typed: neither as a command line nor as something else
         if !fits.contains(where: { $0.map { $0 <= .beginsWords } ?? false }) {
-            if takesCommandLines, let command = Entry(commandLine: line) {
+            if let line, let command = Entry(commandLine: line) {
                 entries.append(command)
                 fits.append(.isACommandLine)
             }
@@ -108,9 +109,9 @@ struct Search {
         return fitting.sorted(by: <).prefix(limit).map { entries[$0.index] }
     }
 
-    private static func fit(_ entry: Entry, _ line: String, _ query: String, _ words: [String]) -> Fit? {
+    private static func fit(_ entry: Entry, _ line: String?, _ query: String, _ words: [String]) -> Fit? {
         if entry.names.contains(query) { return .isTheName }
-        if entry.commandLine == line { return .isItsCommandLine }
+        if let line, entry.commandLine == line { return .isItsCommandLine }
         if entry.names.contains(where: { $0.hasPrefix(query) }) { return .beginsTheName }
         guard words.allSatisfy({ word in entry.texts.contains { $0.text.contains(word) } }) else { return nil }
         let wordsOfTheName = Set(entry.names.flatMap(\.words))

@@ -292,7 +292,8 @@ line that is right made no slip. `ActionKindTest` compares the list with all com
 workspace T and go there", if that is what the keys do, and shortcuts that nothing offers (several actions, a command line) are there too. ↩ on one with keys runs the binding of these
 keys, on another one its command, both in the session of a shortcut (`runShortcut`, the one of the keys and of the key repeat). Only the event `binding-triggered` is sent for keys that
 are pressed, not here. Before anything is typed they stand below the last used windows, as many as leave the first command in sight (`SearchView.windowsAboveTheCommands`), without those
-for a single workspace, which would fill the list. The dialog of the window doesn't have them: there the window of MarSpace is in front, and it finds the shortcuts to change them.
+for a single workspace, which would fill the list. A command line is no hit of its own here: "close" finds a window whose title begins with it before it closes one. The dialog of
+the window doesn't have them: there the window of MarSpace is in front, and it finds the shortcuts to change them.
 
 **Slips of the fingers** (`TypedWord`): a letter that is wrong, missing or too many, or two that are swapped, each counts as one. Each word that was typed has to begin a word of
 the entry, but for its slips, so it works while the word is only half typed.
