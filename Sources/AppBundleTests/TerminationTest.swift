@@ -251,6 +251,26 @@ struct FloatingWindowsOverARestartTest {
         #expect(!WindowPlacement(of: window, nativeWindowId: 7, on: Workspace.get(byName: "here")).isFloating)
     }
 
+    /// Reported by the owner: the widgets on their desktop were in the middle of the screen again and again. They are windows of Notification Center, and MarSpace
+    /// knows them from the first click on one
+    @Test func testAWidgetStaysWhereItIs() {
+        let widget = Rect(topLeftX: 20, topLeftY: 50, width: 180, height: 180)
+        let window = TestWindow.new(id: 1, parent: macosPopupWindowsContainer, rect: widget)
+        window.lastFloatingSize = widget.size // Every window has it from the beginning
+        assertEquals(quit(window), widget)
+        assertEquals(window.sentFrames.count, 0)
+    }
+
+    /// It was a window before, or was taken for one. Who put it in the corner brings it back
+    @Test func testAPopupInTheCornerGoesToTheMiddle() async throws {
+        try await run("workspace here")
+        let window = newWindow(at: frame)
+        try await run("workspace other")
+        window.bind(to: macosPopupWindowsContainer, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
+        #expect(window.isHiddenInCorner)
+        assertEquals(quit(window), Rect(topLeftX: 750, topLeftY: 390, width: 420, height: 300))
+    }
+
     /// Something went wrong, and MarSpace puts the windows back before it ends: that doesn't end with an error too
     @Test func testAWindowWithoutAMonitorGoesToTheMiddle() async throws {
         try await run("workspace here")

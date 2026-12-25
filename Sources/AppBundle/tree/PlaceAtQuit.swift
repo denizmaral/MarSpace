@@ -9,7 +9,7 @@ enum PlaceAtQuit: Sendable, Equatable {
     case outOfTheCorner(Rect)
     /// The next layout would have given it to the floating window
     case given(FloatingFrame)
-    /// Any other window: in the middle of its monitor with the size that it had as a floating window. nil: it fills the monitor
+    /// A tile, or what else MarSpace may have moved: in the middle of its monitor with the size that it had as a floating window. nil: it fills the monitor
     case inTheMiddle(CGSize?)
 
     /// What the window is asked for
@@ -73,13 +73,17 @@ struct MonitorRects: Sendable {
 func leaveOnTheScreen(_ windows: [Window]) -> DispatchGroup {
     let monitors = globalUnsortedMonitorInfos.map { MonitorRects(rect: $0.rect, visibleRect: $0.visibleRect, isMain: $0.isMain) }
     let done = DispatchGroup()
-    for window in windows { window.sendPlaceAtQuit(window.placeAtQuit, monitors, done) }
+    for window in windows {
+        if let place = window.placeAtQuit { window.sendPlaceAtQuit(place, monitors, done) }
+    }
     return done
 }
 
 extension Window {
+    /// nil: MarSpace never moved it, and doesn't now. The place of a popup is its app's: a widget on the desktop is one of Notification Center
     @MainActor
-    var placeAtQuit: PlaceAtQuit {
+    var placeAtQuit: PlaceAtQuit? {
+        if parent is MacosPopupWindowsContainer, !isHiddenInCorner { return nil }
         guard isOneOfTheFloatingWindows else { return .inTheMiddle(lastFloatingSize) }
         if let floatingFrameToApply { return .given(floatingFrameToApply) }
         return isHiddenInCorner ? floatingFrameWhenShown.map(PlaceAtQuit.outOfTheCorner) ?? .inTheMiddle(lastFloatingSize) : .whereItIs
