@@ -12,6 +12,8 @@ paths:
   `TrackpadColumnScrolling.Outcome.deliver(_:)`; it was rebuilt in the test twice, and two bugs were in the part that wasn't
   tested. The steps of a session after a command are `refreshModel_nonCancellable()`, and a whole one is `runLightSession`: it runs in the
   tests too (`DeskActionTest`). `DeskPreviewTest` listed the steps itself, and both it and the preview had left out the same one.
+- A test answers a question that production asks back as production does at that moment, not always with yes. Evidence: `NativeWindowsTest` said of a window that was
+  just found that MarSpace has it, and a case that can't happen passed.
 - An expectation has no special case in a loop: the case gets a test of its own.
 - The values of a test are those that could break the claim, not those that confirm it. Evidence: "Dial is always equally wide"
   was tested with the letters A to T, and W is wider (`MenuBarItemTest.testTheDialIsAlwaysEquallyWideWithNamesOfOneLetter`).

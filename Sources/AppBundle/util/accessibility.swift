@@ -176,6 +176,15 @@ enum Ax {
         key: kAXParentAttribute,
         getter: castToAxUiElementMock,
     )
+    static let childrenAttr = ReadableAttrImpl<[any AxUiElementMock]>(
+        key: kAXChildrenAttribute,
+        getter: { ($0 as? NSArray)?.compactMap { castToAxUiElementMock($0 as AnyObject) } },
+    )
+    /// Of a tab group, e.g. the tab bar of a window
+    static let tabsCountAttr = ReadableAttrImpl<Int>(
+        key: kAXTabsAttribute,
+        getter: { ($0 as? NSArray)?.count },
+    )
     /// Of a scroll area: none if it has no horizontal scroll bar, or hides it while its content fits
     static let horizontalScrollBarAttr = ReadableAttrImpl<any AxUiElementMock>(
         key: kAXHorizontalScrollBarAttribute,
@@ -317,6 +326,7 @@ private func castToAxUiElementMock(_ a: AnyObject) -> AxUiElementMock {
                 ] as AnyObject)
             }
         }
+        if let element = a as? Json, let dict = element.rawValue { return castToAxUiElementMock(dict as AnyObject) } // One of an array
         if let dict = a as? [String: Json] { // Convert from _SwiftDeferredNSDictionary<String, Json>
             return dict as? AxUiElementMock ?? dieT("Cannot cast \(type(of: a)) to AxUiElementMock")
         }
