@@ -143,11 +143,11 @@ open class Window: TreeNode, Hashable {
     /// Where the floating window that is hidden in a corner goes back to. A window whose size isn't known goes to its place, wherever its
     /// other edges are then
     @MainActor private var floatingFrameBeforeCorner: Rect? {
-        guard let placeBeforeCorner, let nodeWorkspace else { return nil }
+        guard let placeBeforeCorner, let monitor = nodeMonitorInfo else { return nil }
         // todo we probably should replace lastFloatingSize with proper floating window sizing
         // AeroSpace issue #1519
         let size = lastFloatingSize ?? observedFrame?.size ?? .zero
-        return Rect(topLeftX: 0, topLeftY: 0, width: size.width, height: size.height).moved(to: placeBeforeCorner, on: nodeWorkspace.workspaceMonitorInfo.rect)
+        return Rect(topLeftX: 0, topLeftY: 0, width: size.width, height: size.height).moved(to: placeBeforeCorner, on: monitor.rect)
     }
 
     /// The workspace of the window isn't shown: it waits in a corner of the screen
@@ -192,8 +192,12 @@ open class Window: TreeNode, Hashable {
                 break // The layout gives it that frame
             case .floatingWindow:
                 setAxFrame(floatingFrameBeforeCorner?.topLeftCorner, nil)
-            case .macosNativeFullscreenWindow, .macosNativeHiddenAppWindow, .macosNativeMinimizedWindow,
-                 .macosPopupWindow, .tiling, .rootTilingContainer, .shimContainerRelation: break
+            // It went to the corner like the others. It doesn't wait for its app: while MarSpace is off, nothing is laid out when the app is back
+            case .macosNativeHiddenAppWindow:
+                if isOneOfTheFloatingWindows, !applyFloatingFrame() { setAxFrame(floatingFrameBeforeCorner?.topLeftCorner, nil) }
+            case .macosNativeFullscreenWindow:
+                if isOneOfTheFloatingWindows { return } // macOS gives it no other place now: it goes there when it floats again
+            case .macosNativeMinimizedWindow, .macosPopupWindow, .tiling, .rootTilingContainer, .shimContainerRelation: break
         }
 
         placeBeforeCorner = nil
@@ -203,10 +207,14 @@ open class Window: TreeNode, Hashable {
     /// - Parameter width: of the window, for the bottom left corner: its right edge is at the left edge of the screen
     func topLeftHidden(in corner: OptimalHideCorner, width: CGFloat, of visibleRect: Rect) -> CGPoint {
         switch corner {
-            case .bottomLeftCorner: visibleRect.bottomLeftCorner + CGPoint(x: 1 - width, y: -1)
-            case .bottomRightCorner: visibleRect.bottomRightCorner - CGPoint(x: 1, y: 1)
+            case .bottomLeftCorner: visibleRect.bottomLeftCorner + CGPoint(x: Self.lineInTheCorner - width, y: -Self.lineInTheCorner)
+            case .bottomRightCorner: visibleRect.bottomRightCorner - CGPoint(x: Self.lineInTheCorner, y: Self.lineInTheCorner)
         }
     }
+
+    /// What is seen of a window in a corner, in both directions: macOS doesn't let a window go completely off the screen
+    static let lineInTheCorner: CGFloat = 1
+
     /// macOS gives the window the focus, later: see ``MacosFocus``
     @MainActor func nativeFocus() {
         macosFocus.ask(for: windowId, of: app.pid)
@@ -244,6 +252,18 @@ open class Window: TreeNode, Hashable {
         guard isAboutToSend(SentFrame(topLeft: rect.topLeftCorner, size: rect.size)) else { return }
         setObservedFrame(frame.rect(for: expectedSize(of: rect.size)), updatesFocusBorder: false)
         sendFloatingFrame(frame, readBack: frameGeneration)
+    }
+
+    /// The window gets the frame that waits for it
+    /// - Returns: false: there is none
+    @MainActor
+    final func applyFloatingFrame() -> Bool {
+        guard let frame = floatingFrameToApply else { return false }
+        floatingFrameToApply = nil
+        lastFloatingSize = frame.rect.size
+        setFloatingFrame(frame)
+        isShownFloating(at: frame.rect)
+        return true
     }
 
     /// The caller tells what the window is expected to make of it (``observedFrame``), until it's read back: the layout runs in a refresh session,
@@ -443,6 +463,11 @@ open class Window: TreeNode, Hashable {
     /// Use ``setFloatingFrame(_:)``
     @MainActor
     func sendFloatingFrame(_ frame: FloatingFrame, readBack: UInt) { die("Not implemented") }
+
+    /// Use ``leaveOnTheScreen(_:)``
+    /// - Parameter done: left when the window is there, or can't be put there
+    @MainActor
+    func sendPlaceAtQuit(_ place: PlaceAtQuit, _ monitors: [MonitorRects], _ done: DispatchGroup) { die("Not implemented") }
 }
 
 private struct SentFrame: Equatable {

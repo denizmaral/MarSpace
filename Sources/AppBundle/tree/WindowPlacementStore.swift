@@ -15,6 +15,22 @@ struct WindowPlacement: Equatable, Sendable {
     var poppedOutOfTile: Bool? = nil
 }
 
+extension WindowPlacement {
+    init(of window: Window, nativeWindowId: UInt32, on workspace: Workspace) {
+        // Also while its app is hidden: it came back as a tile
+        let isFloating = window.isOneOfTheFloatingWindows
+        self.init(
+            nativeWindowId: nativeWindowId,
+            pid: window.app.pid,
+            workspace: workspace.name,
+            isFloating: isFloating,
+            isPinned: window.isPinned,
+            isFloatedByWorkspaceLayout: window.isFloatedByWorkspaceLayout,
+            poppedOutOfTile: isFloating ? window.poppedOut.map { $0 == .tile } : nil,
+        )
+    }
+}
+
 /// Immutable, memory-mapped set of window placements, and the tiling trees of the workspaces.
 ///
 /// Binary format (little-endian):
@@ -310,15 +326,7 @@ enum WindowPlacementStore {
         for workspace in Workspace.all {
             for case let window as MacWindow in workspace.allLeafWindowsRecursive where MacWindow.allWindowsMap[window.windowId] === window {
                 guard let nativeWindowId = window.macApp.nativeWindowId(of: window.windowId) else { continue }
-                placements.append(WindowPlacement(
-                    nativeWindowId: nativeWindowId,
-                    pid: window.macApp.pid,
-                    workspace: workspace.name,
-                    isFloating: window.isFloating,
-                    isPinned: window.isPinned,
-                    isFloatedByWorkspaceLayout: window.isFloatedByWorkspaceLayout,
-                    poppedOutOfTile: window.isPoppedOut ? window.poppedOut == .tile : nil,
-                ))
+                placements.append(WindowPlacement(of: window, nativeWindowId: nativeWindowId, on: workspace))
             }
         }
         // E.g. the lock screen: all windows are temporarily invisible. Keep the last persisted placement

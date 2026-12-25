@@ -169,8 +169,8 @@ final class MacWindow: Window {
         // todo this ad hoc won't be necessary once I implement optimization suggested by Zalim
         let isZoom = macApp.appId == .zoom
         return switch corner {
-            case .bottomLeftCorner: visibleRect.bottomLeftCorner + (isZoom ? .zero : CGPoint(x: 1, y: -1)) + CGPoint(x: -width, y: 0)
-            case .bottomRightCorner: visibleRect.bottomRightCorner - (isZoom ? .zero : CGPoint(x: 1, y: 1))
+            case .bottomLeftCorner: visibleRect.bottomLeftCorner + (isZoom ? .zero : CGPoint(x: Self.lineInTheCorner, y: -Self.lineInTheCorner)) + CGPoint(x: -width, y: 0)
+            case .bottomRightCorner: visibleRect.bottomRightCorner - (isZoom ? .zero : CGPoint(x: Self.lineInTheCorner, y: Self.lineInTheCorner))
         }
     }
 
@@ -184,6 +184,10 @@ final class MacWindow: Window {
 
     override func sendFloatingFrame(_ frame: FloatingFrame, readBack: UInt) {
         macApp.setFloatingFrame(windowId, frame, readBack: readBack)
+    }
+
+    override func sendPlaceAtQuit(_ place: PlaceAtQuit, _ monitors: [MonitorRects], _ done: DispatchGroup) {
+        macApp.setPlaceAtQuit(windowId, place, monitors, done)
     }
 
     @MainActor override func getAxRect(_ cm: CancellationMode) async throws -> Rect? {

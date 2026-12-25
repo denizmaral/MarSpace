@@ -78,9 +78,8 @@ struct PopOutCommandTest {
         assertEquals(window.getWeight(.v), 2)
     }
 
-    /// MarSpace puts the floating windows in the middle of the screen with their sizes when it quits (see
-    /// frameForTermination): a popped out window is still popped out after a restart, with its size
-    @Test func testItKeepsItsSizeWhenMarSpaceQuits() async throws {
+    /// Also when the user resized it: the picture of its workspace shows it with that size while it waits in its corner
+    @Test func testItsLastSizeIsRemembered() async throws {
         let workspace = Workspace.get(byName: name)
         let window = TestWindow.new(id: 1, parent: workspace.rootTilingContainer)
         TestWindow.new(id: 2, parent: workspace.rootTilingContainer)

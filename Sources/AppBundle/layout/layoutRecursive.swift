@@ -114,12 +114,7 @@ extension TreeNode {
                     window.isParkedOffTheScreen = false
                     if let windowRect { window.observeFrame(windowRect) }
                     // The size that it goes back to when it's made floating again, and when MarSpace quits
-                    if let frame = window.floatingFrameToApply {
-                        window.floatingFrameToApply = nil
-                        window.lastFloatingSize = frame.rect.size
-                        window.setFloatingFrame(frame)
-                        window.isShownFloating(at: frame.rect)
-                    } else {
+                    if !window.applyFloatingFrame() {
                         if let windowRect {
                             window.lastFloatingSize = windowRect.size
                             window.isShownFloating(at: windowRect)
