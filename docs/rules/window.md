@@ -44,3 +44,6 @@ paths:
 - Two events of macOS for one click have no order. What is done depends on what happened to its owner (`BorrowedKeyboard`), not on `isKeyWindow` when the first of them arrives,
   and the test sends them in each order.
 - In a test, the user brings a window to the front with `landNativeFocusForTest()`. `nativeFocus()` is MarSpace asking for it: what macOS does next then counts as its doing.
+- On a picture that shows what comes out, a gesture means at once what it means: no second meaning that begins after a while (`WindowDrop.at(_:onPictureOf:dragging:)`; the owner took "beneath that window" for impossible, it came only after holding still).
+- What is drawn from the drop to the landing is what was drawn at the drop. A change isn't tried again on a desk that has it. Evidence: two windows that traded places
+  jumped back (`HandTest.testNothingJumpsBackWhileItLands`).

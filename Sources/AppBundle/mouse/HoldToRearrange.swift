@@ -1,8 +1,8 @@
 import CoreGraphics
 
-/// When the drag of a window rearranges the layout instead of swapping: once the mouse was held still for a moment
-/// (`Config.dragRearrangeDelay`), until the button is released. One rule for a window that is dragged on the screen (``WindowDrag``) and for
-/// one on the map (``Hand``). No event comes while the mouse is still: both say again and again where it is (``pollInterval``)
+/// When the drag of a window on the screen (``WindowDrag``) rearranges the layout instead of swapping: once the mouse was held still for a moment
+/// (`Config.dragRearrangeDelay`), until the button is released. No event comes while the mouse is still: the drag says again and again where it is
+/// (``pollInterval``). On a picture the place alone says it, see ``WindowDrop/at(_:onPictureOf:dragging:)``
 struct HoldToRearrange {
     /// How far the mouse may move while it's held still: a hand isn't steady
     static let stillDistance: CGFloat = 8

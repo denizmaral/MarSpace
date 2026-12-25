@@ -49,7 +49,7 @@ struct Settings: Codable, Sendable, Equatable {
         var accordionPadding = 30
         static let accordionPaddingLimits = SettingLimits(0 ... 100, .points)
         var automaticallyUnhideMacosHiddenApps = false
-        /// How long the mouse rests while a window is dragged before the drag rearranges the layout instead of swapping,
+        /// How long the mouse rests while a window is dragged on the screen before the drag rearranges the layout instead of swapping,
         /// in milliseconds (see WindowDrag)
         var dragRearrangeDelay = 750
         /// Shorter can't be told from a quick drag

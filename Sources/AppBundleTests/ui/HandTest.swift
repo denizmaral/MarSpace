@@ -32,7 +32,7 @@ struct HandTest {
 
     /// The map as it's drawn now
     private var surface: DeskSurface {
-        DeskSurface(picture: Desk.shared.pictureOfTheDrop ?? Desk.shared.picture, plan: MapPlan(hand.held?.desk ?? Desk.shared.picture, on: .window(.zero, area: Self.area)))
+        DeskSurface(picture: hand.pictureOfTheDrop ?? Desk.shared.picture, plan: MapPlan(hand.held?.desk ?? Desk.shared.picture, on: .window(.zero, area: Self.area)))
     }
 
     private func middle(of window: OpaqueWindowId) throws -> CGPoint {
@@ -136,37 +136,86 @@ struct HandTest {
         assertEquals(Desk.shared.picture.focusedWorkspace?.frontToBack.first, 2)
     }
 
-    /// Like a drag on the screen: from then on it goes beside the window under the mouse, until it's dropped
-    @Test func testHoldingTheMouseStillRearranges() async throws {
-        let (start, end) = (try middle(of: 1), try point(in: 2, 0.5, 0.8))
-        for _ in 0 ..< 2 { hand.drag(from: start, to: end, on: surface.plan) }
-        let held = try #require(hand.held)
-        let second = try #require(Window.get(byId: 2))
-        #expect(held.action == .placeWindow(1, .swap(second)))
-        hand.aim(held, .now + config.dragRearrangeDelay)
-        #expect(held.action == .placeWindow(1, .beside(second, .down)))
-        let place = try #require(surface.frame(of: 1))
+    /// The desk has the drop before the session is over and the window has landed. Tried again on that desk, a swap would be its own way back
+    @Test func testNothingJumpsBackWhileItLands() async throws {
+        let isOver = AsyncStream.makeStream(of: Void.self)
+        let hand = Hand(desk: .shared) { action in
+            _ = await action.perform()
+            Desk.shared.takePicture()
+            for await _ in isOver.stream {} // The session goes on with the layout
+        }
+        hand.drag(from: try middle(of: 1), to: try middle(of: 2), on: surface.plan)
         hand.drop(on: surface.plan)
-        assertEquals(held.size, place.size)
-        try await untilItLanded()
-        assertEquals(a.rootTilingContainer.layoutDescription, .h_tiles([.v_tiles([.window(2), .window(1)])]))
+        assertEquals(windows(hand.pictureOfTheDrop, "a"), [2, 1])
+        for _ in 0 ..< 200 where windows(Desk.shared.picture, "a") != [2, 1] { try await Task.sleep(for: .milliseconds(5)) }
+        assertEquals(windows(Desk.shared.picture, "a"), [2, 1])
+        assertEquals(windows(hand.pictureOfTheDrop, "a"), [2, 1])
+        isOver.continuation.finish()
+        for _ in 0 ..< 200 where hand.held != nil { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(hand.pictureOfTheDrop == nil)
     }
 
-    /// The hand asks again and again while no event comes
-    @Test func testTheMouseIsStillWithoutAnEvent() async throws {
-        config.dragRearrangeDelay = .milliseconds(100)
-        let (start, end) = (try middle(of: 1), try point(in: 2, 0.5, 0.8))
-        for _ in 0 ..< 2 { hand.drag(from: start, to: end, on: surface.plan) }
+    @Test(arguments: [
+        (CGPoint(x: 0.5, y: 0.1), .up, .h_tiles([.v_tiles([.window(1), .window(2)]), .window(4)])),
+        (CGPoint(x: 0.5, y: 0.8), .down, .h_tiles([.v_tiles([.window(2), .window(1)]), .window(4)])),
+        (CGPoint(x: 0.2, y: 0.5), .left, .h_tiles([.window(1), .window(2), .window(4)])),
+        (CGPoint(x: 0.8, y: 0.5), .right, .h_tiles([.window(2), .window(1), .window(4)])),
+    ] as [(CGPoint, CardinalDirection, LayoutDescription)])
+    func testOverASideOfAWindowItGoesThere(place: CGPoint, side: CardinalDirection, layout: LayoutDescription) async throws {
+        TestWindow.new(id: 4, parent: a.rootTilingContainer) // The sides of the second one aren't those of the screen, except above and below
+        Desk.shared.takePicture()
+        hand.drag(from: try middle(of: 1), to: try point(in: 2, place.x, place.y), on: surface.plan)
         let held = try #require(hand.held)
-        let second = try #require(Window.get(byId: 2))
-        for _ in 0 ..< 200 where held.action != .placeWindow(1, .beside(second, .down)) { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(held.action == .placeWindow(1, .beside(second, .down)))
-        // The next drag begins as a quick one
-        hand.putBack()
+        #expect(held.action == .placeWindow(1, .beside(try #require(Window.get(byId: 2)), side)))
+        let slot = try #require(surface.frame(of: 1))
+        hand.drop(on: surface.plan)
+        assertEquals(held.size, slot.size)
         try await untilItLanded()
+        assertEquals(a.rootTilingContainer.layoutDescription, layout)
+    }
+
+    /// From another workspace, over the middle of a window: it has no place to trade. They are side by side where the window is wide
+    @Test func testOverTheMiddleOfAWindowOfAnotherWorkspaceItIsBesideIt() throws {
+        let (first, second) = (TestWindow.new(id: 4, parent: b.rootTilingContainer), Window.get(byId: 3).orDie())
+        Desk.shared.takePicture()
+        let start = try middle(of: 1)
+        for (window, x, y, side) in [(second, 0.4, 0.4, .up), (second, 0.6, 0.6, .down), (first, 0.6, 0.4, .up)] as [(Window, CGFloat, CGFloat, CardinalDirection)] {
+            hand.drag(from: start, to: try point(in: window.windowId, x, y), on: surface.plan)
+            #expect(hand.held?.action == .placeWindow(1, .beside(window, side)))
+        }
+        hand.letGo()
+        first.unbindFromParent() // The other one has the whole screen now
+        Desk.shared.takePicture()
         hand.release()
-        for _ in 0 ..< 2 { hand.drag(from: start, to: end, on: surface.plan) }
-        #expect(hand.held?.action == .placeWindow(1, .swap(second)))
+        for (x, side) in [(0.4, .left), (0.6, .right)] as [(CGFloat, CardinalDirection)] {
+            hand.drag(from: start, to: try point(in: 3, x, 0.6), on: surface.plan)
+            #expect(hand.held?.action == .placeWindow(1, .beside(second, side)))
+        }
+        hand.letGo()
+    }
+
+    /// The other window is closed under the still mouse, and the third one is there now. No event comes
+    @Test func testTheDeskChangesUnderTheStillMouse() async throws {
+        let third = TestWindow.new(id: 4, parent: a.rootTilingContainer)
+        Desk.shared.takePicture()
+        hand.drag(from: try middle(of: 1), to: try middle(of: 2), on: surface.plan)
+        let held = try #require(hand.held)
+        #expect(held.action == .placeWindow(1, .swap(Window.get(byId: 2).orDie())))
+        Window.get(byId: 2)?.unbindFromParent()
+        Desk.shared.takePicture()
+        for _ in 0 ..< 200 where held.action != .placeWindow(1, .beside(third, .left)) { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(held.action == .placeWindow(1, .beside(third, .left)))
+        hand.letGo()
+    }
+
+    /// On its name, under its screen, it's meant as a whole
+    @Test func testOnTheNameOfAWorkspaceItIsPlacedLikeANewWindow() throws {
+        let screen = try #require(surface.plan.screens["b"])
+        let start = try middle(of: 1)
+        hand.drag(from: start, to: CGPoint(x: screen.minX + 10, y: screen.maxY + surface.plan.label / 2), on: surface.plan)
+        #expect(hand.held?.action == .moveWindow(1, toWorkspace: "b"))
+        hand.drag(from: start, to: CGPoint(x: screen.minX + 1, y: screen.midY), on: surface.plan)
+        #expect(hand.held?.action == .placeWindow(1, .edge(b, .left)))
         hand.letGo()
     }
 
@@ -407,8 +456,10 @@ struct WorkspaceInTheHandTest {
         let planOfTheDrop = hand.planOfTheDrop(plan)
         #expect(planOfTheDrop != plan)
         hand.drop(on: plan)
-        for _ in 0 ..< 200 where hand.pictureOfTheDrop != nil { try await Task.sleep(for: .milliseconds(10)) }
-        assertEquals(hand.pictureOfTheDrop, nil) // It's done
+        let promised = try #require(hand.pictureOfTheDrop)
+        for _ in 0 ..< 200 where Desk.shared.picture != promised { try await Task.sleep(for: .milliseconds(10)) }
+        assertEquals(Desk.shared.picture, promised) // It's done
+        assertEquals(hand.pictureOfTheDrop, promised)
         assertEquals(hand.planOfTheDrop(plan), planOfTheDrop)
         assertEquals(hand.landingPlace, "b")
         layoutIsOver.finish()

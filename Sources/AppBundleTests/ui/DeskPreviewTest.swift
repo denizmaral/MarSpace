@@ -94,41 +94,8 @@ struct DeskPreviewTest {
         Desk.shared.letGo()
     }
 
-    /// Dropped again and again on its own workspace, all over it: each time from where the last drop put the windows. A workspace that isn't
-    /// shown was never laid out
-    @Test(arguments: [Target.tiling, .nested, .dwindle, .scrolling], [true, false])
-    func testThePictureOfADropOnItsOwnWorkspace(target: Target, isShown: Bool) async throws {
-        TestWindow.new(id: 1, parent: a.rootTilingContainer)
-        await buildTarget(target)
-        if isShown { #expect(b.focusWorkspace()) }
-        await settle()
-        var kinds: Set<Kind> = []
-        for isRearranging in [false, true] {
-            for x in [0.02, 0.2, 0.5, 0.75, 0.98] as [CGFloat] {
-                for y in [0.03, 0.3, 0.6, 0.97] as [CGFloat] {
-                    let (before, picture) = (State([a, b]), Desk.shared.picture)
-                    let focused = b.mostRecentWindowRecursive
-                    let action = Desk.shared.action(dropping: 12, on: "b", at: CGPoint(x: x, y: y), isRearranging: isRearranging)
-                    assertEquals(State([a, b]), before)
-                    guard let action else { continue } // Over its own place
-                    Desk.shared.hold(for: action)
-                    let promised = try #require(Desk.shared.pictureOfTheDrop)
-                    assertEquals(State([a, b]), before) // It was only tried
-                    assertEquals(Desk.shared.picture, picture)
-                    assertEquals(await action.perform(), .done)
-                    Desk.shared.letGo()
-                    await settle()
-                    assertEquals(Desk.shared.picture, promised, additionalMsg: "\(action) at \(x) \(y)")
-                    assertEquals(b.mostRecentWindowRecursive, focused)
-                    assertEquals(Set(b.allLeafWindowsRecursive.map(\.windowId)), [11, 12, 13])
-                    kinds.insert(try #require(Kind(action)))
-                }
-            }
-        }
-        assertEquals(kinds, target == .scrolling ? [.swap, .beside] : [.swap, .beside, .edge]) // The strip goes on beyond the edges
-    }
-
-    private enum Kind {
+    /// What a drop at a place among the tiles does
+    enum Kind {
         case swap, beside, edge
 
         init?(_ action: DeskAction) {
@@ -141,17 +108,99 @@ struct DeskPreviewTest {
         }
     }
 
+    /// All over a workspace, in parts of its screen
+    private static let places = stride(from: 0.02, through: 0.98, by: 0.08).flatMap { x in
+        stride(from: 0.03, through: 0.97, by: 0.1).map { CGPoint(x: x, y: $0) }
+    }
+
+    /// What it shows is what comes out, and until then nothing happens
+    /// - Returns: nil: it's over its own place, and goes back
+    private func drop(_ window: OpaqueWindowId, onTheTilesOfBAt place: CGPoint) async throws -> Kind? {
+        let (before, picture) = (State([a, b]), Desk.shared.picture)
+        let action = Desk.shared.action(dropping: window, on: "b", at: place)
+        assertEquals(State([a, b]), before)
+        guard let action else { return nil }
+        Desk.shared.hold(for: action)
+        let promised = try #require(Desk.shared.pictureOfTheDrop)
+        assertEquals(State([a, b]), before) // It was only tried
+        assertEquals(Desk.shared.picture, picture)
+        Desk.shared.letGo()
+        assertEquals(await action.perform(), .done)
+        await settle()
+        assertEquals(Desk.shared.picture, promised, additionalMsg: "\(action) at \(place)")
+        let kind = Kind(action)
+        #expect(kind != nil, "\(action) is at no place")
+        return kind
+    }
+
+    /// Each time from where the last drop put the windows. A workspace that isn't shown was never laid out
+    @Test(arguments: [
+        (.tiling, [.swap, .beside, .edge]), (.nested, [.swap, .beside, .edge]), (.dwindle, [.swap, .beside, .edge]),
+        (.scrolling, [.swap, .beside]), // The strip goes on beyond the edges
+    ] as [(Target, Set<Kind>)], [true, false])
+    func testThePictureOfADropOnItsOwnWorkspace(_ target: (layout: Target, kinds: Set<Kind>), isShown: Bool) async throws {
+        TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        await buildTarget(target.layout)
+        if isShown { #expect(b.focusWorkspace()) }
+        await settle()
+        let focused = b.mostRecentWindowRecursive
+        var kinds: Set<Kind> = []
+        for place in Self.places {
+            if let kind = try await drop(12, onTheTilesOfBAt: place) { kinds.insert(kind) }
+            assertEquals(b.mostRecentWindowRecursive, focused)
+            assertEquals(Set(b.allLeafWindowsRecursive.map(\.windowId)), [11, 12, 13])
+        }
+        assertEquals(kinds, target.kinds)
+    }
+
+    /// Each time from there. It trades places with none, and nowhere it goes back. The workspace has it as its last used window then, like after the
+    /// command that moves a window
+    @Test(arguments: [
+        (.tiling, [.beside, .edge]), (.nested, [.beside, .edge]), (.dwindle, [.beside, .edge]), (.scrolling, [.beside]),
+    ] as [(Target, Set<Kind>)], [true, false])
+    func testThePictureOfADropFromAnotherWorkspace(_ target: (layout: Target, kinds: Set<Kind>), isShown: Bool) async throws {
+        for id: UInt64 in 1 ... 2 { TestWindow.new(id: OpaqueWindowId(id), parent: a.rootTilingContainer) }
+        await buildTarget(target.layout)
+        if isShown { #expect(b.focusWorkspace()) }
+        await settle()
+        var kinds: Set<Kind> = []
+        for place in Self.places {
+            kinds.insert(try #require(try await drop(1, onTheTilesOfBAt: place)))
+            assertEquals(b.mostRecentWindowRecursive?.windowId, 1)
+            assertEquals(Set(b.allLeafWindowsRecursive.map(\.windowId)), [1, 11, 12, 13])
+            assertEquals(await DeskAction.moveWindow(1, toWorkspace: "a").perform(), .done)
+            await settle()
+        }
+        assertEquals(kinds, target.kinds)
+    }
+
+    /// It's all that the picture shows of the workspace: the tiles under it can't be meant
+    @Test func testAWindowInTheFullscreenOfMarSpaceHidesThePlacesOfTheTiles() async throws {
+        TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        await buildTarget(.nested)
+        let full = try #require(Window.get(byId: 12))
+        full.markAsMostRecentChild()
+        full.isFullscreen = true
+        await settle()
+        for place in Self.places {
+            #expect(Desk.shared.action(dropping: 12, on: "b", at: place) == nil)
+            #expect(Desk.shared.action(dropping: 1, on: "b", at: place) == .moveWindow(1, toWorkspace: "b"))
+        }
+        #expect(full.isFullscreen) // It was only asked
+    }
+
     /// The windows of a floating workspace have no places in a layout, and neither has a floating window
     @Test func testNothingIsRearrangedWithoutALayout() async {
         TestWindow.new(id: 1, parent: a.rootTilingContainer)
         let floating = TestWindow.new(id: 2, parent: a.floatingWindowsContainer)
         await buildTarget(.floating)
         await settle()
-        for isRearranging in [false, true] {
-            #expect(Desk.shared.action(dropping: floating.windowId, on: "a", at: CGPoint(x: 0.5, y: 0.5), isRearranging: isRearranging) == nil)
-            #expect(Desk.shared.action(dropping: 11, on: "b", at: CGPoint(x: 0.5, y: 0.5), isRearranging: isRearranging) == nil)
+        for place in [CGPoint(x: 0.5, y: 0.5), CGPoint(x: 0.02, y: 0.5)] {
+            #expect(Desk.shared.action(dropping: floating.windowId, on: "a", at: place) == nil)
+            #expect(Desk.shared.action(dropping: 11, on: "b", at: place) == nil)
+            #expect(Desk.shared.action(dropping: floating.windowId, on: "b", at: place) == .moveWindow(2, toWorkspace: "b"))
+            #expect(Desk.shared.action(dropping: 1, on: "b", at: place) == .moveWindow(1, toWorkspace: "b"))
         }
-        #expect(Desk.shared.action(dropping: 11, on: "a", at: .zero, isRearranging: false) == .moveWindow(11, toWorkspace: "a"))
     }
 
     /// A window that the user tiled on a floating workspace is a tile there and floats elsewhere: the way out and the way back

@@ -61,7 +61,8 @@ struct SearchSlipsTest {
     func testWhatIsTypedRightIsAlone(name: String) {
         for count in 4 ... name.count { // From here on a slip is allowed
             let typed = String(name.prefix(count))
-            let others = found(typed).filter { !"\($0.title) \($0.subtitle) \($0.place)".localizedCaseInsensitiveContains(typed) }
+            // Whatever has it as it's typed isn't a slip, also a setting that has it in its note
+            let others = found(typed).filter { !$0.texts.contains { $0.text.localizedCaseInsensitiveContains(typed) } }
             assertEquals(others.map(\.title), [], additionalMsg: typed)
         }
     }

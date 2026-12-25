@@ -101,17 +101,22 @@ final class Desk {
         takePicture()
     }
 
-    /// What happens to a window that is dropped at this place on a picture of the workspace, in parts of its screen: on another workspace it
-    /// moves there, on its own one it goes where a drag on the screen puts it. Asked at every step of the mouse
+    /// What happens to a window that is dropped at this place on a picture of the workspace, in parts of its screen: it goes to that place among
+    /// the tiles. On another workspace that has none for it, or beside its screen (on its name), it's placed like a new window. Asked at every
+    /// step of the mouse
     /// - Returns: nil: it goes back
-    func action(dropping window: OpaqueWindowId, on workspace: String, at part: CGPoint, isRearranging: Bool) -> DeskAction? {
+    func action(dropping window: OpaqueWindowId, on workspace: String, at part: CGPoint) -> DeskAction? {
         guard let held = Window.get(byId: window), let source = held.nodeWorkspace else { return nil }
-        if source.name != workspace { return .moveWindow(window, toWorkspace: workspace) }
-        let start = ContinuousClock.now
-        let drop = source.drop(of: held, at: part, isRearranging: isRearranging)
-        let duration = ContinuousClock.now - start
-        if duration > Self.budget { perfLogger.error("slow: place of the drop: us=\(Int(duration / .microseconds(1)))") }
-        return drop.map { .placeWindow(window, $0) }
+        let isElsewhere = source.name != workspace
+        let isOnTheScreen = CGRect(x: 0, y: 0, width: 1, height: 1).contains(part)
+        if !isElsewhere || isOnTheScreen, let target = isElsewhere ? Workspace.all.first(where: { $0.name == workspace }) : source {
+            let start = ContinuousClock.now
+            let drop = target.drop(of: held, at: part)
+            let duration = ContinuousClock.now - start
+            if duration > Self.budget { perfLogger.error("slow: place of the drop: us=\(Int(duration / .microseconds(1)))") }
+            if let drop { return .placeWindow(window, drop) }
+        }
+        return isElsewhere ? .moveWindow(window, toWorkspace: workspace) : nil
     }
 
     /// A window is held where dropping it does this: ``pictureOfTheDrop`` follows every change of the desk until it is let go

@@ -476,7 +476,7 @@ extension TreeNode {
     }
 }
 
-enum LayoutDescription: Equatable {
+enum LayoutDescription: Equatable, Sendable {
     case workspace([LayoutDescription])
     case h_tiles([LayoutDescription])
     case v_tiles([LayoutDescription])

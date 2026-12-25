@@ -1,10 +1,10 @@
 import AppKit
 import Common
 
-/// Where a tiling window that is dragged with the mouse goes when the mouse button is released: on the screen (see ``WindowDrag``), or on its
-/// workspace on the map (see ``DeskAction/placeWindow(_:_:)``)
+/// Where a tiling window that is dragged with the mouse goes when the mouse button is released: on the screen (see ``WindowDrag``), or on a picture
+/// of its workspace or of another one (see ``DeskAction/placeWindow(_:_:)``)
 enum WindowDrop: Equatable {
-    /// The two windows trade places: a quick drag
+    /// The two windows trade places
     case swap(Window)
     /// Next to the window, on that side: the dragged window takes half of the tile of the window. In a container along
     /// that side the window gives half of its weight (and takes it back when the dragged window leaves again, like a
@@ -13,7 +13,7 @@ enum WindowDrop: Equatable {
     case beside(Window, CardinalDirection)
     /// Along the whole edge of the workspace: a column at the left or the right, a row at the top or the bottom
     case edge(Workspace, CardinalDirection)
-    /// The whole workspace, which has no tiling windows (it's shown on another monitor)
+    /// The whole workspace, which has no tiling windows: another one than that of the window
     case into(Workspace)
 }
 
@@ -34,7 +34,7 @@ extension WindowDrop {
     }
 
     /// The drop at a point of the screen of the workspace, by the tiles of its last layout. It doesn't have to be shown, see
-    /// ``Workspace/drop(of:at:isRearranging:)``
+    /// ``Workspace/drop(of:at:)``
     @MainActor
     static func at(_ point: CGPoint, on workspace: Workspace, dragging window: Window, isRearranging: Bool) -> WindowDrop? {
         let visibleRect = workspace.workspaceMonitorInfo.visibleRect
@@ -44,8 +44,7 @@ extension WindowDrop {
             return workspace == window.nodeWorkspace ? nil : .into(workspace)
         }
         if isRearranging, root.layout == .tiles, let edge = visibleRect.edge(near: point, share: edgeShare) {
-            // A window that already lies along the whole edge stays where it is
-            return window.liesAlongTheWholeEdge(edge, of: root) ? nil : .edge(workspace, edge)
+            return along(edge, of: workspace, dragging: window)
         }
         // The virtual rects leave no gaps between the tiles: the target doesn't flicker on the way across a gap. The dragged
         // window keeps the virtual rect of its tile during the drag (the layout leaves it alone)
@@ -54,6 +53,41 @@ extension WindowDrop {
               let tile = target.lastAppliedLayoutVirtualRect
         else { return nil }
         return isRearranging ? .beside(target, tile.nearestEdge(to: point)) : .swap(target)
+    }
+
+    @MainActor
+    private static func along(_ edge: CardinalDirection, of workspace: Workspace, dragging window: Window) -> WindowDrop? {
+        // A window that already lies along the whole edge stays where it is
+        window.liesAlongTheWholeEdge(edge, of: workspace.rootTilingContainer) ? nil : .edge(workspace, edge)
+    }
+
+    /// The part of a window on a picture at each of its sides where a drop goes beside it, of its width or its height. The middle between them is
+    /// as wide as both together
+    private static let sideShare: CGFloat = 1.0 / 4
+
+    /// The drop at a point of a picture of the workspace. The place says at once what is meant: the picture shows what comes out, and nobody has to
+    /// know that a drag can be held still.
+    /// - Near a side of a window it goes there.
+    /// - In the middle of a window of the same workspace the two trade places. One that comes from another workspace has none to give: the two share
+    ///   the place, side by side in its longer direction, the one that comes where the mouse is.
+    /// - At an edge of the screen it goes along all of it, but only in the outer half of the side of the window that is there: a small picture had
+    ///   no place beneath the last window of a column otherwise.
+    /// - Returns: nil over its own place, also at an edge: it goes back. And where a drag on the screen has no drop either. And under a window in the
+    ///   fullscreen of MarSpace: the picture shows that one alone, so no place among the tiles can be meant
+    @MainActor
+    static func at(_ point: CGPoint, onPictureOf workspace: Workspace, dragging window: Window) -> WindowDrop? {
+        let (root, screen) = (workspace.rootTilingContainer, workspace.workspaceMonitorInfo.visibleRect)
+        if root.windowThatFillsTheWorkspace != nil { return nil }
+        guard !workspace.isFloatingLayout,
+              let target = point.findWindowRecursively(in: root, virtual: true, fullscreenCoversAll: false),
+              let tile = target.lastAppliedLayoutVirtualRect
+        else { return at(point, on: workspace, dragging: window, isRearranging: true) } // Beside the tiles, or there are none
+        if target == window { return nil }
+        if root.layout == .tiles, let edge = screen.edge(near: point, share: edgeShare), tile.isNear(edge, point, share: sideShare / 2) {
+            return along(edge, of: workspace, dragging: window)
+        }
+        if let side = tile.edge(near: point, share: sideShare) { return .beside(target, side) }
+        return workspace == window.nodeWorkspace ? .swap(target) : .beside(target, tile.half(at: point))
     }
 
     var isSwap: Bool {
@@ -126,8 +160,9 @@ extension WindowDrop {
         if let to, to != from { to.normalizeContainers() }
     }
 
-    /// Like ``apply(to:)``, for a window on a picture of the workspace. One that is dragged on the screen has the focus since it was clicked.
-    /// Nobody clicked this one: what has the focus of the workspace keeps it
+    /// Like ``apply(to:)``, for a window on a picture. One that is dragged on the screen has the focus since it was clicked. Nobody clicked this one:
+    /// on its own workspace, what has the focus of the workspace keeps it. On another one it's the last used window from then on, as after the
+    /// command that moves a window
     @MainActor
     func applyKeepingTheFocus(to window: Window) {
         let focused = window.nodeWorkspace?.mostRecentWindowRecursive
@@ -218,6 +253,19 @@ extension Rect {
     /// The edge that `point` is within `share` of the width or the height of. The nearest one in a corner
     fileprivate func edge(near point: CGPoint, share: CGFloat) -> CardinalDirection? {
         relativeDistances(to: point).filter { $0.distance < share }.min { $0.distance < $1.distance }?.edge
+    }
+
+    /// `point` is within `share` of the width or the height of this edge, whichever is the nearest one
+    fileprivate func isNear(_ edge: CardinalDirection, _ point: CGPoint, share: CGFloat) -> Bool {
+        relativeDistances(to: point).contains { $0.edge == edge && $0.distance < share }
+    }
+
+    /// Which of the halves `point` is in, if two share it
+    fileprivate func half(at point: CGPoint) -> CardinalDirection {
+        switch longerSide {
+            case .h: point.x < center.x ? .left : .right
+            case .v: point.y < center.y ? .up : .down
+        }
     }
 
     /// The edge nearest to `point`, relative to the width and the height: the diagonals divide the rect into the parts of

@@ -38,17 +38,18 @@ extension Workspace {
         }
     }
 
-    /// Where a window of the workspace goes if it's dropped on a picture of it: what a drag on the screen does there (see ``WindowDrop``). The
-    /// workspace doesn't have to be shown: its layout is tried
+    /// Where a window goes if it's dropped on a picture of the workspace, from there or from another one (see ``WindowDrop``). The workspace doesn't
+    /// have to be shown: its layout is tried
     /// - Parameter part: in parts of the screen, like ``placesOfTheWindows(pixels:gaps:)``. Beside the screen, the nearest place on it is meant
-    /// - Returns: nil: the window goes back to its place
+    /// - Returns: nil: it's over its own place, or there are no tiles for it: it floats, or the workspace does, or a window
+    ///   in the fullscreen of MarSpace covers them
     @MainActor
-    func drop(of window: Window, at part: CGPoint, isRearranging: Bool) -> WindowDrop? {
+    func drop(of window: Window, at part: CGPoint) -> WindowDrop? {
         let screen = workspaceMonitorInfo.visibleRect
         guard let point = CGPoint(x: screen.minX + part.x * screen.width, y: screen.minY + part.y * screen.height).coerce(in: screen) else { return nil }
         let drop = tryOut([self]) {
             _ = tilesOfThePicture()
-            return WindowDrop.at(point, on: self, dragging: window, isRearranging: isRearranging)
+            return WindowDrop.at(point, onPictureOf: self, dragging: window)
         }
         return drop?.canApply(to: window) == true ? drop : nil
     }

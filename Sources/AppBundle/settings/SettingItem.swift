@@ -55,7 +55,7 @@ enum SettingItem: CaseIterable {
         switch self {
             case .focusFollowsMouse: "Not on a floating workspace, where windows cover each other"
             case .dialogs: "An app opens one while its workspace isn't shown"
-            case .holdToRearrange: "A quick drag swaps two windows. After holding still, the window goes beside another one"
+            case .holdToRearrange: "A quick drag by the title bar swaps two windows. After holding still, the window goes beside another one"
             case .workspaceLayout: "Of a workspace, until you give it another one"
             case .orientation: "Automatic: beside each other on a wide monitor, above each other on a tall one"
             case .accordionPadding: "How much is seen of the windows behind"

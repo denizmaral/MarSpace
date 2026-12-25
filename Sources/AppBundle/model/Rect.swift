@@ -53,6 +53,9 @@ extension Rect {
 
     var size: CGSize { CGSize(width: width, height: height) }
 
+    /// The direction in which it's divided when two share it: side by side in a wide one, also in a square, one above the other in a high one
+    var longerSide: Orientation { width >= height ? .h : .v }
+
     func getDimension(_ orientation: Orientation) -> CGFloat { orientation == .h ? width : height }
 
     /// nil if they don't overlap
