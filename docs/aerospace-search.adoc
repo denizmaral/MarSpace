@@ -2,7 +2,7 @@
 include::util/man-attributes.adoc[]
 :manname: aerospace-search
 // tag::purpose[]
-:manpurpose: Search for a window or a workspace and go there
+:manpurpose: Search for windows, workspaces and commands
 // end::purpose[]
 
 // =========================================================== Synopsis
@@ -19,11 +19,12 @@ aerospace search [-h|--help]
 // tag::body[]
 {manpurpose}
 
-A panel opens over all apps. It finds a window by its app and its title, and a workspace by its name or by
-the apps on it. The arrow keys choose, Return goes there, Escape closes the panel and leaves everything as it was. Running the command again closes it too.
+A panel opens over all apps. It finds a window by its app and its title, a workspace by its name or by the apps on it, and
+everything that a shortcut can do, with the keys that do it. The arrow keys choose, Return goes there or does it, Escape closes the
+panel and leaves everything as it was. Running the command again closes it too.
 
 Before anything is typed, the panel has the windows in the order in which they were used last: Return goes back to the window
-before.
+before. Below them are the commands to look through.
 
 // =========================================================== Options
 include::./util/conditional-options-header.adoc[]

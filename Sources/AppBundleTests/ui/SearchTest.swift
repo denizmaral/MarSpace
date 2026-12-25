@@ -1,7 +1,8 @@
 @testable import AppBundle
+import AppKit
 import Common
-import Foundation
 import HotKey
+import class SwiftUI.NSHostingView
 import Testing
 
 /// What is found, and what stands first
@@ -91,7 +92,7 @@ struct ActionSearchTest {
     /// What the first start sets is found with its keys
     @Test func testTheDefaultShortcutsHaveTheirKeys() {
         let keys = Settings.defaults.compile().shortcuts.chords(ofActionsInMode: mainModeId)
-        let sizes = ActionKind.resize.namedActions(modes: [], workspaces: [], context: .shortcut) ?? []
+        let sizes = ActionKind.resize.offeredActions(modes: [], workspaces: [], context: .shortcut)
         assertEquals(sizes.map { keys[$0] }, [KeyChord([.control, .option], .equal), KeyChord([.control, .option], .minus)])
     }
 
@@ -123,13 +124,13 @@ struct ActionSearchTest {
 
     /// Whoever adds a shortcut sees that there is one. Not for the first of several things that a key does, and not for a kind that has many
     @Test func testTheKeysThatDoItAlready() {
-        func keys(_ query: String) -> String? { search().found(by: query, limit: 1).first?.place }
+        func keys(_ query: String) -> String? { search().found(by: query, limit: 1).first?.keys }
         assertEquals(keys("balance"), "⌥B")
         assertEquals(keys("go to workspace t"), KeyLabels.symbols(KeyChord([.control], .t))) // Also if it goes back
         assertEquals(keys("close the window"), "")
         let kinds = search().found(by: "", limit: .max)
-        assertEquals(kinds.first { $0.title == ActionKind.balanceSizes.title }?.place, "⌥B")
-        assertEquals(kinds.first { $0.title == ActionKind.workspace.title }?.place, "")
+        assertEquals(kinds.first { $0.title == ActionKind.balanceSizes.title }?.keys, "⌥B")
+        assertEquals(kinds.first { $0.title == ActionKind.workspace.title }?.keys, "")
     }
 
     /// It keeps what is set, unless another one is chosen
@@ -138,6 +139,169 @@ struct ActionSearchTest {
         #expect(targets.contains(.action(.toggleWorkspace("T"))))
         #expect(!targets.contains(.action(.workspace("1"))))
         #expect(targets.contains(.action(.custom("workspace --auto-back-and-forth T"))))
+    }
+}
+
+/// What can be done right away, in the search over all apps
+@MainActor
+@Suite(.serializedGlobally)
+struct CommandSearchTest {
+    private let workspace: Workspace
+
+    init() {
+        setUpWorkspacesForTests()
+        workspace = Workspace.get(byName: "a")
+        #expect(workspace.focusWorkspace())
+        for id in 1 ... 3 {
+            _ = TestWindow.new(id: OpaqueWindowId(UInt64(id)), parent: workspace.rootTilingContainer).focusWindow()
+            Desk.shared.takePicture()
+        }
+    }
+
+    private let bothWays = KeyChord([.option], .p)
+    private let toT = KeyChord([.control, .shift], .t)
+    private let resizeMode = KeyChord([.option], .r)
+
+    private var settings: Settings {
+        var settings = Settings()
+        settings.workspaces.persistent = ["1", "T"]
+        settings.workspaceShortcuts.goTo = [.control]
+        settings.workspaceShortcuts.moveWindowTo = nil
+        settings.modes = [
+            .init(name: mainModeId, shortcuts: [
+                .init(chord: KeyChord([.option], .b), actions: [.balanceSizes]), .init(chord: bothWays, actions: [.popOut(.toggle), .pin(.toggle)]),
+                .init(chord: toT, actions: [.moveWindowToWorkspaceAndFollow("T")]), .init(chord: resizeMode, actions: [.enterMode("resize")]),
+                .init(chord: KeyChord([.option], .n), actions: [.custom("exec-and-forget open -a Notes")]), .init(chord: KeyChord([.option], .s), actions: [.search]),
+                .init(chord: KeyChord([.option], .u), actions: [.reloadSettings]),
+            ]),
+            .init(name: "resize", shortcuts: [.init(chord: KeyChord([], .escape), actions: [.enterMode(mainModeId)])]),
+        ]
+        return settings
+    }
+
+    private func search(mode: String = mainModeId) -> Search {
+        let picture = DeskPicture(workspaces: ["1", "T"].map { WorkspacePicture(name: $0, isFocused: $0 == "1", isEffectivelyEmpty: true) })
+        return Search(picture, titles: [:], recent: [], settings.compile().shortcuts, modes: settings.modes.map(\.name), mode: mode, windowsAboveTheCommands: 7)
+    }
+
+    private func first(_ query: String, mode: String = mainModeId) -> (title: String, keys: String, target: Search.Target)? {
+        search(mode: mode).found(by: query, limit: 1).first.map { ($0.title, $0.keys, $0.target) }
+    }
+
+    /// Who forgot the keys finds them by what they do
+    @Test func testACommandIsFoundWithItsKeys() throws {
+        #expect(try #require(first("balance")) == ("Balance the sizes", "⌥B", .binding(KeyChord([.option], .b))))
+        #expect(try #require(first("focus left")) == ("Focus left", "", .run(.focus(.left))))
+        #expect(try #require(first("t")) == ("Workspace T", KeyLabels.symbols(KeyChord([.control], .t)), .workspace("T")))
+    }
+
+    /// It says what its keys do, not what is offered in their place
+    @Test func testAShortcutOfTheUserIsShownAsItIs() throws {
+        #expect(try #require(first("window to workspace t")) == ("Move the window to workspace T and go there", KeyLabels.symbols(toT), .binding(toT)))
+        #expect(try #require(first("pop the window out or back in, then")) == ("Pop the window out or back in, then pin or unpin the window", "⌥P", .binding(bothWays)))
+        assertEquals(first("open notes")?.keys, "⌥N")
+        assertEquals(first("reload")?.keys, "⌥U")
+        assertEquals(search().found(by: "window to workspace t", limit: .max).count { $0.title.hasPrefix("Move the window to workspace T") }, 1)
+    }
+
+    /// The last used windows, then what can be done, in sections
+    @Test func testTheCommandsAreThereToLookThrough() {
+        let all = search().found(by: "", limit: .max)
+        assertEquals(all.compactMap(\.section), ActionKind.sections.map(\.title) + ["Other shortcuts"])
+        assertEquals(Set(all.map(\.target)).count, all.count)
+        let titles = all.map(\.title)
+        #expect(titles.contains("Focus left") && titles.contains("Balance the sizes") && titles.contains("Pop the window out or back in, then pin or unpin the window"))
+        assertEquals(titles.filter { $0.contains("workspace T") || $0.contains("workspace 1") }, []) // One for each workspace would fill the list
+        #expect(!titles.contains(ActionKind.search.title)) // The user is in it
+        let model = SearchModel(.desk(SettingsStore(settings: settings, repository: nil, applyToEngine: { _ in }), mode: mainModeId)) { _ in }
+        assertEquals(model.found.prefix(3).map(\.section), ["Windows", nil, "Focus"])
+        assertEquals(model.chosen(of: model.found)?.target, .window(2)) // ↩ right away goes back
+    }
+
+    /// One sees that there is more than windows, however many are open. With one window more there would be nothing of the commands
+    @Test func testTheFirstCommandIsInSightBelowTheWindows() throws {
+        for id in 4 ... 20 {
+            _ = TestWindow.new(id: OpaqueWindowId(UInt64(id)), parent: workspace.rootTilingContainer).focusWindow()
+            Desk.shared.takePicture()
+        }
+        let all = SearchModel(.desk(SettingsStore(settings: settings, repository: nil, applyToEngine: { _ in }), mode: mainModeId)) { _ in }.found
+        let first = try #require(all.firstIndex { $0.section == ActionKind.sections[0].title })
+        let windows = Array(all.prefix(first))
+        assertEquals(windows.count, SearchView.windowsAboveTheCommands)
+        // How high the list is, against one that ends with these windows
+        func rises(_ windows: [Search.Entry]) -> Bool { SearchView.height(of: windows + all[first...]).0 > SearchView.height(of: windows).0 }
+        #expect(rises(windows))
+        #expect(!rises(windows + [windows[1]]))
+    }
+
+    /// The keys of another mode do nothing now
+    @Test func testTheKeysAreThoseOfTheMode() {
+        assertEquals(first("resize mode")?.target, .binding(resizeMode))
+        assertEquals(first("main mode")?.target, nil) // One is in it
+        assertEquals(first("main mode", mode: "resize")?.keys, "⎋")
+        assertEquals(first("balance", mode: "resize")?.keys, "")
+    }
+
+    /// Everything that is offered to a shortcut can be done here: a new kind of action needs no change of the search
+    @Test func testNoKindIsForgotten() {
+        let targets = search().found(by: "", limit: .max).map(\.target) + ActionKind.allCases.flatMap { search().found(by: $0.title, limit: .max).map(\.target) }
+        let kinds = Set(targets.compactMap { target -> ActionKind? in
+            switch target {
+                case .run(let action): ActionKind(action)
+                case .binding(let chord): settings.compile().shortcuts.winner(chord, inMode: mainModeId)?.actions.first.map(ActionKind.init)
+                default: nil
+            }
+        })
+        assertEquals(Set(ActionKind.allCases).subtracting(kinds), [.workspace, .search]) // On the desk, and where one is
+    }
+
+    /// ↩ on the first one that is found, over all apps
+    private func choose(_ query: String, _ settings: Settings) throws {
+        SearchPanel.shared.toggle(SettingsStore(settings: settings, repository: nil, applyToEngine: { _ in }))
+        let model = try #require(SearchPanel.shared.model)
+        model.query = query
+        model.openChosen()
+        #expect(SearchPanel.shared.model == nil)
+    }
+
+    private func wait(until isDone: () -> Bool) async throws {
+        for _ in 0 ..< 200 where !isDone() { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(isDone())
+    }
+
+    /// Not only the first thing that its keys do
+    @Test func testAShortcutDoesAllThatItsKeysDo() async throws {
+        var settings = Settings()
+        settings.modes[0].shortcuts = [.init(chord: bothWays, actions: [.focus(.left), .focus(.left)])]
+        try choose("focus left, then", settings)
+        try await wait { globalFocus.windowOrNil?.windowId == 1 }
+    }
+
+    /// The same session as the one of the keys: the next window of the app goes there too
+    @Test func testAWindowThatIsMovedMakesTheRuleOfItsApp() async throws {
+        let store = SettingsStore.shared
+        store.update { $0.windowRules = [] }
+        defer { store.update { $0.windowRules = [] } }
+        _ = Workspace.get(byName: "T")
+        Desk.shared.takePicture()
+        try choose("window to workspace t", Settings.defaults)
+        try await wait { !store.settings.windowRules.isEmpty }
+        assertEquals(store.settings.windowRules.map(\.actions), [[.moveWindowToWorkspace("T")]])
+    }
+
+    /// For the window that has the focus, by its keys or without
+    @Test(arguments: [("focus left", true), ("focus the previous window", false)])
+    func testReturnDoesIt(query: String, hasKeys: Bool) async throws {
+        SearchPanel.shared.toggle(SettingsStore(settings: .defaults, repository: nil, applyToEngine: { _ in }))
+        defer { SearchPanel.shared.close() }
+        let model = try #require(SearchPanel.shared.model)
+        model.query = query
+        assertEquals(model.found.first?.keys.isEmpty, !hasKeys)
+        assertEquals(globalFocus.windowOrNil?.windowId, 3)
+        model.openChosen()
+        #expect(SearchPanel.shared.model == nil)
+        for _ in 0 ..< 200 where globalFocus.windowOrNil?.windowId == 3 { try await Task.sleep(for: .milliseconds(5)) }
+        assertEquals(globalFocus.windowOrNil?.windowId, 2)
     }
 }
 
@@ -155,9 +319,35 @@ struct SearchModelTest {
         Desk.shared.takePicture()
     }
 
+    /// With the commands a search takes half of what a key may take. In the real view, which nobody sees: it drew what was found and searched
+    /// again to scroll there
+    @Test func testAKeySearchesOnce() async throws {
+        setUpWorkspacesForTests() // No windows: their titles come when they come, and it searches again with them
+        Desk.shared.takePicture()
+        let model = SearchModel(.desk(SettingsStore(settings: .defaults, repository: nil, applyToEngine: { _ in }), mode: mainModeId)) { _ in }
+        let host = NSHostingView(rootView: SearchView(model: model))
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 700, height: 600), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        func searches(_ key: () -> Void) async throws -> Int {
+            let before = model.searches
+            key()
+            for _ in 0 ..< 10 { // Until all is drawn that follows from it
+                host.layoutSubtreeIfNeeded()
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            return model.searches - before
+        }
+        _ = try await searches {} // It opens
+        for query in ["f", "fo", "focus", "terminla"] { try await assertEquals(searches { model.query = query }, 1) }
+        _ = try await searches { model.query = "focus" }
+        try await assertEquals(searches { model.step(1) }, 1)
+        try await assertEquals(searches { model.openChosen() }, 1)
+    }
+
     @Test func testTheArrowsGoAroundAndTypingBeginsAtTheFirst() {
         var opened: [Search.Target] = []
-        let model = SearchModel(.desk) { opened.append($0) }
+        let model = SearchModel(.desk(SettingsStore(settings: .defaults, repository: nil, applyToEngine: { _ in }), mode: mainModeId)) { opened.append($0) }
         let (first, last) = (model.found.first?.target, model.found.last?.target)
         #expect(first != last)
         model.step(-1)

@@ -7,14 +7,15 @@ import Testing
 struct ActionKindTest {
     private func offered(_ context: ActionContext) -> [Action] {
         ActionKind.sections.flatMap(\.kinds).flatMap { kind in
-            kind.namedActions(modes: [mainModeId, "resize"], workspaces: ["1", "T"], context: context)
-                ?? [kind.defaultAction(previous: nil, mode: mainModeId, workspace: "1", context: context)]
+            kind.offeredActions(modes: [mainModeId, "resize"], workspaces: ["1", "T"], context: context)
         }
     }
 
     /// Reloading is only kept for the shortcuts that have it
     @Test func testEveryKindIsOfferedOnce() {
         assertEquals(ActionKind.sections.flatMap(\.kinds).map(\.rawValue).sorted(), ActionKind.allCases.filter { $0 != .reloadSettings }.map(\.rawValue).sorted())
+        assertEquals(ActionKind.notOffered, [.reloadSettings])
+        assertEquals(ActionKind.reloadSettings.offeredActions(modes: [mainModeId], workspaces: ["1"], context: .shortcut), [])
     }
 
     /// Somebody who adds a command decides here whether it's one for a shortcut

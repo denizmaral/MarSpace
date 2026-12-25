@@ -29,9 +29,9 @@ struct SearchView: View {
             }
             .onAppear {
                 isTyping = true
-                scroll(list)
+                scroll(list, to: model.chosen(of: found))
             }
-            .onChange(of: model.query) { scroll(list) }
+            .onChange(of: model.query) { scroll(list, to: model.chosen(of: found)) }
         }
         .frame(width: Self.width)
         .floats(RoundedRectangle(cornerRadius: Corner.dialog, style: .continuous), .dialog)
@@ -71,8 +71,11 @@ struct SearchView: View {
         .clipShape(.rect(cornerRadii: .init(bottomLeading: Corner.dialog, bottomTrailing: Corner.dialog), style: .continuous))
     }
 
+    /// So many windows leave the first command in sight, or half of it: one sees that there is more
+    static let windowsAboveTheCommands = Int((highestList - edge - 2 * SearchHeading.height - SearchRow.height / 2) / (SearchRow.height + space))
+
     /// If not all of it fits, it ends in the middle of a row: one sees that it goes on
-    private static func height(of found: [Search.Entry]) -> (CGFloat, isAll: Bool) {
+    static func height(of found: [Search.Entry]) -> (CGFloat, isAll: Bool) {
         var (bottom, cut) = (edge, edge)
         for entry in found {
             if entry.section != nil { bottom += SearchHeading.height }
@@ -92,15 +95,14 @@ struct SearchView: View {
     }
 
     private func step(_ by: Int, _ list: ScrollViewProxy) -> KeyPress.Result {
-        model.step(by)
-        scroll(list)
+        scroll(list, to: model.step(by))
         return .handled
     }
 
     /// The chosen one is in sight. The mouse is where it was
-    private func scroll(_ list: ScrollViewProxy) {
+    private func scroll(_ list: ScrollViewProxy, to chosen: Search.Entry?) {
         mouse = NSEvent.mouseLocation
-        if let chosen = model.chosen(of: model.found) { list.scrollTo(chosen.id) }
+        if let chosen { list.scrollTo(chosen.id) }
     }
 }
 
@@ -135,7 +137,8 @@ private struct SearchRow: View {
             if case .window = entry.target {
                 WorkspaceFace(name: entry.place).accessibilityLabel("Workspace \(entry.place)")
             } else {
-                Text(entry.place).font(.caption13).foregroundStyle(.faint)
+                if !entry.place.isEmpty { Text(entry.place).font(.caption13).foregroundStyle(.faint) }
+                if !entry.keys.isEmpty { Text(entry.keys).font(.caption13).foregroundStyle(.quiet).layoutPriority(1) }
             }
         }
         .lineLimit(1)

@@ -259,9 +259,9 @@ it: it is in the user defaults, and chosen in the panel.
 ### The search
 
 What can be found and how it is ranked is one value, made from `Desk`, the catalog, the shortcuts and the rules. Two surfaces show it: the
-dialog of the window (⌘K, everything), and a panel over all apps (an `Action` with keys of its own, windows and workspaces only). With what a shortcut or a
+dialog of the window (⌘K, everything), and a panel over all apps (an `Action` with keys of its own: windows, workspaces and commands). With what a shortcut or a
 rule can do as its content (`SearchModel.Scope.actions`), the dialog is also where that is chosen, everywhere (`ActionChooser`). ↩ on
-a window or a workspace goes there on the screen (`DeskAction`), on anything else to its place in the window. The panel exists only while
+a window or a workspace goes there on the screen (`DeskAction`), on a command it does it, on anything else it goes to its place in the window. The panel exists only while
 it is open.
 
 The titles come from the apps, so `Desk` asks for them only while a search or a workspace is open (`watchTitles`), each app on its own: one that hangs
@@ -270,6 +270,12 @@ keeps nobody else's titles back. The order in which the windows were used last i
 **What a shortcut or a rule can do:** before anything is typed one row for each `ActionKind`, in its sections. What is typed finds the actions with their values
 (`ActionKind.namedActions`): "Focus left", "Go to workspace T", with the keys that do it already. The one that is replaced stands for its kind, with all that is set. If nothing is
 found, but it is a command line, it is a custom command. `ActionKindTest` compares the list with all commands: one that is missing has its reason there.
+
+**What can be done right away** (the panel over all apps): the same actions, each with its keys in the mode that is on. What the user has set stands for what is offered: "Move the window to
+workspace T and go there", if that is what the keys do, and shortcuts that nothing offers (several actions, a command line) are there too. ↩ on one with keys runs the binding of these
+keys, on another one its command, both in the session of a shortcut (`runShortcut`, the one of the keys and of the key repeat). Only the event `binding-triggered` is sent for keys that
+are pressed, not here. Before anything is typed they stand below the last used windows, as many as leave the first command in sight (`SearchView.windowsAboveTheCommands`), without those
+for a single workspace, which would fill the list. The dialog of the window doesn't have them: there the window of MarSpace is in front, and it finds the shortcuts to change them.
 
 **Slips of the fingers** (`TypedWord`): a letter that is wrong, missing or too many, or two that are swapped, each counts as one. Each word that was typed has to begin a word of
 the entry, but for its slips, so it works while the word is only half typed.
@@ -401,6 +407,7 @@ Each test fails without its change.
 | 3 | `WindowPagesTest` | the events of a mouse in a window that isn't in front: a rule is carried to another place, the first click opens a rule and presses a drawn key; both ways to a new shortcut go through the search, in the smallest window too, and the keys that are pressed are its keys; a refusal is shown on the map |
 | 3 | `ForAWhileTest` | what is told goes away by itself, and the last one counts |
 | 3 | `ActionKindTest`, `ActionSearchTest` | every command is offered, or is none for a shortcut; what is offered works and has a name of its own; it is found by its value, its kind and its command, with its keys |
+| 4 | `CommandSearchTest` | the commands in the search over all apps: with their keys, those of the user as they are, in sight below the windows, of the mode that is on, none forgotten; ↩ does all of it in the session of a shortcut |
 | 3 | `SearchTest`, `SearchSlipsTest`, `TypedWordTest` | what is found and what is first; each kind of slip still finds it, at every key; what is typed right is alone; short words, numbers and things that aren't there show nothing |
 | 3 | `DeskTitlesTest` | a window that joins the picture gets its title; a watch of the menu bar item asks for none |
 | 3 | `SettingItemTest` | every key has one item, writing through an item changes the keys of that item only |
@@ -439,6 +446,18 @@ quiet one. The old and the new window were measured side by side, five times eac
   the app, the panel of the menu bar item was open before it). What is found
   for a query, for every key: 0.2 to 0.7 ms on the desk, 0.3 to 1.1 ms with the settings. That is without slips. Looking for them takes twice the instructions, with the desk of
   `SearchSlipsTest` 11.7 instead of 6.1 million, 0.8 instead of 0.3 ms (the search alone in a small optimized program, the best of 300). The limit is 4 ms.
+- **The search over all apps, with the commands**, for a key, on the same desk with 35 workspaces and the shortcuts of the first launch (tests built for release, the median of 300 in
+  each of two processes, load 166; the desk without the commands beside it in the same run):
+
+  | Typed | Without the commands | With them |
+  |---|---|---|
+  | nothing | 0.14 ms, 2.3 million instructions | 0.75 ms, 10.8 million |
+  | "m", "move" | 0.40 to 0.47 ms, 5.8 to 7.1 million | 0.97 to 1.35 ms, 15.4 to 18.8 million |
+  | "workspace t" | 0.60 ms, 8.5 million | 1.8 ms, 25.7 million |
+  | "terminla", "ficus lfet", nothing found | 0.45 to 0.51 ms, 7.0 to 7.3 million | 2.1 to 2.3 ms, 30.2 to 30.8 million |
+
+  These are the times of one search, and a key needs one (`SearchModelTest.testAKeySearchesOnce`; until then a typed letter and an arrow
+  searched twice). So the slowest key is at a bit more than half of the limit, and the entries are still made for every key.
 - **The zoom**, 74 motions: the main thread worked at most 13 to 36 ms for a frame, and on many of them longer than the 10 ms of the display. That was under
   a load of 800, mostly on the slower cores. A frame takes about 58 million instructions, whatever the load. From that, about 6 ms
   on a quiet Mac: an estimate, still to be measured there. The dots, the shadows and the labels together are at most a tenth of it (switched off one by one and all together, debug build), the rest

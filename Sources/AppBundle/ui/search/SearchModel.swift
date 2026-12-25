@@ -6,8 +6,9 @@ import Observation
 @Observable
 final class SearchModel {
     enum Scope {
-        /// The windows and the workspaces
-        case desk
+        /// The windows, the workspaces, and what can be done
+        /// - Parameter mode: the one whose keys work now
+        case desk(SettingsStore, mode: String)
         /// Also the settings, the shortcuts and the rules: ``WindowModel`` leads to them
         case everything(SettingsStore)
         /// What a shortcut or a rule can do
@@ -19,18 +20,18 @@ final class SearchModel {
         /// In the empty field
         var prompt: String {
             switch self {
-                case .desk: "Windows and workspaces"
+                case .desk: "Windows, workspaces, commands"
                 case .everything: "Windows, workspaces, shortcuts, settings"
                 case .actions(_, .shortcut, _, _): "What should the shortcut do?"
                 case .actions(_, .event, _, _): "What should happen?"
             }
         }
 
-        /// Of a desk the best ones are enough. What can be done is also there to be looked through
+        /// What can be done is also there to be looked through. Of all the rest the best ones are enough
         fileprivate var limit: Int {
             switch self {
-                case .desk, .everything: 8
-                case .actions: .max
+                case .everything: 8
+                case .desk, .actions: .max
             }
         }
     }
@@ -45,6 +46,8 @@ final class SearchModel {
     /// nil: no window is shown, and no app is asked
     @ObservationIgnored private let titles: DeskTitlesWatch?
     @ObservationIgnored private let open: (Search.Target) -> Void
+    /// One for a key: the ``budget`` is for a single one
+    @ObservationIgnored private(set) var searches = 0
 
     /// - Parameter open: the search is over
     init(_ scope: Scope, desk: Desk = .shared, open: @escaping (Search.Target) -> Void) {
@@ -57,10 +60,17 @@ final class SearchModel {
         }
     }
 
+    /// Each read searches. The view reads it once for what it draws and hands that on. A key that does something reads it itself: what is drawn
+    /// can be older than what was typed right before
     var found: [Search.Entry] {
+        searches += 1
         let start = ContinuousClock.now
         let search = switch scope {
-            case .desk: Search(desk.picture, titles: desk.titles, recent: desk.recentWindows)
+            case .desk(let store, let mode):
+                Search(
+                    desk.picture, titles: desk.titles, recent: desk.recentWindows, store.compiled.shortcuts,
+                    modes: store.settings.modes.map(\.name), mode: mode, windowsAboveTheCommands: SearchView.windowsAboveTheCommands,
+                )
             case .everything(let store): Search(desk.picture, titles: desk.titles, recent: desk.recentWindows, store.settings)
             case .actions(let store, let context, let mode, let previous):
                 Search(
@@ -79,10 +89,14 @@ final class SearchModel {
     func choose(_ entry: Search.Entry) { chosen = entry.target }
 
     /// Down is 1, up is -1. After the last one comes the first one
-    func step(_ by: Int) {
+    /// - Returns: the one that is chosen now. nil: nothing is found
+    @discardableResult
+    func step(_ by: Int) -> Search.Entry? {
         let found = found
-        guard let index = found.firstIndex(where: { $0.target == chosen(of: found)?.target }) else { return }
-        chosen = found.get(wrappingIndex: index + by)?.target
+        guard let index = found.firstIndex(where: { $0.target == chosen(of: found)?.target }) else { return nil }
+        let entry = found.get(wrappingIndex: index + by)
+        chosen = entry?.target
+        return entry
     }
 
     func openChosen() {
@@ -96,7 +110,7 @@ final class SearchModel {
     private static let budget: Duration = .milliseconds(4)
 
     private func log(_ duration: Duration, found count: Int) {
-        let message = "search: us=\(Int(duration / .microseconds(1))) letters=\(query.count) found=\(count) titles=\(desk.titles.count)"
+        let message = "search: n=\(searches) us=\(Int(duration / .microseconds(1))) letters=\(query.count) found=\(count) titles=\(desk.titles.count)"
         if duration > Self.budget {
             perfLogger.error("slow: \(message, privacy: .public)")
         } else {

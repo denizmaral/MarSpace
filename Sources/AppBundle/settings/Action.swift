@@ -58,7 +58,7 @@ enum Action: Codable, Sendable, Hashable {
     case closeAllWindowsButCurrent
     case enterMode(String)
     case reloadSettings
-    /// Finds a window or a workspace and goes there, over all apps
+    /// Finds windows, workspaces and commands, over all apps. It goes there, or does it
     case search
     case moveMouse(MouseTarget)
     /// Of the Mac

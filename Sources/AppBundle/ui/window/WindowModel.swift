@@ -149,6 +149,7 @@ final class WindowModel {
             case .shortcut(let id): show(.shortcut(id))
             case .rule(let id): show(rule: id)
             case .action: break // Only `chooseAction` offers them
+            case .binding, .run: break // Only the search over all apps does them: here the window of MarSpace is in front
         }
     }
 

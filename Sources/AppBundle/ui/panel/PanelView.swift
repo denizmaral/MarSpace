@@ -99,7 +99,7 @@ private struct PanelFoot: View {
                 .help("The workspaces, the shortcuts, the rules, the look")
             QuietButton(title: "Search", symbol: "magnifyingglass", action: model.search)
                 .keyboardShortcut("k", modifiers: .command)
-                .help("Goes to a window or a workspace ⌘K")
+                .help("Goes to a window or a workspace, or runs a command ⌘K")
                 .disabled(!engine.isEnabled || !engine.mayControlWindows)
             QuietButton(title: "Menu Bar", symbol: "menubar.rectangle", action: model.toggleMenuBar)
                 .background { Capsule().fill(.well).padding(.horizontal, -10).opacity(model.page == .menuBar ? 1 : 0) }

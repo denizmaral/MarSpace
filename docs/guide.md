@@ -36,7 +36,7 @@ window. Change them in Shortcuts; settings that exist already keep their shortcu
 | ⌃⌥ and 1 … 9 or A … Z | Go to the workspace with that name |
 | ⌃⌥⇧ and 1 … 9 or A … Z | Move the window to that workspace |
 | ⌃⌥ ⇥ | Go back to the previous workspace |
-| ⌃⌥ ↩ | Search for a window or a workspace and go there |
+| ⌃⌥ ↩ | Search for windows, workspaces and commands |
 | ⌃⌥⇧ ⇥ | Move the workspace to the next monitor |
 | ⌃⌥ − and ⌃⌥ = | Make the window smaller or bigger, again and again while the keys are held |
 | ⌃⌥ / | Tiles: side by side, or on top of each other |
@@ -239,7 +239,7 @@ letter of the workspace that you're on is filled, the one of a workspace on anot
 - Click a workspace, or type its key, to go there.
 - Drag a window onto another workspace to move it there, or to another place on its own one, like on the screen.
 - The light at the top says whether all is fine. Click it to see what was checked. The switch turns MarSpace off and on.
-- At the bottom: "Open" opens the window of MarSpace, "Search" (⌘K) goes to a window or a workspace, "Menu Bar" is about the menu bar item, and the last button
+- At the bottom: "Open" opens the window of MarSpace, "Search" (⌘K) goes to a window or a workspace or runs a command, "Menu Bar" is about the menu bar item, and the last button
   quits MarSpace.
 
 It's never higher than the screen has under the menu bar: what doesn't fit scrolls. Escape goes back, and then closes it.
@@ -299,10 +299,13 @@ the wrong window and things get slow.
 
 ### Search
 
-The action "Search for a window or a workspace" (`aerospace search`, ⌃⌥↩ in a new installation) opens the search over all
+The action "Search for windows, workspaces and commands" (`aerospace search`, ⌃⌥↩ in a new installation) opens the search over all
 apps, without the window. It finds a window by its app and its title, and a workspace by its name and the apps on it. The arrow keys choose, ↩ goes
 there, and Escape leaves everything as it was. A typo is forgiven from four letters on, in the title of a window from five. Before you type anything, the windows are in the order in which you used them
 last: ↩ right away goes back to the window before.
+
+It also finds everything that a shortcut can do, with its keys: type "balance", "move left" or "window to workspace t" if you forgot them. ↩ does it, for the
+window that you were in. Before you type anything, the commands are below the windows, to look through.
 
 ### There and back with one shortcut
 

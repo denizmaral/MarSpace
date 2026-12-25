@@ -61,9 +61,7 @@ extension HotKey {
                             mode: activeMode,
                             binding: binding.descriptionWithKeyNotation,
                         ))
-                        try await runLightSession(.hotkeyBinding, .checkServerIsEnabledOrDie()) { () throws in
-                            _ = await config.modes[activeMode]?.bindings[id]?.commands.run(.defaultEnv, .emptyStdin)
-                        }
+                        try await runShortcut(.checkServerIsEnabledOrDie()) { config.modes[activeMode]?.bindings[id]?.commands }
                         startHotkeyRepeat(id, binding.keyCode, binding.modifiers)
                     }
                 }
@@ -80,6 +78,14 @@ extension HotKey {
         broadcastEvent(.modeChanged(mode: targetMode))
         _ = await config.onModeChanged.run(.defaultEnv, .emptyStdin)
     }
+}
+
+/// The session of a shortcut: its keys are pressed or held, or it's chosen in the search over all apps. So a window that is moved to a workspace
+/// takes the rule of its app along, whichever it was (``assignAppWorkspace(of:_:)``). The event `binding-triggered` isn't a part of it: it tells
+/// that keys were pressed
+/// - Parameter commands: looked up in the session: the mode or the settings may have changed before it. nil: nothing to do anymore
+@MainActor func runShortcut(_ token: RunSessionGuard, _ commands: @MainActor () -> Shell<any Command>?) async throws {
+    try await runLightSession(.hotkeyBinding, token) { () throws in _ = await commands()?.run(.defaultEnv, .emptyStdin) }
 }
 
 // MARK: - Key repeat
@@ -106,9 +112,7 @@ private func startHotkeyRepeat(_ id: String, _ key: Key, _ modifiers: NSEvent.Mo
                 // Not canceled in the middle when the keys are released: a session of its own
                 _ = await Task.startUnstructured { @MainActor in
                     guard let token: RunSessionGuard = .isServerEnabled else { return }
-                    try await runLightSession(.hotkeyBinding, token) { () throws in
-                        _ = await repeatingBinding(id)?.commands.run(.defaultEnv, .emptyStdin)
-                    }
+                    try await runShortcut(token) { repeatingBinding(id)?.commands }
                 }.result
             },
         )

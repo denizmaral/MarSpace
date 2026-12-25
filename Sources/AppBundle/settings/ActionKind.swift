@@ -43,7 +43,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .minimizeWindow: "Minimize the window"
             case .closeWindow: "Close the window"
             case .closeAllWindowsButCurrent: "Close the other windows"
-            case .search: "Search for a window or a workspace"
+            case .search: "Search for windows, workspaces and commands"
             case .enterMode: "Switch to a mode"
             case .reloadSettings: "Reload the settings"
             case .moveMouse: "Move the mouse"
@@ -61,6 +61,24 @@ enum ActionKind: String, CaseIterable, Identifiable {
         ("Minimize and close", [.minimizeWindow, .closeWindow, .closeAllWindowsButCurrent]),
         ("More", [.search, .enterMode, .moveMouse, .volume, .custom]),
     ]
+
+    /// Only shortcuts that exist already have them
+    static let notOffered = allCases.filter { kind in !sections.contains { $0.kinds.contains(kind) } }
+
+    /// What it offers: one for each of its values, if they have names, else the one that stands for it
+    func offeredActions(modes: [String], workspaces: [String], context: ActionContext, previous: Action? = nil) -> [Action] {
+        if Self.notOffered.contains(self) { return [] }
+        return namedActions(modes: modes, workspaces: workspaces, context: context)
+            ?? [standardAction(previous: previous, mode: modes.first ?? mainModeId, workspace: workspaces.first ?? "", context: context)]
+    }
+
+    /// Else the kind is what is found, and what can be set is set once it's chosen
+    var hasNamedValues: Bool { namedActions(modes: [], workspaces: [], context: .shortcut) != nil }
+
+    /// What is to be replaced stands for its kind, with all that is set
+    func standardAction(previous: Action?, mode: String, workspace: String, context: ActionContext) -> Action {
+        previous.flatMap { ActionKind($0) == self ? $0 : nil } ?? defaultAction(previous: previous, mode: mode, workspace: workspace, context: context)
+    }
 
     init(_ action: Action) {
         self = switch action {
@@ -100,7 +118,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
 
     /// The action of the kind with sensible parameters. A custom command starts with the command line of the
     /// action that it replaces
-    func defaultAction(previous: Action?, mode: String, workspace: String, context: ActionContext) -> Action {
+    private func defaultAction(previous: Action?, mode: String, workspace: String, context: ActionContext) -> Action {
         switch self {
             case .focus: .focus(.left)
             case .cycleFocus: .cycleFocus(.next)
@@ -138,7 +156,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
 
     /// One for each value that has a name of its own ("Focus left", "Go to workspace T"), so that it's found by that name. nil: there is only the
     /// default one, what can be set is set once it's chosen
-    func namedActions(modes: [String], workspaces: [String], context: ActionContext) -> [Action]? {
+    private func namedActions(modes: [String], workspaces: [String], context: ActionContext) -> [Action]? {
         switch self {
             case .focus: CardinalDirection.allCases.map(Action.focus)
             case .cycleFocus: Action.Cycle.allCases.map(Action.cycleFocus)
@@ -214,7 +232,7 @@ extension Action {
             case .minimizeWindow: "Minimize the window"
             case .closeWindow: "Close the window"
             case .closeAllWindowsButCurrent: "Close the other windows"
-            case .search: "Search for a window or a workspace"
+            case .search: "Search for windows, workspaces and commands"
             case .enterMode(let name): "Switch to the \(name) mode"
             case .reloadSettings: "Reload the settings"
             case .moveMouse: "Move the mouse"
