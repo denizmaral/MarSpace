@@ -61,6 +61,9 @@ func setUpWorkspacesForTests() {
     // Don't create any bindings and workspaces for tests
     config.modes = [mainModeId: Mode(bindings: [:])]
     config.persistentWorkspaces = []
+    // `enable off` leaves no mode
+    EngineState.shared.isEnabled = true
+    activeMode = mainModeId
 
     for workspace in Workspace.all {
         for child in workspace.children {

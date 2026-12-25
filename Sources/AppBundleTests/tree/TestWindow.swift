@@ -72,7 +72,29 @@ final class TestWindow: Window, CustomStringConvertible {
     /// Frames that actually reached the window (unchanged frames are filtered by ``Window/setAxFrame(_:_:readBack:fitting:)``)
     private(set) var sentFrames: [(topLeft: CGPoint?, size: CGSize?)] = []
 
+    /// The app is busy: the last frame that was sent waits until it answers
+    @MainActor var isBusyForTest = false {
+        didSet { if !isBusyForTest { frameOnItsWay.take()?() } }
+    }
+    @MainActor private var frameOnItsWay: (@MainActor () -> Void)? = nil
+
+    /// Like `MacApp.setPlaceAtQuit`. The app answers before MarSpace is gone
+    override func sendPlaceAtQuit(_ place: PlaceAtQuit, _ monitors: [MonitorRects], _: DispatchGroup) {
+        if place.replacesTheFrameOnItsWay { frameOnItsWay = nil }
+        isBusyForTest = false
+        switch place.request(from: axRectForTest, monitors) {
+            case nil: break
+            case .topLeft(let topLeft): sendAxFrame(topLeft, nil, readBack: nil, fitting: nil)
+            case .floating(let frame): sendFloatingFrame(frame, readBack: 0)
+            case .frame(let topLeft, let size): sendAxFrame(topLeft, size, readBack: nil, fitting: nil)
+        }
+    }
+
     override func sendAxFrame(_ topLeft: CGPoint?, _ size: CGSize?, readBack: UInt?, fitting: TileFitting?) {
+        if isBusyForTest {
+            frameOnItsWay = { [weak self] in self?.sendAxFrame(topLeft, size, readBack: readBack, fitting: fitting) }
+            return
+        }
         sentFrames.append((topLeft, size))
         let origin = topLeft ?? axRectForTest?.topLeftCorner ?? .zero
         var applied = apply(size ?? axRectForTest?.size ?? .zero)
@@ -99,6 +121,10 @@ final class TestWindow: Window, CustomStringConvertible {
     }
 
     override func sendFloatingFrame(_ frame: FloatingFrame, readBack: UInt) {
+        if isBusyForTest {
+            frameOnItsWay = { [weak self] in self?.sendFloatingFrame(frame, readBack: readBack) }
+            return
+        }
         sentFrames.append((frame.rect.topLeftCorner, frame.rect.size))
         var now = axRectForTest ?? frame.rect
         let asks = frame.apply(

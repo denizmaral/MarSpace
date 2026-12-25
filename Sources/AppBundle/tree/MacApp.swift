@@ -229,17 +229,7 @@ final class MacApp: AbstractApp {
     func setFloatingFrame(_ windowId: OpaqueWindowId, _ frame: FloatingFrame, readBack generation: UInt) {
         startFrameJob(windowId, readBack: generation) { window, job in
             let start = ContinuousClock.now
-            let asks = try frame.apply(
-                resize: { size in
-                    try job.checkCancellation()
-                    return window.set(Ax.sizeAttr, size)
-                },
-                frame: { try AppBundle::getAxRect(window: window, job: job) },
-                move: { topLeft in
-                    try job.checkCancellation()
-                    return window.set(Ax.topLeftCornerAttr, topLeft)
-                },
-            )
+            let asks = try setFrame(window, frame, job)
             let duration = ContinuousClock.now - start
             if duration > Window.slowFitting { // Also of an app that is too slow to answer at all
                 let outcome = asks.map { "asked for its size \($0) times" } ?? "failed"
@@ -272,25 +262,23 @@ final class MacApp: AbstractApp {
         }
     }
 
-    /// The frame of the window before MarSpace quits. Nobody waits for the app here: `done` is left when the frame is
-    /// set, or when it can't be (the window is gone)
-    ///
-    /// - Parameter frame: the frame for the window, by where it is now. Called on the thread of the app
-    func setAxFrameForTermination(
-        _ windowId: OpaqueWindowId,
-        _ done: DispatchGroup,
-        _ frame: @escaping @Sendable (Rect?) -> (topLeft: CGPoint, size: CGSize)?,
-    ) {
-        setFrameJobs.removeValue(forKey: windowId)?.cancel()
+    /// Before MarSpace quits. Nobody waits for the app here: `done` is left when the frame is set, or when it can't be (the window is gone).
+    /// The jobs of an app run one after the other: the frame on its way is there before the window is asked where it is
+    func setPlaceAtQuit(_ windowId: OpaqueWindowId, _ place: PlaceAtQuit, _ monitors: [MonitorRects], _ done: DispatchGroup) {
+        if place.replacesTheFrameOnItsWay { setFrameJobs.removeValue(forKey: windowId)?.cancel() }
         guard let thread, let nativeWindowId = windowIdMapping.forward[windowId] else { return }
         done.enter()
         thread.runInLoopAsync(job: RunLoopJob(.nonCancellable)) { [axApp, windows] job in
             defer { done.leave() }
             guard let window = windows.threadGuarded[nativeWindowId]?.ax,
-                  let (topLeft, size) = frame(try? AppBundle::getAxRect(window: window, job: job))
+                  let request = place.request(from: try? AppBundle::getAxRect(window: window, job: job), monitors)
             else { return }
-            _ = try? disableAnimations(app: axApp.threadGuarded, job) {
-                try setFrame(window, topLeft, size, job)
+            try? disableAnimations(app: axApp.threadGuarded, job) {
+                switch request {
+                    case .topLeft(let topLeft): _ = try setFrame(window, topLeft, nil, job)
+                    case .floating(let frame): _ = try setFrame(window, frame, job)
+                    case .frame(let topLeft, let size): _ = try setFrame(window, topLeft, size, job)
+                }
             }
         }
     }
@@ -872,6 +860,21 @@ private func fit(
     guard window.set(Ax.topLeftCornerAttr, placed) else { return .notApplied }
     try job.checkCancellation()
     return .readBack(try AppBundle::getAxRect(window: window, job: job) ?? frame, fitted)
+}
+
+/// See ``FloatingFrame/apply(resize:frame:move:)``
+private func setFrame(_ window: AXUIElement, _ frame: FloatingFrame, _ job: RunLoopJob) throws -> Int? {
+    try frame.apply(
+        resize: { size in
+            try job.checkCancellation()
+            return window.set(Ax.sizeAttr, size)
+        },
+        frame: { try AppBundle::getAxRect(window: window, job: job) },
+        move: { topLeft in
+            try job.checkCancellation()
+            return window.set(Ax.topLeftCornerAttr, topLeft)
+        },
+    )
 }
 
 /// Returns false if any of the AX writes failed

@@ -210,9 +210,8 @@ struct PanelMouseTest {
     /// The click arrives, and is answered
     @Test(arguments: [false, true])
     func testWhileMarSpaceIsOffThePanelSaysSo(isKey: Bool) async throws {
-        EngineState.shared.isEnabled = false
         defer { EngineState.shared.isEnabled = true }
-        try await withThePanel { panel in
+        try await withThePanel(on: { EngineState.shared.isEnabled = false }) { panel in
             if isKey { try panel.type("c") } else { try await panel.mouse.click(try panel.mouse.middle(of: "Workspace C")) }
             try await panel.wait { panel.model.refusal != nil }
             try await Task.sleep(for: .milliseconds(400)) // It has come in

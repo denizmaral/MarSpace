@@ -33,7 +33,7 @@ struct TerminationTest {
     }
 }
 
-struct TerminationFrameTest {
+struct PlaceAtQuitTest {
     private let main = MonitorRects(
         rect: Rect(topLeftX: 0, topLeftY: 0, width: 1800, height: 1169),
         visibleRect: Rect(topLeftX: 0, topLeftY: 39, width: 1800, height: 1130),
@@ -44,39 +44,225 @@ struct TerminationFrameTest {
         visibleRect: Rect(topLeftX: 1800, topLeftY: 25, width: 2560, height: 1415),
         isMain: false,
     )
+    /// Where a window of a workspace that isn't shown waits, nearly all of it off the screen
+    private let corner = Rect(topLeftX: 1800 + 2560 - 1, topLeftY: 1440 - 1, width: 420, height: 400)
 
     /// A tiling window fills the part of its monitor that is free: below the menu bar, not behind it
-    @Test func testTilingWindowFillsTheVisiblePartOfItsMonitor() throws {
+    @Test func testATilingWindowFillsTheVisiblePartOfItsMonitor() {
         let window = Rect(topLeftX: 10, topLeftY: 50, width: 800, height: 1000)
-        let frame = try #require(frameForTermination(window: window, floatingSize: nil, [main, right]))
-        assertEquals(frame.topLeft, CGPoint(x: 0, y: 39))
-        assertEquals(frame.size, CGSize(width: 1800, height: 1130))
+        assertEquals(PlaceAtQuit.inTheMiddle(nil).request(from: window, [main, right]), .frame(CGPoint(x: 0, y: 39), CGSize(width: 1800, height: 1130)))
     }
 
     /// The windows of the second monitor stay on it (they all went to the main monitor: the place was counted from its
     /// corner)
-    @Test func testWindowStaysOnItsMonitor() throws {
+    @Test func testAWindowStaysOnItsMonitor() {
         let window = Rect(topLeftX: 2000, topLeftY: 100, width: 800, height: 600)
-        let frame = try #require(frameForTermination(window: window, floatingSize: CGSize(width: 1000, height: 700), [main, right]))
-        assertEquals(frame.topLeft, CGPoint(x: 1800 + 780, y: 25 + 357.5))
-        assertEquals(frame.size, CGSize(width: 1000, height: 700))
+        let size = CGSize(width: 1000, height: 700)
+        assertEquals(PlaceAtQuit.inTheMiddle(size).request(from: window, [main, right]), .frame(CGPoint(x: 1800 + 780, y: 25 + 357.5), size))
     }
 
-    /// The window of a workspace that isn't shown is in the corner of its monitor, nearly all of it off screen
-    @Test func testWindowInTheCornerGoesToTheNearestMonitor() throws {
-        let hidden = Rect(topLeftX: 1800 + 2560 - 1, topLeftY: 1440 - 1, width: 900, height: 700)
-        let frame = try #require(frameForTermination(window: hidden, floatingSize: nil, [main, right]))
-        assertEquals(frame.topLeft, CGPoint(x: 1800, y: 25))
-        assertEquals(frame.size, CGSize(width: 2560, height: 1415))
+    @Test func testAWindowInTheCornerGoesToTheNearestMonitor() {
+        assertEquals(PlaceAtQuit.inTheMiddle(nil).request(from: corner, [main, right]), .frame(CGPoint(x: 1800, y: 25), CGSize(width: 2560, height: 1415)))
     }
 
     /// A floating window that is bigger than the monitor starts at its corner, not left of it
-    @Test func testFloatingSizeBiggerThanTheMonitor() throws {
-        let frame = try #require(frameForTermination(window: nil, floatingSize: CGSize(width: 3000, height: 500), [right, main]))
-        assertEquals(frame.topLeft, CGPoint(x: 0, y: 39 + (1130 - 500) / 2))
+    @Test func testAFloatingSizeBiggerThanTheMonitor() {
+        let size = CGSize(width: 3000, height: 500)
+        assertEquals(PlaceAtQuit.inTheMiddle(size).request(from: nil, [right, main]), .frame(CGPoint(x: 0, y: 39 + 315), size))
     }
 
     @Test func testNoMonitor() {
-        assertTrue(frameForTermination(window: nil, floatingSize: nil, []) == nil)
+        assertEquals(PlaceAtQuit.inTheMiddle(nil).request(from: nil, []), nil)
+    }
+
+    /// It went to the middle of the screen with every update of MarSpace
+    @Test func testAFloatingWindowOnTheScreenStaysWhereItIs() {
+        let window = Rect(topLeftX: 3900, topLeftY: 1000, width: 420, height: 400)
+        assertEquals(PlaceAtQuit.whereItIs.request(from: window, [main, right]), nil)
+        assertEquals(PlaceAtQuit.whereItIs.request(from: nil, [main, right]), nil) // Its app doesn't answer
+    }
+
+    /// The user pushed it aside, and still sees it
+    @Test func testAFloatingWindowThatIsMostlyBeyondTheEdgeStaysWhereItIs() {
+        let window = Rect(topLeftX: 1800 + 2560 - 30, topLeftY: 1000, width: 420, height: 400)
+        assertEquals(PlaceAtQuit.whereItIs.request(from: window, [main, right]), nil)
+        assertEquals(PlaceAtQuit.outOfTheCorner(window).request(from: corner, [main, right]), .topLeft(window.topLeftCorner))
+    }
+
+    /// MarSpace crashed while the window was in its corner, or the monitor is gone: the user couldn't reach it
+    @Test func testAFloatingWindowThatIsNotSeenGoesToTheMiddle() {
+        let gone = Rect(topLeftX: 9000, topLeftY: 100, width: 420, height: 400)
+        let middle = PlaceAtQuit.Request.frame(CGPoint(x: 1800 + 1070, y: 25 + 507.5), CGSize(width: 420, height: 400))
+        assertEquals(PlaceAtQuit.whereItIs.request(from: corner, [main, right]), middle)
+        assertEquals(PlaceAtQuit.outOfTheCorner(gone).request(from: corner, [main, right]), middle)
+        assertEquals(PlaceAtQuit.given(FloatingFrame(gone, on: right.visibleRect)).request(from: corner, [main, right]), middle)
+    }
+}
+
+/// The windows of one run of MarSpace, and what the next one finds
+@MainActor
+@Suite(.serializedGlobally)
+struct FloatingWindowsOverARestartTest {
+    private let frame = Rect(topLeftX: 1300, topLeftY: 700, width: 420, height: 300)
+
+    init() { setUpWorkspacesForTests() }
+
+    private func run(_ command: String) async throws {
+        let result = try await runLightSession(.menuBarButton, .forceRun) { await parseCommand(command).cmdOrDie.run(.defaultEnv, .emptyStdin) }
+        assertEquals(result.exitCode.rawValue, EXIT_CODE_ZERO)
+    }
+
+    private func newWindow(at rect: Rect) -> TestWindow {
+        TestWindow.new(id: 1, parent: Workspace.get(byName: "here").floatingWindowsContainer, rect: rect)
+    }
+
+    /// - Returns: where the window is when MarSpace has quit
+    private func quit(_ window: TestWindow) -> Rect? {
+        _ = leaveOnTheScreen([window])
+        return window.axRectForTest
+    }
+
+    @Test(arguments: [false, true])
+    func testAFloatingWindowKeepsItsPlace(isWorkspaceHidden: Bool) async throws {
+        try await run("workspace here")
+        let window = newWindow(at: frame)
+        try await run(isWorkspaceHidden ? "workspace other" : "workspace here")
+        assertEquals(window.isHiddenInCorner, isWorkspaceHidden)
+        let left = try #require(quit(window))
+        assertEquals(left, frame)
+
+        setUpWorkspacesForTests() // The next run finds the window where it was left, on a workspace that isn't shown
+        try await run("workspace other")
+        let again = newWindow(at: left)
+        try await run("workspace other")
+        #expect(again.isHiddenInCorner)
+        try await run("workspace here")
+        assertEquals(again.axRectForTest, frame)
+    }
+
+    /// MarSpace doesn't see it while it's off
+    @Test func testAWindowThatWasMovedUnnoticedStaysThere() async throws {
+        try await run("workspace here")
+        let window = newWindow(at: frame)
+        try await run("workspace here")
+        let moved = Rect(topLeftX: 10, topLeftY: 50, width: 500, height: 300)
+        window.axRectForTest = moved
+        assertEquals(quit(window), moved)
+    }
+
+    /// MarSpace sent it there, and its app hasn't done it yet
+    @Test func testAWindowOnItsWayOutOfTheCornerArrives() async throws {
+        try await run("workspace here")
+        let window = newWindow(at: frame)
+        try await run("workspace other")
+        window.isBusyForTest = true
+        try await run("workspace here")
+        #expect(window.axRectForTest != frame)
+        assertEquals(quit(window), frame)
+    }
+
+    /// The other way round: the corner is still on its way when MarSpace quits
+    @Test func testAWindowOnItsWayToTheCornerStays() async throws {
+        try await run("workspace here")
+        let window = newWindow(at: frame)
+        window.isBusyForTest = true
+        try await run("workspace other")
+        assertEquals(quit(window), frame)
+    }
+
+    /// A command moved it while its workspace wasn't shown. Its app doesn't make it as big as it was asked
+    @Test func testAWindowGetsTheFrameThatTheNextLayoutWouldGiveIt() {
+        let window = newWindow(at: Rect(topLeftX: 0, topLeftY: 50, width: 420, height: 300))
+        window.maximumSizeForTest = CGSize(width: 320, height: 300)
+        window.floatingFrameToApply = FloatingFrame(frame, on: Workspace.get(byName: "here").workspaceMonitorInfo.visibleRect)
+        assertEquals(quit(window), Rect(topLeftX: 1350, topLeftY: 700, width: 320, height: 300))
+    }
+
+    /// Minimized, or its app is hidden: it floats again afterwards
+    @Test(arguments: [false, true])
+    func testAFloatingWindowInAMacosStateStaysWhereItIs(isMinimized: Bool) async throws {
+        try await run("workspace here")
+        let window = newWindow(at: frame)
+        let container: NonLeafTreeNodeObject = isMinimized ? macosMinimizedWindowsContainer : Workspace.get(byName: "here").macOsNativeHiddenAppsWindowsContainer
+        window.enterMacosNativeState(container, prevParentKind: .floatingWindowsContainer, adaptiveWeight: 1)
+        assertEquals(quit(window), frame)
+        #expect(WindowPlacement(of: window, nativeWindowId: 7, on: Workspace.get(byName: "here")).isFloating)
+    }
+
+    /// Its app was hidden (⌘H) while the user went to another workspace and back. It stayed in its corner, and its place was forgotten
+    @Test func testAWindowOfAHiddenAppComesOutOfTheCorner() async throws {
+        let window = try await windowOfAHiddenAppInTheCorner()
+        try await run("workspace here")
+        assertEquals(window.axRectForTest, frame)
+        #expect(!window.isHiddenInCorner)
+    }
+
+    /// No session comes after that: it would stay in the corner when its app is back
+    @Test func testAWindowOfAHiddenAppComesOutOfTheCornerWhenMarSpaceIsTurnedOff() async throws {
+        let window = try await windowOfAHiddenAppInTheCorner()
+        defer { (EngineState.shared.isEnabled, activeMode) = (true, mainModeId) } // For the suites without setUpWorkspacesForTests()
+        try await run("enable off")
+        assertEquals(window.axRectForTest, frame)
+        #expect(!window.isHiddenInCorner)
+    }
+
+    /// A command moved it while it was in the corner
+    @Test func testAWindowOfAHiddenAppGetsTheFrameThatWaitsForIt() async throws {
+        let window = try await windowOfAHiddenAppInTheCorner()
+        let given = Rect(topLeftX: 100, topLeftY: 100, width: 500, height: 400)
+        window.floatingFrameToApply = FloatingFrame(given, on: Workspace.get(byName: "here").workspaceMonitorInfo.visibleRect)
+        try await run("workspace here")
+        assertEquals(window.axRectForTest, given)
+        assertEquals(window.floatingFrameToApply, nil)
+    }
+
+    /// It went fullscreen by itself while it was in the corner: macOS puts it back there afterwards
+    @Test func testAWindowInMacosFullscreenKeepsItsPlaceUntilItFloatsAgain() async throws {
+        try await run("workspace here")
+        let window = newWindow(at: frame)
+        try await run("workspace other")
+        let workspace = Workspace.get(byName: "here")
+        window.enterMacosNativeState(workspace.macOsNativeFullscreenWindowsContainer, prevParentKind: .floatingWindowsContainer, adaptiveWeight: 1)
+        try await run("workspace here")
+        #expect(window.axRectForTest != frame)
+        try await exitMacOsNativeUnconventionalState(window: window, prevParentKind: .floatingWindowsContainer, workspace: workspace, .nonCancellable)
+        try await run("workspace here")
+        assertEquals(window.axRectForTest, frame)
+    }
+
+    private func windowOfAHiddenAppInTheCorner() async throws -> TestWindow {
+        try await run("workspace here")
+        let window = newWindow(at: frame)
+        let container = Workspace.get(byName: "here").macOsNativeHiddenAppsWindowsContainer
+        window.enterMacosNativeState(container, prevParentKind: .floatingWindowsContainer, adaptiveWeight: 1)
+        try await run("workspace other")
+        #expect(window.isHiddenInCorner)
+        return window
+    }
+
+    /// A tile comes back into the layout
+    @Test func testATileGoesToTheMiddle() {
+        let window = TestWindow.new(id: 1, parent: Workspace.get(byName: "here").rootTilingContainer, rect: frame)
+        assertEquals(window.placeAtQuit, .inTheMiddle(nil))
+        window.lastFloatingSize = frame.size
+        assertEquals(window.placeAtQuit, .inTheMiddle(frame.size))
+        window.layoutReason = .macos(prevParentKind: .floatingWindowsContainer) // It floated before it was minimized, and is a tile now
+        assertEquals(window.placeAtQuit, .inTheMiddle(frame.size))
+        #expect(!WindowPlacement(of: window, nativeWindowId: 7, on: Workspace.get(byName: "here")).isFloating)
+    }
+
+    /// Something went wrong, and MarSpace puts the windows back before it ends: that doesn't end with an error too
+    @Test func testAWindowWithoutAMonitorGoesToTheMiddle() async throws {
+        try await run("workspace here")
+        let window = newWindow(at: frame)
+        try await run("workspace other")
+        #expect(window.isHiddenInCorner)
+        let workspace = Workspace.get(byName: "here")
+        let monitor = workspace.unbindFromParent()
+        defer { workspace.bind(to: monitor.parent, adaptiveWeight: monitor.adaptiveWeight, index: monitor.index) } // The next test expects it there
+        assertEquals(quit(window), Rect(topLeftX: 750, topLeftY: 390, width: 420, height: 300))
+        assertEquals(window.placeAtQuit, .inTheMiddle(frame.size))
+        window.unbindFromParent()
+        assertEquals(window.placeAtQuit, .inTheMiddle(frame.size))
     }
 }
