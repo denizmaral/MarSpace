@@ -78,7 +78,7 @@ final class SearchModel {
                     keys: context == .shortcut ? store.compiled.shortcuts.chords(ofActionsInMode: mode) : [:], previous: previous,
                 )
         }
-        let found = search.found(by: query, limit: scope.limit)
+        let found = search.found(by: query, limit: scope.limit, prices: .ofThisMac)
         log(ContinuousClock.now - start, found: found.count)
         return found
     }

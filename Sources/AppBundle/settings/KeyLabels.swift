@@ -12,8 +12,8 @@ enum KeyLabels {
         chord.modifiers.symbols.joined() + label(chord.key)
     }
 
-    /// Per key code, for the current keyboard layout: asking the layout is expensive, a list shows hundreds of keys
-    private static var labels: [UInt32: String] = [:]
+    /// What each key types, per key code, for the current keyboard layout: asking the layout is expensive, a list shows hundreds of keys
+    private static var typed: [UInt32: String?] = [:]
 
     /// The key that types the character, per character, for the current keyboard layout
     private static var keysByLabel: [String: Key]? = nil
@@ -29,7 +29,7 @@ enum KeyLabels {
 
     /// The keyboard layout of macOS changed
     static func layoutChanged() {
-        labels = [:]
+        typed = [:]
         keysByLabel = nil
         layout.changes += 1
     }
@@ -68,11 +68,21 @@ enum KeyLabels {
     static func label(_ key: Key) -> String {
         if let special = special[key] { return special }
         if let modifier = KeyChord.Modifiers(key: key) { return modifier.symbols.joined() }
+        return typedText(key)?.uppercased() ?? key.description
+    }
+
+    /// The letter, the digit or the sign that the key types without modifiers on the keyboard layout of macOS: ü, not Ü
+    static func character(_ key: Key) -> Character? {
+        guard special[key] == nil, KeyChord.Modifiers(key: key) == nil, let text = typedText(key), text.count == 1 else { return nil }
+        return text.first
+    }
+
+    private static func typedText(_ key: Key) -> String? {
         _ = layout.changes // Who shows it hears about another layout
-        if let label = labels[key.carbonKeyCode] { return label }
-        let label = typedCharacter(key.carbonKeyCode).map { $0.uppercased() } ?? key.description
-        labels[key.carbonKeyCode] = label
-        return label
+        if let known = typed[key.carbonKeyCode] { return known }
+        let text = typedCharacter(key.carbonKeyCode)
+        typed.updateValue(text, forKey: key.carbonKeyCode)
+        return text
     }
 
     private static let special: [Key: String] = [

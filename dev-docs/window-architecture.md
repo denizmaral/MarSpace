@@ -300,8 +300,11 @@ the entry, but for its slips, so it works while the word is only half typed.
 
 - They are looked for only if nothing begins with what was typed. So whoever types it right sees nothing else, and waits no longer. What has the letters in the
   middle of a word stays before them.
-- The fewest slips are first, then a whole word before the beginning of one, then the name before the place and the heading, and these before the title of a
-  window and the note of a setting. The rest is the order of the entries: the last used window first.
+- The fewest slips are first, and of as many the likelier ones (`SlipPrices`): two letters that are swapped, the key beside the right one, a letter twice, one that is missing, a
+  key far away. How far the keys are from each other is the keyboard's that is typed on (`Keyboard`), with what the layout of macOS types with them (`KeyLabels`). It counts
+  which key was pressed: "ü" is compared as "u", but it lies beside P.
+- Then a whole word is before the beginning of one, then the name before the place and the heading, and these before the title of a window and the note of a setting. The rest is
+  the order of the entries: the last used window first.
 - From three letters on one may be a slip, wherever the word is. With two letters a slip would leave a single right one. With eight letters there may be two, one for each
   four: one for each three fits by chance too often (six letters in the first table). A number has none: 2025 isn't 2026.
 
@@ -327,6 +330,24 @@ all apps, while the word is only half typed, with a slip of each kind at each of
 | 5 | 0 % | 96 % | 100 % | 85 % | 92 % | 11 % |
 
 Now something is shown for each of them. Those whose first letter is the typed one first: 51 % of the names and 30 % of the titles would be first with three letters. Not worth a rule.
+
+**How likely a slip is** decides since then, the owner's choice (2026-12-25): the model of their keyboard app. Its numbers are those of a finger on a phone. Three of them were fitted there to typing errors
+that were made up (missing, too many, a key far away), the others were not, and here none was. How far a finger lands beside a key is the app's in the width of a key. For the height it has 0.55
+of a row, of a phone whose rows are higher than its keys are wide: that isn't true of a keyboard on a desk, so here the width counts for both. How often the right entry is first, and among the first 8,
+over all apps, half typed, the mean of six kinds of slips at each of the typed letters, on a US keyboard (26 names, 76 words of titles; a wrong key is any that touches the right one, or
+any of the others, so not one that the prices would choose):
+
+| Letters typed | Names: first, before | Now | Among 8, before | Now | Titles: first, before | Now | Among 8, before | Now |
+|---|---|---|---|---|---|---|---|---|
+| 3 | 56 % | 66 % | 93 % | 96 % | 24 % | 46 % | 73 % | 86 % |
+| 4 | 92 % | 93 % | 100 % | 100 % | 70 % | 80 % | 95 % | 97 % |
+| 5 | 97 % | 98 % | 100 % | 100 % | 87 % | 89 % | 98 % | 98 % |
+
+- With three letters, by the kind of slip, first in the titles: the key beside it 22 → 62 %, swapped 19 → 71 %, missing 39 → 63 %, twice 22 → 29 %, the key beside it too 19 → 24 %, far
+  away 21 → 27 %. In the names a key far away is the only one that loses, 57 → 36 %: what is likelier comes before it, that's the point.
+- Where the price stands in the order was tried in four places (with the 0.55 for the height, which changes these numbers by 1 at most). After the extent: 57 and 41 % (names and titles, three letters). Last: 61 and 26 %. After the part, names before titles: 75
+  and 27 %, but then a title whose slip is likely stays below every name whose slip isn't.
+- What it takes: nothing for a key that begins something, the prices are only made where slips are looked for. There 1 to 3 million instructions more, see "Measured".
 
 ### The keyboard
 
@@ -440,7 +461,7 @@ Each test fails without its change.
 | 3 | `ForAWhileTest` | what is told goes away by itself, and the last one counts |
 | 3 | `ActionKindTest`, `ActionSearchTest` | every command is offered, or is none for a shortcut; what is offered works and has a name of its own; it is found by its value, its kind and its command, with its keys |
 | 4 | `CommandSearchTest` | the commands in the search over all apps: with their keys, those of the user as they are, in sight below the windows, of the mode that is on, none forgotten; ↩ does all of it in the session of a shortcut |
-| 3 | `SearchTest`, `SearchSlipsTest`, `TypedWordTest` | what is found and what is first; each kind of slip still finds it, at every key; what is typed right is alone; short words, numbers and things that aren't there show nothing |
+| 3 | `SearchTest`, `SearchSlipsTest`, `TypedWordTest`, `SlipPricesTest` | what is found and what is first; each kind of slip still finds it, at every key; of as many slips the likelier one is first, on the keyboard that is there; what is typed right is alone; short words, numbers and things that aren't there show nothing |
 | 3 | `DeskTitlesTest` | a window that joins the picture gets its title; a watch of the menu bar item asks for none |
 | 3 | `SettingItemTest` | every key has one item, writing through an item changes the keys of that item only |
 | 3 | `ShortcutTableTest`, `SettingsTest` | what a chord does, a conflict; a problem is found by its id after the list was sorted |
@@ -481,14 +502,16 @@ quiet one. The old and the new window were measured side by side, five times eac
   for a query, for every key: 0.2 to 0.7 ms on the desk, 0.3 to 1.1 ms with the settings. That is without slips. Looking for them takes twice the instructions, with the desk of
   `SearchSlipsTest` 11.7 instead of 6.1 million, 0.8 instead of 0.3 ms (the search alone in a small optimized program, the best of 300). The limit is 4 ms.
 - **The search over all apps, with the commands**, for a key, on the same desk with 35 workspaces and the shortcuts of the first launch (tests built for release, the median of 300 in
-  each of two processes, load 166; the desk without the commands beside it in the same run):
+  each of two processes, 2026-12-25, load 106 to 124; the desk without the commands beside it in the same run):
 
   | Typed | Without the commands | With them |
   |---|---|---|
-  | nothing | 0.14 ms, 2.3 million instructions | 0.75 ms, 10.8 million |
-  | "m", "move" | 0.40 to 0.47 ms, 5.8 to 7.1 million | 0.97 to 1.35 ms, 15.4 to 18.8 million |
-  | "workspace t" | 0.60 ms, 8.5 million | 1.8 ms, 25.7 million |
-  | "terminla", "ficus lfet", nothing found | 0.45 to 0.51 ms, 7.0 to 7.3 million | 2.1 to 2.3 ms, 30.2 to 30.8 million |
+  | nothing | 0.11 ms, 2.3 million instructions | 0.77 to 0.81 ms, 13.4 to 13.8 million |
+  | "m", "move" (without the commands it begins nothing) | 0.32 to 0.51 ms, 5.9 to 8.8 million | 0.97 to 1.3 ms, 18.2 to 22.4 million |
+  | "workspace t" | 0.48 to 0.59 ms, 8.6 million | 1.6 to 1.9 ms, 28.5 to 29.0 million |
+  | "cls", "terminla", "ficus lfet", nothing found | 0.43 to 0.51 ms, 8.5 to 9.4 million | 1.8 to 2.0 ms, 35.1 to 36.6 million |
+
+  Without the prices of the slips the last row was 7.1 to 7.3 and 32.9 to 33.8 million, 0.35 to 0.43 and 1.8 to 2.0 ms, measured beside it. The other rows were the same.
 
   These are the times of one search, and a key needs one (`SearchModelTest.testAKeySearchesOnce`; until then a typed letter and an arrow
   searched twice). So the slowest key is at a bit more than half of the limit, and the entries are still made for every key.
