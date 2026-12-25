@@ -13,8 +13,23 @@ func isManipulatedWithMouse(_ window: Window) async throws -> Bool {
         .andAsync { @Sendable @MainActor in try await getNativeFocusedWindow(.cancellable) == window }
 }
 
-/// Same motivation as in monitorFrameNormalized
-var mouseLocation: CGPoint { NSEvent.mouseLocation.withYAxisFlipped }
+/// Same motivation as in monitorFrameNormalized. Never the real one in unit tests: whoever works on this Mac meanwhile moves it
+@MainActor var mouseLocation: CGPoint { isUnitTest ? mouseLocationForTest : NSEvent.mouseLocation.withYAxisFlipped }
+@MainActor var mouseLocationForTest = CGPoint.zero
+
+/// Like the user moves it: focus-follows-mouse sees it
+/// - Returns: false if macOS didn't make the event
+@MainActor
+@discardableResult
+func moveMouse(to point: CGPoint) -> Bool {
+    if isUnitTest {
+        mouseLocationForTest = point
+        return true
+    }
+    let event = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)
+    event?.post(tap: .cghidEventTap)
+    return event != nil
+}
 
 /// One of the windows of MarSpace (`ownWindowNumbers`: the ones at `location`, top left origin) is in front there: one behind
 /// the windows of other apps doesn't count. The window server lists only the windows above each of them (no accessibility

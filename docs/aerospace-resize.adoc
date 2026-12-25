@@ -27,6 +27,9 @@ The dimension to resize is chosen by the first argument
 it changes height if the parent has vertical orientation
 * `smart-opposite` resizes the opposite axis of smart
 
+A floating window has no parent with an orientation: `smart` and `smart-opposite` change its width and its height. It
+grows and shrinks around its middle, and stays on the screen
+
 Second argument controls how much the size changes
 
 * If the `<number>` is prefixed with `+` then the dimension is increased

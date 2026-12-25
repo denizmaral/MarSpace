@@ -30,15 +30,11 @@ struct MoveCommand: Command {
         switch currentWindow.windowParentCases {
             case nil: return .fail
             case .tilingContainer(let parent):
-                if args.boundaries == .allMonitorsOuterFrame,
-                   currentWindow.closestParent(hasInhabitedChildrenInDirection: direction, withLayout: nil) == nil
-                {
-                    guard let (monitors, index) = currentWindow.nodeMonitorInfo?.findRelativeMonitor(inDirection: direction) else {
-                        return .fail(io.err("Should never happen. Can't find the current monitor"))
-                    }
-                    if let monitor = monitors.getOrNil(atIndex: index) {
-                        // A step further, not a new home: no rule of its app comes from it, unlike from a move to a workspace or a monitor (`assignAppWorkspace`)
-                        return moveWindow(currentWindow, to: monitor, direction, io, focusFollowsWindow: globalFocus.windowOrNil == currentWindow, failIfNoop: false)
+                if currentWindow.closestParent(hasInhabitedChildrenInDirection: direction, withLayout: nil) == nil {
+                    switch monitorBeyondTheEdge(of: currentWindow, direction, args) {
+                        case .failure(let message): return .fail(io.err(message))
+                        case .success(let monitor?): return moveOn(currentWindow, to: monitor, direction, io)
+                        case .success(nil): break
                     }
                 }
                 guard let indexOfCurrent = currentWindow.ownIndex(in: .all) else { return .fail(io.err(bugPrompt())) }
@@ -56,8 +52,8 @@ struct MoveCommand: Command {
                 } else {
                     return moveOut(tilingWindow: currentWindow, direction: direction, io, args)
                 }
-            case .floatingWindowsContainer: // floating window
-                return .fail(io.err("moving floating windows isn't yet supported")) // todo
+            case .floatingWindowsContainer:
+                return moveFloating(currentWindow, direction, pointer, io, args)
             case .macosMinimizedWindowsContainer, .macosFullscreenWindowsContainer, .macosHiddenAppsWindowsContainer:
                 return .fail(io.err(moveOutMacosUnconventionalWindow))
             case .macosPopupWindowsContainer:
@@ -65,6 +61,55 @@ struct MoveCommand: Command {
         }
     }
 }
+
+/// The monitor in that direction. nil: there is none, or the boundaries don't let the window go on to it
+@MainActor private func monitorBeyondTheEdge(of window: Window, _ direction: CardinalDirection, _ args: MoveCmdArgs) -> Result<MonitorInfo?, String> {
+    guard args.boundaries == .allMonitorsOuterFrame else { return .success(nil) }
+    guard let (monitors, index) = window.nodeMonitorInfo?.findRelativeMonitor(inDirection: direction) else {
+        return .failure("Should never happen. Can't find the current monitor")
+    }
+    return .success(monitors.getOrNil(atIndex: index))
+}
+
+/// A step further, not a new home: no rule of its app comes from it, unlike from a move to a workspace or a monitor (`assignAppWorkspace`)
+@MainActor private func moveOn(_ window: Window, to monitor: MonitorInfo, _ direction: CardinalDirection, _ io: CmdIo) -> BinaryExitCode {
+    moveWindow(window, to: monitor, direction, io, focusFollowsWindow: globalFocus.windowOrNil == window, failIfNoop: false)
+}
+
+/// A floating window has no neighbors to trade places with: it goes on in steps, the last one to the edge of the screen. From the edge it goes on to
+/// the next monitor and comes in at the side that it comes from, like a tile
+/// - Parameter pointer: it goes along with a step too, which doesn't bind the window anew
+@MainActor private func moveFloating(
+    _ window: Window, _ direction: CardinalDirection, _ pointer: PointerOnWindow?, _ io: CmdIo, _ args: MoveCmdArgs,
+) -> BinaryExitCode {
+    guard let frame = window.floatingFrameWhenShown, let screen = window.nodeMonitorInfo?.visibleRect else {
+        return .fail(io.err(unknownFrame(window)))
+    }
+    let room = frame.room(direction, in: screen)
+    if room >= 1 { // A part of a point is the rounding of its app
+        window.floatingFrameToApply = FloatingFrame(frame.moved(direction, by: min(CGFloat(Action.step), room)), on: screen)
+        pointer?.followAfterLayout()
+        return .succ
+    }
+    switch monitorBeyondTheEdge(of: window, direction, args) {
+        case .failure(let message): return .fail(io.err(message))
+        case .success(nil):
+            return switch args.boundariesAction {
+                case .fail: .fail
+                case .stop, .createImplicitContainer: .succ // It's in no container
+            }
+        case .success(let monitor?):
+            let result = moveOn(window, to: monitor, direction, io)
+            if window.nodeWorkspace === monitor.visibleWorkspace { // Not a dialog that a window rule leaves with its window
+                let there = frame.moved(from: screen, to: monitor.visibleRect)
+                let atTheSide = there.moved(direction.opposite, by: there.room(direction.opposite, in: monitor.visibleRect))
+                window.floatingFrameToApply = FloatingFrame(atTheSide, on: monitor.visibleRect)
+            }
+            return result
+    }
+}
+
+func unknownFrame(_ window: Window) -> String { "MarSpace doesn't know yet where window \(window.windowId) is" }
 
 @MainActor private func hitWorkspaceBoundaries(
     _ window: Window,

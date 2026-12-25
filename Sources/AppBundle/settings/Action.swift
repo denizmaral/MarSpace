@@ -67,13 +67,14 @@ enum Action: Codable, Sendable, Hashable {
     /// Any command line, e.g. `exec-and-forget open -a Terminal`
     case custom(String)
 
+    /// How far a window goes at a press, in points, as in the first config of AeroSpace: what Move takes a floating window on by, and what a new
+    /// Resize changes a length by, until the user sets another amount
+    static let step: UInt = 50
+
     enum ResizeAmount: Codable, Sendable, Hashable {
         case add(UInt)
         case subtract(UInt)
         case set(UInt)
-
-        /// Of one press, unless the user sets another one. In points, as in the first config of AeroSpace
-        static let step: UInt = 50
     }
 
     enum PinState: String, Codable, Sendable, CaseIterable {
@@ -159,6 +160,15 @@ enum Action: Codable, Sendable, Hashable {
         switch self {
             case .move(let direction): .swap(direction)
             default: nil
+        }
+    }
+
+    /// What a shortcut of the action does while its keys are held, unless the user says otherwise
+    var keyRepeat: KeyRepeat {
+        switch self {
+            case .resize(_, .add), .resize(_, .subtract): .always
+            case .move: .ofFloatingWindow
+            default: .never
         }
     }
 

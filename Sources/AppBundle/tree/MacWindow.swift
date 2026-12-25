@@ -58,7 +58,7 @@ final class MacWindow: Window {
         defer { dwindleSplit?.discard() }
         window.registerDialogLink(dialogLink, isPlaceKnown: previousPlacement != nil)
 
-        try await window.didRegister(dwindleSplit, isPlaceKnown: previousPlacement != nil) {
+        try await window.didRegister(at: rect, dwindleSplit, isPlaceKnown: previousPlacement != nil) {
             try await debugWindowsIfRecording(window, matchingRules: $0, .cancellable)
         }
         return window
@@ -182,6 +182,10 @@ final class MacWindow: Window {
         macApp.setAxFrame(windowId, topLeft, size, readBack: readBack, fitting: fitting)
     }
 
+    override func sendFloatingFrame(_ frame: FloatingFrame, readBack: UInt) {
+        macApp.setFloatingFrame(windowId, frame, readBack: readBack)
+    }
+
     @MainActor override func getAxRect(_ cm: CancellationMode) async throws -> Rect? {
         try await macApp.getAxRect(windowId, cm)
     }
@@ -257,10 +261,14 @@ extension Window {
 
     /// What a new window goes through once, right after its registration. The window is known from then on, so nobody would do it
     /// later: the recording, which asks the app and can be interrupted, comes last
+    /// - Parameter frame: read just now. The window rules may start from it (a floating window that is moved or resized)
     /// - Parameter isPlaceKnown: the window is where it was in the previous run of MarSpace: it didn't open now
     /// - Parameter record: for `debug-windows`, with the window rules that matched before they ran: a rule may have moved the window
     @MainActor
-    func didRegister(_ dwindleSplit: DwindleSplit?, isPlaceKnown: Bool, record: (_ matchingRules: [Json]?) async throws -> Void) async throws {
+    func didRegister(
+        at frame: Rect?, _ dwindleSplit: DwindleSplit?, isPlaceKnown: Bool, record: (_ matchingRules: [Json]?) async throws -> Void,
+    ) async throws {
+        if let frame { observeFrame(frame) }
         let matchingRules = await matchingRulesIfRecording(self)
         if try await !restoreClosedWindowsCacheIfNeeded(newlyDetectedWindow: self) {
             await runWindowRules(thenSplitting: dwindleSplit)

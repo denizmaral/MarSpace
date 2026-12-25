@@ -55,8 +55,9 @@ open class Window: TreeNode, Hashable {
     var isFloatedByWorkspaceLayout = false
     /// The user made the window a tile on this floating workspace (`layout tiling`): it stays a tile there
     weak var tiledOnFloatingWorkspace: Workspace? = nil
-    /// The frame that the floating layout gives the window when its workspace is shown, see ``floatByWorkspaceLayout(on:)``
-    var floatingFrameToApply: Rect? = nil
+    /// The frame that the next layout gives the floating window, once its workspace is shown: of a floating workspace
+    /// (``floatByWorkspaceLayout(on:)``), of a popped out window, or where a command moved it (``MoveCommand``, ``ResizeCommand``)
+    var floatingFrameToApply: FloatingFrame? = nil
     /// Where the top left corner was before the window was hidden in a corner of the screen, in parts of the width and the
     /// height of the monitor (see `Window.hideInCorner`). nil: it isn't hidden
     var placeBeforeCorner: CGPoint? = nil
@@ -135,7 +136,7 @@ open class Window: TreeNode, Hashable {
     /// Where the floating window is on the screen, or where it's going to be when its workspace is shown: what the floating
     /// layout is about to give it, or where it was before it was hidden in a corner. nil: MarSpace doesn't know it yet
     @MainActor var floatingFrameWhenShown: Rect? {
-        if let floatingFrameToApply { return floatingFrameToApply }
+        if let floatingFrameToApply { return floatingFrameToApply.rect }
         return isHiddenInCorner ? floatingFrameBeforeCorner : observedFrame
     }
 
@@ -146,7 +147,7 @@ open class Window: TreeNode, Hashable {
         // todo we probably should replace lastFloatingSize with proper floating window sizing
         // AeroSpace issue #1519
         let size = lastFloatingSize ?? observedFrame?.size ?? .zero
-        return unhiddenFrame(placeBeforeCorner, size: size, in: nodeWorkspace.workspaceMonitorInfo.rect)
+        return Rect(topLeftX: 0, topLeftY: 0, width: size.width, height: size.height).moved(to: placeBeforeCorner, on: nodeWorkspace.workspaceMonitorInfo.rect)
     }
 
     /// The workspace of the window isn't shown: it waits in a corner of the screen
@@ -161,11 +162,7 @@ open class Window: TreeNode, Hashable {
             guard let windowRect = try await getAxRect(.cancellable) else { return }
             // Check for isHiddenInCorner for the second time because of the suspension point above
             if !isHiddenInCorner {
-                let topLeftCorner = windowRect.topLeftCorner
-                let monitorRect = windowRect.center.monitorApproximation.rect // Similar to layoutFloatingWindow. Non idempotent
-                let absolutePoint = topLeftCorner - monitorRect.topLeftCorner
-                placeBeforeCorner =
-                    CGPoint(x: absolutePoint.x / monitorRect.width, y: absolutePoint.y / monitorRect.height)
+                placeBeforeCorner = windowRect.place(on: windowRect.center.monitorApproximation.rect) // Similar to layoutFloatingWindow. Non idempotent
                 if isFloating {
                     lastFloatingSize = windowRect.size
                 }
@@ -192,7 +189,7 @@ open class Window: TreeNode, Hashable {
             // Just a small optimization to avoid unnecessary AX calls for non floating windows
             // Tiling windows should be unhidden with layoutRecursive anyway
             case .floatingWindow where floatingFrameToApply != nil:
-                break // The layout gives it the frame of the floating workspace
+                break // The layout gives it that frame
             case .floatingWindow:
                 setAxFrame(floatingFrameBeforeCorner?.topLeftCorner, nil)
             case .macosNativeFullscreenWindow, .macosNativeHiddenAppWindow, .macosNativeMinimizedWindow,
@@ -233,18 +230,33 @@ open class Window: TreeNode, Hashable {
     ///   ``TileFitting``), `size` is what it's asked for first (``request(forTile:)``)
     @MainActor
     final func setAxFrame(_ topLeft: CGPoint?, _ size: CGSize?, readBack: Bool = true, fitting: TileFitting? = nil) {
-        // Placed by something else (e.g. hidden with its workspace, made floating): a slide doesn't take it back
-        if !ScrollAnimation.isWriting { ScrollAnimation.stop(self) }
-        let frame = SentFrame(topLeft: topLeft, size: size)
-        if frame == sentFrame { return }
-        sentFrame = frame
-        frameGeneration &+= 1
-        // Until it's read back: what the window is expected to make of it
-        // The layout runs in a refresh session, which updates the focus border at its end
+        guard isAboutToSend(SentFrame(topLeft: topLeft, size: size)) else { return }
         if let origin = topLeft ?? observedFrame?.topLeftCorner, let size = size.map(expectedSize(of:)) ?? observedFrame?.size {
             setObservedFrame(Rect(topLeftX: origin.x, topLeftY: origin.y, width: size.width, height: size.height), updatesFocusBorder: false)
         }
         sendAxFrame(topLeft, size, readBack: readBack ? frameGeneration : nil, fitting: readBack ? fitting : nil)
+    }
+
+    /// Like ``setAxFrame(_:_:readBack:fitting:)``, for a window that is placed by the size that its app makes of it
+    @MainActor
+    final func setFloatingFrame(_ frame: FloatingFrame) {
+        let rect = frame.rect
+        guard isAboutToSend(SentFrame(topLeft: rect.topLeftCorner, size: rect.size)) else { return }
+        setObservedFrame(frame.rect(for: expectedSize(of: rect.size)), updatesFocusBorder: false)
+        sendFloatingFrame(frame, readBack: frameGeneration)
+    }
+
+    /// The caller tells what the window is expected to make of it (``observedFrame``), until it's read back: the layout runs in a refresh session,
+    /// which updates the focus border at its end
+    /// - Returns: false if exactly the same frame was already sent
+    @MainActor
+    private func isAboutToSend(_ frame: SentFrame) -> Bool {
+        // Placed by something else (e.g. hidden with its workspace, made floating): a slide doesn't take it back
+        if !ScrollAnimation.isWriting { ScrollAnimation.stop(self) }
+        if frame == sentFrame { return false }
+        sentFrame = frame
+        frameGeneration &+= 1
+        return true
     }
 
     /// What the window makes of `request`, as far as it's known: its answer the last time, otherwise `request` itself
@@ -378,8 +390,8 @@ open class Window: TreeNode, Hashable {
         scheduleCancellableCompleteRefreshSession(.frameReadBack, scope: .layout) // Only the layout changes
     }
 
-    /// A fitting longer than this is logged as an error: the app was slow to answer its asks
-    private static let slowFitting: Duration = .milliseconds(100)
+    /// A fitting, or the frame of a floating window (``FloatingFrame``), longer than this is logged as an error: the app was slow to answer its asks
+    static let slowFitting: Duration = .milliseconds(100)
 
     /// A fitting that asked the window for another size than the first one (the first time it got a tile, or the app
     /// changed its mind) is logged with every ask. At the debug level (the text is made only while the log is streamed:
@@ -427,6 +439,10 @@ open class Window: TreeNode, Hashable {
     /// - Parameter fitting: see ``TileFitting``, only with `readBack`
     @MainActor
     func sendAxFrame(_ topLeft: CGPoint?, _ size: CGSize?, readBack: UInt?, fitting: TileFitting?) { die("Not implemented") }
+
+    /// Use ``setFloatingFrame(_:)``
+    @MainActor
+    func sendFloatingFrame(_ frame: FloatingFrame, readBack: UInt) { die("Not implemented") }
 }
 
 private struct SentFrame: Equatable {
@@ -499,7 +515,7 @@ extension Window {
         fileprivate let tilingSlot: TilingSlot?
         fileprivate let isFloatedByWorkspaceLayout: Bool
         fileprivate let tiledOnFloatingWorkspace: Workspace?
-        fileprivate let floatingFrameToApply: Rect?
+        fileprivate let floatingFrameToApply: FloatingFrame?
         fileprivate let floatingFrameOfWorkspaceLayout: Rect?
     }
 
@@ -530,15 +546,4 @@ extension Window {
         floatingFrameToApply = state.floatingFrameToApply
         floatingFrameOfWorkspaceLayout = state.floatingFrameOfWorkspaceLayout
     }
-}
-
-/// Where a floating window goes back to when its workspace is shown again: where it was on the monitor, kept on it
-/// - Parameter place: see ``Window/placeBeforeCorner``
-private func unhiddenFrame(_ place: CGPoint, size: CGSize, in monitor: Rect) -> Rect {
-    Rect(
-        topLeftX: (monitor.topLeftX + monitor.width * place.x).coerce(in: monitor.minX ... max(monitor.minX, monitor.maxX - size.width)),
-        topLeftY: (monitor.topLeftY + monitor.height * place.y).coerce(in: monitor.minY ... max(monitor.minY, monitor.maxY - size.height)),
-        width: size.width,
-        height: size.height,
-    )
 }

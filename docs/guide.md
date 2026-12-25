@@ -37,7 +37,7 @@ window. Change them in Shortcuts; settings that exist already keep their shortcu
 | Shortcut | What it does |
 |---|---|
 | ⌃⌥ ← ↓ ↑ → | Focus the window in that direction, also on the next monitor |
-| ⌃⌥⇧ ← ↓ ↑ → | Move the window: it trades places with the window in that direction. At the edge of the screen it goes on to the next monitor, or takes the whole edge |
+| ⌃⌥⇧ ← ↓ ↑ → | Move the window: it trades places with the window in that direction. At the edge of the screen it goes on to the next monitor, or takes the whole edge. A floating window moves in steps |
 | ⌃⌥ and 1 … 9 or A … Z | Go to the workspace with that name |
 | ⌃⌥⇧ and 1 … 9 or A … Z | Move the window to that workspace |
 | ⌃⌥ ⇥ | Go back to the previous workspace |
@@ -147,6 +147,10 @@ Hyprland's smart gaps).
 
 Floating windows aren't part of the tree, but Focus still reaches them: a floating window belongs to the smallest
 container that holds its center.
+
+The shortcuts for tiles work for them too. **Move** takes a floating window a step in that direction, again and again
+while the keys are held. It stops at the edge of the screen, and goes on to the next monitor from there. **Resize**
+makes it wider and higher, or smaller, around its middle.
 
 A floating window can be **pinned** (the action "Pin the floating window", or `aerospace pin`): it stays on the screen
 when you go to another workspace, like a small video or a note that you want everywhere. It comes along without taking

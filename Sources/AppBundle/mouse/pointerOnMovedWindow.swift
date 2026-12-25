@@ -32,14 +32,13 @@ struct PointerOnWindow {
     @MainActor
     fileprivate func move() {
         let mouse = mouseLocation
-        guard !isUnitTest, window == globalFocus.windowOrNil,
+        guard window == globalFocus.windowOrNil,
               abs(mouse.x - location.x) <= 1, abs(mouse.y - location.y) <= 1,
               let frame = window.observedFrame ?? window.lastAppliedLayoutPhysicalRect,
               !frame.contains(mouse)
         else { return }
         let point = CGPoint(x: frame.minX + fraction.x * frame.width, y: frame.minY + fraction.y * frame.height)
-        // A mouse move, like the move-mouse command: focus-follows-mouse sees the pointer over the focused window
-        CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
+        moveMouse(to: point) // Focus-follows-mouse sees it over the focused window
     }
 }
 

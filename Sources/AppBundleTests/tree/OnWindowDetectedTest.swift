@@ -45,7 +45,7 @@ struct OnWindowDetectedTest {
         ]
 
         var recordedRules: [Json]? = nil
-        try await detected.didRegister(nil, isPlaceKnown: false) { matchingRules in
+        try await detected.didRegister(at: nil, nil, isPlaceKnown: false) { matchingRules in
             recordedRules = matchingRules
             throw CancellationError()
         }
@@ -53,8 +53,21 @@ struct OnWindowDetectedTest {
         assertEquals(recordedRules?.count, 1)
 
         assertEquals(await parseCommand("debug-windows").cmdOrDie.run(.defaultEnv, .emptyStdin).exitCode.rawValue, 0) // It ends
-        try await detected.didRegister(nil, isPlaceKnown: false) { recordedRules = $0 }
+        try await detected.didRegister(at: nil, nil, isPlaceKnown: false) { recordedRules = $0 }
         assertEquals(recordedRules?.count, nil)
+    }
+
+    /// No layout has read the frame of the new window yet
+    @Test func testARuleMovesAndResizesANewFloatingWindow() async throws {
+        let workspace = Workspace.get(byName: name)
+        let opened = Rect(topLeftX: 100, topLeftY: 200, width: 800, height: 600)
+        let detected = TestWindow.new(id: 2, parent: workspace.rootTilingContainer, rect: opened)
+        config.onWindowDetected = [
+            WindowDetectedCallback(run: parseCommand("layout floating && resize width 400 && move right").cmdOrDie),
+        ]
+        try await detected.didRegister(at: opened, nil, isPlaceKnown: false) { _ in }
+        try await workspace.layoutWorkspace()
+        assertEquals(detected.axRectForTest, Rect(topLeftX: 350, topLeftY: 200, width: 400, height: 600))
     }
 
     /// The title is read from the app (an accessibility round trip): only if the other conditions hold

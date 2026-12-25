@@ -216,15 +216,51 @@ final class MacApp: AbstractApp {
     /// - Parameter readBack: see ``Window/sendAxFrame(_:_:readBack:fitting:)``
     /// - Parameter fitting: the window is fitted into its tile here, on the thread of the app (see ``TileFitting``)
     func setAxFrame(_ windowId: OpaqueWindowId, _ topLeft: CGPoint?, _ size: CGSize?, readBack generation: UInt?, fitting: TileFitting?) {
+        startFrameJob(windowId, readBack: generation) { window, job in
+            guard try setFrame(window, topLeft, size, job) else { return .notApplied }
+            // What the app made of it, in the same job: it may refuse the size, or round it
+            guard generation != nil, let frame = try AppBundle::getAxRect(window: window, job: job) else { return .applied }
+            guard let fitting, let size else { return .readBack(frame, nil) }
+            return try fit(window, into: fitting, sent: size, at: topLeft, frame, job)
+        }
+    }
+
+    /// - Parameter readBack: see ``Window/sendAxFrame(_:_:readBack:fitting:)``
+    func setFloatingFrame(_ windowId: OpaqueWindowId, _ frame: FloatingFrame, readBack generation: UInt) {
+        startFrameJob(windowId, readBack: generation) { window, job in
+            let start = ContinuousClock.now
+            let asks = try frame.apply(
+                resize: { size in
+                    try job.checkCancellation()
+                    return window.set(Ax.sizeAttr, size)
+                },
+                frame: { try AppBundle::getAxRect(window: window, job: job) },
+                move: { topLeft in
+                    try job.checkCancellation()
+                    return window.set(Ax.topLeftCornerAttr, topLeft)
+                },
+            )
+            let duration = ContinuousClock.now - start
+            if duration > Window.slowFitting { // Also of an app that is too slow to answer at all
+                let outcome = asks.map { "asked for its size \($0) times" } ?? "failed"
+                perfLogger.error("slow floating frame: window \(windowId, privacy: .public), \(outcome, privacy: .public) in \(duration.milliseconds, privacy: .public) ms")
+            }
+            guard let asks else { return .notApplied }
+            AxStats.recordSizeFitting(asks: asks - 1, duration: duration)
+            if asks > 1 {
+                layoutLogger.debug("floating window \(windowId, privacy: .public) had no room to grow where it was: asked again at its new place")
+            }
+            return try AppBundle::getAxRect(window: window, job: job).map { .readBack($0, nil) } ?? .applied
+        }
+    }
+
+    /// One at a time for a window: the last frame counts
+    private func startFrameJob(
+        _ windowId: OpaqueWindowId, readBack generation: UInt?, _ body: @escaping @Sendable (AXUIElement, RunLoopJob) throws -> FrameJobResult,
+    ) {
         setFrameJobs.removeValue(forKey: windowId)?.cancel()
         setFrameJobs[windowId] = withWindowAsync(windowId, .cancellable) { [axApp] window, job in
-            let result: FrameJobResult = try disableAnimations(app: axApp.threadGuarded, job) {
-                guard try setFrame(window, topLeft, size, job) else { return .notApplied }
-                // What the app made of it, in the same job: it may refuse the size, or round it
-                guard generation != nil, let frame = try AppBundle::getAxRect(window: window, job: job) else { return .applied }
-                guard let fitting, let size else { return .readBack(frame, nil) }
-                return try fit(window, into: fitting, sent: size, at: topLeft, frame, job)
-            }
+            let result = try disableAnimations(app: axApp.threadGuarded, job) { try body(window, job) }
             switch result {
                 case .notApplied: // E.g. the app is busy. Make the next layout send the frame again
                     Task.startUnstructured { @MainActor in Window.get(byId: windowId)?.invalidateSentFrame() }
