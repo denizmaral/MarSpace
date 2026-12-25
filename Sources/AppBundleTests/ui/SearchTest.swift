@@ -254,6 +254,19 @@ struct CommandSearchTest {
         assertEquals(first("balance", mode: "resize")?.keys, "")
     }
 
+    /// No command line is typed here: "close" is the beginning of a title like any other word, and ↩ goes to the window, it closes none
+    @Test func testACommandLineIsAWordLikeAnyOther() {
+        let window = WindowPicture(id: 1, appName: "Pinterest")
+        let picture = DeskPicture(workspaces: [WorkspacePicture(name: "1", isEffectivelyEmpty: false, windows: [window])])
+        let search = Search(
+            picture, titles: [1: "Close encounters"], recent: [], settings.compile().shortcuts, modes: settings.modes.map(\.name), mode: mainModeId, windowsAboveTheCommands: 7,
+        )
+        for (line, action) in [("close", Action.closeWindow), ("pin", .pin(.toggle))] {
+            assertEquals(action.commandLine, line)
+            assertEquals(search.found(by: line, limit: 1).map(\.target), [.window(1)], additionalMsg: line)
+        }
+    }
+
     /// Everything that is offered to a shortcut can be done here: a new kind of action needs no change of the search
     @Test func testNoKindIsForgotten() {
         let targets = search().found(by: "", limit: .max).map(\.target) + ActionKind.allCases.flatMap { search().found(by: $0.title, limit: .max).map(\.target) }
