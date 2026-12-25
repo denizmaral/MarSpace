@@ -30,6 +30,18 @@ struct PanelMouseTest {
             )))
         }
 
+        /// In the middle of the window from left to right
+        /// - Parameter height: from its top, in parts of it
+        @MainActor
+        func point(_ window: OpaqueWindowId, on workspace: String, _ height: CGFloat) throws -> CGPoint {
+            let desk = Desk.shared.picture
+            let plan = MapPlan(desk, on: PanelView.stage)
+            let frame = try #require(DeskSurface(picture: desk, plan: plan).frame(of: window))
+            // The map is in the panel, under its head
+            let (card, screen) = (try mouse.frame(of: "Workspace \(workspace)"), try #require(plan.screens[workspace]))
+            return CGPoint(x: card.minX + frame.midX - screen.minX, y: card.minY + frame.minY + frame.height * height - screen.minY)
+        }
+
         /// A session has to run first
         @MainActor
         func wait(until isSo: () -> Bool) async throws {
@@ -38,8 +50,13 @@ struct PanelMouseTest {
         }
     }
 
-    private func withThePanel(style: MenuBarStyle = .workspaceApps, page: PanelModel.Page = .workspaces, _ body: (Panel) async throws -> Void) async throws {
+    /// - Parameter change: of the desk that ``withPanelDesk(style:favorites:_:)`` sets up, before the panel opens
+    private func withThePanel(
+        style: MenuBarStyle = .workspaceApps, page: PanelModel.Page = .workspaces, on change: () -> Void = {}, _ body: (Panel) async throws -> Void,
+    ) async throws {
         try await withPanelDesk(style: style) {
+            change()
+            Desk.shared.takePicture()
             let taken = ExitsForTest()
             let model = PanelModel(page: page, exits: taken.exits)
             let keyboard = BorrowedKeyboard { TestApp.shared.pid }
@@ -85,6 +102,30 @@ struct PanelMouseTest {
         assertEquals(globalFocus.workspace.name, "T")
     }
 
+    /// Six windows in three columns, as small as the panel draws them. Dropped at once, without holding the mouse still. The last window of a column
+    /// lies at the edge of the screen: there is a place beneath it too, before the one along the whole edge
+    @Test(arguments: [(102, [.window(102), .window(106), .window(103)]), (103, [.window(102), .window(103), .window(106)])] as [(OpaqueWindowId, [LayoutDescription])], ["T", "C"])
+    func testAWindowGoesBeneathAnotherOne(_ target: (window: OpaqueWindowId, column: [LayoutDescription]), from source: String) async throws {
+        try await withThePanel(on: {
+            let workspace = Workspace.get(byName: "T")
+            for window in workspace.allLeafWindowsRecursive { window.unbindFromParent() }
+            let root = workspace.rootTilingContainer
+            TestWindow.new(id: 101, parent: root)
+            let columns = (0 ..< 2).map { _ in TilingContainer.newVTiles(parent: root, adaptiveWeight: 1, index: INDEX_BIND_LAST) }
+            for id in [102, 103] as [OpaqueWindowId] { TestWindow.new(id: id, parent: columns[0]) }
+            for id in [104, 105] as [OpaqueWindowId] { TestWindow.new(id: id, parent: columns[1]) }
+            TestWindow.new(id: 106, parent: source == "T" ? columns[1] : Workspace.get(byName: source).rootTilingContainer)
+        }) { panel in
+            let end = try panel.point(target.window, on: "T", 0.8)
+            try await panel.mouse.drag(from: try panel.point(106, on: source, 0.5), to: end)
+            try await panel.mouse.release(at: end)
+            try await panel.wait { panel.model.hand.held == nil }
+            let columns: [LayoutDescription] = [.window(101), .v_tiles(target.column), .v_tiles([.window(104), .window(105)])]
+            assertEquals(Workspace.get(byName: "T").rootTilingContainer.layoutDescription, .h_tiles(columns))
+            assertEquals(globalFocus.workspace.name, "T")
+        }
+    }
+
     /// What macOS tells when the user leaves the panel
     enum Event {
         case escape, click(onTheMenuBar: Bool), panelLosesTheKeyboard, appGetsTheKeyboard
@@ -105,11 +146,7 @@ struct PanelMouseTest {
             let moved = try #require(globalFocus.windowOrNil as? TestWindow)
             moved.landNativeFocusForTest()
             panel.window.tookTheKeyboard()
-            let desk = Desk.shared.picture
-            let frame = try #require(DeskSurface(picture: desk, plan: MapPlan(desk, on: PanelView.stage)).frame(of: moved.windowId))
-            // The map is in the panel, under its head
-            let (card, screen) = (try panel.mouse.frame(of: "Workspace T"), try #require(MapPlan(desk, on: PanelView.stage).screens["T"]))
-            let start = CGPoint(x: card.minX + frame.midX - screen.minX, y: card.minY + frame.midY - screen.minY)
+            let start = try panel.point(moved.windowId, on: "T", 0.5)
             let end = try panel.mouse.middle(of: "Workspace C")
             try await panel.mouse.drag(from: start, to: end)
             assertEquals(panel.model.hand.held?.target, "C")

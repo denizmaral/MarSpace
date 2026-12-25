@@ -48,7 +48,7 @@ extension Workspace {
         switch config.defaultRootContainerOrientation {
             case .horizontal: .h
             case .vertical: .v
-            case .auto: workspaceMonitorInfo.then { $0.width >= $0.height } ? .h : .v
+            case .auto: workspaceMonitorInfo.rect.longerSide
         }
     }
 

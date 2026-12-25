@@ -39,7 +39,7 @@ struct Search {
         fileprivate(set) var section: String? = nil
         fileprivate let names: [String]
         /// All that finds it: the names, where it is, its note
-        fileprivate let texts: [(part: TypedWord.Part, text: String)]
+        let texts: [(part: TypedWord.Part, text: String)]
 
         var id: Target { target }
 

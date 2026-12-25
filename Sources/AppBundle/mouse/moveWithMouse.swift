@@ -2,8 +2,8 @@ import AppKit
 import Common
 import os
 
-/// The drops of dragged windows next to their previews (see `WindowDrag.finish()`): a notice when the window didn't land
-/// where the preview showed it. `log stream --predicate 'subsystem == "com.denizmaral.MarSpace" && category == "drag"'`
+/// The drops of dragged windows. On the screen next to their previews (see `WindowDrag.finish()`): a notice when the window didn't land
+/// where the preview showed it. On a picture, every one is a notice (see `DeskAction.perform()`). `log stream --predicate 'subsystem == "com.denizmaral.MarSpace" && category == "drag"'`
 let dragLogger = Logger(subsystem: aeroSpaceAppId, category: "drag")
 
 @MainActor

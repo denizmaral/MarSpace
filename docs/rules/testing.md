@@ -33,6 +33,8 @@ paths:
   a call of `becomeKey()`, invisible or not, while the app in front seems to keep it: in a test it can't become key (`PanelMouseTest`, `WindowMouse` refuses it otherwise),
   and the test calls what follows from it (`PanelWindow.tookTheKeyboard()`). Evidence: 580
   times in one evening the keys of the owner went nowhere. Only the log of the window server tells it ("key thief").
+- What a test asks for in the background can be answered during the next one, which has windows with the same ids. A test of the answers has ids of its own.
+  Evidence: `DeskTitlesTest` got the titles of windows 1 and 2 of the search tests, in 8 of 20 runs on a busy Mac.
 - A test asks nothing of the Mac that it runs on: no mouse, no keyboard, no screens. The exception is a test of the agreement with
   macOS (`RunningAppsTest`), which takes both answers at the same moment. Evidence: `isLeftMouseButtonDown` asked the real
   mouse, and `WindowDragTest` failed while somebody held the button.

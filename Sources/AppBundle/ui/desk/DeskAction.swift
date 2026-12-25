@@ -2,13 +2,13 @@ import AppKit
 import Common
 
 /// What a click, a drop or a key on a picture of the desk asks for. It only says who does it: a command, with all that belongs to a change of
-/// the windows (the dialogs that go along, the closed windows cache, the refresh), or, for a drop on its own workspace, the ``WindowDrop`` of a
+/// the windows (the dialogs that go along, the closed windows cache, the refresh), or, for a drop at a place among the tiles, the ``WindowDrop`` of a
 /// drag on the screen
 enum DeskAction: Equatable {
     case goToWorkspace(String)
     case goToWindow(OpaqueWindowId)
     case moveWindow(OpaqueWindowId, toWorkspace: String)
-    /// To another place on its workspace
+    /// To this place among the tiles, on its workspace or on another one
     case placeWindow(OpaqueWindowId, WindowDrop)
     case moveWorkspace(String, toMonitor: MonitorPosition)
     case setLayout(WorkspaceLayout, ofWorkspace: String)
@@ -40,7 +40,7 @@ enum DeskAction: Equatable {
         }
     }
 
-    /// nil: a drop on its own workspace, which is no command (see ``perform()``). A window that is gone is refused by its command
+    /// nil: a drop at a place among the tiles, which is no command (see ``perform()``). A window that is gone is refused by its command
     @MainActor
     var command: (any Command)? {
         get throws(Refusal) {
@@ -93,6 +93,7 @@ enum DeskAction: Equatable {
                 }
             } else if case .placeWindow(let id, let drop) = self {
                 guard changeTheTrees() else { throw isWindowClosed ? .windowIsClosed : .placeIsGone }
+                dragLogger.notice("on the map: window \(id.description, privacy: .public) \(drop.logDescription, privacy: .public)")
                 if let window = Window.get(byId: id) { MoveFlash.shared.flashAfterLayout(drop.movedWindows(window)) }
                 resetClosedWindowsCache()
                 await refreshModel_nonCancellable()

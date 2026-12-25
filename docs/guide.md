@@ -10,11 +10,14 @@ settings: **Shortcuts**, **Rules**, **Look** and **Behavior** (⌘1 to ⌘5).
 
 - Click a workspace to come closer, or type its key. Beside it are its layout, its monitor, the keys that lead to it and the
   apps that open there. ← and → go along the workspaces, ↩ goes to the workspace on the screen, Esc goes a step back.
-- Drag a window to another workspace, and it moves there. The windows of that workspace make room while you hold it, so you see where
-  it will land. Dropped beside the workspaces, or with Esc, it goes back.
-- Drag a window to another place on its own workspace, on the whole map or from close by, and it does what
-  [dragging it on the screen](#windows-live-in-a-tree) does: it trades places with the window under the mouse, and once you hold the mouse
-  still for a moment, it goes beside that window or along a whole edge. That works on workspaces that aren't shown too.
+- Drag a window to another place, on its own workspace or on another one, on the whole map or from close by. The windows there make room
+  while you hold it, so you see where it will land:
+  - over a side of a window it goes there: above it, beneath it, or beside it;
+  - over the middle of a window of the same workspace the two trade places;
+  - at an edge of the screen it takes the whole edge;
+  - on the name of another workspace it's placed like a new window.
+
+  Dropped beside the workspaces, or with Esc, it goes back. The workspace doesn't have to be shown.
 - With more than one monitor, drag a workspace by its name (or an empty place on it) to another monitor: it's shown there, with all its
   windows. While you hold it, the map shows how it will be. The panel of the menu bar item does the same.
 - **Shortcuts** is a drawing of your keyboard. Hold ⌃, ⌥, ⇧ or ⌘, or click them there, and it shows what the other keys do
@@ -239,7 +242,8 @@ turns, the name is pushed up. With "Reduce motion" (System Settings › Accessib
 The panel shows the workspaces with their windows where they are on the screen, all equally large. Each one keeps its place, whichever you're on. The
 letter of the workspace that you're on is filled, the one of a workspace on another monitor has a frame. In the panel:
 - Click a workspace, or type its key, to go there.
-- Drag a window onto another workspace to move it there, or to another place on its own one, like on the screen.
+- Drag a window to another place, on its own workspace or on another one, like on [the map](#the-window-of-marspace): over a side of a window
+  it goes there, over its middle the two trade places.
 - The light at the top says whether all is fine. Click it to see what was checked. The switch turns MarSpace off and on.
 - At the bottom: "Open" opens the window of MarSpace, "Search" (⌘K) goes to a window or a workspace or runs a command, "Menu Bar" is about the menu bar item, and the last button
   quits MarSpace.

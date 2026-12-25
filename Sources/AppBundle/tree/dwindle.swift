@@ -227,7 +227,7 @@ extension Window {
 
         // The anchor's rect before the window was put next to it
         let anchorRect = anchor.estimatedTilingRect(ignoring: ignored)
-        let anchorOrientation: Orientation? = anchorRect.map { $0.width >= $0.height ? .h : .v }
+        let anchorOrientation = anchorRect?.longerSide
         let isOnlyAnchorAndSelf = parent.inhabitedChildren.count { child in !ignored.contains { $0 === child } } == 1
         if isOnlyAnchorAndSelf {
             // The window and the anchor split the whole container equally. Only the orientation needs to be decided

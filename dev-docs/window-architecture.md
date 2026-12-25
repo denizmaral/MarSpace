@@ -34,8 +34,8 @@ The settings, their file format, the window engine and the CLI stay as they are.
 | Where every window is, now | the layout, tried in `tryOut` | a second layout in the UI |
 | The workspaces as the UI knows them | `Desk.picture` (`@MainActor @Observable`), one for all stages and for the menu bar item | the views, the menu bar item |
 | Which monitor is meant | `MonitorPosition` in `model/MonitorInfo.swift` | names, sizes, comparisons of rects by hand |
-| What a gesture does to the windows | the command that does it, or, for a drop on its own workspace, the `WindowDrop` of a drag on the screen. `DeskAction` only says which one | closures in the views, a second path beside `Shell` |
-| When a drag rearranges instead of swapping | `HoldToRearrange` in `mouse/` | `WindowDrag` and `Hand`, which only say where the mouse is |
+| What a gesture does to the windows | the command that does it, or, for a drop at a place among the tiles, the `WindowDrop` of a drag on the screen. `DeskAction` only says which one | closures in the views, a second path beside `Shell` |
+| When a drag rearranges instead of swapping | `WindowDrop` in `mouse/`: on a picture by the place, on the screen once the mouse was held still (`HoldToRearrange`) | `WindowDrag` and `Hand`, which only say where the mouse is |
 | Whether MarSpace is enabled, whether it has the permission | `EngineState`, a type of the engine | `TrayMenuModel` |
 | A setting, its limits | `Settings`, next to the field | the compiler, the catalog, the controls |
 | Which settings exist for the user, their names, their place | `SettingItem` and `WindowPlace`, the catalog in `settings/` | the pages, the search |
@@ -159,7 +159,7 @@ most (`docs/rules/performance.md`).
 
 ### The actions
 
-`DeskAction`: go to a workspace, go to a window, move a window to a workspace, put a window to another place on its workspace, move a
+`DeskAction`: go to a workspace, go to a window, move a window to a workspace, put a window at a place among the tiles, on its workspace or on another one, move a
 workspace to a monitor, change the layout of a workspace. It has the ids of what it is about and one function that returns the typed
 `Command`, built from its args, not from a string (like `Action.command`). It runs through `Shell.cmd` in a light session: the reset of the closed
 windows cache, the dialogs that go along and the refresh come from there. What became of it is an
@@ -172,10 +172,16 @@ user went to a workspace, and stays if that was refused. The menu bar item has n
 - **Monitors.** `MonitorPosition` is the top left corner of the screen, by which `positionToMonitor` identifies it: it tells two
   equal displays apart, names and sizes don't (`MonitorId` is something else: the filter of `--monitor`). It is resolved again at
   the drop: if there is no such screen anymore, the move is refused.
-- **On its own workspace** no command does what a drop does: it is the `WindowDrop` that a drag on the screen gets at the same place. The
-  workspace doesn't have to be shown: `Workspace.drop(of:at:isRearranging:)` lays it out in a `tryOut` and asks `WindowDrop.at` there. One
-  difference: a window that is dragged on the screen was clicked and has the focus, on the map what had the focus keeps it. Nothing is
-  rearranged on a floating workspace, and a floating window goes back.
+- **At a place among the tiles** no command does what a drop does, on its own workspace or on another one: it is a `WindowDrop`, as for a drag on
+  the screen. The workspace doesn't have to be shown: `Workspace.drop(of:at:)` lays it out in a `tryOut` and asks `WindowDrop.at(_:onPictureOf:dragging:)`
+  there. Two differences to the screen:
+  - The place says at once what is meant, the mouse needn't be held still: the middle of a window swaps, its sides put the held one beside it, the
+    edges of the screen put it along all of it. The owner dragged a window beneath another one, got a swap, and took it for impossible
+    (2026-12-25): on a small picture that shows the result, a second meaning after a while isn't found.
+  - A window that is dragged on the screen was clicked and has the focus. On the map what had the focus keeps it.
+
+  A window has no such place if it floats, if the workspace does, or if a window in the fullscreen of MarSpace covers the tiles: on its own workspace it goes back, to another one it's moved by the command. So it
+  is on the name of another workspace: there it's placed like a new window.
 - **Preview.** Where a dragged window or workspace would land is shown by trying the real change (`DeskAction.changeTheTrees()` in a `tryOut`, like `WindowDrop.tiles(of:)`). For
   that, `moveWindowToWorkspace` is split in two. The tree change includes the dialogs that go along (`takeAlong`), as in
   `WindowDrop.apply`. The rule, the focus and the messages stay outside. The try goes on like the session: the floating layout
@@ -194,7 +200,7 @@ user went to a workspace, and stays if that was refused. The menu bar item has n
 
 **The drag.** `Hand` holds a window, or a whole workspace, from the first step of the mouse until it is at its new place, and is the only one that knows it:
 
-- `Hand` asks `Desk` what a drop does where the mouse is (`action(dropping:on:at:isRearranging:)`) and has it hold the window for that
+- `Hand` asks `Desk` what a drop does where the mouse is (`action(dropping:on:at:)`) and has it hold the window for that
   (`hold(for:)`): `Desk` tries it and has the result as `pictureOfTheDrop`. What is shown and what is done is the same `DeskAction`. The place
   comes from the desk as it is, never from the picture of the drop: there the window is under the mouse already. The map draws that picture instead of the present one: the windows there make room, and the slot of the held window
   is where it lands. Every session takes both pictures again, so the picture under the mouse follows what happens meanwhile.
@@ -206,12 +212,13 @@ user went to a workspace, and stays if that was refused. The menu bar item has n
 - The workspaces stay where they were when the window was picked up (`HeldThing.desk`): one that would become empty doesn't run away from
   the mouse. Once the window has landed, the map goes to its new plan.
 - Letting go is over when two things are: the picture of the window has flown to its slot, and the command has moved the real one. Until
-  then the map shows the desk of the drop, so nothing jumps back in between.
+  then the map shows the desk of the drop as it was drawn when it was dropped, so nothing jumps back in between. The drop isn't tried again on a
+  desk that has it: two windows that traded places would trade them back.
 - Esc, a drop beside the workspaces, and a gesture that macOS ends put the window back. Nothing is moved.
 - If the window or the monitor is gone when it is dropped, the drop is refused, and nothing is moved.
 - Only the held tile reads where the mouse is: a step of the mouse doesn't draw the map again.
-- No event comes while the mouse is still. `Hand` asks again every 30 ms, like `WindowDrag`: a drag that rests begins to rearrange, and the
-  place follows a desk that changes under the mouse.
+- No event comes while the mouse is still. `Hand` asks again with every new picture of the desk: the place follows a desk that changes under the
+  mouse.
 - From close by there is only the workspace that is open, where the camera shows it (`MapPlan.seen(through:closeTo:)`). In Look nothing can be
   picked up.
 
@@ -411,8 +418,8 @@ Each test fails without its change.
 | 3 | `DeskActionTest` | each action does what its command does, and resets the closed windows cache; the right one of two equal monitors; refused with a reason if its window, its monitor or its place is gone, and while MarSpace is off |
 | 3 | `WindowModelTest` | back is one step, the keys on the map; the user is told why nothing happened |
 | 3 | `InkTest` | what is written is readable on every surface, light and dark (contrast 4.5:1) |
-| 3 | `DeskPreviewTest` | the place shown while dragging is the place where the window lands: with a dialog, a pinned window, on a floating and on a scrolling workspace, on one with nested containers. A drop on its own workspace, all over it, ends as its picture showed, also where the workspace isn't shown. It changes nothing, also not a window that the user tiled on a floating workspace (`testPreviewsChangeNothing`) |
-| 3 | `HandTest` | the window lands where the picture showed it, the user stays; a pinned window flies to the workspace that is shown; Esc and a drop beside the workspaces change nothing. On its own workspace it trades places, rearranges once the mouse was still, and the focus stays |
+| 3 | `DeskPreviewTest` | the place shown while dragging is the place where the window lands: with a dialog, a pinned window, on a floating and on a scrolling workspace, on one with nested containers. A drop on its own workspace and one that comes from another workspace, all over it, end as their pictures showed, also where the workspace isn't shown. It changes nothing, also not a window that the user tiled on a floating workspace (`testPreviewsChangeNothing`) |
+| 3 | `HandTest` | the window lands where the picture showed it, the user stays; a pinned window flies to the workspace that is shown; Esc and a drop beside the workspaces change nothing. On its own workspace it trades places in the middle of a window and goes beside it at its sides, at once, and the focus stays |
 | 3 | `WorkspaceMapTest` | the events of a mouse, sent to the window: a click comes closer wherever it is on a workspace, a window is picked up, carried and dropped, also from close by, and Esc puts it back |
 | 3 | `WindowPagesTest` | the events of a mouse in a window that isn't in front: a rule is carried to another place, the first click opens a rule and presses a drawn key; both ways to a new shortcut go through the search, in the smallest window too, and the keys that are pressed are its keys; a refusal is shown on the map |
 | 3 | `ForAWhileTest` | what is told goes away by itself, and the last one counts |

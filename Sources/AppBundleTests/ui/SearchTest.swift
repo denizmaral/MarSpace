@@ -445,7 +445,8 @@ struct SearchModelTest {
     }
 }
 
-/// The titles come from the apps, for as long as somebody shows them
+/// The titles come from the apps, for as long as somebody shows them. The ids of the windows that are asked are only here: an answer to an earlier test may come late,
+/// and it's known by the id
 @MainActor
 @Suite(.serializedGlobally)
 struct DeskTitlesTest {
@@ -467,19 +468,19 @@ struct DeskTitlesTest {
 
     @Test func testAWindowThatJoinsGetsItsTitleAndOneThatLeavesIsForgotten() async throws {
         let app = TestApp(pid: 1)
-        let first = window(1, app)
+        let first = window(9001, app)
         Desk.shared.takePicture()
         do {
             let watch = Desk.shared.watchTitles()
             try await wait(for: 1)
-            let second = window(2, app)
+            let second = window(9002, app)
             Desk.shared.takePicture()
             try await wait(for: 2)
-            assertEquals(Desk.shared.titles, [1: "TestWindow(1)", 2: "TestWindow(2)"])
+            assertEquals(Desk.shared.titles, [9001: "TestWindow(9001)", 9002: "TestWindow(9002)"])
             assertEquals([first, second].map(\.titleReadsForTest), [1, 1]) // The first one isn't asked again
             second.unbindFromParent()
             Desk.shared.takePicture()
-            assertEquals(Desk.shared.titles, [1: "TestWindow(1)"])
+            assertEquals(Desk.shared.titles, [9001: "TestWindow(9001)"])
             withExtendedLifetime(watch) {}
         }
         Desk.shared.takePicture()
@@ -488,7 +489,7 @@ struct DeskTitlesTest {
 
     /// The menu bar item draws from the picture alone
     @Test func testAWatchOfThePlacesAsksForNoTitle() async throws {
-        let window = window(1, TestApp(pid: 1))
+        let window = window(9001, TestApp(pid: 1))
         let watch = Desk.shared.watch(.focused, pixels: CGSize(width: 10, height: 10))
         try await Task.sleep(for: .milliseconds(30))
         assertEquals(window.titleReadsForTest, 0)
@@ -499,11 +500,11 @@ struct DeskTitlesTest {
     @Test func testAHungAppKeepsOnlyItsOwnTitles() async throws {
         let hung = TestApp(pid: 1)
         hung.beforeATitleForTest = { try await Task.sleep(for: .seconds(10)) }
-        _ = (window(1, hung), window(2, TestApp(pid: 2)))
+        _ = (window(9001, hung), window(9002, TestApp(pid: 2)))
         Desk.shared.takePicture()
         let watch = Desk.shared.watchTitles()
         try await wait(for: 1)
-        assertEquals(Desk.shared.titles, [2: "TestWindow(2)"])
+        assertEquals(Desk.shared.titles, [9002: "TestWindow(9002)"])
         withExtendedLifetime(watch) {}
     }
 
