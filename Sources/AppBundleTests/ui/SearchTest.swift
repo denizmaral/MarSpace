@@ -117,6 +117,18 @@ struct ActionSearchTest {
         assertEquals(actions("fullscreen", .event).prefix(2), [.enterFullscreen(.marSpace), .enterFullscreen(.macOSNative)])
     }
 
+    /// Who types the command line of something that is offered gets that, not the line: only what is offered has values to set, and is repeated while its
+    /// keys are held
+    @Test func testEachIsFoundByItsWholeCommandLine() {
+        let offered = ActionKind.allCases.flatMap { $0.offeredActions(modes: [mainModeId], workspaces: ["1", "T"], context: .shortcut) }
+        #expect([.balanceSizes, .resize(.smart, .add(50)), .summonWorkspace("T")].allSatisfy(offered.contains))
+        for action in offered where action != .custom("") { // Its line is still to be written
+            let found = actions(action.commandLine)
+            assertEquals(found.first, action, additionalMsg: action.commandLine)
+            #expect(!found.contains(.custom(action.commandLine)), "\(action.commandLine)")
+        }
+    }
+
     @Test func testATypoFindsItToo() {
         assertEquals(actions("focsu lfet").first, .focus(.left))
         assertEquals(actions("minimze").first, .minimizeWindow)
@@ -385,7 +397,7 @@ struct SearchModelTest {
         assertEquals(opened, shortcuts)
     }
 
-    /// A command line is one too, but only if nothing else is found
+    /// A command line is one too, but only if nothing begins with what was typed
     @Test func testACommandLineIsFoundAsItIs() {
         var opened: [Search.Target] = []
         let store = SettingsStore(settings: .defaults, repository: nil, applyToEngine: { _ in })
@@ -399,6 +411,42 @@ struct SearchModelTest {
         model.query = "no-such-command"
         assertEquals(model.found.count, 0)
         assertEquals(Desk.shared.titles, [:]) // No app is asked for its titles
+    }
+
+    /// Who types a whole command line that is right made no slip, whatever is close to it: "pin on" to "Swap" and "window". A slip in a value
+    /// can be a command line too, so what is close to it stays below
+    @Test(arguments: ["pin on", "workspace foo", "workspace code", "mode foo", "mode mian"])
+    func testACommandLineIsBeforeWhatIsCloseToIt(line: String) {
+        var opened: [Search.Target] = []
+        let store = SettingsStore(settings: .defaults, repository: nil, applyToEngine: { _ in })
+        let model = SearchModel(.actions(store, .shortcut, mode: mainModeId, previous: nil)) { opened.append($0) }
+        model.query = line
+        #expect(model.found.count > 1)
+        assertEquals(model.found.count { $0.target == .action(.custom(line)) }, 1)
+        model.openChosen()
+        assertEquals(opened, [.action(.custom(line))])
+    }
+
+    /// It's what is replaced already. Two with the same id would both be drawn as chosen, and the arrow keys would get stuck between them
+    @Test(arguments: ["exec-and-forget open -a Terminal", "workspace --auto-back-and-forth T", "pin on"])
+    func testACommandLineThatIsReplacedIsThereOnce(line: String) {
+        let store = SettingsStore(settings: .defaults, repository: nil, applyToEngine: { _ in })
+        let model = SearchModel(.actions(store, .shortcut, mode: mainModeId, previous: .custom(line))) { _ in }
+        for typed in [line, line + " "] {
+            model.query = typed
+            assertEquals(model.found.first?.target, .action(.custom(line)))
+            assertEquals(Set(model.found.map(\.id)).count, model.found.count)
+        }
+    }
+
+    /// Only a shortcut and a rule can have one: over all apps it would run right away
+    @Test func testACommandLineIsNothingToGoTo() {
+        let store = SettingsStore(settings: .defaults, repository: nil, applyToEngine: { _ in })
+        for scope in [SearchModel.Scope.desk(store, mode: mainModeId), .everything(store)] {
+            let model = SearchModel(scope) { _ in }
+            model.query = "exec-and-forget open -a Terminal"
+            assertEquals(model.found.map(\.title), [])
+        }
     }
 
     /// The keys that are recorded would never reach the field

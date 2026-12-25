@@ -284,8 +284,9 @@ The titles come from the apps, so `Desk` asks for them only while a search or a 
 keeps nobody else's titles back. The order in which the windows were used last is also `Desk`'s, the trees know it within a workspace only.
 
 **What a shortcut or a rule can do:** before anything is typed one row for each `ActionKind`, in its sections. What is typed finds the actions with their values
-(`ActionKind.namedActions`): "Focus left", "Go to workspace T", with the keys that do it already. The one that is replaced stands for its kind, with all that is set. If nothing is
-found, but it is a command line, it is a custom command. `ActionKindTest` compares the list with all commands: one that is missing has its reason there.
+(`ActionKind.namedActions`): "Focus left", "Go to workspace T", with the keys that do it already. The one that is replaced stands for its kind, with all that is set. The command line
+of one of them finds that one, first. Any other command line is a custom command, if nothing begins with what was typed. It's before all that is only close to it: who types a whole
+line that is right made no slip. `ActionKindTest` compares the list with all commands: one that is missing has its reason there.
 
 **What can be done right away** (the panel over all apps): the same actions, each with its keys in the mode that is on. What the user has set stands for what is offered: "Move the window to
 workspace T and go there", if that is what the keys do, and shortcuts that nothing offers (several actions, a command line) are there too. ↩ on one with keys runs the binding of these
@@ -300,8 +301,8 @@ the entry, but for its slips, so it works while the word is only half typed.
   middle of a word stays before them.
 - The fewest slips are first, then a whole word before the beginning of one, then the name before the place and the heading, and these before the title of a
   window and the note of a setting. The rest is the order of the entries: the last used window first.
-- One of four letters may be a slip, so eight letters may have two. In a title or a note it takes a letter more: they have 6 words, a name or a place 2 or 3. A number has none:
-  2025 isn't 2026.
+- From three letters on one may be a slip, wherever the word is. With two letters a slip would leave a single right one. With eight letters there may be two, one for each
+  four: one for each three fits by chance too often (six letters in the first table). A number has none: 2025 isn't 2026.
 
 Measured with the desk of `SearchSlipsTest` (123 entries). Noise: how many of the beginnings of apps that aren't there show something, about 100 for each length. Found:
 the word is among the 8 that are shown, with a slip of each kind at each of its letters (714 in the names of the apps, 2505 in the titles):
@@ -310,8 +311,21 @@ the word is among the 8 that are shown, with a slip of each kind at each of its 
 |---|---|---|---|---|---|
 | 3 letters | 94 % | 52 % | 32 % | 99 % | 99 % |
 | 4 letters | 0 % | 52 % | 4 % | 98 % | 98 % |
-| **4 letters, 5 in a title** | 0 % | 28 % | 4 % | 98 % | 91 % |
+| 4 letters, 5 in a title | 0 % | 28 % | 4 % | 98 % | 91 % |
 | 5 letters | 0 % | 0 % | 4 % | 92 % | 90 % |
+
+The first version took the third row, for less noise. The owner decided against it (2026-12-25): "Cls" and "Clsu" showed nothing, and "Clsud" found the windows with "claude" in their
+title. Whoever has several windows of one app tells them apart by their titles, and what fits by chance is only shown where nothing begins with what was typed: the list would be
+empty, or have only what has the letters in the middle of a word, which stays before it. Measured again for the search over
+all apps, while the word is only half typed, with a slip of each kind at each of the typed letters:
+
+| Letters typed | Before: nothing shown | First, names of apps | Among the first 8, names | First, titles | Among the first 8, titles | Noise |
+|---|---|---|---|---|---|---|
+| 3 | 77 % | 56 % | 94 % | 26 % | 67 % | 96 % |
+| 4 | 0 % of the names, 62 % of the titles | 89 % | 99 % | 71 % | 90 % | 44 % |
+| 5 | 0 % | 96 % | 100 % | 85 % | 92 % | 11 % |
+
+Now something is shown for each of them. Those whose first letter is the typed one first: 51 % of the names and 30 % of the titles would be first with three letters. Not worth a rule.
 
 ### The keyboard
 
