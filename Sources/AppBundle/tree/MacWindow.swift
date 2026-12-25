@@ -153,7 +153,7 @@ final class MacWindow: Window {
         try await macApp.getMacosWindowNativeState(windowId, cm) ?? .normal
     }
 
-    @MainActor override func nativeFocus() {
+    @MainActor override func sendNativeFocus() {
         macApp.nativeFocus(windowId)
     }
 

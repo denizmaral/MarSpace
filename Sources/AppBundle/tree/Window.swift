@@ -210,7 +210,12 @@ open class Window: TreeNode, Hashable {
             case .bottomRightCorner: visibleRect.bottomRightCorner - CGPoint(x: 1, y: 1)
         }
     }
-    @MainActor func nativeFocus() { die("Not implemented") }
+    /// macOS gives the window the focus, later: see ``MacosFocus``
+    @MainActor func nativeFocus() {
+        macosFocus.ask(for: windowId, of: app.pid)
+        sendNativeFocus()
+    }
+    @MainActor func sendNativeFocus() { die("Not implemented") }
     @MainActor func getAxRect(_ cm: CancellationMode) async throws -> Rect? { die("Not implemented") }
     func getCenter(_ cm: CancellationMode) async throws -> CGPoint? { try await getAxRect(cm)?.center }
 

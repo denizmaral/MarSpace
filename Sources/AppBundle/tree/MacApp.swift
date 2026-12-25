@@ -60,7 +60,7 @@ final class MacApp: AbstractApp {
         self.thread = thread
     }
 
-    /// - Parameter running: not MarSpace itself: AX requests crash if you send them to yourself (see ``RunningApps``)
+    /// - Parameter running: not MarSpace itself: AX requests from the thread of an app crash if it's the own one (see ``RunningApps``)
     @MainActor @discardableResult static func getOrRegister(_ running: RunningApp) async throws -> MacApp? {
         let pid = running.pid
         if let existing = allAppsMap[pid] { return existing }
@@ -178,6 +178,12 @@ final class MacApp: AbstractApp {
         return try await MacWindow.getOrRegister(windowId: getOrRegisterOpaqueWindowId(nativeWindowId), macApp: self)
     }
 
+    /// The focus went on to an empty workspace: a window that still waits for its app isn't raised anymore
+    @MainActor static func cancelNativeFocus() {
+        focusJob?.cancel()
+        macosFocus.withdraw()
+    }
+
     @MainActor func nativeFocus(_ windowId: OpaqueWindowId) {
         if serverArgs.isReadOnly { return }
         MacApp.focusJob?.cancel()
@@ -187,15 +193,24 @@ final class MacApp: AbstractApp {
         if (!NSScreen.screensHaveSeparateSpaces || globalUnsortedMonitorInfos.count == 1) &&
             (lastFocusedNativeWindowOpaqueId == windowId || windowsCount == 1)
         {
-            nsApp.activate(options: []) // .activateIgnoringOtherApps has no effect since macOS 14
+            activate(for: windowId)
         } else {
-            MacApp.focusJob = withWindowAsync(windowId, .cancellable) { [nsApp] window, job in
+            MacApp.focusJob = withWindowAsync(windowId, .cancellable) { [pid] window, job in
                 // Raise firstly to make sure that by the time we activate the app, the window would be already on top
                 window.set(Ax.isMainAttr, true)
                 window.perform(kAXRaiseAction)
-                nsApp.activate(options: []) // .activateIgnoringOtherApps has no effect since macOS 14
+                // The app may have taken its time, and the focus went on. It's canceled there too: no activation is sent after that
+                Task.startUnstructured { @MainActor in
+                    if !job.isCancelled { MacApp.allAppsMap[pid]?.activate(for: windowId) }
+                }
             }
         }
+    }
+
+    @MainActor
+    private func activate(for windowId: OpaqueWindowId) {
+        macosFocus.macosIsTold(of: windowId, of: pid)
+        nsApp.activate(options: []) // .activateIgnoringOtherApps has no effect since macOS 14
     }
 
     /// - Parameter readBack: see ``Window/sendAxFrame(_:_:readBack:fitting:)``

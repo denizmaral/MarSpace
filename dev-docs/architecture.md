@@ -49,3 +49,7 @@ shortcut, a window rule or an automation does; `.custom` is the escape hatch for
 - `tree/`: workspaces, containers and windows. See the [guide](../docs/guide.md) for the model
 - `layout/`: turns the tree into frames. `refresh.swift` has the sessions that keep the model in sync with macOS
 - `mouse/`: focus follows mouse, and moving and resizing with the mouse
+
+Still open: when an app quits, macOS brings the next one to the front, before or after MarSpace finds the last window of the workspace gone. Before, the user
+stays on the empty workspace (`FocusOnEmptyWorkspaceTest`). After (recorded: 0.3 s later), `updateFocusCache` takes it for a choice of the user and goes to the
+workspace of that app.

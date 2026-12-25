@@ -78,6 +78,7 @@ func setUpWorkspacesForTests() {
     check(globalFocus.workspace === Workspace.all.singleOrNil(), Workspace.all.map(\.description).joined(separator: ", "))
     check(mainMonitorInfo.setVisibleWorkspace(globalFocus.workspace))
 
+    macosFocus = MacosFocus()
     TestApp.shared.focusedWindow = nil
     TestApp.shared.windows = []
 

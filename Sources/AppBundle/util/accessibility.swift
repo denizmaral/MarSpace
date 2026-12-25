@@ -222,6 +222,12 @@ enum Ax {
     //    key: kAXMinimizedAttribute,
     //    getter: { $0 as? Bool }
     //)
+    /// Of an app
+    static let frontmostAttr = WritableAttrImpl<Bool>(
+        key: kAXFrontmostAttribute,
+        getter: { $0 as? Bool },
+        setter: { $0 as CFTypeRef },
+    )
     static let isFullscreenAttr = WritableAttrImpl<Bool>(
         key: "AXFullScreen",
         getter: { $0 as? Bool },

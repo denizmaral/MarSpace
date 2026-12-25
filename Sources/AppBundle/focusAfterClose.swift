@@ -26,7 +26,7 @@ func moveFocusAfterClose(
     let focus = globalFocus
     // Its app quit with the window: the app that had the focus passed it on right now
     let mayHaveMovedTheFocus = frontmost.pid == closedWindowPid ||
-        !isClosedWindowAppRunning && frontmost.passedTheFocusOn(closedWindowPid, within: .seconds(1))
+        !isClosedWindowAppRunning && frontmost.passedTheFocusOn(closedWindowPid, within: MacosFocus.longestHandover)
     let isOnFocusedWorkspace = closedWindowWorkspace == focus.workspace
     let isOnWorkspaceJustLeft = closedWindowWorkspace == prevFocusedWorkspace && prevFocusedWorkspaceDate.distance(to: .now) < 1
     guard isOnFocusedWorkspace || isOnWorkspaceJustLeft && mayHaveMovedTheFocus else { return }

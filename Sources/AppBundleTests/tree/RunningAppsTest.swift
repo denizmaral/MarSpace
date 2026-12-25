@@ -54,7 +54,7 @@ struct RunningAppsTest {
         assertEquals(RunningApps.frontmost?.pid, expected) // From the observation
     }
 
-    /// Accessibility requests crash if you send them to yourself
+    /// Its accessibility requests would be sent from the thread of the app, and those crash if you send them to yourself
     @Test func testMarSpaceItselfIsNotAnApp() {
         assertEquals(myPid, getpid()) // Also if it was read before macOS knew this process as an app
         assertNil(RunningApps.get(.current))

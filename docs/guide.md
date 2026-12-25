@@ -256,6 +256,10 @@ at the top, and all the workspaces are under it, in place of the tiles, also the
 - With more than one monitor, "Group by monitor" puts the workspaces of a monitor together: the pills are in a bay for
   each monitor.
 
+On an empty workspace, the window that you left doesn't get what you type: it's on another workspace. Choose its app in the
+Dock or with ⌘⇥, and you go there. Two things keep the keyboard: an app whose last window you just closed (⌘N opens the next
+one), and a window in the full screen of macOS, as long as its monitor shows it.
+
 Use a single macOS Space (one per monitor if "Displays have separate Spaces" is on) and let MarSpace do the rest. When
 MarSpace quits, all windows are put back on screen.
 

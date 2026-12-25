@@ -31,3 +31,6 @@ paths:
 - A test asks nothing of the Mac that it runs on: no mouse, no keyboard, no screens. The exception is a test of the agreement with
   macOS (`RunningAppsTest`), which takes both answers at the same moment. Evidence: `isLeftMouseButtonDown` asked the real
   mouse, and `WindowDragTest` failed while somebody held the button.
+- What macOS or an app does later, a test double can do later too. One that answers at once hides what happens in between: the user has gone
+  on, and the answer to the request before arrives. Evidence: `TestWindow.nativeFocusForTest`, an app that came to the front late took
+  the user off an empty workspace.
