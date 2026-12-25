@@ -539,26 +539,8 @@ final class MacApp: AbstractApp {
 
     /// The frames of all windows, also of the ones that aren't on the screen, by native id. The apps aren't asked
     private static func framesOfWindowServer() -> [UInt32: CGRect] {
-        let start = ContinuousClock.now
-        let infos = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
-        var frames: [UInt32: CGRect] = [:]
-        for info in infos {
-            guard let id = info[kCGWindowNumber as String] as? UInt32, let bounds = info[kCGWindowBounds as String] as? NSDictionary else { continue }
-            frames[id] = CGRect(dictionaryRepresentation: bounds)
-        }
-        let duration = ContinuousClock.now - start
-        let message = "frames of the window server: ms=\(duration.milliseconds) windows=\(frames.count)"
-        if duration > framesOfWindowServerBudget {
-            perfLogger.error("slow: \(message, privacy: .public)")
-        } else {
-            perfLogger.debug("\(message, privacy: .public)")
-        }
-        return frames
+        Dictionary(WindowOnTheScreen.all(.optionAll).map { ($0.id, $0.bounds) }, uniquingKeysWith: { first, _ in first })
     }
-
-    /// On the main thread: a frame of a display with 60 Hz. Measured with 140 windows: 1.5 ms, 33 ms for the first call of a
-    /// process
-    private static let framesOfWindowServerBudget: Duration = .milliseconds(16)
 
     private func destroy() async {
         _ = await Task.startUnstructured { @MainActor [pid] in MacApp.allAppsMap.removeValue(forKey: pid)?.answers.appDidEnd() }.result
