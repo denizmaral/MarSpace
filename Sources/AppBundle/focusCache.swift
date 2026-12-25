@@ -50,6 +50,11 @@ struct MacosFocus {
     /// What macOS doesn't know yet
     mutating func withdraw() { requests.removeAll { $0.toldAt == nil } }
 
+    /// The app still raises the window, macOS isn't told yet
+    func isRaising(_ window: OpaqueWindowId, now: ContinuousClock.Instant = .now) -> Bool {
+        requests.contains { $0.window == window && $0.toldAt == nil && $0.isPending(now) }
+    }
+
     /// Asked again, it would start over
     func isUnderWay(_ window: OpaqueWindowId, now: ContinuousClock.Instant = .now) -> Bool {
         requests.contains { $0.window == window && $0.isPending(now) }

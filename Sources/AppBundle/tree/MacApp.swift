@@ -19,14 +19,10 @@ final class MacApp: AbstractApp {
     private let axApp: ThreadGuardedValue<AXUIElement>
     private let appAxSubscriptions: ThreadGuardedValue<[AxSubscription]> // keep subscriptions in memory
     private let windows: ThreadGuardedValue<[UInt32: AxWindow]> = .init([:])
-    private var windowsCount = 0
     var lastFocusedNativeWindowOpaqueId: OpaqueWindowId? = nil
     private var thread: Thread?
     private var setFrameJobs: [OpaqueWindowId: RunLoopJob] = [:]
-    // Never pruned: while the screen is locked, AX reports windows as gone, and closedWindowsCache matches
-    // the windows re-detected after unlock by their OpaqueWindowId
-    // todo: start prunning after we get rid of closedWindowsCache
-    private var windowIdMapping = BiDictionary<OpaqueWindowId, UInt32>()
+    private var nativeWindows = NativeWindows()
     @MainActor private static var focusJob: RunLoopJob? = nil
 
     /// Asked when the app is registered, when it's activated and when it opens a window (see ``refreshName()``)
@@ -125,21 +121,14 @@ final class MacApp: AbstractApp {
     /// launched
     @MainActor func refreshName() { name = nsApp.localizedName }
 
-    func nativeWindowId(of windowId: OpaqueWindowId) -> UInt32? { windowIdMapping.forward[windowId] }
+    func nativeWindowId(of windowId: OpaqueWindowId) -> UInt32? { nativeWindows.nativeId(of: windowId) }
 
-    func opaqueWindowId(of nativeWindowId: UInt32) -> OpaqueWindowId? { windowIdMapping.backward[nativeWindowId] }
-
-    @MainActor private func getOrRegisterOpaqueWindowId(_ nativeWindowId: UInt32) -> OpaqueWindowId {
-        if let existing = windowIdMapping.backward[nativeWindowId] { return existing }
-        let windowId = OpaqueWindowId.nextUniqId()
-        windowIdMapping.put(windowId, nativeWindowId)
-        return windowId
-    }
+    func opaqueWindowId(of nativeWindowId: UInt32) -> OpaqueWindowId? { nativeWindows.window(of: nativeWindowId) }
 
     func closeAndUnregisterAxWindow(_ windowId: OpaqueWindowId) {
         if serverArgs.isReadOnly { return }
         setFrameJobs.removeValue(forKey: windowId)?.cancel()
-        guard let nativeWindowId = windowIdMapping.forward[windowId] else { return }
+        guard let nativeWindowId = nativeWindows.nativeId(of: windowId) else { return }
         _ = withWindowAsync(windowId, .cancellable) { [windows] window, job in
             guard let closeButton = window.get(Ax.closeButtonAttr) else { return }
             if closeButton.cast.perform(kAXPressAction) {
@@ -169,13 +158,15 @@ final class MacApp: AbstractApp {
     // todo merge together with detectNewWindows
     @MainActor
     private func askFocusedWindow(_ cm: CancellationMode) async throws -> Window? {
-        let nativeWindowId = try await thread?.runInLoop(cm) { [pid, axApp, windows] job in
-            try axApp.threadGuarded.focusedWindowOfApp // The focus in a sheet is the focus of its window
-                .flatMap { try windows.threadGuarded.getOrRegisterAxWindow(windowId: $0.windowId, $0.ax.cast, pid, job) }?
-                .windowId
+        let isLocked = RunningApps.frontmost?.bundleId == lockScreenAppBundleId
+        let focused = try await thread?.runInLoop(cm) { [pid, axApp, windows, nativeWindows] job in
+            try nativeWindows.readFocused(AxWindowSource(axApp: axApp.threadGuarded, pid: pid, job: job), &windows.threadGuarded, isLocked: isLocked)
         }
-        guard let nativeWindowId else { return nil }
-        return try await MacWindow.getOrRegister(windowId: getOrRegisterOpaqueWindowId(nativeWindowId), macApp: self)
+        guard let focused else { return nil }
+        focused.reading?.logLooks()
+        let (windowId, tabChanges) = nativeWindows.focused(focused, placeOf: Self.placeOf)
+        for change in tabChanges { change.handOver() }
+        return try await MacWindow.getOrRegister(windowId: windowId, macApp: self)
     }
 
     /// The focus went on to an empty workspace: a window that still waits for its app isn't raised anymore
@@ -191,7 +182,7 @@ final class MacApp: AbstractApp {
         // (important for apps which are slow at responding even such basic AX requests. E.g. Godot)
         // Beware of the macOS bug: AeroSpace issue #101
         if (!NSScreen.screensHaveSeparateSpaces || globalUnsortedMonitorInfos.count == 1) &&
-            (lastFocusedNativeWindowOpaqueId == windowId || windowsCount == 1)
+            (lastFocusedNativeWindowOpaqueId == windowId || nativeWindows.count == 1)
         {
             activate(for: windowId)
         } else {
@@ -266,7 +257,7 @@ final class MacApp: AbstractApp {
     /// The jobs of an app run one after the other: the frame on its way is there before the window is asked where it is
     func setPlaceAtQuit(_ windowId: OpaqueWindowId, _ place: PlaceAtQuit, _ monitors: [MonitorRects], _ done: DispatchGroup) {
         if place.replacesTheFrameOnItsWay { setFrameJobs.removeValue(forKey: windowId)?.cancel() }
-        guard let thread, let nativeWindowId = windowIdMapping.forward[windowId] else { return }
+        guard let thread, let nativeWindowId = nativeWindows.nativeId(of: windowId) else { return }
         done.enter()
         thread.runInLoopAsync(job: RunLoopJob(.nonCancellable)) { [axApp, windows] job in
             defer { done.leave() }
@@ -331,7 +322,7 @@ final class MacApp: AbstractApp {
         }
         guard let facts else { return (.window, nil) }
         guard let dialog = facts.dialog else { return (facts.type, nil) }
-        let link = dialog.link(of: windowId, lastFocused: lastFocusedNativeWindowOpaqueId, opaqueId: getOrRegisterOpaqueWindowId)
+        let link = dialog.link(of: windowId, lastFocused: lastFocusedNativeWindowOpaqueId, opaqueId: { nativeWindows.register($0) })
         let message = "dialog \(windowId.description) of \(name ?? "pid \(pid)") belongs to \(link?.window.description ?? "no window"): " +
             "modal=\(dialog.isModal) ms=\(facts.dialogDuration.milliseconds)"
         // One job of the session that registers the window: a session doesn't wait longer for a job of an app
@@ -401,7 +392,7 @@ final class MacApp: AbstractApp {
     }
 
     @MainActor func getWindowLevel(_ windowId: OpaqueWindowId, _ cm: CancellationMode) async throws -> MacOsWindowLevel? {
-        guard let nativeWindowId = windowIdMapping.forward[windowId] else { return nil }
+        guard let nativeWindowId = nativeWindows.nativeId(of: windowId) else { return nil }
         return try await AppBundle::getWindowLevel(forNativeId: nativeWindowId, cm)
     }
 
@@ -489,57 +480,26 @@ final class MacApp: AbstractApp {
             return [:]
         }
         guard let thread else { return [:] }
-        let (ids, listedIds) = try await thread
-            .runInLoop(.cancellable) { [pid, windows, axApp, bgTabsScheduledForPrune] (job) -> (Set<UInt32>, Set<UInt32>) in
-                var aliveOrInvisible: [UInt32: AxWindow] = windows.threadGuarded.filter { !bgTabsScheduledForPrune.contains($0.key) }
-                var aliveWindowIds: Set<UInt32> = []
-                // Second line of defence against lock screen. See the first line of defence: closedWindowsCache
-                // Second and third lines of defence are technically needed only to avoid potential flickering
-                let isLocked = frontmostAppBundleId == lockScreenAppBundleId
-                let (listed, existing) = try readWindows(of: axApp.threadGuarded, known: isLocked ? [:] : aliveOrInvisible, checkGoesOn: job.checkCancellation)
-                if !isLocked { aliveOrInvisible = existing }
-
-                for (id, window) in listed {
-                    try job.checkCancellation()
-                    try aliveOrInvisible.getOrRegisterAxWindow(windowId: id, window, pid, job)
-                    aliveWindowIds.insert(id)
-                }
-
-                windows.threadGuarded = aliveOrInvisible
-                return (Set(aliveOrInvisible.keys), aliveWindowIds)
-            }
-        let (aliveOrInvisible, tabSwap) = lifeStatuses.refresh(
-            existing: ids,
-            listed: listedIds,
-            isManaged: { [pid] id in Window.get(byNativeId: id, pid: pid).map { !($0.parent is MacosPopupWindowsContainer) } ?? false },
-            frames: Self.framesOfWindowServer,
-        )
-        windowsCount = ids.count
-        bgTabsScheduledForPrune = []
-        if let tabSwap {
-            let window = Window.get(byNativeId: tabSwap.gone, pid: pid).orDie("Only a managed window is swapped, see isManaged")
-            tabSwap.handOver(window, in: &windowIdMapping)
-            bgTabsScheduledForPrune.insert(tabSwap.gone)
+        let isLocked = frontmostAppBundleId == lockScreenAppBundleId
+        let reading = try await thread.runInLoop(.cancellable) { [pid, axApp, windows, nativeWindows] job in
+            try nativeWindows.read(AxWindowSource(axApp: axApp.threadGuarded, pid: pid, job: job), &windows.threadGuarded, isLocked: isLocked)
         }
-
-        var aliveOrInvisibleMap: [OpaqueWindowId: WindowLifeStatus] = [:]
-        for (id, lifeStatus) in aliveOrInvisible {
-            aliveOrInvisibleMap[getOrRegisterOpaqueWindowId(id)] = lifeStatus
+        reading.logLooks()
+        for change in nativeWindows.apply(reading, placeOf: Self.placeOf) { change.handOver() }
+        let alive = nativeWindows.windows
+        for windowId in setFrameJobs.keys where alive[windowId] == nil {
+            setFrameJobs.removeValue(forKey: windowId)?.cancel()
         }
-        for windowId in setFrameJobs.keys {
-            if !aliveOrInvisibleMap.keys.contains(windowId) {
-                setFrameJobs.removeValue(forKey: windowId)?.cancel()
-            }
-        }
-        return aliveOrInvisibleMap
+        return alive
     }
 
-    private var bgTabsScheduledForPrune: Set<UInt32> = []
-    private var lifeStatuses = WindowLifeStatuses()
-
-    /// The frames of all windows, also of the ones that aren't on the screen, by native id. The apps aren't asked
-    private static func framesOfWindowServer() -> [UInt32: CGRect] {
-        Dictionary(WindowOnTheScreen.all(.optionAll).map { ($0.id, $0.bounds) }, uniquingKeysWith: { first, _ in first })
+    @MainActor private static func placeOf(_ windowId: OpaqueWindowId) -> NativeWindows.Place? {
+        switch Window.get(byId: windowId)?.parent {
+            case nil: nil
+            case is MacosPopupWindowsContainer: .popup
+            case is MacosFullscreenWindowsContainer: .inMacosFullscreen
+            default: .onTheDesktop
+        }
     }
 
     private func destroy() async {
@@ -598,8 +558,8 @@ final class MacApp: AbstractApp {
             if pause > .zero { try? await Task.sleep(for: pause) }
             guard let self else { return } // The app quit
             let (pid, name) = (pid, name ?? "pid \(pid)")
-            thread?.runInLoopAsync(job: RunLoopJob(.nonCancellable), autoCheckCancelled: false) { [axApp, windows] _ in
-                MacApp.probeUntilItAnswers(axApp, windows, pid: pid, name: name)
+            thread?.runInLoopAsync(job: RunLoopJob(.nonCancellable), autoCheckCancelled: false) { [axApp, windows] job in
+                MacApp.probeUntilItAnswers(axApp, windows, pid: pid, name: name, job)
             }
         }
     }
@@ -616,19 +576,22 @@ final class MacApp: AbstractApp {
         _ windows: ThreadGuardedValue<[UInt32: AxWindow]>,
         pid: pid_t,
         name: String,
+        _ job: RunLoopJob,
     ) {
         if axApp.threadGuarded.get(Ax.roleAttr) != nil {
             let cost = SessionAxCost("probe of \(name)") // Its calls and its duration are a line of the perf log
             defer { cost.sessionDidFinish() }
             let duration = AxStats.$session.withValue(cost) {
-                timeToAnswer(deadline: answerDeadline) { askLikeASession(axApp.threadGuarded, windows.threadGuarded, isInTime: $0) }
+                timeToAnswer(deadline: answerDeadline) {
+                    askLikeASession(AxWindowSource(axApp: axApp.threadGuarded, pid: pid, job: job), windows.threadGuarded, isInTime: $0)
+                }
             }
             Task.startUnstructured { @MainActor in MacApp.allAppsMap[pid]?.answers.didAnswerProbe(in: duration) }
             return
         }
         Thread.sleep(forTimeInterval: 0.25) // It may fail right away (e.g. it quits): not in a loop that keeps the thread busy
-        Thread.current.runInLoopAsync(job: RunLoopJob(.nonCancellable), autoCheckCancelled: false) { _ in
-            probeUntilItAnswers(axApp, windows, pid: pid, name: name)
+        Thread.current.runInLoopAsync(job: RunLoopJob(.nonCancellable), autoCheckCancelled: false) { job in
+            probeUntilItAnswers(axApp, windows, pid: pid, name: name, job)
         }
     }
 
@@ -661,7 +624,7 @@ final class MacApp: AbstractApp {
         _ cm: CancellationMode,
         _ body: @Sendable @escaping (AXUIElement, RunLoopJob) throws -> T?,
     ) async throws -> T? {
-        guard let nativeWindowId = windowIdMapping.forward[windowId] else { return nil }
+        guard let nativeWindowId = nativeWindows.nativeId(of: windowId) else { return nil }
         return try await thread?.runInLoop(cm) { [windows] job in
             guard let window = windows.threadGuarded[nativeWindowId] else { return nil }
             return try body(window.ax, job)
@@ -669,7 +632,7 @@ final class MacApp: AbstractApp {
     }
 
     private func withWindowAsync(_ windowId: OpaqueWindowId, _ cm: CancellationMode, _ body: @Sendable @escaping (AXUIElement, RunLoopJob) throws -> ()) -> RunLoopJob {
-        guard let nativeWindowId = windowIdMapping.forward[windowId] else { return .cancelled }
+        guard let nativeWindowId = nativeWindows.nativeId(of: windowId) else { return .cancelled }
         return thread?.runInLoopAsync(job: RunLoopJob(cm)) { [windows] job in
             guard let window = windows.threadGuarded[nativeWindowId] else { return }
             try? body(window.ax, job)
@@ -678,42 +641,57 @@ final class MacApp: AbstractApp {
 }
 
 private final class AxWindow {
-    let windowId: UInt32
     let ax: AXUIElement
     // periphery:ignore
     private let axSubscriptions: [AxSubscription] // keep subscriptions in memory
 
-    private init(windowId: UInt32, _ ax: AXUIElement, _ axSubscriptions: [AxSubscription]) {
-        self.windowId = windowId
+    private init(_ ax: AXUIElement, _ axSubscriptions: [AxSubscription]) {
         self.ax = ax
         assert(!axSubscriptions.isEmpty)
         self.axSubscriptions = axSubscriptions
     }
 
-    static func new(windowId: UInt32, _ ax: AXUIElement, _ pid: pid_t, _ job: RunLoopJob) throws -> AxWindow? {
+    static func new(_ ax: AXUIElement, _ pid: pid_t, _ job: RunLoopJob) throws -> AxWindow? {
         let handlers: HandlerToNotifKeyMapping = unsafe [
             (refreshObs, [kAXUIElementDestroyedNotification, kAXWindowDeminiaturizedNotification, kAXWindowMiniaturizedNotification]),
             (movedObs, [kAXMovedNotification]),
             (resizedObs, [kAXResizedNotification]),
         ]
         let subscriptions = try unsafe AxSubscription.bulkSubscribe(pid, ax, job, handlers)
-        return !subscriptions.isEmpty ? AxWindow(windowId: windowId, ax, subscriptions) : nil
+        return !subscriptions.isEmpty ? AxWindow(ax, subscriptions) : nil
     }
 }
 
-/// What a session reads to know the windows of an app, on the thread of the app: the ones that the app lists, and which of
-/// the `known` ones still exist
-/// - Parameter checkGoesOn: throws if the answers aren't needed anymore: the rest isn't asked
-private func readWindows(
-    of axApp: AXUIElement,
-    known: [UInt32: AxWindow],
-    checkGoesOn: () throws -> Void,
-) throws -> (listed: [WindowIdAndAxUiElement], existing: [UInt32: AxWindow]) {
-    let listed = axApp.get(Ax.windowsAttr) ?? []
-    let existing = try known.filterExisting(listed: Set(listed.map(\.windowId)), checkGoesOn: checkGoesOn) {
-        $0.ax.containingNativeWindowId() != nil
+/// The app itself, on its thread
+private struct AxWindowSource: NativeWindowSource {
+    let axApp: AXUIElement
+    let pid: pid_t
+    let job: RunLoopJob
+
+    /// The focus in a sheet is the focus of its window
+    func focused() -> WindowIdAndAxUiElement? { axApp.focusedWindowOfApp.map { ($0.windowId, $0.ax.cast) } }
+    func listed() -> [WindowIdAndAxUiElement] { axApp.get(Ax.windowsAttr) ?? [] }
+    func exists(_ window: AxWindow) -> Bool { window.ax.containingNativeWindowId() != nil }
+
+    func keep(_ window: AXUIElement) throws -> KeptNativeWindow<AxWindow> {
+        // Delay new window detection if mouse is down
+        // It helps with apps that allow dragging their tabs out to create new windows
+        // AeroSpace issue #1001
+        // Not when MarSpace starts: the windows that are there aren't new, and only the startup session puts them back
+        // into the layout of the previous run (with the button down, it found no windows: they all came later, as new
+        // windows in an arbitrary order)
+        if isLeftMouseButtonDown && !isStartup { return .waitsForTheMouse }
+        return try AxWindow.new(window, pid, job).map { .kept($0) } ?? .refused
     }
-    return (listed, existing)
+
+    func frame(of window: AXUIElement) -> CGRect? { axRect(of: window).map { CGRect(x: $0.topLeftX, y: $0.topLeftY, width: $0.width, height: $0.height) } }
+    func tabBar(of window: AXUIElement) -> NativeWindows.TabBar { window.tabBar }
+
+    func framesOfWindowServer() -> [UInt32: CGRect] {
+        Dictionary(WindowOnTheScreen.all(.optionAll).map { ($0.id, $0.bounds) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    func checkGoesOn() throws { try job.checkCancellation() }
 }
 
 /// What a complete refresh session asks an app, for the probe (see `AppAnswers`): the same reads, by the functions that the
@@ -726,9 +704,9 @@ private func readWindows(
 /// `AppAnswers`)
 ///
 /// - Parameter isInTime: false: it's too late for a session already, the app isn't kept busy with the rest
-private func askLikeASession(_ axApp: AXUIElement, _ windows: [UInt32: AxWindow], isInTime: () -> Bool) {
-    _ = axApp.focusedWindowOfApp
-    guard isInTime(), let (listed, existing) = try? readWindows(of: axApp, known: windows, checkGoesOn: {
+private func askLikeASession(_ app: AxWindowSource, _ windows: [UInt32: AxWindow], isInTime: () -> Bool) {
+    _ = app.focused()
+    guard isInTime(), let (listed, existing) = try? NativeWindows.list(app, windows, checkGoesOn: {
         if !isInTime() { throw CancellationError() }
     }) else { return }
     // The session registers the windows that the app opened meanwhile, and asks for their native states too
@@ -738,36 +716,11 @@ private func askLikeASession(_ axApp: AXUIElement, _ windows: [UInt32: AxWindow]
     }
 }
 
-extension [UInt32: AxWindow] {
-    @discardableResult fileprivate mutating func getOrRegisterAxWindow(
-        windowId id: UInt32,
-        _ axWindow: AXUIElement,
-        _ pid: pid_t,
-        _ job: RunLoopJob,
-    ) throws -> AxWindow? {
-        if let existing = self[id] { return existing }
-        // Delay new window detection if mouse is down
-        // It helps with apps that allow dragging their tabs out to create new windows
-        // AeroSpace issue #1001
-        // Not when MarSpace starts: the windows that are there aren't new, and only the startup session puts them back
-        // into the layout of the previous run (with the button down, it found no windows: they all came later, as new
-        // windows in an arbitrary order)
-        if isLeftMouseButtonDown && !isStartup { return nil }
-
-        if let window = try AxWindow.new(windowId: id, axWindow, pid, job) {
-            self[id] = window
-            return window
-        } else {
-            return nil
-        }
-    }
-}
-
 extension Dictionary where Key == UInt32 {
     /// The windows (by their native id) that still exist: a window that its app lists does, only the others are asked
     /// (a window on another macOS Space or a background tab isn't listed). Asking is an accessibility call per window,
     /// in every refresh session
-    /// - Parameter checkGoesOn: before every window that is asked, see `readWindows`
+    /// - Parameter checkGoesOn: before every window that is asked, see `NativeWindows.list`
     func filterExisting(listed: Set<UInt32>, checkGoesOn: () throws -> Void, isWindow: (Value) -> Bool) rethrows -> [UInt32: Value] {
         try filter { id, window in
             if listed.contains(id) { return true }

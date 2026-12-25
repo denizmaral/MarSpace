@@ -8,4 +8,10 @@ struct BiDictionary<Key: Hashable, Value: Hashable> {
         forward[key] = value
         backward[value] = key
     }
+
+    mutating func remove(_ key: Key) {
+        if let value = forward.removeValue(forKey: key) { backward[value] = nil }
+    }
 }
+
+extension BiDictionary: Sendable where Key: Sendable, Value: Sendable {}

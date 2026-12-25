@@ -47,18 +47,30 @@ struct LayoutFrameCacheTest {
     @Test func testTheTabThatTakesThePlaceOfAClosedOneGetsTheFrame() async throws {
         let workspace = Workspace.get(byName: name)
         let window = TestWindow.new(id: 1, parent: workspace.rootTilingContainer)
-        var nativeIds = BiDictionary<OpaqueWindowId, UInt32>()
-        nativeIds.put(window.windowId, 10)
-        nativeIds.put(2, 20)
         try await workspace.layoutWorkspace()
         let tile = try #require(window.axRectForTest)
 
         window.axRectForTest = Rect(topLeftX: tile.minX, topLeftY: tile.minY, width: tile.width, height: tile.height - 28)
-        WindowLifeStatuses.TabSwap(gone: 10, appeared: 20).handOver(window, in: &nativeIds)
-        assertEquals(nativeIds.forward, [window.windowId: 20])
+        NativeWindows.TabChange(window: window.windowId, shown: 20, evidence: .closed).handOver()
         try await workspace.layoutWorkspace()
         assertEquals(window.axRectForTest, tile)
         assertEquals(window.sentFrames.count, 2)
+    }
+
+    /// The app raises the tab that was shown when it was asked, which would bring that one back. Once macOS was told, the focus is up to the user
+    @Test func testTheFocusGoesToTheTabThatIsShown() {
+        let window = TestWindow.new(id: 1, parent: Workspace.get(byName: name).rootTilingContainer)
+        let change = NativeWindows.TabChange(window: window.windowId, shown: 20, evidence: .tabBar)
+        change.handOver()
+        assertEquals(window.nativeFocusRequestsForTest, 0)
+
+        window.nativeFocusForTest = .raising
+        window.nativeFocus()
+        window.nativeFocusForTest = .told
+        change.handOver()
+        assertEquals(window.nativeFocusRequestsForTest, 2)
+        change.handOver()
+        assertEquals(window.nativeFocusRequestsForTest, 2)
     }
 
     @Test func testOnlyWindowsWithChangedFramesAreSent() async throws {
