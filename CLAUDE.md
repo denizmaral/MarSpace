@@ -143,8 +143,10 @@ A tiling window dragged with the mouse (`mouse/moveWithMouse.swift`, `WindowDrag
 
 ### The window (`AppBundle/ui/`)
 The design and who owns what: `dev-docs/window-architecture.md`. In short:
-- `ui/desk/`: `Desk.shared.picture` is the one picture of the workspaces (a value, taken in the sessions) for the map, the menu bar item and the panel. The places of the windows and their titles are only made while somebody holds a watch (`Desk.watch`, `Desk.watchTitles`). A gesture on a picture is a `DeskAction`, which runs a command. `Health` ("All fine") is made from its owners whenever a view reads it.
+- `ui/desk/`: `Desk.shared.picture` is the one picture of the workspaces (a value, taken in the sessions) for the map, the menu bar item and the panel. The places of the windows and their titles are only made while somebody holds a watch (`Desk.watch`, `Desk.watchTitles`). A gesture on a picture is a `DeskAction`, which runs a command; in a window of MarSpace `DeskRequests` runs it and has the reason if it was refused. A window of MarSpace takes the keyboard through `BorrowedKeyboard`, which gives it back when the last one closes. `Health` ("All fine") is made from its owners whenever a view reads it.
 - `ui/window/`: `WindowController` opens the window, which exists only while it is open. `WindowModel` knows where the user is in it, `KeyboardModel` and `RulesModel` what is open there. The rows of the settings are drawn from the catalog `SettingItem`.
+- `ui/map/`: the workspaces with their windows, for the window and the panel. `MapStage` says for which one, `MapPlan` where everything stands.
+- `ui/panel/`: the panel of the menu bar item (`MenuBarItem` opens it, it exists only while it is open). `PanelModel` knows where the user is in it, and leaves it through its `Exits`.
 - `ui/search/`: one search for the window (⌘K) and the panel over all apps (`aerospace search`).
 - `ui/design/`: colors (`Ink`), corners, lines, shadows, fonts, controls and movements (`Motion`, the one place that knows Reduce Motion). No numbers of these in the views.
 - The views read values, never the tree. The engine reads nothing from `ui`, it only publishes to `Desk`.

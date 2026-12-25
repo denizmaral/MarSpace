@@ -28,11 +28,7 @@ struct HealthList: View {
                         .buttonStyle(Pressed())
                     case .noPermission:
                         row(.waiting, trouble.message)
-                        VStack(alignment: .leading, spacing: 8) {
-                            ForEach(Array(WindowControlPermission.shared.procedure.steps.enumerated()), id: \.offset) { index, step in Text("\(index + 1). \(step)").note() }
-                            MainButton(title: "Open System Settings") { Task.startUnstructured { await WindowControlPermission.shared.request() } }
-                        }
-                        .padding(.leading, Self.indent)
+                        PermissionSteps(procedure: WindowControlPermission.shared.procedure, request: WindowControlPermission.shared.startRequest).padding(.leading, Self.indent)
                     case .settingsFile, .noAnswer: row(.waiting, trouble.message)
                 }
             }
@@ -70,32 +66,5 @@ private struct CheckMark: Shape {
             path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.36, y: rect.maxY))
             path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
         }
-    }
-}
-
-/// In the bar: a light and a word. A click opens the list
-struct HealthButton: View {
-    let health: Health
-    let isOpen: Bool
-    let toggle: () -> Void
-
-    var body: some View {
-        Button(action: toggle) {
-            HStack(spacing: 8) {
-                Circle().fill(light).frame(width: 8, height: 8)
-                Text(health.title).font(.body14.weight(.medium)).foregroundStyle(.text)
-            }
-            .padding(.horizontal, 12)
-            .frame(height: 32)
-            .background { Capsule().fill(.well).opacity(isOpen ? 1 : 0) }
-            .contentShape(.capsule)
-        }
-        .buttonStyle(Pressed())
-        .accessibilityHint("Shows what was checked")
-    }
-
-    private var light: Ink {
-        if !health.troubles.isEmpty { return .waiting }
-        return health.isOn ? .good : .faint
     }
 }

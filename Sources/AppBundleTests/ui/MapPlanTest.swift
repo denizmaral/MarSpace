@@ -22,18 +22,18 @@ struct MapPlanTest {
     }
 
     /// The smallest window, the usual one, and a large one
-    private static let areas = [CGRect(x: 40, y: 60, width: 960, height: 600), CGRect(x: 40, y: 60, width: 1200, height: 760), CGRect(x: 60, y: 60, width: 2400, height: 1200)]
+    private nonisolated static let areas = [CGRect(x: 40, y: 60, width: 960, height: 600), CGRect(x: 40, y: 60, width: 1200, height: 760), CGRect(x: 60, y: 60, width: 2400, height: 1200)]
 
     /// Where a window can be dropped
     @Test func testEveryPointNearAWorkspaceIsOne() {
         for (count, empty) in [(1, 0), (8, 6), (36, 20)] {
-            let plan = MapPlan(desk([Self.display], [count], empty: empty), in: Self.areas[1])
+            let plan = MapPlan(desk([Self.display], [count], empty: empty), on: .window(.zero, area: Self.areas[1]))
             for (name, screen) in plan.screens {
                 for point in [
                     CGPoint(x: screen.midX, y: screen.midY), CGPoint(x: screen.minX + 1, y: screen.minY + 1), CGPoint(x: screen.maxX - 1, y: screen.maxY - 1),
                 ] { assertEquals(plan.workspace(at: point), name) }
                 #expect(plan.workspace(at: CGPoint(x: screen.maxX + 2, y: screen.midY)) != nil) // Between two of them
-                if MapPlan.hasLabel(screen.width) { assertEquals(plan.workspace(at: CGPoint(x: screen.midX, y: screen.maxY + MapPlan.label - 1)), name) }
+                if MapPlan.hasLabel(screen.width) { assertEquals(plan.workspace(at: CGPoint(x: screen.midX, y: screen.maxY + plan.label - 1)), name) }
             }
             #expect(plan.workspace(at: CGPoint(x: -100, y: -100)) == nil)
         }
@@ -47,7 +47,7 @@ struct MapPlanTest {
         ] {
             let picture = desk(monitors, workspaces, empty: empty)
             for area in Self.areas {
-                let plan = MapPlan(picture, in: area)
+                let plan = MapPlan(picture, on: .window(.zero, area: area))
                 assertEquals(Set(plan.screens.keys), Set(picture.workspaces.map(\.name)))
                 assertEquals(plan.heads.count, monitors.count)
                 let screens = plan.screens.sorted { $0.key < $1.key }
@@ -66,7 +66,7 @@ struct MapPlanTest {
     @Test func testManyEmptyWorkspacesLeaveTheOthersLarge() throws {
         let display = CGSize(width: 2560, height: 1670)
         let area = CGRect(x: 40, y: 66, width: 1050, height: 726)
-        let plan = MapPlan(desk([display], [5], empty: 26), in: area)
+        let plan = MapPlan(desk([display], [5], empty: 26), on: .window(.zero, area: area))
         let screens = plan.screens.filter { !$0.key.hasPrefix("empty") }.values
         #expect(try #require(screens.map(\.maxX).max()) - #require(screens.map(\.minX).min()) > 0.95 * area.width)
         assertEquals(Set(plan.screens.filter { $0.key.hasPrefix("empty") }.map(\.value.minY)).count, 2)
@@ -86,7 +86,7 @@ struct MapPlanTest {
 
     /// One sees at once which one is on the screen: it's the largest of its monitor, and the rows beside it end with it
     @Test func testTheWorkspaceOnTheScreenIsTheLargeOne() throws {
-        let plan = MapPlan(desk([Self.laptop], [5]), in: Self.areas[1])
+        let plan = MapPlan(desk([Self.laptop], [5]), on: .window(.zero, area: Self.areas[1]))
         let shown = try #require(plan.screens["0-0"])
         let (first, second) = try (#require(plan.screens["0-1"]), #require(plan.screens["0-2"]))
         #expect(abs(shown.width / shown.height - Self.laptop.width / Self.laptop.height) < 0.001)
@@ -99,7 +99,7 @@ struct MapPlanTest {
     /// More rows only where two are too few: otherwise the map would look different with every workspace
     @Test func testMoreRowsOnlyForManyWorkspaces() {
         func rows(_ count: Int) -> Int {
-            Set(MapPlan(desk([Self.laptop], [count]), in: Self.areas[1]).screens.filter { $0.key != "0-0" }.map { $0.value.minY.rounded() }).count
+            Set(MapPlan(desk([Self.laptop], [count]), on: .window(.zero, area: Self.areas[1])).screens.filter { $0.key != "0-0" }.map { $0.value.minY.rounded() }).count
         }
         assertEquals([3, 9, 15].map(rows), [2, 2, 2])
         #expect(rows(36) > 2)
@@ -107,9 +107,9 @@ struct MapPlanTest {
 
     /// A monitor that is just being plugged in may have no size yet
     @Test func testAMonitorWithoutASize() {
-        let plan = MapPlan(desk([Self.laptop, .zero], [2, 2], empty: 1), in: Self.areas[1])
+        let plan = MapPlan(desk([Self.laptop, .zero], [2, 2], empty: 1), on: .window(.zero, area: Self.areas[1]))
         assertEquals(Set(plan.screens.keys), ["0-0", "0-1", "empty-0"])
-        assertEquals(MapPlan(DeskPicture(), in: Self.areas[1]).screens, [:])
+        assertEquals(MapPlan(DeskPicture(), on: .window(.zero, area: Self.areas[1])).screens, [:])
     }
 
     @Test func testTheOrderIsThatOfTheMap() {
@@ -131,6 +131,80 @@ struct MapPlanTest {
         #expect(abs(tiles[0].visible.maxX + tiles[0].rect.minX - 1000) < 0.001) // Up to the edge of the screen
         assertEquals(tiles[1].visible, CGRect(origin: .zero, size: tiles[1].rect.size))
         assertEquals(WorkspacePicture(name: "A", isEffectivelyEmpty: false, windows: [WindowPicture(id: 1)], frontToBack: [1]).tiles(in: CGSize(width: 1000, height: 500)).count, 0)
+    }
+
+    // MARK: - In the panel
+
+    private nonisolated static let panel = MapStage.panel(width: 380)
+
+    @Test func testInThePanelAllWorkspacesAreEquallyLargeInRowsOfThree() {
+        for (monitors, workspaces) in [
+            ([Self.laptop], [1]), ([Self.laptop], [3]), ([Self.laptop], [4]), ([Self.display], [31]), ([Self.laptop, Self.display], [3, 9]),
+            ([CGSize(width: 1080, height: 1895), Self.laptop], [5, 5]), // A display on its side
+        ] {
+            let picture = desk(monitors, workspaces, empty: 5)
+            let plan = MapPlan(picture, on: Self.panel)
+            // The empty ones aren't there
+            assertEquals(Set(plan.screens.keys), Set(picture.workspaces.filter { !$0.isEffectivelyEmpty }.map(\.name)))
+            assertEquals(plan.heads.count, monitors.count > 1 ? monitors.count : 0)
+            assertEquals(plan.size.width, 380)
+            let screens = plan.screens.sorted { $0.key < $1.key }
+            let room = CGRect(origin: .zero, size: plan.size).insetBy(dx: MapPlan.marginInThePanel - 0.01, dy: MapPlan.marginInThePanel - 0.01)
+            for (index, screen) in screens.enumerated() {
+                assertEquals(screen.value.width, screens[0].value.width)
+                let card = CGRect(origin: screen.value.origin, size: CGSize(width: screen.value.width, height: screen.value.height + plan.label))
+                #expect(room.contains(card), "\(screen) of \(workspaces)")
+                for other in screens[(index + 1)...] { #expect(!card.insetBy(dx: 0.01, dy: 0.01).intersects(other.value), "\(screen) and \(other) of \(workspaces)") }
+                for point in [CGPoint(x: screen.value.midX, y: screen.value.midY), CGPoint(x: screen.value.midX, y: card.maxY - 1)] {
+                    assertEquals(plan.workspace(at: point), screen.key)
+                }
+            }
+            for (monitor, count) in workspaces.enumerated() {
+                let rows = Dictionary(grouping: plan.screens.filter { $0.key.hasPrefix("\(monitor)-") }.values) { $0.minY }
+                assertEquals(rows.count, (count + 2) / 3)
+                #expect(rows.values.allSatisfy { $0.count <= 3 })
+            }
+        }
+    }
+
+    /// The hand learns where a workspace is. An empty one is there while it's shown, and moves none of the others when it comes or goes
+    @Test func testInThePanelEveryWorkspaceKeepsItsPlace() throws {
+        func plan(focused: String) -> MapPlan {
+            MapPlan(DeskPicture(
+                monitors: [MonitorPicture(name: "Monitor", size: Self.laptop)],
+                workspaces: ["A", "B", "C", "D", "E"].map {
+                    WorkspacePicture(name: $0, isFocused: $0 == focused, isVisible: $0 == focused, isEffectivelyEmpty: $0 == "B")
+                },
+            ), on: Self.panel)
+        }
+        let places = plan(focused: "A").screens
+        assertEquals(places.keys.sorted(), ["A", "C", "D", "E"])
+        for focused in ["C", "D", "E"] { assertEquals(plan(focused: focused).screens, places) }
+        var withTheEmptyOne = plan(focused: "B").screens
+        let removed = withTheEmptyOne.removeValue(forKey: "B")
+        let empty = try #require(removed)
+        assertEquals(withTheEmptyOne, places)
+        let last = try #require(places["E"])
+        #expect(empty.minY > last.minY || empty.minY == last.minY && empty.minX > last.minX)
+    }
+
+    /// One sees where a window goes: at least a quarter of the workspace under it stays free, to each side. On the smallest map of the window, and in the panel
+    @Test(arguments: [MapStage.window(.zero, area: Self.areas[0]), Self.panel])
+    func testAWindowThatIsCarriedIsSmallerThanAWorkspace(stage: MapStage) throws {
+        let plan = MapPlan(desk([Self.laptop], [5]), on: stage)
+        let smallest = try #require(plan.screens.values.min { $0.width < $1.width }).size
+        for screen in plan.screens.values {
+            let held = plan.held.of(screen.size)
+            #expect(held.width <= smallest.width * (1 - 0.25) && held.height <= smallest.height * (1 - 0.25), "\(held) over \(smallest)")
+        }
+    }
+
+    /// One of six windows isn't larger in the hand than on its workspace
+    @Test func testInThePanelASmallWindowKeepsItsSizeInTheHand() throws {
+        let plan = MapPlan(desk([Self.laptop], [5]), on: Self.panel)
+        let screen = try #require(plan.screens["0-0"])
+        let tile = CGSize(width: screen.width / 3, height: screen.height / 2)
+        assertEquals(plan.held.of(tile), tile)
     }
 
     @Test func testTheCameraPutsTheScreenIntoItsPlace() {

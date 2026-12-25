@@ -11,7 +11,7 @@ import SwiftUI
 /// The item is drawn into an image (``MenuBarItemContent``) when what it shows changes, and once per frame while a change
 /// is animated (``MenuBarAnimator``). The panel exists only while it's open
 @MainActor
-final class MenuBarItem: NSObject, NSWindowDelegate {
+final class MenuBarItem: NSObject {
     static let shared = MenuBarItem()
 
     private var statusItem: NSStatusItem? = nil
@@ -19,9 +19,14 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
     private var appearanceObservation: NSKeyValueObservation? = nil
     private var isUpdateScheduled = false
     private var drawn: Drawn? = nil
-    private var panel: MenuBarPanelWindow? = nil
-    /// A click on the item closes the open panel: it loses the focus first (see ``windowDidResignKey(_:)``)
+    private var panel: PanelWindow? = nil
+    /// Above the median of a debug build on a busy Mac (59 to 87 ms), see “Measured” in dev-docs/window-architecture.md
+    private static let slowOpening: Duration = .milliseconds(100)
+    /// A click on the item closes the open panel, which is told of it first: it loses the keyboard, or the click was beside it. Then the item is told
+    /// of the same click, and doesn't open the panel again
     private var panelClosedAt: ContinuousClock.Instant? = nil
+    /// Until the item is told. An estimate, not measured yet: see “Measured” in dev-docs/window-architecture.md
+    private static let sameClick: Duration = .milliseconds(300)
 
     private override init() {}
 
@@ -100,7 +105,7 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
     // MARK: - Clicks and the panel
 
     /// Not by a click: the user is told that MarSpace needs a permission. It doesn't depend on the item, see
-    /// ``MenuBarPanelFrame/topLeft(below:width:visibleFrame:)``
+    /// ``PanelFrame/topLeft(below:width:visibleFrame:)``
     func showPanel() {
         if panel == nil, let screen = NSScreen.screens.first { openPanel(below: nil, on: screen) } // The one with the menu bar
     }
@@ -111,7 +116,7 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
         }
         if panel != nil {
             closePanel()
-        } else if panelClosedAt.map({ .now - $0 > .milliseconds(300) }) ?? true {
+        } else if panelClosedAt.map({ .now - $0 > Self.sameClick }) ?? true {
             guard let window = unsafe button.window, let screen = window.screen ?? NSScreen.screens.first else { return }
             openPanel(below: window.frame, on: screen)
             button.highlight(true)
@@ -120,126 +125,33 @@ final class MenuBarItem: NSObject, NSWindowDelegate {
 
     /// - Parameter item: the frame of the menu bar item
     private func openPanel(below item: CGRect?, on screen: NSScreen) {
-        let anchor = MenuBarPanelFrame.topLeft(below: item, width: MenuBarPanel.width, visibleFrame: screen.visibleFrame)
-        let maxHeight = MenuBarPanelFrame.maxHeight(top: anchor.y, visibleFrame: screen.visibleFrame)
-        let panel = MenuBarPanelWindow(maxHeight: maxHeight)
-        panel.delegate = self
-        // The window follows the size of the content (the style picker opens and closes)
-        let root = MenuBarPanelWindow.content(maxHeight: maxHeight)
-            .onGeometryChange(for: CGSize.self, of: \.size) { [weak self] size in self?.resizePanel(to: size) }
-        let host = NSHostingView(rootView: root)
-        panel.contentView = host
+        let start = ContinuousClock.now
+        let topLeft = PanelFrame.topLeft(below: item, width: PanelView.width, visibleFrame: screen.visibleFrame)
+        let model = PanelModel(exits: PanelModel.Exits(
+            // Not the next panel: a session that waits for an app ends seconds after the click
+            close: { [weak self] in if self?.panel?.model === $0 { self?.closePanel($1) } },
+            openWindow: { WindowController.shared.show(showsHealth: $0) },
+            search: { SearchPanel.shared.toggle() },
+            quit: {
+                Task.startUnstructured {
+                    runTerminationHandlerOnce()
+                    terminateApp()
+                }
+            },
+        ))
+        let panel = PanelWindow(model, maxHeight: PanelFrame.maxHeight(top: topLeft.y, visibleFrame: screen.visibleFrame))
         self.panel = panel
-        resizePanel(to: host.fittingSize, anchor: anchor)
-        NSApp.activate()
-        panel.makeKeyAndOrderFront(nil)
+        panel.open(at: topLeft)
+        logOpening("panel", since: start, limit: Self.slowOpening)
     }
 
-    func closePanel() {
+    func closePanel(_ closing: BorrowedKeyboard.Closing = .byTheUser) {
         guard let panel else { return }
         self.panel = nil // Released: nothing of it is kept while it's closed
-        TrayMenuModel.shared.previewMenuBarStyle(nil) // The mouse may still be over a style, it doesn't leave it
         panelClosedAt = .now
-        panel.delegate = nil
-        panel.orderOut(nil)
+        panel.end(closing)
         statusItem?.button?.highlight(false)
     }
-
-    /// The top left corner of the panel stays where it is, under the item. The content doesn't ask for more than the
-    /// screen has under the item (see ``MenuBarPanel``): the window wouldn't follow it there either
-    private func resizePanel(to size: CGSize, anchor: CGPoint? = nil) {
-        guard let panel, size.width > 0, size.height > 0 else { return }
-        let topLeft = anchor ?? CGPoint(x: panel.frame.minX, y: panel.frame.maxY)
-        panel.setFrame(MenuBarPanelFrame.frame(size: size, topLeft: topLeft, maxHeight: panel.maxHeight), display: true)
-        panel.invalidateShadow()
-    }
-
-    func windowDidResignKey(_ notification: Notification) {
-        let closes = MenuBarPanelFrame.closesWithoutFocus(mayControlWindows: EngineState.shared.mayControlWindows, WindowControlPermission.shared.procedure)
-        if closes { closePanel() }
-    }
-
-    /// Escape in the panel
-    func windowShouldClose(_ sender: NSWindow) -> Bool {
-        closePanel()
-        return false
-    }
-}
-
-/// The window of the panel: no title bar, above the other windows like a menu, and it takes the keyboard (⌘Q, Escape, the
-/// keys of the workspaces: see ``PanelKeyAction``)
-final class MenuBarPanelWindow: NSPanel {
-    /// Of our design, macOS doesn't tell that of its own panels. The tiles inside are concentric with it (see ``innerCornerRadius``)
-    private static let cornerRadius: CGFloat = 24
-    static var shape: RoundedRectangle { RoundedRectangle(cornerRadius: cornerRadius, style: .continuous) }
-    /// Between the edge of the panel and its content
-    static let padding: CGFloat = 14
-    /// The tiles and the strip, ``padding`` in from the edge: concentric with the panel
-    static let innerCornerRadius = cornerRadius - padding
-
-    /// What its screen has under the menu bar item (see ``MenuBarPanelFrame``)
-    let maxHeight: CGFloat
-
-    init(maxHeight: CGFloat) {
-        self.maxHeight = maxHeight
-        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: true)
-        level = .popUpMenu
-        isOpaque = false
-        backgroundColor = .clear
-        hasShadow = true
-        isReleasedWhenClosed = false
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-    }
-
-    override var canBecomeKey: Bool { true }
-
-    /// What the window shows: the panel on the material of the menus, at its own size whatever the size of the window
-    /// - Parameter isStylePickerShown: see ``MenuBarPanel/init(maxHeight:isStylePickerShown:isEditingStrip:)``
-    @MainActor
-    static func content(maxHeight: CGFloat, isStylePickerShown: Bool = false, isEditingStrip: Bool = false) -> some View {
-        MenuBarPanel(maxHeight: maxHeight, isStylePickerShown: isStylePickerShown, isEditingStrip: isEditingStrip)
-            .environmentObject(TrayMenuModel.shared)
-            .background(PanelBackground())
-            .clipShape(shape)
-            .overlay { shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 1) }
-            .fixedSize()
-    }
-
-    /// The key of a workspace focuses it, with Option the workspace is kept in the menu bar or not any more. Before the
-    /// views: the panel has no text to type into, and SwiftUI may keep keys that nothing handles
-    override func sendEvent(_ event: NSEvent) {
-        let model = TrayMenuModel.shared
-        guard event.type == .keyDown, EngineState.shared.isEnabled, EngineState.shared.mayControlWindows,
-              let action = PanelKeyAction.of(event, workspaces: model.menuBarState.workspaces.map(\.name))
-        else { return super.sendEvent(event) }
-        switch action {
-            case .focus(let name):
-                DeskAction.goToWorkspace(name).start()
-            case .toggleFavorite(let name):
-                model.toggleFavorite(name)
-        }
-    }
-
-    override func cancelOperation(_ sender: Any?) {
-        performClose(sender)
-    }
-
-    override func performClose(_ sender: Any?) {
-        if delegate?.windowShouldClose?(self) ?? true { orderOut(sender) }
-    }
-}
-
-/// The material of the menus behind the panel
-private struct PanelBackground: NSViewRepresentable {
-    func makeNSView(context: Context) -> NSVisualEffectView {
-        let view = NSVisualEffectView()
-        view.material = .menu
-        view.blendingMode = .behindWindow
-        view.state = .active
-        return view
-    }
-
-    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {}
 }
 
 extension NSAppearance {

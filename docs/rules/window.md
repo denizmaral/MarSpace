@@ -18,7 +18,7 @@ paths:
   "All 17 shortcuts work" while MarSpace was off.
 - A picture of what is going to happen takes the steps of the session from the session (`settleWindows()`), and `tryOut` is the only place
   that changes a global for it.
-- `ui/desk`, `ui/map`, `ui/search` and `ui/design` know nothing of `ui/window`. What two of them need goes below both: the names of settings,
+- `ui/desk`, `ui/map`, `ui/search`, `ui/design` and `ui/panel` know nothing of `ui/window`. What two of them need goes below both: the names of settings,
   rules and places are in `settings/`, a view in `ui/design`. A rule that is written down is checked against the code first. Evidence: this one
   wasn't true of the search when it was added.
 - Fonts, corners, colors, lines (`Line`), shadows (`Elevation`) and how pale something is (`Pale`) come from `ui/design/Ink.swift`, all times from `Motion.swift`. One that is missing
@@ -33,3 +33,12 @@ paths:
   without a modifier, and the owner took all shortcuts for deleted.
 - A view that takes the mouse is tried in a window that isn't in front (`WindowMouse` does): a scroll view refuses the first click there unless
   the window has `allowsWindowActivationEvents`. Evidence: `WindowPagesTest`.
+- A test of the panel or the window sets `EngineState.mayControlWindows`: without the permission there are only the steps to it, and every claim about the rest holds or
+  fails for another reason. Evidence: `PanelTest` measured the height of the steps (`withPanelDesk`).
+- What leads out of a window of MarSpace (another window, the end of MarSpace) is given to its model (`PanelModel.Exits`), so that a test can press every button.
+- What the windows of MarSpace take from the apps (the keyboard) has one owner for all of them (`BorrowedKeyboard`): they open from each other. Evidence: each remembered
+  the focus for itself, and the search that opened from the panel would have lost the keyboard to an app. Its state is about MarSpace: which app is in front, not which
+  window is open.
+- Two events of macOS for one click have no order. What is done depends on what happened to its owner (`BorrowedKeyboard`), not on `isKeyWindow` when the first of them arrives,
+  and the test sends them in each order.
+- In a test, the user brings a window to the front with `landNativeFocusForTest()`. `nativeFocus()` is MarSpace asking for it: what macOS does next then counts as its doing.

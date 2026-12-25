@@ -63,7 +63,7 @@ struct Repository {
         let commit = try git("rev-parse", "HEAD")
         let buildInfo = root.appending(path: ".build-info.txt")
         // Read by Sources/Common/buildInfo.swift
-        try "\(plan.version)\n\(commit)\n\(try git("rev-parse", "--short", "HEAD"))\n".write(to: buildInfo, atomically: true, encoding: .utf8)
+        try "\(plan.version)\n\(commit)\n".write(to: buildInfo, atomically: true, encoding: .utf8)
 
         let cli = try await step("The \(cliName) tool") { try buildCli(buildInfo: buildInfo) }
 

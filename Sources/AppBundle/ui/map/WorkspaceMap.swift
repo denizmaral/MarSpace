@@ -4,17 +4,13 @@ import SwiftUI
 /// The map of all workspaces, one picture that a camera moves over
 struct WorkspaceMap: View {
     let picture: DeskPicture
-    /// With the window that is held at its new place (``Desk/pictureOfTheDrop``)
-    let drop: DeskPicture?
-    let titles: [OpaqueWindowId: String]
+    var titles: [OpaqueWindowId: String] = [:]
     let hand: Hand
     /// Not while MarSpace is off, and not where the map is only looked at
     let movesWindows: Bool
-    let size: CGSize
-    /// The part of `size` that the whole map fits into
-    let area: CGRect
+    let stage: MapStage
     /// The workspace that the camera is close to, and where its screen stands then. nil: the whole map
-    let closeUp: CloseUp?
+    var closeUp: CloseUp? = nil
     let border: Settings.Appearance.FocusBorder
     /// The one whose front window has the border
     let ringed: String?
@@ -28,26 +24,28 @@ struct WorkspaceMap: View {
 
     var body: some View {
         let held = hand.held
-        let shown = drop ?? picture
-        let plan = MapPlan(held?.desk ?? picture, in: area)
+        let shown = hand.pictureOfTheDrop ?? picture
+        let plan = MapPlan(held?.desk ?? picture, on: stage)
         let camera = closeUp.flatMap { closeUp in plan.screens[closeUp.workspace].map { Camera(showing: $0, in: closeUp.place) } } ?? Camera()
         let visiblePlan = closeUp.map { plan.seen(through: camera, closeTo: $0.workspace) } ?? plan
         ZStack(alignment: .topLeading) {
-            Dots(scale: camera.scale, x: camera.offset.x, y: camera.offset.y).opacity(closeUp == nil ? 1 : 0)
+            if case .window = stage { Dots(scale: camera.scale, x: camera.offset.x, y: camera.offset.y).opacity(closeUp == nil ? 1 : 0) }
             ForEach(picture.monitors, id: \.position) { monitor in
-                let point = camera.apply(plan.heads[monitor.position] ?? .zero)
-                Text(monitor.name).font(.subtitle).foregroundStyle(.text).fixedSize().background(.ground).offset(x: point.x, y: point.y)
-                    .opacity(closeUp == nil ? 1 : 0)
-                    .accessibilityAddTraits(.isHeader)
+                if let head = plan.heads[monitor.position] {
+                    let point = camera.apply(head)
+                    Text(monitor.name).font(stage.words.monitor).foregroundStyle(.text).fixedSize().background(stage.ground).offset(x: point.x, y: point.y)
+                        .opacity(closeUp == nil ? 1 : 0)
+                        .accessibilityAddTraits(.isHeader)
+                }
             }
             ForEach(shown.workspaces, id: \.name) { workspace in
                 if let screen = plan.screens[workspace.name], let monitor = picture.monitors.getOrNil(atIndex: workspace.monitorIndex) {
                     let rect = camera.apply(screen)
                     let isClose = closeUp?.workspace == workspace.name
                     WorkspaceCard(
-                        workspace: workspace, size: rect.size, labelWidth: screen.width, isLabeled: closeUp == nil,
+                        workspace: workspace, size: rect.size, label: CGSize(width: screen.width, height: plan.label), stage: stage, isLabeled: closeUp == nil,
                         corners: MapCorners(radius: border.radius, scale: rect.width / monitor.size.width),
-                        slot: held?.window.id, isTarget: held.map { $0.target == workspace.name && $0.source != workspace.name } ?? false,
+                        monitor: picture.nameOfMonitor(showing: workspace), slot: held?.window.id, isTarget: held.map { $0.target == workspace.name && $0.source != workspace.name } ?? false,
                         border: border, titles: isClose ? titles : [:],
                     ) { choose(workspace) }
                         .offset(x: rect.minX, y: rect.minY)
@@ -67,7 +65,7 @@ struct WorkspaceMap: View {
             }
             if let held { HeldTile(held: held, corner: MapCorners(radius: border.radius, scale: 0).ofAWindow).zIndex(2) } // Like on the smallest workspace
         }
-        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .frame(width: size(plan).width, height: size(plan).height, alignment: .topLeading)
         .contentShape(.rect)
         .gesture(
             DragGesture(minimumDistance: 4)
@@ -79,6 +77,13 @@ struct WorkspaceMap: View {
         .onChange(of: isDragging) { if !isDragging { hand.release() } }
         .pointerStyle(held == nil ? nil : .grabActive)
         .clipped()
+    }
+
+    private func size(_ plan: MapPlan) -> CGSize {
+        switch stage {
+            case .window(let size, _): size
+            case .panel: plan.size
+        }
     }
 }
 
@@ -113,10 +118,13 @@ extension WorkspacePicture {
 private struct WorkspaceCard: View {
     let workspace: WorkspacePicture
     let size: CGSize
-    /// The line under it doesn't grow with the camera
-    let labelWidth: CGFloat
+    /// The line under it. It doesn't grow with the camera
+    let label: CGSize
+    let stage: MapStage
     let isLabeled: Bool
     let corners: MapCorners
+    /// The one that shows it, if there are several
+    let monitor: String?
     /// The window that is held
     let slot: OpaqueWindowId?
     /// It gets that window
@@ -130,7 +138,7 @@ private struct WorkspaceCard: View {
     private var apps: String { workspace.appNames.joined(separator: ", ") }
 
     var body: some View {
-        let isSmall = !MapPlan.hasLabel(labelWidth)
+        let isSmall = !MapPlan.hasLabel(label.width)
         let isLit = isPointed || isTarget
         let shape = RoundedRectangle(cornerRadius: corners.ofTheScreen, style: .continuous)
         let pointedApp = workspace.windows.first { $0.id == pointedWindow }?.appName
@@ -144,14 +152,14 @@ private struct WorkspaceCard: View {
             .background { shape.fill(.desktop).elevated(.pointed, isLit && isLabeled) }
             .overlay(alignment: .bottomLeading) {
                 if !isSmall {
-                    HStack(spacing: 8) {
-                        Text(workspace.name).font(.body14.weight(.semibold)).foregroundStyle(.text).lineLimit(1)
-                        Text(pointedApp ?? apps).font(.caption13).foregroundStyle(pointedApp == nil ? .faint : .text).lineLimit(1)
+                    HStack(spacing: stage.words.spacing) {
+                        WorkspaceName(workspace: workspace, stage: stage)
+                        Text(pointedApp ?? apps).font(stage.words.apps).foregroundStyle(pointedApp == nil ? .faint : .text).lineLimit(1)
                             .contentTransition(.opacity).animation(Motion.press.allowed, value: pointedApp)
                     }
-                    .background(.ground)
-                    .frame(width: labelWidth, height: MapPlan.label, alignment: .leading)
-                    .offset(y: MapPlan.label)
+                    .background(stage.ground)
+                    .frame(width: label.width, height: label.height, alignment: .leading)
+                    .offset(y: label.height)
                     .opacity(isLabeled ? 1 : 0)
                 }
             }
@@ -160,9 +168,30 @@ private struct WorkspaceCard: View {
             .onTapGesture(perform: choose)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Workspace \(workspace.name)")
-            .accessibilityValue(apps)
-            .accessibilityAddTraits(.isButton)
+            .accessibilityValue([apps, monitor.map { "on \($0)" }].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: ", "))
+            .accessibilityAddTraits(workspace.isFocused ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { choose() }
+    }
+}
+
+/// Where all workspaces are equally large, the name says where the user is, like in the menu bar item: filled, and outlined if another monitor shows
+/// it. The border of the focused window doesn't: it's one that can be turned off
+private struct WorkspaceName: View {
+    let workspace: WorkspacePicture
+    let stage: MapStage
+
+    var body: some View {
+        let name = Text(workspace.name).font(stage.words.name).lineLimit(1)
+        switch stage {
+            case .window: name.foregroundStyle(.text)
+            case .panel:
+                let shape = RoundedRectangle(cornerRadius: Corner.miniature, style: .continuous)
+                name.foregroundStyle(workspace.isFocused ? .onAccent : .text)
+                    .padding(.horizontal, 4)
+                    .frame(minWidth: 18, minHeight: 18)
+                    .background { shape.fill(.accent).opacity(workspace.isFocused ? 1 : 0) }
+                    .overlay { shape.strokeBorder(.quiet, lineWidth: Line.thin).opacity(workspace.isVisible && !workspace.isFocused ? 1 : 0) }
+        }
     }
 }
 

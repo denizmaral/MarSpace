@@ -11,4 +11,3 @@ private let buildInfo: [String] = {
 
 public let aeroSpaceAppVersion = buildInfo.getOrNil(atIndex: 0) ?? "0.0.0-SNAPSHOT"
 public let gitHash = buildInfo.getOrNil(atIndex: 1) ?? "SNAPSHOT"
-public let gitShortHash = buildInfo.getOrNil(atIndex: 2) ?? "SNAPSHOT"

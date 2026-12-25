@@ -205,7 +205,7 @@ swift run -c release ReleaseTool publish --notes notes.md --codesign-identity <i
 `build` carries every step of the former `build-release.sh` and `validate-release-binaries.sh`, with any identity:
 
 1. `./generate.sh`, then refuse uncommitted files. `generate.sh` needs bash 5 and swiftly.
-2. Version from `xcode/project.yml`; the build-info file (version, commit, short commit).
+2. Version from `xcode/project.yml`; the build-info file (version, commit).
 3. CLI: universal, warnings as errors, build info linked in. App: `xcodebuild clean build`, log kept.
 4. Fresh `.release/`; strip the CLI's non-portable rpaths; CLI into `Contents/Helpers`; sign inside out (CLI,
    app). The tool does all the signing, `xcodebuild` signs ad hoc. The app gets the entitlements of `resources/AeroSpace.entitlements`, not those that Xcode gave it, which may

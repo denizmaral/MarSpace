@@ -25,7 +25,7 @@ struct WorkspaceMapTest {
     }
 
     private var surface: DeskSurface {
-        DeskSurface(picture: Desk.shared.picture, plan: MapPlan(Desk.shared.picture, in: WindowGeometry(size: Self.size).map))
+        DeskSurface(picture: Desk.shared.picture, plan: MapPlan(Desk.shared.picture, on: .window(Self.size, area: WindowGeometry(size: Self.size).map)))
     }
 
     private func middle(of window: OpaqueWindowId) throws -> CGPoint {
@@ -137,8 +137,8 @@ struct WorkspaceMapTest {
 
         var body: some View {
             WorkspaceMap(
-                picture: Desk.shared.picture, drop: Desk.shared.pictureOfTheDrop, titles: [:], hand: hand, movesWindows: true, size: size,
-                area: WindowGeometry(size: size).map, closeUp: closeUp, border: AppBundle.Settings.Appearance.FocusBorder(), ringed: "a",
+                picture: Desk.shared.picture, hand: hand, movesWindows: true,
+                stage: .window(size, area: WindowGeometry(size: size).map), closeUp: closeUp, border: AppBundle.Settings.Appearance.FocusBorder(), ringed: "a",
             ) { _ in }
                 .allowsWindowActivationEvents() // Like the window
         }

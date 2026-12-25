@@ -32,7 +32,7 @@ struct HandTest {
 
     /// The map as it's drawn now
     private var surface: DeskSurface {
-        DeskSurface(picture: Desk.shared.pictureOfTheDrop ?? Desk.shared.picture, plan: MapPlan(hand.held?.desk ?? Desk.shared.picture, in: Self.area))
+        DeskSurface(picture: Desk.shared.pictureOfTheDrop ?? Desk.shared.picture, plan: MapPlan(hand.held?.desk ?? Desk.shared.picture, on: .window(.zero, area: Self.area)))
     }
 
     private func middle(of window: OpaqueWindowId) throws -> CGPoint {
@@ -91,6 +91,19 @@ struct HandTest {
         hand.drop(on: surface.plan)
         try await untilItLanded()
         assertEquals(a.rootTilingContainer.layoutDescription, .h_tiles([.window(1), .window(2)]))
+    }
+
+    /// The panel over the window of MarSpace: two maps of one desk. Only one of them shows the drop, and the panel that closes doesn't end it
+    @Test func testTheDropBelongsToTheHandThatHoldsTheWindow() throws {
+        let start = try middle(of: 1)
+        hand.drag(from: start, to: try middle(of: "b"), on: surface.plan)
+        let idle = Hand(desk: .shared) { _ in }
+        assertEquals(windows(hand.pictureOfTheDrop, "b"), [3, 1])
+        #expect(idle.pictureOfTheDrop == nil)
+        idle.letGo()
+        assertEquals(windows(hand.pictureOfTheDrop, "b"), [3, 1])
+        hand.letGo()
+        #expect(Desk.shared.pictureOfTheDrop == nil)
     }
 
     // MARK: On its own workspace

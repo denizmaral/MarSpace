@@ -13,6 +13,8 @@ public final class MarSpaceAppDelegate: NSObject, NSApplicationDelegate {
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { keyForMarSpace($0, .now) }
     }
 
+    public func applicationDidResignActive(_ notification: Notification) { BorrowedKeyboard.shared.loseToAnApp() }
+
     /// SwiftUI ends an app whose only scene is a window when no window is open, also right after the launch
     public func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 

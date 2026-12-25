@@ -14,8 +14,7 @@ final class WindowController: NSObject, NSWindowDelegate {
     private(set) var model: WindowModel? = nil
     private let store: SettingsStore
     private let defaults: UserDefaults
-    /// The window that had the focus of MarSpace when this one got the keyboard. macOS goes back to it on its own when this one closes
-    private var focusBefore: OpaqueWindowId? = nil
+    private let keyboard: BorrowedKeyboard
     /// The window opens where it was closed
     private static let lastPlace = "windowPlace"
     /// The settings window before this one took at least that long, this one half of it (`dev-docs/window-architecture.md`, "Measured")
@@ -24,8 +23,8 @@ final class WindowController: NSObject, NSWindowDelegate {
     /// The size from which on everything has its room: a workspace from close by, or the keyboard, beside its column
     nonisolated static let smallest = CGSize(width: 1040, height: 700)
 
-    init(store: SettingsStore = .shared, defaults: UserDefaults = .standard) {
-        (self.store, self.defaults) = (store, defaults)
+    init(store: SettingsStore = .shared, defaults: UserDefaults = .standard, keyboard: BorrowedKeyboard = .shared) {
+        (self.store, self.defaults, self.keyboard) = (store, defaults, keyboard)
     }
 
     /// - Parameter showsHealth: with the list of what is wrong
@@ -35,17 +34,12 @@ final class WindowController: NSObject, NSWindowDelegate {
         // The Dock keeps the tile image of a bundle id: AeroSpace's (the same id) would come back. The icon of the bundle
         // goes to the Dock tile directly
         NSApp.applicationIconImage = Bundle.main.image(forResource: "AppIcon")
+        keyboard.take(for: .window)
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
         if showsHealth { model?.showHealth() }
-        let duration = ContinuousClock.now - start
-        let message = "window opened: ms=\(duration.milliseconds) footprintMB=\(MemoryFootprint.megabytes ?? -1)"
-        if duration > Self.slowOpening {
-            perfLogger.error("slow: \(message, privacy: .public)")
-        } else {
-            perfLogger.debug("\(message, privacy: .public)")
-        }
+        logOpening("window", since: start, limit: Self.slowOpening)
     }
 
     @discardableResult
@@ -78,14 +72,12 @@ final class WindowController: NSObject, NSWindowDelegate {
         return window
     }
 
-    func windowDidBecomeKey(_ notification: Notification) {
-        focusBefore = globalFocus.windowOrNil?.windowId
-    }
+    func windowDidBecomeKey(_ notification: Notification) { keyboard.take(for: .window) }
 
     func windowDidResignKey(_ notification: Notification) { model?.keyboard.loseTheKeyboard() }
 
     func windowWillClose(_ notification: Notification) {
-        giveTheKeyboardBack(hasIt: window?.isKeyWindow == true)
+        keyboard.giveBack(from: .window, .byTheUser)
         if let model {
             model.close()
             defaults.set(model.place.rawValue, forKey: Self.lastPlace)
@@ -93,19 +85,6 @@ final class WindowController: NSObject, NSWindowDelegate {
         NSApp.setActivationPolicy(.accessory)
         // Not in the middle of its closing
         Task.startUnstructured { @MainActor in self.releaseWindowIfClosed() } // The singleton
-    }
-
-    /// macOS gives it to the window that had it before. If another one got the focus of MarSpace meanwhile, e.g. since that one was dropped on
-    /// another workspace, macOS would go there
-    /// - Parameter hasIt: this window. Otherwise the user is somewhere else already
-    /// - Parameter appBefore: the app that had the keyboard before MarSpace
-    func giveTheKeyboardBack(hasIt: Bool, appBefore: @autoclosure () -> pid_t? = RunningApps.frontmostHistory.previousPid) {
-        guard hasIt else { return }
-        switch globalFocus.asLeaf {
-            case .window(let focus): if focus.windowId != focusBefore { focus.nativeFocus() }
-            // The user stays there: that macOS goes back to that app isn't their choice, and the next session takes the keyboard again
-            case .emptyWorkspace: if let pid = appBefore() { macosFocus.macosIsTold(of: nil, of: pid) }
-        }
     }
 
     private func releaseWindowIfClosed() {
@@ -138,25 +117,22 @@ private final class KeyedWindow: NSWindow {
 /// The keys that do something in the window wherever the focus is, as long as nothing is typed
 enum WindowKey: Equatable {
     case escape, left, right, `return`
-    /// What it types without a modifier key, in capitals like the names of the workspaces
-    case character(String)
+    case workspace(WorkspaceKey)
 
     init?(_ event: NSEvent) {
-        self.init(RecordedKeys(keyCode: event.keyCode, event.modifierFlags), characters: event.charactersIgnoringModifiers)
+        self.init(RecordedKeys(keyCode: event.keyCode, event.modifierFlags), WorkspaceKey(event))
     }
 
     /// nil: the key of a shortcut
-    init?(_ keys: RecordedKeys, characters: String?) {
+    init?(_ keys: RecordedKeys, _ workspace: WorkspaceKey?) {
         switch keys {
             case .cancel: self = .escape
-            case .chord(let chord) where chord.modifiers.isEmpty:
-                switch chord.key {
-                    case .leftArrow: self = .left
-                    case .rightArrow: self = .right
-                    case .return: self = .return
-                    default: self = .character((characters ?? "").uppercased())
-                }
-            case .chord, .unknown: return nil
+            case .chord(KeyChord([], .leftArrow)): self = .left
+            case .chord(KeyChord([], .rightArrow)): self = .right
+            case .chord(KeyChord([], .return)): self = .return
+            case .chord, .unknown:
+                guard let workspace, !workspace.hasOption else { return nil }
+                self = .workspace(workspace)
         }
     }
 }

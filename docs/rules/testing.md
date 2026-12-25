@@ -27,7 +27,10 @@ paths:
   of two equal commands, and the description of `workspace 1#main` meant the workspace 1.
 - A test shows nothing on the Mac that it runs on, and never takes its keyboard: somebody works there. Its windows are transparent, behind all others
   and never activated (`WindowMouse`), and it opens no menu: that one is above everything and takes every key. Evidence: a test that chose
-  from the menu of "Add Shortcut" interrupted the typing of the owner.
+  from the menu of "Add Shortcut" interrupted the typing of the owner. A panel that doesn't activate its app gets the keyboard with a click, and with
+  a call of `becomeKey()`, invisible or not, while the app in front seems to keep it: in a test it can't become key (`PanelMouseTest`, `WindowMouse` refuses it otherwise),
+  and the test calls what follows from it (`PanelWindow.tookTheKeyboard()`). Evidence: 580
+  times in one evening the keys of the owner went nowhere. Only the log of the window server tells it ("key thief").
 - A test asks nothing of the Mac that it runs on: no mouse, no keyboard, no screens. The exception is a test of the agreement with
   macOS (`RunningAppsTest`), which takes both answers at the same moment. Evidence: `isLeftMouseButtonDown` asked the real
   mouse, and `WindowDragTest` failed while somebody held the button.

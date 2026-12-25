@@ -114,33 +114,6 @@ struct WindowControllerTest {
         #expect(!areHotkeysPaused)
     }
 
-    /// macOS goes back to the window that had the keyboard before. That one was moved away meanwhile: the one that has the focus gets it
-    @Test(arguments: [(true, true, 2), (true, false, 1), (false, true, 1)] as [(Bool, Bool, OpaqueWindowId)])
-    func testWhoGetsTheKeyboardWhenItCloses(hasIt: Bool, focusMoves: Bool, _ expected: OpaqueWindowId) {
-        let root = Workspace.get(byName: "a").rootTilingContainer
-        let windows = [TestWindow.new(id: 1, parent: root), TestWindow.new(id: 2, parent: root)]
-        #expect(windows[0].focusWindow())
-        windows[0].nativeFocus()
-        let controller = controller()
-        controller.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))
-        if focusMoves { #expect(windows[1].focusWindow()) }
-        controller.giveTheKeyboardBack(hasIt: hasIt)
-        assertEquals(TestApp.shared.focusedWindow?.windowId, expected)
-    }
-
-    /// macOS goes back to the app before, whose window is on another workspace. The user stays where they are
-    @Test func testTheFocusStaysOnAnEmptyWorkspaceWhenItCloses() async throws {
-        let window = TestWindow.new(id: 1, parent: Workspace.get(byName: "a").rootTilingContainer)
-        #expect(Workspace.get(byName: "b").focusWorkspace())
-        let controller = controller()
-        controller.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))
-        controller.giveTheKeyboardBack(hasIt: true, appBefore: window.app.pid)
-        window.landNativeFocusForTest()
-        _ = try await runLightSession(.menuBarButton, .forceRun) {}
-        assertEquals(globalFocus.workspace.name, "b")
-        #expect(appForTests == nil)
-    }
-
     /// The Edit menu and ⌘Z
     @Test func testAChangeInTheWindowCanBeUndone() throws {
         let controller = controller()
@@ -158,17 +131,45 @@ struct WindowControllerTest {
 @MainActor
 @Suite
 struct WindowKeyTest {
-    private func key(_ key: Key, _ modifiers: KeyChord.Modifiers = [], _ characters: String? = nil) -> WindowKey? {
-        WindowKey(.chord(KeyChord(modifiers, key)), characters: characters)
+    private func key(_ key: Key, _ modifiers: KeyChord.Modifiers = [], _ characters: String? = nil, _ flags: NSEvent.ModifierFlags = []) -> WindowKey? {
+        WindowKey(.chord(KeyChord(modifiers, key)), WorkspaceKey(characters: characters, flags))
     }
 
-    @Test func testKeys() {
-        assertEquals(WindowKey(.cancel, characters: nil), .escape)
+    @Test func testKeys() throws {
+        assertEquals(WindowKey(.cancel, nil), .escape)
         assertEquals(key(.leftArrow), .left)
         assertEquals(key(.return), .return)
-        assertEquals(key(.z, [], "y"), .character("Y")) // What it types, not where it is
-        assertEquals(key(.k, .command, "k"), nil)
+        guard case .workspace(let workspace)? = key(.z, [], "y") else { throw "It's no workspace" }
+        #expect(workspace.means("Y")) // What it types, not where it is
+        assertEquals(key(.k, .command, "k", .command), nil)
+        assertEquals(key(.k, .option, "k", .option), nil)
         assertEquals(key(.leftArrow, .option), nil)
-        assertEquals(WindowKey(.unknown, characters: nil), nil)
+        assertEquals(WindowKey(.unknown, nil), nil)
+    }
+}
+
+/// The events of a keyboard: what a modifier key makes of a letter is up to the keyboard layout
+@MainActor
+@Suite
+struct WorkspaceKeyTest {
+    private func key(_ characters: String, ignoringModifiers: String, _ modifiers: NSEvent.ModifierFlags) throws -> WorkspaceKey? {
+        WorkspaceKey(try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0, context: nil,
+            characters: characters, charactersIgnoringModifiers: ignoringModifiers, isARepeat: false, keyCode: 0,
+        )))
+    }
+
+    /// Option-G is © on a Swiss German keyboard, and Shift makes a capital letter
+    @Test(arguments: [("g", "g", []), ("G", "G", .shift), ("G", "G", .capsLock), ("©", "g", .option)] as [(String, String, NSEvent.ModifierFlags)])
+    func testTheKeyOfAWorkspace(characters: String, ignoringModifiers: String, modifiers: NSEvent.ModifierFlags) throws {
+        let key = try #require(try key(characters, ignoringModifiers: ignoringModifiers, modifiers))
+        #expect(key.means("G") && key.means("g") && !key.means("©"))
+        assertEquals(key.hasOption, modifiers == .option)
+    }
+
+    /// ⌘Q quits, ⌃ is for the shortcuts of MarSpace, fn for those of macOS
+    @Test(arguments: [.command, .control, [.control, .option], .function] as [NSEvent.ModifierFlags])
+    func testAShortcutIsNoKeyOfAWorkspace(modifiers: NSEvent.ModifierFlags) throws {
+        #expect(try key("q", ignoringModifiers: "q", modifiers) == nil)
     }
 }

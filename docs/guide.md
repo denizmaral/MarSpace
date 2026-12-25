@@ -212,7 +212,7 @@ macOS Spaces are slow to switch, limited in number, and can't be controlled by a
 instead: the windows of a workspace that isn't shown are moved to a corner of the screen, and come back when you switch
 to it. The menu bar shows the current workspace.
 
-Choose how in the menu bar panel, under "Menu bar style", which shows each style as it would look now:
+Choose how in the menu bar panel (a click on the item opens it), under "Menu Bar", which shows each style as it would look now:
 - **Workspace and apps**: the focused workspace and the icons of its apps.
 - **Deck**: the focused workspace and its apps as a deck of cards, the app that you use on top: five apps in about the
   room of three.
@@ -234,25 +234,27 @@ shows of the workspaces (names, windows, apps, monitors) and how wide it is in t
 When the focus goes to another workspace, the menu bar follows it: the fill of the pills slides over, the dial
 turns, the name is pushed up. With "Reduce motion" (System Settings › Accessibility › Display), it fades instead.
 
-The panel shows the menu bar item at the top, half again as big, and a tile for every workspace with its windows as
-panes, each one with the icon of its app (a display when a monitor shows the workspace). It is never higher than the
-screen has under the menu bar: what doesn't fit scrolls under its header. In the panel:
-- Click a tile, or type the workspace's key, to go there.
-- Drag a window by its icon onto another tile to move it there.
-- Click the star of a tile (shown while the mouse is over it), right click the tile, or type Option and the workspace's
-  key, to keep the workspace in the menu bar, or not any more.
+The panel shows the workspaces with their windows where they are on the screen, all equally large. Each one keeps its place, whichever you're on. The
+letter of the workspace that you're on is filled, the one of a workspace on another monitor has a frame. In the panel:
+- Click a workspace, or type its key, to go there.
+- Drag a window onto another workspace to move it there, or to another place on its own one, like on the screen.
+- The light at the top says whether all is fine. Click it to see what was checked. The switch turns MarSpace off and on.
+- At the bottom: "Open" opens the window of MarSpace, "Search" (⌘K) goes to a window or a workspace, "Menu Bar" is about the menu bar item, and the last button
+  quits MarSpace.
+
+It's never higher than the screen has under the menu bar: what doesn't fit scrolls. Escape goes back, and then closes it.
 
 All the styles but "Workspace and apps", "Deck", "Map" and "System font" show a row of workspaces. The row works like the workspace
 buttons of a bar: click a workspace to go there. A right click, or a click on the workspace that you're on, opens the
 panel.
 
-"Edit" next to the menu bar item in the panel is for everything about the row, like customizing a toolbar: the row is
-at the top, and all the workspaces are under it, in place of the tiles, also the empty ones:
+For these styles, "Menu Bar" in the panel also has the row, to customize it like a toolbar. Under it are all the workspaces, also the empty ones:
 - Click a workspace to keep it in the row, or not any more. Drag it into the row to put it at its place.
 - Drag a workspace within the row to reorder, and out of it (or ×) to remove it.
 - The workspaces that you keep stay in the row also when they're empty, together with the workspace that you're on.
   Without them, the row shows every workspace with windows: "Automatic" goes back to that.
-- Turn off "Click to switch workspace" to open the panel with every click.
+- In the panel, Option and the key of a workspace keeps it in the row too, or not any more.
+- Turn off "Click goes to a workspace" to open the panel with every click.
 - With more than one monitor, "Group by monitor" puts the workspaces of a monitor together: the pills are in a bay for
   each monitor.
 

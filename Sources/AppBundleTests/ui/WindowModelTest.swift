@@ -47,13 +47,15 @@ struct WindowModelTest {
         assertEquals(model.place, .workspaces)
     }
 
+    private func key(_ characters: String) -> WorkspaceKey { WorkspaceKey(characters: characters, []).orDie() }
+
     /// From the map to a workspace, along the others as one reads the map, and back
     @Test func testKeysOnTheMap() {
         let model = WindowModel()
         #expect(!model.press(.right)) // Beside what?
         #expect(!model.press(.return))
-        #expect(!model.press(.character("?")))
-        #expect(model.press(.character("A")))
+        #expect(!model.press(.workspace(key("?"))))
+        #expect(model.press(.workspace(key("A"))))
         let order = MapPlan.order(picture)
         #expect(order.count > 1)
         for name in order.dropFirst(order.firstIndex(of: "a")! + 1) + order.prefix(through: order.firstIndex(of: "a")!) {
@@ -70,11 +72,11 @@ struct WindowModelTest {
     @Test func testKeysElsewhere() {
         let model = WindowModel()
         model.toggleSearch()
-        #expect(!model.press(.character("A")))
+        #expect(!model.press(.workspace(key("A"))))
         #expect(model.press(.escape))
         #expect(model.search == nil)
         model.go(to: .shortcuts)
-        #expect(!model.press(.character("A")))
+        #expect(!model.press(.workspace(key("A"))))
         #expect(model.press(.escape))
         assertEquals(model.place, .workspaces)
     }

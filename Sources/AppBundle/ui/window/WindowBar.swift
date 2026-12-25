@@ -52,7 +52,7 @@ struct WindowBar: View {
                 .keyboardShortcut("k", modifiers: .command)
                 .help("Search ⌘K")
                 .accessibilityLabel("Search")
-                HealthButton(health: health, isOpen: model.isHealthShown, toggle: model.toggleHealth)
+                HealthButton(title: health.title, isOn: health.isOn, hasTrouble: !health.troubles.isEmpty, isOpen: model.isHealthShown, toggle: model.toggleHealth)
             }
             .padding(.leading, Self.windowButtons)
             .padding(.trailing, Self.trailing)
