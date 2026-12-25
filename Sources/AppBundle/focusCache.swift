@@ -4,8 +4,8 @@ import Darwin
 /// The focus of macOS as the sessions know it, and what MarSpace asked macOS for: macOS does it later, maybe after the next session
 struct MacosFocus {
     /// macOS brings another app to the front within this time, when it was told to or when the app in front quit. Counted from then: an app
-    /// that hangs before macOS is told isn't part of it. Measured on macOS 27.2 on 2026-12-24 and 25: 347 times, the median is 20 ms, 95 % are within
-    /// 42 ms, and the longest took 410 ms
+    /// that hangs before macOS is told isn't part of it, but the time until a session sees the app in front is. Measured on macOS 27.2 on 2026-12-24 and
+    /// 25: 414 times, the median is 20 ms, 95 % are within 42 ms, and the longest took 508 ms
     static let longestHandover: Duration = .seconds(1)
 
     /// The focused window of macOS that the last session saw. nil: there was none to follow, whichever app is in front

@@ -40,6 +40,15 @@ struct MarSpaceInFront {
     }
 }
 
+/// What a session was told about the focus of macOS when it began. `MacosFocus` has what stays between the sessions
+enum NativeFocus {
+    case window(Window)
+    /// Whichever app is in front, it has none that could be followed
+    case noWindow
+    /// The session only lays out: it says nothing about who has the keyboard
+    case notAsked
+}
+
 @MainActor
 func getNativeFocusedWindow(_ cm: CancellationMode) async throws -> Window? {
     try await focusedApp(cm)?.getFocusedWindow(cm)

@@ -15,6 +15,7 @@ struct FocusOnEmptyWorkspaceTest {
         setUpWorkspacesForTests()
         let rect = Rect(topLeftX: 0, topLeftY: 0, width: 800, height: 600)
         terminal = TestWindow.new(id: 1, parent: Workspace.get(byName: "t").rootTilingContainer, rect: rect)
+        config.automaticallyUnhideMacosHiddenApps = true // The hidden app check needs MacApp
         chat = TestWindow.new(id: 2, parent: Workspace.get(byName: "a").rootTilingContainer, rect: rect, app: TestApp(pid: 7))
     }
 
@@ -25,14 +26,9 @@ struct FocusOnEmptyWorkspaceTest {
         _ = try await runLightSession(.hotkeyBinding, .forceRun) { Workspace.get(byName: workspace).focusWorkspace() }
     }
 
-    /// The steps of a heavy session, without the apps that it asks. It follows when macOS brings another app to the front
-    private func heavySession(_ whatTheAppsTell: () -> Void = {}) async throws {
-        let nativeFocused = try await getNativeFocusedWindow(.cancellable)
-        updateFocusCache(nativeFocused)
-        await refreshModel_nonCancellable()
-        whatTheAppsTell()
-        try await settleModel(.layout, missed: MissedChanges.notCollected)
-        try await showModel(nativeFocused: nativeFocused)
+    /// It follows when macOS brings another app to the front
+    private func heavySession(_ scope: RefreshScope = .everything, _ whatTheAppsTell: () -> Void = {}) async throws {
+        try await heavySteps(scope, missed: MissedChanges.notCollected) { whatTheAppsTell() }
     }
 
     /// In the Dock, or with cmd-tab. macOS brings its app to the front, unless it's there already
@@ -196,7 +192,7 @@ struct FocusOnEmptyWorkspaceTest {
         let other = TestApp(pid: 9)
         _ = Workspace.get(byName: "a").focusWorkspace()
         appForTests = other
-        giveMacosTheFocus(isFocusOfMarSpace: false, nativeFocused: terminal)
+        giveMacosTheFocus(isFocusOfMarSpace: false, .window(terminal))
         #expect(appForTests === other)
     }
 
@@ -240,6 +236,19 @@ struct FocusOnEmptyWorkspaceTest {
         try await heavySession { chat.unbindAsClosed() }
         assertEquals(globalFocus.windowOrNil, nil)
         #expect(appForTests === TestApp.shared)
+    }
+
+    /// A session that only lays out doesn't know who has the keyboard. It said that macOS had refused, and the time that macOS has for it began again
+    @Test func testASessionThatOnlyLaysOutDoesntEndTheTakeover() async throws {
+        try await beAtTerminal()
+        try await press("a")
+        try await heavySession(.layout)
+        #expect(macosFocus.endTakeover() != nil)
+
+        try await choose(terminal)
+        try await press("a")
+        try await heavySession() // MarSpace is in front
+        assertEquals(macosFocus.endTakeover(), nil)
     }
 
     /// Once, so that it can be found in the log, and not from every session

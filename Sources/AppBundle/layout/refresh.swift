@@ -56,28 +56,9 @@ func runHeavyCompleteRefreshSession(
     defer { axCost.sessionDidFinish() }
     let res = await Result {
         try await $refreshSessionEvent.withValue(event) { try await AxStats.$session.withValue(axCost) {
-            var nativeFocused: Window? = nil
-            if scope != .layout { // The focus changes with the windows and the apps
-                nativeFocused = try await getNativeFocusedWindow(.cancellable)
-                if let nativeFocused { try await debugWindowsIfRecording(nativeFocused, .cancellable) }
-                updateFocusCache(nativeFocused)
-            }
-
-            if shouldLayoutWorkspaces && optimisticallyPreLayoutWorkspaces { try await layoutWorkspaces() }
-
-            await refreshModel_nonCancellable()
-            if scope != .layout { try await refresh(scope.pids, missed: missed) }
-            // The windows were registered one by one, in an arbitrary order: back to their places of the previous run (when
-            // the first windows of the previous run are there: the screen may be locked when MarSpace starts)
-            WindowPlacementStore.restoreTilingTreesOfPreviousRunIfPending()
-            gcMonitors()
-
-            try await settleModel(scope, missed: missed)
-            SecureInputPanel.shared.refresh()
-            try await showModel(layoutWorkspaces: shouldLayoutWorkspaces, nativeFocused: nativeFocused)
-            Desk.shared.layoutDidFinish()
-            FocusBorderController.shared.update()
-            WindowPlacementStore.persistIfChanged()
+            try await heavySteps(
+                scope, missed: missed, layoutWorkspaces: shouldLayoutWorkspaces, optimisticallyPreLayoutWorkspaces: optimisticallyPreLayoutWorkspaces,
+            ) { try await refresh(scope.pids, missed: missed) }
         } }
     }
     switch res {
@@ -88,20 +69,56 @@ func runHeavyCompleteRefreshSession(
     }
 }
 
+/// What a heavy session does, step by step
+/// - Parameter askTheApps: MarSpace gets their new windows, and loses the closed ones. Not called for `.layout`
+@MainActor
+func heavySteps(
+    _ scope: RefreshScope,
+    missed: MissedChanges,
+    layoutWorkspaces shouldLayoutWorkspaces: Bool = true,
+    optimisticallyPreLayoutWorkspaces: Bool = false,
+    askTheApps: () async throws -> Void,
+) async throws {
+    // The focus changes with the windows and the apps
+    let nativeFocus = scope == .layout ? .notAsked : try await followTheFocusOfMacos()
+
+    if shouldLayoutWorkspaces && optimisticallyPreLayoutWorkspaces { try await layoutWorkspaces() }
+
+    await refreshModel_nonCancellable()
+    if scope != .layout { try await askTheApps() }
+    // The windows were registered one by one, in an arbitrary order: back to their places of the previous run (when
+    // the first windows of the previous run are there: the screen may be locked when MarSpace starts)
+    WindowPlacementStore.restoreTilingTreesOfPreviousRunIfPending()
+    gcMonitors()
+
+    try await settleModel(scope, missed: missed)
+    SecureInputPanel.shared.refresh()
+    if shouldLayoutWorkspaces { try await layoutWorkspaces() }
+    giveMacosTheFocus(isFocusOfMarSpace: false, nativeFocus)
+    Desk.shared.layoutDidFinish()
+    FocusBorderController.shared.update()
+    WindowPlacementStore.persistIfChanged()
+}
+
+/// The first step of every session that asks for it
+@MainActor
+private func followTheFocusOfMacos() async throws -> NativeFocus {
+    guard let window = try await getNativeFocusedWindow(.cancellable) else {
+        updateFocusCache(nil)
+        return .noWindow
+    }
+    try await debugWindowsIfRecording(window, .cancellable)
+    updateFocusCache(window)
+    return .window(window)
+}
+
 /// The last steps of the model in a heavy session, after its windows are known. Then the menu bar item and the panel get it: not
 /// before, a window that was just minimized would stay in them until the next session
 @MainActor
-func settleModel(_ scope: RefreshScope, missed: MissedChanges) async throws {
+private func settleModel(_ scope: RefreshScope, missed: MissedChanges) async throws {
     if scope != .layout { try await normalizeLayoutReason(scope.pids, missed: missed) }
     settleWindows() // New windows (after the window rules) and windows back from macOS native states
     Desk.shared.takePicture()
-}
-
-/// What a heavy session makes of the settled model on the screen: the frames of the windows, and who has the keyboard
-@MainActor
-func showModel(layoutWorkspaces shouldLayoutWorkspaces: Bool = true, nativeFocused: Window?) async throws {
-    if shouldLayoutWorkspaces { try await layoutWorkspaces() }
-    giveMacosTheFocus(isFocusOfMarSpace: false, nativeFocused: nativeFocused)
 }
 
 /// - Parameter readOnly: The body doesn't change the model (e.g. list-* queries that status bars poll every second).
@@ -129,9 +146,7 @@ private func lightSession<T>(_ event: RefreshSessionEvent, readOnly: Bool, body:
     let axCost = SessionAxCost(readOnly ? "query \(event)" : "light \(event)")
     defer { axCost.sessionDidFinish() }
     return try await $refreshSessionEvent.withValue(event) { try await AxStats.$session.withValue(axCost) {
-        let nativeFocused = try await getNativeFocusedWindow(.cancellable)
-        if let nativeFocused { try await debugWindowsIfRecording(nativeFocused, .cancellable) }
-        updateFocusCache(nativeFocused)
+        let nativeFocus = try await followTheFocusOfMacos()
         let focusBefore = globalFocus.windowOrNil
 
         // Read-only sessions don't cancel a running complete refresh session, they may interleave with it at await
@@ -146,7 +161,7 @@ private func lightSession<T>(_ event: RefreshSessionEvent, readOnly: Bool, body:
         Desk.shared.takePicture()
         SecureInputPanel.shared.refresh()
         if !event.isFocusFollowsMouse { try await layoutWorkspaces() }
-        giveMacosTheFocus(isFocusOfMarSpace: focusBefore != focusAfter && !event.keepsTheKeyboard, nativeFocused: nativeFocused)
+        giveMacosTheFocus(isFocusOfMarSpace: focusBefore != focusAfter && !event.keepsTheKeyboard, nativeFocus)
         Desk.shared.layoutDidFinish()
         FocusBorderController.shared.update()
         MoveFlash.shared.flashPending()
