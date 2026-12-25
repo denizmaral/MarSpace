@@ -78,11 +78,23 @@ extension Workspace {
         return nodeMonitorInfo.orDie() // todo
     }
 
-    @MainActor var forceAssignedMonitorInfo: MonitorInfo? {
-        guard let monitorDescriptions = config.workspaceToMonitorForceAssignment[name] else { return nil }
-        let sortedMonitors = globalSortedMonitorInfos
-        return monitorDescriptions.lazy
-            .compactMap { $0.resolveMonitorInfo(sortedMonitors: sortedMonitors) }
+    /// Where the settings want it. nil: they don't say, or none of the monitors that they name is connected
+    @MainActor var assignedMonitor: Monitor? { Self.assignedMonitor(name) }
+
+    @MainActor private static func assignedMonitor(_ name: String) -> Monitor? {
+        guard let descriptions = config.workspaceToMonitorForceAssignment[name] else { return nil }
+        let arrangement = MonitorNodes.arrangement
+        return descriptions.lazy
+            .compactMap { $0.resolveMonitorInfo(sortedMonitors: arrangement.infos) }
             .first
+            .flatMap { MonitorNodes.connected[$0.position] }
+    }
+
+    @MainActor var monitorToBeOn: Monitor { Self.monitorToBeOn(name, home: home) }
+
+    /// The only place that decides on which monitor a workspace is: the one that the settings assign, else its home, else the main one
+    @MainActor static func monitorToBeOn(_ name: String, home: DisplayId?) -> Monitor {
+        let arrangement = MonitorNodes.arrangement
+        return assignedMonitor(name) ?? arrangement.monitors.first { $0.display == home } ?? arrangement.main
     }
 }

@@ -18,7 +18,7 @@ aerospace summon-workspace [-h|--help] [--fail-if-noop] [--] <workspace>
 
 // tag::body[]
 {manpurpose}
-The moved workspace becomes focused.
+The moved workspace becomes focused. It belongs to the focused monitor from then on, like after `move-workspace-to-monitor`.
 The behavior is identical to Xmonad.
 
 The command makes sense only in multi-monitor setup.

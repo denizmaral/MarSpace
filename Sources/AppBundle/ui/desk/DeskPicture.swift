@@ -148,7 +148,7 @@ extension DeskPicture {
                     isVisible: workspace.isVisible,
                     isEffectivelyEmpty: workspace.isEffectivelyEmpty,
                     layout: workspace.workspaceLayout,
-                    isAssignedToMonitor: workspace.forceAssignedMonitorInfo != nil,
+                    isAssignedToMonitor: workspace.assignedMonitor != nil,
                     windows: workspace.windowsOfThePanel.map {
                         WindowPicture(
                             id: $0.windowId, appName: $0.app.name, appBundleUrl: ($0.app as? MacApp)?.bundleUrl,

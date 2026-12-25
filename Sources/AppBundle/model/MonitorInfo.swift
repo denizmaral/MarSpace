@@ -4,6 +4,7 @@ import Synchronization
 
 private struct MonitorInfoImpl {
     let monitorAppKitNsScreenScreensId: Int
+    let cgDisplayId: CGDirectDisplayID
     let name: String
     let rect: Rect
     let visibleRect: Rect
@@ -19,6 +20,8 @@ extension MonitorInfoImpl: MonitorInfo {
 protocol MonitorInfo: AeroAny {
     /// The index in NSScreen.screens array. 1-based index
     var monitorAppKitNsScreenScreensId: Int { get }
+    /// Of the display, as long as it's connected (see ``DisplayId``)
+    var cgDisplayId: CGDirectDisplayID { get }
     var name: String { get }
     var rect: Rect { get }
     var visibleRect: Rect { get }
@@ -27,15 +30,41 @@ protocol MonitorInfo: AeroAny {
     var isMain: Bool { get }
 }
 
-/// Which monitor it is: where the top left corner of its screen is. It tells two equal displays apart, which have the same name and
-/// size. Another arrangement of the displays gives a monitor another position (see `gcMonitors`)
+/// Which display it is, also after it was unplugged and plugged in again, and wherever its screen is then
+enum DisplayId: Hashable {
+    case uuid(String)
+    /// Without a UUID of its own (another screen may have the same one): known as long as it's connected
+    case connection(CGDirectDisplayID)
+
+    /// It's the same display when it's connected again
+    var isLasting: Bool {
+        switch self {
+            case .uuid: true
+            case .connection: false
+        }
+    }
+
+    /// Asks the window server. For the nodes, when the screens change (see ``MonitorNodes``)
+    init(_ cgDisplayId: CGDirectDisplayID) {
+        if cgDisplayId == kCGNullDirectDisplay { // No display. macOS has a UUID for that too
+            self = .connection(cgDisplayId)
+        } else if isUnitTest { // A test asks nothing of the Mac that it runs on
+            self = .uuid("test display \(cgDisplayId)")
+        } else if let uuid = unsafe CGDisplayCreateUUIDFromDisplayID(cgDisplayId)?.takeRetainedValue(), let string = CFUUIDCreateString(nil, uuid) {
+            self = .uuid(string as String)
+        } else {
+            self = .connection(cgDisplayId)
+        }
+    }
+}
+
+/// Which of the connected monitors it is: where the top left corner of its screen is. It tells two equal displays apart, which have the same
+/// name and size. It's an address within one arrangement of the displays: another one gives a monitor another position, and the position
+/// to another monitor. Across arrangements, the ``DisplayId`` tells which one it is (see ``MonitorNodes``)
 struct MonitorPosition: Hashable {
     static let ofMainMonitor = MonitorPosition(topLeftCorner: .zero)
 
     let topLeftCorner: CGPoint
-
-    /// nil: there is no screen anymore at this position
-    var monitorInfo: MonitorInfo? { globalUnsortedMonitorInfos.first { $0.position == self } }
 
     func distance(to other: MonitorPosition) -> CGFloat { (topLeftCorner - other.topLeftCorner).vectorLength }
 }
@@ -47,6 +76,7 @@ extension MonitorInfo {
 final class LazyMonitorInfo: MonitorInfo {
     private let screen: NSScreen
     let monitorAppKitNsScreenScreensId: Int
+    let cgDisplayId: CGDirectDisplayID
     let name: String
     let width: CGFloat
     let height: CGFloat
@@ -56,6 +86,7 @@ final class LazyMonitorInfo: MonitorInfo {
 
     init(monitorAppKitNsScreenScreensId: Int, isMain: Bool, _ screen: NSScreen) {
         self.monitorAppKitNsScreenScreensId = monitorAppKitNsScreenScreensId
+        self.cgDisplayId = screen.cgDisplayId
         self.name = screen.localizedName
         self.width = screen.frame.width // Don't call rect because it would cause recursion during mainMonitor init
         self.height = screen.frame.height // Don't call rect because it would cause recursion during mainMonitor init
@@ -80,12 +111,15 @@ extension NSScreen {
     fileprivate func toMonitorInfo(monitorAppKitNsScreenScreensId: Int) -> MonitorInfo {
         MonitorInfoImpl(
             monitorAppKitNsScreenScreensId: monitorAppKitNsScreenScreensId,
+            cgDisplayId: cgDisplayId,
             name: localizedName,
             rect: rect,
             visibleRect: visibleRect,
             isMain: isMainScreen,
         )
     }
+
+    fileprivate var cgDisplayId: CGDirectDisplayID { cgDirectDisplayID ?? kCGNullDirectDisplay }
 
     fileprivate var isMainScreen: Bool {
         frame.minX == 0 && frame.minY == 0
@@ -104,11 +138,15 @@ extension NSScreen {
 }
 
 /// The monitors of the unit tests: one, unless a test changed them (see `setTestMonitors(_:)`). Never empty
-private let testMonitorRects = Mutex(defaultTestMonitorRects)
-private let defaultTestMonitorRects = [Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080)]
+private let testScreens = Mutex(defaultTestScreens)
+private typealias TestScreen = (display: CGDirectDisplayID, rect: Rect)
+private let defaultTestScreens: [TestScreen] = [(1, Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080))]
 private var testMonitorInfos: [MonitorInfoImpl] {
-    testMonitorRects.withLock { $0 }.enumerated().map { index, rect in
-        MonitorInfoImpl(monitorAppKitNsScreenScreensId: index + 1, name: "Test Monitor \(index + 1)", rect: rect, visibleRect: rect, isMain: index == 0)
+    testScreens.withLock { $0 }.enumerated().map { index, screen in
+        MonitorInfoImpl(
+            monitorAppKitNsScreenScreensId: index + 1, cgDisplayId: screen.display, name: "Test Monitor \(screen.display)",
+            rect: screen.rect, visibleRect: screen.rect, isMain: index == 0,
+        )
     }
 }
 /// Also of MarSpace itself, when macOS lists no screen (see ``mainMonitorInfo``): there is always one
@@ -117,9 +155,12 @@ private var testMonitorInfo: MonitorInfoImpl { testMonitorInfos.first.orDie() }
 /// The screens of the unit tests change: e.g. the external display took the place of the built-in one, or came beside it.
 /// The monitors follow when a session refreshes them (`gcMonitors`)
 /// - Parameter rects: the first one is the main monitor, at (0, 0)
-func setTestMonitors(_ rects: [Rect]) {
+/// - Parameter displays: which display each of them is. nil: 1, 2, ...
+func setTestMonitors(_ rects: [Rect], displays: [CGDirectDisplayID]? = nil) {
     check(rects.first?.topLeftCorner == .zero)
-    testMonitorRects.withLock { $0 = rects }
+    let displays = displays ?? rects.indices.map { CGDirectDisplayID($0 + 1) }
+    check(displays.count == rects.count)
+    testScreens.withLock { $0 = Array(zip(displays, rects)) }
 }
 
 /// Side by side, from the left to the right
@@ -132,11 +173,12 @@ func setTestMonitorSizes(_ sizes: [CGSize]) {
 func setTestMonitorSize(_ size: CGSize) { setTestMonitorSizes([size]) }
 
 /// The one screen that a test begins with
-func resetTestMonitors() { testMonitorRects.withLock { $0 = defaultTestMonitorRects } }
+func resetTestMonitors() { testScreens.withLock { $0 = defaultTestScreens } }
 
 var mainMonitorInfo: MonitorInfo {
     if isUnitTest { return testMonitorInfo }
     let screens = NSScreen.screens
+    // Not the fallback of `[MonitorInfo].main`, which is the leftmost one: the rects of the screens are computed from the main one, which is asked for here.
     // Fallback: If main screen can't be found (e.g., during display reconfiguration),
     // return screens.first or testMonitor to avoid crash
     let screen = screens.withIndex.singleOrNil(where: \.value.isMainScreen) ?? screens.first.map { (0, $0) }

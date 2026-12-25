@@ -11,20 +11,21 @@ import Common
 
 struct FrozenMonitor {
     let visibleWorkspace: String
-    /// Not the node, which the focus remembers (`FrozenFocus`): while the screen is locked, a display can go away and come
-    /// back, and then it has a new node at the old position
-    let position: MonitorPosition
+    /// While the screen is locked, a display can go away, and come back at another position
+    let display: DisplayId
     let workspaces: [FrozenWorkspace]
 
     @MainActor init(_ monitor: Monitor) {
-        self.position = monitor.info.position
+        self.display = monitor.display
         self.workspaces = monitor.getWorkspacesContainerOrCreate().children.map { FrozenWorkspace($0 as! Workspace) }
-        self.visibleWorkspace = monitor.getWorkspacesContainerOrCreate().getVisibleWorkspaceOrCreate(parent: monitor).name
+        self.visibleWorkspace = monitor.getWorkspacesContainerOrCreate().getVisibleWorkspaceOrCreate().name
     }
 }
 
 struct FrozenWorkspace {
     let name: String
+    /// A workspace without windows is garbage collected, and made again without it
+    let home: DisplayId?
     /// Also the places of the floating windows that remember their tiles (see ``TilingSlot``): the restore builds new
     /// containers, the places that the windows remember are in the old ones. nil: the workspace has no tiling windows
     let tilingTree: TilingTreeSnapshot<OpaqueWindowId>?
@@ -33,6 +34,7 @@ struct FrozenWorkspace {
 
     @MainActor init(_ workspace: Workspace) {
         name = workspace.name
+        home = workspace.home
         tilingTree = workspace.tilingTreeSnapshot { $0.windowId }
         floatingWindows = workspace.floatingWindows.map(FrozenWindow.init)
         macosUnconventionalWindows =
@@ -88,13 +90,16 @@ struct FrozenWindow {
         return false
     }
 
+    // On which monitor each one is follows from its home and from the monitors that there are now, not from where it was
+    for frozenWorkspace in closedWindowsCache.monitors.flatMap(\.workspaces) {
+        Workspace.get(byName: frozenWorkspace.name).home = frozenWorkspace.home
+    }
+    Workspace.placeWorkspaces()
     // The floating windows first: the tree of a workspace has the places of floating windows of the others too (a pinned
     // window came along to another workspace)
     for monitor in closedWindowsCache.monitors {
-        let monitorInfo = monitor.position.monitorInfo
         for frozenWorkspace in monitor.workspaces {
             let workspace = Workspace.get(byName: frozenWorkspace.name)
-            _ = monitorInfo?.bindWorkspace(workspace)
             for frozenWindow in frozenWorkspace.floatingWindows {
                 frozenWindow.restoredWindow()?.bindAsFloatingWindow(to: workspace)
             }
@@ -117,7 +122,11 @@ struct FrozenWindow {
             }
         }
 
-        _ = monitor.position.monitorInfo?.setVisibleWorkspace(Workspace.get(byName: monitor.visibleWorkspace))
+        // Not on this one: it went to its home, which was away. The monitor shows its own
+        let visible = Workspace.get(byName: monitor.visibleWorkspace)
+        if let node = visible.nodeMonitor, node.display == monitor.display {
+            _ = node.getWorkspacesContainerOrCreate().setVisibleWorkspace(visible)
+        }
     }
     return true
 }

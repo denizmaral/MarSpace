@@ -34,7 +34,7 @@ private struct FrozenFocus: AeroAny, Equatable {
     let windowId: OpaqueWindowId?
     let workspaceName: String
     // The monitor is not part of the focus. We keep it here only for 'on-focused-monitor-changed' to work. The node stays the same
-    // when the displays are arranged anew. Its number and its position don't: a monitor joined on the left, or the one there got
+    // when the displays are arranged anew (see MonitorNodes). Its number and its position don't: a monitor joined on the left, or the one there got
     // another resolution, and the focus is where it was
     let monitor: Monitor
 

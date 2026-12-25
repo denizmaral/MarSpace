@@ -30,7 +30,7 @@ struct TreeNodeTest {
         #expect(root.mostRecentChild === column)
     }
 
-    /// A new workspace is empty, and the most recent one of its monitor (`getStubWorkspace` picks by that)
+    /// A new workspace is empty, and the most recent one of its monitor (`workspaceToShowInstead` picks by that)
     @Test func testANewWorkspaceIsTheMostRecentOfItsMonitor() throws {
         setUpWorkspacesForTests()
         TestWindow.new(id: 1, parent: Workspace.get(byName: "a").rootTilingContainer)

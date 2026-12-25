@@ -201,7 +201,7 @@ struct FocusOnEmptyWorkspaceTest {
     func testAnEmptyMonitorTakesTheKeyboardFromTheWindowOfTheOtherMonitor(isFullscreen: Bool) async throws {
         setTestMonitorSizes([CGSize(width: 1920, height: 1080), CGSize(width: 1920, height: 1080)])
         gcMonitors()
-        #expect(try #require(globalSortedMonitorInfos.last).setVisibleWorkspace(Workspace.get(byName: "a")))
+        #expect(try #require(globalSortedMonitorInfos.last).takeWorkspace(Workspace.get(byName: "a")))
         if isFullscreen { try goFullscreen(terminal) }
         try await beAtTerminal()
         try await press("a")

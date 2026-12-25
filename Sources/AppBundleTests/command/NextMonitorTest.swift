@@ -17,8 +17,8 @@ struct NextMonitorTest {
         setTestMonitorSizes([size, size])
         gcMonitors()
         (left, right) = (Workspace.get(byName: "left"), Workspace.get(byName: "right"))
-        #expect(globalSortedMonitorInfos[0].setVisibleWorkspace(left))
-        #expect(globalSortedMonitorInfos[1].setVisibleWorkspace(right))
+        #expect(globalSortedMonitorInfos[0].takeWorkspace(left))
+        #expect(globalSortedMonitorInfos[1].takeWorkspace(right))
         for id in 3 ... 4 { _ = TestWindow.new(id: OpaqueWindowId(UInt64(id)), parent: right.rootTilingContainer).focusWindow() }
         for id in 1 ... 2 { _ = TestWindow.new(id: OpaqueWindowId(UInt64(id)), parent: left.rootTilingContainer).focusWindow() }
     }
@@ -105,7 +105,7 @@ struct NextMonitorTest {
 
     @Test func testTheFocusGoesOnToAnEmptyWorkspace() async {
         let empty = Workspace.get(byName: "empty")
-        #expect(globalSortedMonitorInfos[1].setVisibleWorkspace(empty))
+        #expect(globalSortedMonitorInfos[1].takeWorkspace(empty))
         await press(.focus(.right))
         assertEquals(globalFocus.workspace, empty)
         await press(.focus(.left))

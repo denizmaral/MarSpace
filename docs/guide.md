@@ -328,10 +328,19 @@ workspaces), pressing the shortcut of a workspace twice looks at it and comes ba
 
 - All monitors share one pool of workspaces, and each monitor shows one of them
 - Two monitors can't show the same workspace
-- Every workspace belongs to a monitor, the main one unless you assign another (Behavior › Monitors)
+- Every workspace belongs to a monitor: the one that you moved it to, else the main one
 
-Going to a workspace shows it on its monitor and focuses it. You can also move the focused workspace to the next or
-previous monitor, or drag a workspace there on the map.
+Going to a workspace shows it on its monitor and focuses it. To move it to another one, use the shortcut for the next or the
+previous monitor, or drag it there on the map. "Bring a workspace to this monitor" moves it too.
+
+**When you unplug a monitor**, its workspaces go to the main one, and you can use them there. When you plug it in again, they
+return, and it shows the workspace that it showed before. (macOS sometimes connects the displays in several steps. If the monitor showed another
+workspace with windows in one of them, that one stays.) The one that you're using then stays in front of you: if it belongs to that monitor,
+it goes there with the focus. MarSpace knows the display itself, not its place: it can be left of the other one now, or the main one.
+
+What you move to another monitor meanwhile stays there. When MarSpace itself is restarted, it doesn't know anymore what you moved: the
+workspaces are on the main monitor then. To have a workspace always on the same monitor, assign it (Behavior › Monitors). An assignment wins
+over a move, and once you remove it, the workspace goes back to the monitor where you had it.
 
 The arrow shortcuts treat your monitors as one big screen: at the edge of a monitor, **Focus** goes on to the nearest
 window of the next one, and **Move** takes the window along to the workspace shown there. Such a move makes no rule for

@@ -169,7 +169,7 @@ user went to a workspace, and stays if that was refused. The menu bar item has n
 
 - **A drop teaches no window rule.** Only a shortcut does, as today (`assignAppWorkspace(of:_:)`). Dragging one window on a map
   is about this window.
-- **Monitors.** `MonitorPosition` is the top left corner of the screen, by which `positionToMonitor` identifies it: it tells two
+- **Monitors.** `MonitorPosition` is the top left corner of the screen, by which `MonitorNodes` finds it as long as the displays stay as they are: it tells two
   equal displays apart, names and sizes don't (`MonitorId` is something else: the filter of `--monitor`). It is resolved again at
   the drop: if there is no such screen anymore, the move is refused.
 - **At a place among the tiles** no command does what a drop does, on its own workspace or on another one: it is a `WindowDrop`, as for a drag on

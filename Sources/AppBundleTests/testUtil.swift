@@ -48,7 +48,9 @@ func setUpWorkspacesForTests() {
     config = Config()
     // A test may have changed the size of the screen, or added one
     resetTestMonitors()
+    for workspace in Workspace.all { workspace.home = nil }
     gcMonitors()
+    MonitorNodes.forgetThoseThatAreAway()
     config.enableNormalizationFlattenContainers = false // Make layout tests more predictable
     config.enableNormalizationOppositeOrientationForNestedContainers = false // Make layout tests more predictable
     config.defaultRootContainerOrientation = .horizontal // Make default layout predictable

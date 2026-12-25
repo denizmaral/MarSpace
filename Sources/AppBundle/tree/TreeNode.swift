@@ -68,7 +68,7 @@ open class TreeNode: Equatable, AeroAny {
 
     @MainActor
     @discardableResult
-    func bind(to newParent: NonLeafTreeNodeObject, adaptiveWeight: CGFloat, index: Int) -> BindingData? {
+    func bind(to newParent: NonLeafTreeNodeObject, adaptiveWeight: CGFloat, index: Int, recency: BindingRecency = .most) -> BindingData? {
         if isDebug, let newParent = newParent as? TilingContainer, newParent.lifeStatus != .alive {
             die("Binding is possible only to alive TilingContainers")
         }
@@ -102,7 +102,9 @@ open class TreeNode: Equatable, AeroAny {
         // 1. "floating windows" in FocusCommand break the MRU because of that :(
         // 2. Misbehaved apps that abuse real window as popups AeroSpace issue #106 (the
         //    last appeared window, is not necessarily the one that has the focus)
-        if newParent is Workspace, anyLeafWindowRecursive == nil {
+        if recency == .least {
+            newParent._mruChildren.pushAsLeastRecent(self)
+        } else if newParent is Workspace, anyLeafWindowRecursive == nil {
             // The containers of a workspace are created by the first one who reads them (``Workspace/floatingWindowsContainer``
             // and the others): nobody used them yet. As the most recent one, such a container took the focus of the workspace
             // from the window that had it last
@@ -223,6 +225,14 @@ let WEIGHT_DOESNT_MATTER = CGFloat(-2)
 let WEIGHT_AUTO = CGFloat(-1)
 
 let INDEX_BIND_LAST = -1
+
+/// Where a node that is bound comes among the children that were used recently
+enum BindingRecency {
+    /// It's used now
+    case most
+    /// It only changes its place: after all that are there
+    case least
+}
 
 struct BindingData {
     let parent: NonLeafTreeNodeObject
