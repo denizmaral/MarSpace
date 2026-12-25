@@ -11,9 +11,9 @@ import Common
 /// not come to the front by itself (`open -g`).
 ///
 /// - Parameter isFocusOfMarSpace: the session moved the focus to a window, and macOS doesn't know. Else the focus came from macOS
-/// - Parameter nativeFocused: the window that had the focus of macOS when the session began
+/// - Parameter nativeFocus: the focus of macOS when the session began
 @MainActor
-func giveMacosTheFocus(isFocusOfMarSpace: Bool, nativeFocused: Window?) {
+func giveMacosTheFocus(isFocusOfMarSpace: Bool, _ nativeFocus: NativeFocus) {
     switch globalFocus.asLeaf {
         case .window(let window):
             endTakeover()
@@ -22,9 +22,13 @@ func giveMacosTheFocus(isFocusOfMarSpace: Bool, nativeFocused: Window?) {
             if isFocusOfMarSpace || isKeyboardForNobody { window.nativeFocus() }
         case .emptyWorkspace(let workspace):
             MacApp.cancelNativeFocus()
-            guard let nativeFocused, isInFront(nativeFocused.app), nativeFocused.hasTheKeyboardInsteadOf(workspace) else {
-                endTakeover()
-                return
+            let nativeFocused: Window
+            switch nativeFocus {
+                case .window(let window) where isInFront(window.app) && window.hasTheKeyboardInsteadOf(workspace): nativeFocused = window
+                case .window, .noWindow:
+                    endTakeover()
+                    return
+                case .notAsked: return // The next session that asks sees how a takeover ended
             }
             let what = "the keyboard from window \(nativeFocused.windowId): workspace \(workspace.name) is empty"
             switch macosFocus.takeOver(from: nativeFocused.windowId) {

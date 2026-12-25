@@ -100,7 +100,7 @@ the places of all 31 workspaces took 1.75 ms, one with those of the focused work
 **When it is taken.** After the normalization and before `layoutWorkspaces()`, in the light and in the heavy session: the
 layout asks the app of every floating window for its frame, and the menu bar item must not wait for that. The model steps of
 the heavy session are one function, `settleModel` (`normalizeLayoutReason`, `applyFloatingLayouts`, the normalization,
-publishing), which the session and `SettleModelTest` both call. The publishing comes last in it: a window that was just minimized
+publishing), a step of `heavySteps`, which the session and `HeavyStepsTest` both call. The publishing comes last in it: a window that was just minimized
 leaves the panel in the same session. What it asks the apps before that (the native states, whether a popup is a window by now) has their
 deadline: the item waits for it in a heavy session only, and at most once for a hung app. A switch of the workspace is a light session: between
 its command and the publishing nothing is asked (it asks for the focused window of macOS before the command, as today).
@@ -406,7 +406,7 @@ Each test fails without its change.
 |---|---|---|
 | 1a | `WorkspaceOnAnotherMonitorTest` | a hidden workspace changes its monitor, the old monitor shows what it showed |
 | 1a | `MonitorTest` | two equal monitors have two positions; the position of a screen that is gone resolves to nothing; a monitor that joins on the left is no change of the focus |
-| 1a | `SettleModelTest` | a window that was just minimized isn't published on its workspace, in the same session |
+| 1a | `HeavyStepsTest` | a window that was just minimized isn't published on its workspace, in the same session |
 | 1a | `WindowTitlesTest` | through `list-windows`: a hung app is asked for one title only, all apps are asked at the same time; a rule gets the title of an app that doesn't answer in time |
 | 1a | `OnWindowDetectedTest` | the function that follows a registration runs the window rules when the recording throws `CancellationError` |
 | 1b | `SettingsStoreTest` | edit, assign, undo: the rule stays. Also with redo, and with a rule that was deleted in between. The rule keeps its id |

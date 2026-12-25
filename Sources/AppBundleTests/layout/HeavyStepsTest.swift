@@ -5,7 +5,7 @@ import Testing
 /// What a heavy session publishes for the menu bar item and the panel
 @MainActor
 @Suite(.serializedGlobally)
-struct SettleModelTest {
+struct HeavyStepsTest {
     private let workspace: Workspace
     private let window: TestWindow
 
@@ -26,16 +26,16 @@ struct SettleModelTest {
         Desk.shared.takePicture()
         assertEquals(published, [1, 2])
         window.isMacosMinimizedForTest = true
-        try await settleModel(.everything, missed: MissedChanges.notCollected)
+        try await heavySteps(.everything, missed: MissedChanges.notCollected) {}
         #expect(window.parent === macosMinimizedWindowsContainer)
         assertEquals(published, [1])
     }
 
     @Test func testAWindowIsPublishedInTheSessionInWhichItComesBack() async throws {
         window.isMacosMinimizedForTest = true
-        try await settleModel(.everything, missed: MissedChanges.notCollected)
+        try await heavySteps(.everything, missed: MissedChanges.notCollected) {}
         window.isMacosMinimizedForTest = false
-        try await settleModel(.everything, missed: MissedChanges.notCollected)
+        try await heavySteps(.everything, missed: MissedChanges.notCollected) {}
         assertEquals(published, [1, 2])
     }
 
@@ -43,7 +43,7 @@ struct SettleModelTest {
     @Test func testALayoutSessionPublishesWithoutAsking() async throws {
         window.onNativeStateReadForTest = { Issue.record("The window was asked for its native state") }
         TestWindow.new(id: 3, parent: workspace.rootTilingContainer)
-        try await settleModel(.layout, missed: MissedChanges.notCollected)
+        try await heavySteps(.layout, missed: MissedChanges.notCollected) { Issue.record("The apps were asked for their windows") }
         assertEquals(published, [1, 2, 3])
     }
 }
