@@ -1,18 +1,30 @@
 import CoreGraphics
 
-/// Where everything stands on the map. Every monitor is a group, true to scale: large, the workspace that it shows, beside it the others
-/// in rows that end with it. The empty workspaces are rows at the foot. The map always fits whole
+/// Where everything stands on the map. Every monitor is a group, true to scale.
+///
+/// In a window: large, the workspace that it shows, beside it the others in rows that end with it. The empty workspaces are rows at the foot.
+/// The map always fits whole.
+///
+/// In the panel: its workspaces in rows of equal screens. An empty one is there only while a monitor shows it, and stands last: whichever workspace has
+/// the focus, those with windows stay where they are
 struct MapPlan: Equatable {
     private(set) var screens: [String: CGRect] = [:]
-    /// The names of the monitors
+    /// The names of the monitors, where they are told
     private(set) var heads: [MonitorPosition: CGPoint] = [:]
-    private var size = CGSize.zero
-
+    private(set) var size = CGSize.zero
     /// The height of the line under a workspace, with its name and its apps (see ``hasLabel(_:)``)
-    static let label: CGFloat = 30
+    let label: CGFloat
+    /// Between two workspaces
+    private let gap: CGFloat
+    /// How large a window is while the mouse carries it: small enough to see what is under it, large enough to see it
+    let held: SizeOfTheHeld
+
+    // In a window
     private static let head: CGFloat = 34
-    private static let gap: CGFloat = 20
     private static let groupGap: CGFloat = 34
+    private static let labelInAWindow: CGFloat = 30
+    private static let gapInAWindow: CGFloat = 20
+    private static let heldInAWindow = SizeOfTheHeld(smallest: CGSize(width: 44, height: 34), largest: CGSize(width: 130, height: 90))
     private static let emptyHeight: CGFloat = 32
     private static let emptyGap: CGFloat = 8
     /// Two rows beside the large one, and more only where there are too many workspaces for two
@@ -25,7 +37,25 @@ struct MapPlan: Equatable {
     /// Halving the scales that often leaves less than a point of a 5K display
     private static let steps = 13
 
-    init(_ picture: DeskPicture, in area: CGRect) {
+    // In the panel
+    /// So wide that one still sees what is where, and the names of two apps have room under it
+    private static let columns = 3
+    private static let headInThePanel: CGFloat = 22
+    private static let labelInThePanel: CGFloat = 26
+    private static let gapInThePanel: CGFloat = 10
+    /// The icon of its app has room in it
+    private static let smallestHeldInThePanel = CGSize(width: 24, height: 20)
+    /// Around the map
+    static let marginInThePanel: CGFloat = 16
+
+    init(_ picture: DeskPicture, on stage: MapStage) {
+        switch stage {
+            case .window(_, let area): self.init(picture, in: area)
+            case .panel(let width): self.init(picture, inRowsOf: Self.columns, width: width)
+        }
+    }
+
+    private init(_ picture: DeskPicture, in area: CGRect) {
         let mostRows = max(Self.fewestRows, picture.monitors.indices.lazy.map { picture.workspacesBeside(monitor: $0).count }.max() ?? 0)
         let fitting = (Self.fewestRows ... mostRows).lazy.compactMap { Self.largest(picture, rows: $0, in: area.size) }.first
         self = fitting ?? MapPlan(picture, rows: mostRows, scale: Self.smallestScale(picture, rows: mostRows), width: area.width)
@@ -49,10 +79,10 @@ struct MapPlan: Equatable {
     func workspace(at point: CGPoint) -> String? {
         if let (name, _) = screens.first(where: { $0.value.contains(point) }) { return name }
         let distances = screens.mapValues { screen in
-            let card = CGRect(x: screen.minX, y: screen.minY, width: screen.width, height: screen.height + (Self.hasLabel(screen.width) ? Self.label : 0))
+            let card = CGRect(x: screen.minX, y: screen.minY, width: screen.width, height: screen.height + (Self.hasLabel(screen.width) ? label : 0))
             return hypot(max(card.minX - point.x, 0, point.x - card.maxX), max(card.minY - point.y, 0, point.y - card.maxY))
         }
-        return distances.min { $0.value < $1.value }.flatMap { $0.value <= Self.gap ? $0.key : nil }
+        return distances.min { $0.value < $1.value }.flatMap { $0.value <= gap ? $0.key : nil }
     }
 
     struct Place: Equatable {
@@ -95,12 +125,39 @@ struct MapPlan: Equatable {
 
     /// The scale at which the workspaces in the rows are as small as they may be
     private static func smallestScale(_ picture: DeskPicture, rows: Int) -> CGFloat {
-        let height = CGFloat(rows) * (smallestScreen + label) + CGFloat(rows - 1) * gap - label
+        let height = CGFloat(rows) * (smallestScreen + labelInAWindow) + CGFloat(rows - 1) * gapInAWindow - labelInAWindow
         return picture.monitors.indices.filter { picture.monitors[$0].hasSize && !picture.workspacesBeside(monitor: $0).isEmpty }
             .lazy.map { height / picture.monitors[$0].size.height }.max() ?? scales.lowerBound
     }
 
+    private init(_ picture: DeskPicture, inRowsOf columns: Int, width: CGFloat) {
+        (label, gap) = (Self.labelInThePanel, Self.gapInThePanel)
+        let margin = Self.marginInThePanel
+        let cell = (width - 2 * margin - CGFloat(columns - 1) * gap) / CGFloat(columns)
+        var y = margin
+        for (index, monitor) in picture.monitors.enumerated() where monitor.hasSize {
+            let listed = picture.workspaces.filter { $0.isListed && $0.monitorIndex == index }
+            let workspaces = listed.filter { !$0.isEffectivelyEmpty } + listed.filter(\.isEffectivelyEmpty)
+            if workspaces.isEmpty { continue }
+            if picture.monitors.count > 1 { // Nothing to tell apart otherwise
+                heads[monitor.position] = CGPoint(x: margin, y: y)
+                y += Self.headInThePanel
+            }
+            let screen = CGSize(width: cell, height: cell * monitor.size.height / monitor.size.width)
+            for (place, workspace) in workspaces.enumerated() {
+                let origin = CGPoint(x: margin + CGFloat(place % columns) * (cell + gap), y: y + CGFloat(place / columns) * (screen.height + label + gap))
+                screens[workspace.name] = CGRect(origin: origin, size: screen)
+            }
+            y += CGFloat((workspaces.count + columns - 1) / columns) * (screen.height + label + gap)
+        }
+        size = CGSize(width: width, height: y - gap + margin)
+        // Half as wide as a workspace, in the shape of 3:2: about a quarter of what is under it
+        held = SizeOfTheHeld(smallest: Self.smallestHeldInThePanel, largest: CGSize(width: cell / 2, height: cell / 3))
+    }
+
     private init(_ picture: DeskPicture, rows: Int, scale: CGFloat, width available: CGFloat) {
+        (label, gap) = (Self.labelInAWindow, Self.gapInAWindow)
+        held = Self.heldInAWindow
         var y: CGFloat = 0
         for (index, monitor) in picture.monitors.enumerated() where monitor.hasSize {
             heads[monitor.position] = CGPoint(x: 0, y: y)
@@ -110,18 +167,18 @@ struct MapPlan: Equatable {
                 screens[shown.name] = CGRect(origin: CGPoint(x: 0, y: y), size: large)
             }
             let others = picture.workspacesBeside(monitor: index)
-            let height = (large.height + Self.label - CGFloat(rows - 1) * Self.gap) / CGFloat(rows) - Self.label
+            let height = (large.height + label - CGFloat(rows - 1) * gap) / CGFloat(rows) - label
             let small = CGSize(width: height * large.width / large.height, height: height)
             for (place, workspace) in others.enumerated() {
                 let origin = CGPoint(
-                    x: large.width + Self.gap + CGFloat(place / rows) * (small.width + Self.gap),
-                    y: y + CGFloat(place % rows) * (small.height + Self.label + Self.gap),
+                    x: large.width + gap + CGFloat(place / rows) * (small.width + gap),
+                    y: y + CGFloat(place % rows) * (small.height + label + gap),
                 )
                 screens[workspace.name] = CGRect(origin: origin, size: small)
             }
             let columns = CGFloat((others.count + rows - 1) / rows)
-            size.width = max(size.width, large.width + columns * (small.width + Self.gap))
-            y += large.height + Self.label + Self.groupGap
+            size.width = max(size.width, large.width + columns * (small.width + gap))
+            y += large.height + label + Self.groupGap
         }
         size.height = max(y - Self.groupGap, 0)
         var x: CGFloat = 0
@@ -146,6 +203,18 @@ extension DeskPicture {
 extension MonitorPicture {
     /// A monitor that is just being plugged in or out may have none
     fileprivate var hasSize: Bool { size.width > 0 && size.height > 0 }
+}
+
+/// See ``MapPlan/held``
+struct SizeOfTheHeld: Equatable {
+    let smallest: CGSize
+    let largest: CGSize
+
+    /// It keeps its shape, unless it would be too thin to see
+    func of(_ tile: CGSize) -> CGSize {
+        let scale = min(1, largest.width / tile.width, largest.height / tile.height)
+        return CGSize(width: max(tile.width * scale, smallest.width), height: max(tile.height * scale, smallest.height))
+    }
 }
 
 /// What part of the map the window shows. Coming closer moves it: the workspaces around rush past, as on any map

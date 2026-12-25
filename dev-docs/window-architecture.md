@@ -1,15 +1,15 @@
 # Architecture of the window and the panel
 
-Status: approved by the architect (2026-12-23). Parts 1 and 2 are done, part 3 (the window) is built: where the text says what they do,
-they do it now. The panel (part 4) isn't there yet. The look and the behavior are those of the
+Status: approved by the architect (2026-12-23). All parts are done, the panel (part 4) since 2026-12-24. The look and the behavior of the window are those of the
 prototype (`prototypes/new-window` on the branch `wip/new-window`), which the owner approved. This document says who owns
-what when MarSpace itself gets it, and in which order it comes.
+what, and in which order it came.
 
 ## What changes for the user
 
 - The settings window becomes a map of the workspaces with their real windows, which one zooms into. The settings are
   places beside it: Shortcuts, Rules, Look, Behavior.
-- The panel of the menu bar item shows the same map, small.
+- The panel of the menu bar item shows the same workspaces, all equally large and always in the same place. The owner chose it from three pictures: a small map with the
+  shown workspace large, this one, and a list.
 - The menu bar item has ten styles: Deck, Map and Dial are new, six that said what another one says are gone.
 
 The settings, their file format, the window engine and the CLI stay as they are. The undo of the settings gets one fix.
@@ -17,8 +17,8 @@ The settings, their file format, the window engine and the CLI stay as they are.
 ## Ownership
 
 ```
- tree, monitors, focus ──▶ DeskPicture.now() ───▶ Desk ──┬─▶ map in the window (Stage.window)
- (in a session, model settled)  (a value)        (one)   ├─▶ map in the panel (Stage.panel)
+ tree, monitors, focus ──▶ DeskPicture.now() ───▶ Desk ──┬─▶ map in the window (MapStage.window)
+ (in a session, model settled)  (a value)        (one)   ├─▶ map in the panel (MapStage.panel)
                                                          └─▶ MenuBarState ──▶ menu bar item (every style)
  a drop, a click, a key on a stage ──▶ DeskAction ──▶ Command ──▶ light session
 
@@ -42,7 +42,11 @@ The settings, their file format, the window engine and the CLI stay as they are.
 | A failed save or load of the settings | `SettingsStore` | a popup alone |
 | Whether all is fine | `Health`, computed, never stored | a flag that somebody has to keep up to date |
 | Whether the settings in use are on the disk | `SettingsStore` | its timer: a save that failed isn't waiting anymore |
-| Why something that was asked for didn't happen | `WindowModel.refusal`, drawn by `WindowView` over every place | the place that asked |
+| Why something that was asked for didn't happen | `DeskRequests.refusal`, one for the window and one for the panel. Their views draw it over every place | the place that asked |
+| Who gets the keyboard when the windows of MarSpace close | `BorrowedKeyboard`, one for all of them: the window, the panel and the search hand it on to each other | `WindowController`, `PanelWindow`, `SearchPanel`, which only say when they get it and close; `MarSpaceAppDelegate`, which says when an app got it |
+| Which workspace a typed key means | `WorkspaceKey` | the window, the panel |
+| How large everything on the map is, and where | `MapPlan`, for a `MapStage` | the views, the hand |
+| Where the user is in the panel, and when it closes by itself | `PanelModel` | the menu bar item, which only opens it |
 | What every change of the windows is followed by in the model | `settleWindows()` in `layout/refresh.swift` | the picture of the drop, the tests |
 | Which window the mouse holds, over which workspace, and how it lands | `Hand` | the map, which only tells it the steps of the mouse |
 | What is under the mouse on a picture, and where a window is on it | `DeskSurface`, from the picture and the plan of the map | the gesture, the views |
@@ -160,8 +164,8 @@ workspace to a monitor, change the layout of a workspace. It has the ids of what
 `Command`, built from its args, not from a string (like `Action.command`). It runs through `Shell.cmd` in a light session: the reset of the closed
 windows cache, the dialogs that go along and the refresh come from there. What became of it is an
 `Outcome`, never nil: done, or refused with a typed `Refusal` (MarSpace is off, the monitor, the window or the place is gone, or the words of the command). Who shows the picture
-runs it with `run()` and shows the reason: the window at its lower edge for a while, wherever the user is in it (`WindowModel.refusal`). The panel and the menu bar item
-use `start()`, which nobody waits for.
+runs it through its `DeskRequests` and shows the reason at its lower edge for a while, wherever the user is in it: the window and the panel. The panel closes when the
+user went to a workspace, and stays if that was refused. The menu bar item has no place for a reason and uses `start()`, which nobody waits for.
 
 - **A drop teaches no window rule.** Only a shortcut does, as today (`assignAppWorkspace(of:_:)`). Dragging one window on a map
   is about this window.
@@ -235,7 +239,7 @@ enum SettingControl {
 
 The view builds the control from the description and from nothing else: there is no binding beside it, so an item can't show the
 control of another setting. The places draw their rows from the items of their place, ⌘K searches them. The style of the menu bar item isn't in
-it: it is in the user defaults, and chosen in the panel (part 4).
+it: it is in the user defaults, and chosen in the panel.
 
 - The place Look is the map from close by, on the workspace that has the focus, or, if it is empty, the one with the most windows: nobody sees a gap
   on an empty screen. Its map follows a slider at once: the watch of the window has the gaps that are set (`Desk.layOut(with:for:)`), and
@@ -306,17 +310,18 @@ starting, and MarSpace knows no window of it that would stand still.
 ## Folders
 
 ```
-Sources/AppBundle/ui/design/   Ink, Motion, type, controls, the face of a workspace, onPointer
+Sources/AppBundle/ui/design/   Ink, Motion, type, controls, the face of a workspace, onPointer, the borderless panel, what the window and the panel both show
 Sources/AppBundle/settings/    the catalog: SettingItem, WindowPlace, the names of the rules
-Sources/AppBundle/ui/desk/     DeskPicture, Desk, DeskAction, Health
-Sources/AppBundle/ui/map/      Stage, the plan of the map, screens, focus ring, dragged window
+Sources/AppBundle/ui/desk/     DeskPicture, Desk, DeskAction, DeskRequests, Health, WorkspaceKey, BorrowedKeyboard
+Sources/AppBundle/ui/map/      MapStage, the plan of the map, screens, focus ring, dragged window
 Sources/AppBundle/ui/search/   the search and its panel over all apps
 Sources/AppBundle/ui/window/   the window, bar, places
-Sources/AppBundle/ui/panel/    the panel
+Sources/AppBundle/ui/panel/    the panel: its window, its model, the workspaces, the page of the menu bar item
 ```
 
 The panel and the window know the map and the search, these two know the desk and the catalog, the desk knows the engine and its commands, the
-catalog knows the settings. Nothing points back: the engine and the compiler read nothing from `ui`. A session publishes to `Desk`, that is all.
+catalog knows the settings. The panel doesn't know the window: it leaves through its exits (`PanelModel.Exits`), which the menu bar item leads to the window, the search and
+the end of MarSpace. Nothing points back: the engine and the compiler read nothing from `ui`. A session publishes to `Desk`, that is all.
 
 The views read values only, never the tree, and have nothing that can trap (an index, a force unwrap): the UI runs in the process
 that manages the windows.
@@ -327,7 +332,10 @@ that manages the windows.
 - The motions are in one place, and Reduce Motion makes each of them instant there.
 - The pointer over a style of the panel is noticed whichever app is active: `onHover` alone waits for MarSpace to be the
   active app, which macOS may grant seconds later. `onPointer` has a tracking area of its own.
-- A click outside closes the panel, also on an empty part of the menu bar, which takes the focus from nobody.
+- The panel closes when the user leaves it (`PanelModel.userLeft`): it lost the keyboard, or they clicked beside it, also on an empty part of the menu bar, which takes
+  the keyboard from nobody. macOS tells of the click and of the keyboard in any order. So who gets the keyboard is decided by what happened to the loan (`BorrowedKeyboard`): an app
+  got it or gets it with the click, or, a moment after the panel lost it, nobody did. Only while the panel has the steps to the permission it stays: System Settings takes both.
+- In the panel, the workspaces with windows stay where they are whichever has the focus: an empty one is there only while a monitor shows it, after the others.
 
 ## The styles of the menu bar item
 
@@ -364,7 +372,8 @@ styles), `CLAUDE.md`, `settings-architecture.md`.
    shortcut, `MarSpaceAppDelegate`. The old settings window is deleted in the same pull request. Built on one `wip` branch in
    steps that can be looked at: map, then one place after the other. The owner sees pictures of each and tries the whole before
    it is merged.
-4. **The panel.** The same map. The old panel is deleted in the same pull request.
+4. **The panel. Done.** The same map with a plan of its own. The old panel is deleted, with what only it had: the star, the context menu and the double tiles, the string that a
+   dragged window was, the item drawn large at its top. The workspaces of the row are chosen on the page of the menu bar item.
 
 ## How it is checked
 
@@ -397,6 +406,10 @@ Each test fails without its change.
 | 3 | `SettingItemTest` | every key has one item, writing through an item changes the keys of that item only |
 | 3 | `ShortcutTableTest`, `SettingsTest` | what a chord does, a conflict; a problem is found by its id after the list was sorted |
 | 3 | `HealthTest` | each owner alone makes it not fine, and the views are told (`withObservationTracking`); a shortcut or a rule without an action isn't counted, and nothing is said about them while MarSpace is off; a save that works again makes it fine, and so does an app that quits while it doesn't answer |
+| 4 | `MapPlanTest` | in the panel: all equally large, three in a row, none covers another, every point near one is one; the places don't change with the focus, also when an empty workspace comes and goes; a held window is smaller than what it's over |
+| 4 | `PanelTest` | every style fits the built-in display on both pages; as high for every style under the mouse, and the palette stays under it; the steps to the permission keep it open |
+| 4 | `BorrowedKeyboardTest` | the last window of MarSpace that closes gives the keyboard to the window with the focus, or lets macOS go back; the panel hands it on to the search and the window; on an empty workspace the user stays; an app that gets it ends the loan for all of them |
+| 4 | `PanelMouseTest` | the events of a mouse and the keys: a click and a key go there and close it; a window is carried to another workspace, the panel stays, and the right window gets the keyboard in the end; while MarSpace is off it says so; each button leads where it says; a style is chosen, its preview ends |
 
 - The characterization test of the user's settings stays unchanged: the new window changes no setting by being there.
 - Measured and compared with the settings window before it: see “Measured”. For part 2, how long the menu bar item takes to follow a switch of
@@ -421,10 +434,9 @@ quiet one. The old and the new window were measured side by side, five times eac
 - **The peak after the opening** is Core Animation's: 83 MB are buffers in the size of the window that it gives back by itself (`footprint`, debug build).
 - **A picture**, 32 workspaces with places and 51 windows, median of 200: 0.26 to 0.29 ms of the desk, 0.41 to 0.49 ms of a drop. In a debug build 1.0 and 1.5 ms.
 - **A step of the mouse** over the workspace of the window that is held, which tries the layout of that one: 0.12 ms where a picture of the desk took 0.55 ms (debug build, 6 windows).
-- **The search panel**, until it is drawn: 148 ms the first time in a process, of which the main thread worked 116 ms, then 26 to 33 ms. Open: the first one is over
-  the limit of 100 ms, so it can log an error once after a start, and what is typed before the panel is there goes to the app in front. **Open** until it is measured in the
-  app itself, which has drawn views before: before the release with this window is published, its log is read after the first openings (`log show --predicate 'eventMessage
-  CONTAINS "slow: search panel"'`). If it has such a line, the panel is made ahead, after the startup session. What is found
+- **The search panel**, until it is drawn: 148 ms the first time in a process, of which the main thread worked 116 ms, then 26 to 33 ms. In the
+  installed app, which has drawn views before, the first one was within the limit of 100 ms: 50 ms for the first that was recorded, and no `slow: search panel` since the start (2026-12-24, one start of
+  the app, the panel of the menu bar item was open before it). What is found
   for a query, for every key: 0.2 to 0.7 ms on the desk, 0.3 to 1.1 ms with the settings. That is without slips. Looking for them takes twice the instructions, with the desk of
   `SearchSlipsTest` 11.7 instead of 6.1 million, 0.8 instead of 0.3 ms (the search alone in a small optimized program, the best of 300). The limit is 4 ms.
 - **The zoom**, 74 motions: the main thread worked at most 13 to 36 ms for a frame, and on many of them longer than the 10 ms of the display. That was under
@@ -433,3 +445,26 @@ quiet one. The old and the new window were measured side by side, five times eac
   is SwiftUI's own work for a frame.
 - The perf log tells the two apart: `late` frames came late for any reason, for `overworked` ones the main thread itself worked longer than the display
   gives. Only the work makes a line an error (`FrameWatch.longestWork`).
+- **The panel**, 2026-12-24, with the one before it at the same time, three processes each, 40 openings in each, until it is drawn (offscreen, 31 workspaces, 18 windows, debug build,
+  load 140 to 260). It has the places of all windows now, and is cheaper all the same:
+
+| | Panel before | This panel |
+|---|---|---|
+| Work of the main thread, median | 60 to 66 ms | 34 to 43 ms |
+| Until it is drawn, median | 91 to 130 ms | 59 to 87 ms |
+| The first one in a process | 283 to 634 ms | 198 to 491 ms |
+| Memory after 40 openings, 12 to 13 MB before | 126 to 137 MB | 45 to 46 MB |
+
+  The limit of the perf log (`MenuBarItem.slowOpening`, 100 ms) is above the median of a debug build under this load, so an ordinary opening of a release build doesn't reach it. The first one in
+  the installed app was within it, too: 29 ms for the first that was recorded, and no `slow: panel opened` since the start (2026-12-24, one start of the app).
+- **Open, by hand in the installed app:**
+  - a click on an empty part of the menu bar closes the panel;
+  - after the focused window was dragged to another workspace in the panel: a click on a window beside it goes to that window; one on MarSpace's own item leaves the user on their
+    workspace; one on the item of another app opens what it opens; cmd-tab to an app stays there; cmd-Space opens Spotlight, and it stays open. All of them
+    with the window of MarSpace closed, and with another window on the workspace that the dragged one left: otherwise MarSpace asks for no window, and nothing can go wrong;
+  - cmd-tab away from the panel over the window of MarSpace and back: that window borrows the keyboard anew;
+  - the time between the closing and the click on the item (`MenuBarItem.sameClick`, 300 ms).
+- **Known limits of the loan** (`BorrowedKeyboard`). The first cmd-tab above shows whether macOS tells that an app got the keyboard within the event in which the panel loses it, as the code
+  assumes. A click on the item of another app counts as one on the menu bar (`isMenuBar(at:)`), and a panel that takes the keyboard while MarSpace stays the active app as nobody: after a
+  drag MarSpace asks for its window, which may close what opened. If MarSpace isn't the active app yet when the panel loses the keyboard, before the click is told, nothing is given back.
+- The picture in the README shows the panel before this one.

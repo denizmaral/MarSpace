@@ -68,7 +68,7 @@ final class Hand {
             let held = HeldWindow(found, on: desk.picture, at: start)
             (self.held, self.plan, hold) = (held, plan, HoldToRearrange())
             // Small enough to see what is under it
-            Motion.surface.run { (held.size, held.grip) = (Self.size(of: found.frame.size), .zero) }
+            Motion.surface.run { (held.size, held.grip) = (plan.held.of(found.frame.size), .zero) }
             held.pointer = pointer
             aim(held, .now) // A quick hand is somewhere else with the first step
             follow(held)
@@ -103,8 +103,11 @@ final class Hand {
         }
     }
 
+    /// The desk with the window that this hand holds at its new place. Another one may hold a window on another map: that one is drawn there
+    var pictureOfTheDrop: DeskPicture? { held == nil ? nil : desk.pictureOfTheDrop }
+
     /// The desk as it's drawn
-    private func surface(_ plan: MapPlan) -> DeskSurface { DeskSurface(picture: desk.pictureOfTheDrop ?? desk.picture, plan: plan) }
+    private func surface(_ plan: MapPlan) -> DeskSurface { DeskSurface(picture: pictureOfTheDrop ?? desk.picture, plan: plan) }
 
     /// The mouse button is up. The window goes to its place among the others. Over no workspace that is the old one
     func drop(on plan: MapPlan) {
@@ -156,15 +159,8 @@ final class Hand {
 
     /// Nothing is held anymore, at once: the map goes away
     func letGo() {
+        if held == nil { return } // What another hand holds stays there
         held = nil
         desk.letGo()
     }
-
-    private static func size(of tile: CGSize) -> CGSize {
-        let scale = min(1, largest.width / tile.width, largest.height / tile.height)
-        return CGSize(width: max(tile.width * scale, smallest.width), height: max(tile.height * scale, smallest.height))
-    }
-
-    private static let largest = CGSize(width: 130, height: 90)
-    private static let smallest = CGSize(width: 44, height: 34)
 }

@@ -27,15 +27,10 @@ final class SearchPanel: NSObject, NSWindowDelegate {
         self.model = model
         if isUnitTest { return }
         let window = makeWindow(for: model)
+        BorrowedKeyboard.shared.take(for: .search)
         window.makeKeyAndOrderFront(nil)
         self.window = window
-        let duration = ContinuousClock.now - start
-        let message = "search panel: ms=\(duration.milliseconds) footprintMB=\(MemoryFootprint.megabytes ?? -1)"
-        if duration > Self.slowOpening {
-            perfLogger.error("slow: \(message, privacy: .public)")
-        } else {
-            perfLogger.debug("\(message, privacy: .public)")
-        }
+        logOpening("search panel", since: start, limit: Self.slowOpening)
     }
 
     private func makeWindow(for model: SearchModel) -> NSPanel {
@@ -52,11 +47,12 @@ final class SearchPanel: NSObject, NSWindowDelegate {
         return window
     }
 
-    func close() {
+    func close(_ closing: BorrowedKeyboard.Closing = .byTheUser) {
         guard model != nil else { return }
         model = nil
         guard let window else { return }
         self.window = nil
+        BorrowedKeyboard.shared.giveBack(from: .search, closing)
         window.delegate = nil
         window.orderOut(nil)
         window.contentView = nil
@@ -72,26 +68,18 @@ final class SearchPanel: NSObject, NSWindowDelegate {
         }
     }
 
-    func windowDidResignKey(_ notification: Notification) { close() }
+    func windowDidResignKey(_ notification: Notification) { close(.withoutTheKeyboard) }
 }
 
-final class SearchPanelWindow: NSPanel {
+final class SearchPanelWindow: KeyPanel {
     /// Room for the shadow
     static let shadow = Elevation.dialog.reach
     static let size = CGSize(width: SearchView.width + 2 * shadow, height: SearchView.greatestHeight + 2 * shadow)
 
-    init() {
-        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: true)
-        level = .popUpMenu
-        isOpaque = false
-        backgroundColor = .clear
+    override init() {
+        super.init()
         hasShadow = false // The view draws its own
-        isReleasedWhenClosed = false
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        animationBehavior = .none
     }
-
-    override var canBecomeKey: Bool { true }
 
     /// In the middle, a fifth of the screen from its top, where the eyes are
     static func frame(on screen: Rect, mainMonitorHeight: CGFloat) -> CGRect {

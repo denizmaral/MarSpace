@@ -3,28 +3,31 @@ import SwiftUI
 /// The look of the menu bar item, kept in the user defaults. Read once: the menu bar item is drawn from them after every
 /// refresh session that changes what it shows
 struct ExperimentalUISettings {
+    /// Where they come from, and go to when they are changed
+    private let defaults: UserDefaults
     var displayStyle: MenuBarStyle {
-        didSet { UserDefaults.standard.setValue(displayStyle.rawValue, forKey: ExperimentalUISettingsItems.displayStyle.rawValue) }
+        didSet { defaults.setValue(displayStyle.rawValue, forKey: ExperimentalUISettingsItems.displayStyle.rawValue) }
     }
     /// The workspaces that the strips of the menu bar item show (pills, dots, …), also when they are empty. None: all
     /// workspaces with windows. See ``MenuBarState/strip``
     var favoriteWorkspaces: [String] {
-        didSet { UserDefaults.standard.setValue(favoriteWorkspaces, forKey: ExperimentalUISettingsItems.favoriteWorkspaces.rawValue) }
+        didSet { defaults.setValue(favoriteWorkspaces, forKey: ExperimentalUISettingsItems.favoriteWorkspaces.rawValue) }
     }
 
     /// The strips of the menu bar item group the workspaces by monitor; the pills draw a bay around each group (with
     /// more than one monitor)
     var groupsWorkspacesByMonitor: Bool {
-        didSet { UserDefaults.standard.setValue(groupsWorkspacesByMonitor, forKey: ExperimentalUISettingsItems.groupsWorkspacesByMonitor.rawValue) }
+        didSet { defaults.setValue(groupsWorkspacesByMonitor, forKey: ExperimentalUISettingsItems.groupsWorkspacesByMonitor.rawValue) }
     }
 
     /// A click on a workspace in the row of the menu bar item focuses it (see ``MenuBarClicks``). Off: every click opens
     /// the panel
     var switchesWorkspaceOnClick: Bool {
-        didSet { UserDefaults.standard.setValue(switchesWorkspaceOnClick, forKey: ExperimentalUISettingsItems.switchesWorkspaceOnClick.rawValue) }
+        didSet { defaults.setValue(switchesWorkspaceOnClick, forKey: ExperimentalUISettingsItems.switchesWorkspaceOnClick.rawValue) }
     }
 
     init(_ defaults: UserDefaults = .standard) {
+        self.defaults = defaults
         displayStyle = MenuBarStyle(saved: defaults.string(forKey: ExperimentalUISettingsItems.displayStyle.rawValue))
         favoriteWorkspaces = defaults.stringArray(forKey: ExperimentalUISettingsItems.favoriteWorkspaces.rawValue) ?? []
         switchesWorkspaceOnClick = defaults.object(forKey: ExperimentalUISettingsItems.switchesWorkspaceOnClick.rawValue) as? Bool ?? true

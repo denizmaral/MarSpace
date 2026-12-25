@@ -35,7 +35,6 @@ private let appLibraries: Set<String> = cliLibraries.union([
     "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore",
     "/System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement",
     "/System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI",
-    "/System/Library/Frameworks/Symbols.framework/Versions/A/Symbols",
 ])
 private let cliLibraries: Set<String> = [
     "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",

@@ -126,6 +126,9 @@ struct FrontmostHistory: Equatable {
         newPid == pid ? self : Self(pid: newPid, previousPid: pid, changedAt: instant)
     }
 
+    /// The one that had the focus before that app, which has it or gets it in a moment
+    func app(before pid: pid_t) -> pid_t? { self.pid == pid ? previousPid : self.pid }
+
     /// The app gave the focus to another app at most `interval` ago
     func passedTheFocusOn(_ pid: pid_t, within interval: Duration, now: ContinuousClock.Instant = .now) -> Bool {
         previousPid == pid && changedAt.map { now - $0 <= interval } == true

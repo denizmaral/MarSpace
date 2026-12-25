@@ -13,9 +13,10 @@ final class WindowModel {
     }
     /// The windows have their titles from close by
     @ObservationIgnored private var titles: DeskTitlesWatch? = nil
-    /// Why the last thing that was asked for didn't happen, wherever it was asked for: on the map, beside a workspace, in the search
-    var refusal: String? { lastRefusal.value }
-    private let lastRefusal = ForAWhile<String>()
+    /// What is asked for on the map, beside a workspace, or in the search
+    private let requests = DeskRequests()
+    /// Why the last of them didn't happen
+    var refusal: String? { requests.refusal }
     /// ⌘K, or what a shortcut or a rule is to do. nil: it isn't open
     private(set) var search: SearchModel? = nil
     private(set) var isHealthShown = false
@@ -23,7 +24,7 @@ final class WindowModel {
     let keyboard: KeyboardModel
     let rules: RulesModel
     /// Carries the windows from one place to another
-    @ObservationIgnored private(set) lazy var hand = Hand(desk: desk) { [weak self] in try await self?.perform($0) }
+    @ObservationIgnored let hand: Hand
     @ObservationIgnored private let desk: Desk
     @ObservationIgnored private let watch: DeskWatch
 
@@ -31,6 +32,7 @@ final class WindowModel {
         self.place = place
         self.store = store
         self.desk = desk
+        hand = Hand(desk: desk) { [requests] in try await requests.perform($0) }
         keyboard = KeyboardModel(store: store, pauseHotkeys: setHotkeysPaused)
         rules = RulesModel(store: store) { rule in Task.startUnstructured { @MainActor in await store.finishedEditing(windowRule: rule) } }
         // A workspace is never drawn larger than the largest monitor
@@ -71,7 +73,7 @@ final class WindowModel {
         (place == .look ? Motion.travel : .back).run {
             self.place = place
             opened = nil
-            lastRefusal.clear()
+            requests.forgetTheRefusal()
         }
     }
 
@@ -79,7 +81,7 @@ final class WindowModel {
         Motion.travel.run {
             place = .workspaces
             opened = workspace
-            lastRefusal.clear()
+            requests.forgetTheRefusal()
         }
     }
 
@@ -176,7 +178,7 @@ final class WindowModel {
         } else if opened != nil {
             Motion.back.run {
                 opened = nil
-                lastRefusal.clear()
+                requests.forgetTheRefusal()
             }
         } else if place != .workspaces {
             go(to: .workspaces)
@@ -198,8 +200,8 @@ final class WindowModel {
             case .return:
                 guard let workspace = open(picture) else { return false }
                 run(.goToWorkspace(workspace.name))
-            case .character(let character):
-                guard let workspace = picture.workspaces.first(where: { $0.name.uppercased() == character }) else { return false }
+            case .workspace(let key):
+                guard let workspace = picture.workspaces.first(where: { key.means($0.name) }) else { return false }
                 comeCloser(to: workspace.name)
         }
         return true
@@ -220,14 +222,5 @@ final class WindowModel {
         keyboard.stopRecording()
     }
 
-    func run(_ action: DeskAction) {
-        Task.startUnstructured { @MainActor [weak self] in try await self?.perform(action) }
-    }
-
-    private func perform(_ action: DeskAction) async throws {
-        switch try await action.run() {
-            case .done: lastRefusal.clear()
-            case .refused(let refusal): lastRefusal.show(refusal.message)
-        }
-    }
+    func run(_ action: DeskAction) { requests.start(action) }
 }

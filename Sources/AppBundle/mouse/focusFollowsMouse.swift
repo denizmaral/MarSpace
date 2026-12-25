@@ -332,22 +332,36 @@ private nonisolated func axWindowUnderMouse(_ location: CGPoint) async -> AxElem
 
 /// The front most window at the location: of the app `pid` (any layer: its menus and popovers too), or of any other app
 /// than AeroSpace (the focus border) in the normal layer. The window server knows the z-order, no accessibility calls
-nonisolated func topmostWindow(at location: CGPoint, of pid: pid_t? = nil) -> (id: CGWindowID, pid: pid_t, layer: Int)? {
+nonisolated func topmostWindow(at location: CGPoint, of pid: pid_t? = nil) -> WindowOnTheScreen? {
+    windowsOfOtherApps(at: location).first { pid == nil ? $0.layer == 0 : $0.pid == pid }
+}
+
+/// The menu bar is in front there, no menu that is open: a click takes the keyboard from nobody. The items in it have no window of their own (macOS 27),
+/// so a click on the item of another app counts too, although what it opens may take the keyboard
+nonisolated func isMenuBar(at location: CGPoint) -> Bool { isMenuBarInFront(windowsOfOtherApps(at: location)) }
+
+/// - Parameter windows: front to back
+nonisolated func isMenuBarInFront(_ windows: [WindowOnTheScreen]) -> Bool { windows.first?.layer == Int(CGWindowLevelForKey(.mainMenuWindow)) }
+
+/// As the window server knows it
+struct WindowOnTheScreen {
+    let id: CGWindowID
+    let pid: pid_t
+    let layer: Int
+}
+
+/// All that are at the location, front to back
+nonisolated private func windowsOfOtherApps(at location: CGPoint) -> [WindowOnTheScreen] {
     let infos = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-    for info in infos { // Front to back
+    return infos.compactMap { info in
         guard let owner = info[kCGWindowOwnerPID as String] as? Int32, owner != myPid,
               let layer = info[kCGWindowLayer as String] as? Int,
               let id = info[kCGWindowNumber as String] as? Int,
               let bounds = (info[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0) }),
               bounds.contains(location)
-        else { continue }
-        if let pid {
-            if owner == pid { return (CGWindowID(id), owner, layer) }
-        } else if layer == 0 {
-            return (CGWindowID(id), owner, layer)
-        }
+        else { return nil }
+        return WindowOnTheScreen(id: CGWindowID(id), pid: owner, layer: layer)
     }
-    return nil
 }
 
 /// The frontmost of the windows in the stacking of the window server. One query, no accessibility calls

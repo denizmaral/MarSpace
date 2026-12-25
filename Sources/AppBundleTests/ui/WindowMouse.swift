@@ -12,7 +12,11 @@ struct WindowMouse {
 
     /// The window is there, but nobody sees it, and the real mouse doesn't find it: one that isn't on the screen gets no events. A menu can't be
     /// opened here: it would be on the screen of whoever works at the Mac, and take their keyboard
+    ///
+    /// A panel that doesn't activate its app takes the keyboard of the app in front with the first click, also when nobody sees it: here it must not
+    /// be able to become key
     init(_ window: NSWindow) async throws {
+        try #require(!window.styleMask.contains(.nonactivatingPanel) || !window.canBecomeKey, "it would take the keyboard of whoever works at this Mac")
         window.alphaValue = 0
         window.ignoresMouseEvents = true
         window.orderBack(nil)

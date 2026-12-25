@@ -30,7 +30,7 @@ struct WindowControlPermission {
             await system.pause()
             answer = await ask()
         }
-        system.closePanel() // It stays open until then, see MenuBarItem.windowDidResignKey(_:)
+        system.closePanel() // It stays open until then, see PanelModel.userLeft(_:mayControlWindows:_:)
     }
 
     /// At the launch, if macOS shows a dialog, and whenever the user asks for it in the panel
@@ -44,6 +44,11 @@ struct WindowControlPermission {
             // steps are those without it, AltTab doesn't ask either
             case .list: system.openSystemSettings()
         }
+    }
+
+    /// For a button
+    func startRequest() {
+        Task.startUnstructured { @MainActor in await request() }
     }
 
     func answerOfThisProcess() -> Answer {
@@ -133,7 +138,7 @@ extension WindowControlPermission {
         /// Removes the app from the list in System Settings
         let removeEntry: @MainActor () async -> Void
         let openSystemSettings: @MainActor () -> Void
-        /// The panel of the menu bar item says what to do (``PermissionCallout``)
+        /// The panel of the menu bar item says what to do (``PermissionSteps``)
         let showPanel: @MainActor () -> Void
         let closePanel: @MainActor () -> Void
         /// Why macOS gave no answer

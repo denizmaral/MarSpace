@@ -171,9 +171,4 @@ final class Desk {
             perfLogger.debug("\(message, privacy: .public)")
         }
     }
-
-    func setPictureForTest(_ picture: DeskPicture) {
-        check(isUnitTest)
-        self.picture = picture
-    }
 }
