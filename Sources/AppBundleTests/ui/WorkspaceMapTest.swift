@@ -70,7 +70,7 @@ struct WorkspaceMapTest {
             let (start, end) = (try middle(of: 1), try middle(of: "b"))
             try await mouse.drag(from: start, to: end)
             let held = try #require(model.hand.held)
-            assertEquals(held.window.id, 1)
+            assertEquals(held.window?.id, 1)
             assertEquals([held.source, held.target], ["a", "b"])
             assertEquals(held.pointer, end)
             model.stepBack()
@@ -102,6 +102,29 @@ struct WorkspaceMapTest {
         withExtendedLifetime(watch) {}
     }
 
+    /// By its name, to a monitor that was just plugged in: no workspace of it is on the map yet
+    @Test func testTheMouseCarriesAWorkspaceToAnotherMonitor() async throws {
+        let screen = CGSize(width: 1920, height: 1080)
+        setTestMonitorSizes([screen, screen])
+        gcMonitors()
+        let position = globalSortedMonitorInfos[1].position
+        Desk.shared.takePicture()
+        let hand = Hand(desk: .shared) { action in
+            _ = await action.perform()
+            Desk.shared.takePicture()
+        }
+        let window = windowWithTheMap(hand)
+        defer { window.close() }
+        let mouse = try await WindowMouse(window)
+        let (start, heights) = (try #require(surface.plan.screens["b"]), try #require(surface.plan.heights[position]))
+        let end = CGPoint(x: start.minX + 10, y: (heights.lowerBound + heights.upperBound) / 2)
+        try await mouse.drag(from: CGPoint(x: start.minX + 10, y: start.maxY + surface.plan.label / 2), to: end)
+        assertEquals(hand.held?.workspace?.name, "b")
+        try await mouse.release(at: end)
+        try await untilNothingIsHeld(hand)
+        assertEquals(globalSortedMonitorInfos[1].visibleWorkspace, b)
+    }
+
     /// From close by, the windows of a workspace are as large as they get: the mouse means them where the camera shows them
     @Test func testTheMouseRearrangesTheWorkspaceThatIsOpen() async throws {
         let hand = Hand(desk: .shared) { action in
@@ -115,7 +138,7 @@ struct WorkspaceMapTest {
         let mouse = try await WindowMouse(window)
         let (left, right) = (CGPoint(x: place.minX + 200, y: place.midY), CGPoint(x: place.minX + 600, y: place.midY))
         try await mouse.drag(from: left, to: right)
-        assertEquals(hand.held?.window.id, 1)
+        assertEquals(hand.held?.window?.id, 1)
         assertEquals(hand.held?.pointer, right)
         try await mouse.release(at: right)
         try await untilNothingIsHeld(hand)

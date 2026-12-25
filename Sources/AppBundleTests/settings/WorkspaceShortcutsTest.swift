@@ -63,7 +63,7 @@ struct WorkspaceShortcutsTest {
         ])]
         let (config, problems, _) = conflict.compile(keyForCharacter: qwerty)
         assertEquals(problems.map(\.message), ["It's also the shortcut of a workspace"])
-        assertEquals(commands(config, [.control, .option], .one), "focus left") // The explicit shortcut wins
+        assertEquals(commands(config, [.control, .option], .one), "focus --boundaries all-monitors-outer-frame left") // The explicit shortcut wins
     }
 
     /// "The shortcut of the workspace that is shown goes back to the previous one" (Hyprland's workspace_back_and_forth)

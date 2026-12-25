@@ -16,7 +16,9 @@ paths:
   did nothing while MarSpace was off, and said nothing.
 - What is said to be fine is counted where it was made (`SettingsStore.Compiled`), not in the lists of the settings: those have what does nothing yet. Evidence:
   "All 17 shortcuts work" while MarSpace was off.
-- A picture of what is going to happen takes the steps of the session from the session (`settleWindows()`), and `tryOut` is the only place
+- A color or an outline on the map means one thing for everything that can be held: a second meaning is a second sign. Evidence: the outline of the workspace that gets a
+  window stood around the one that would make room for a workspace, and read as "it goes in there".
+- A picture of what is going to happen takes the steps of the session from the session (`settleWorkspaces()`, `settleWindows()`), and `tryOut` is the only place
   that changes a global for it.
 - `ui/desk`, `ui/map`, `ui/search`, `ui/design` and `ui/panel` know nothing of `ui/window`. What two of them need goes below both: the names of settings,
   rules and places are in `settings/`, a view in `ui/design`. A rule that is written down is checked against the code first. Evidence: this one

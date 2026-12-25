@@ -3,7 +3,7 @@ import AppKit
 import Common
 import Testing
 
-/// What the map shows while a window is held over a workspace is what comes out when it's dropped there
+/// What the map shows while a window is held over a workspace, or a workspace over a monitor, is what comes out when it's dropped there
 @MainActor
 @Suite(.serializedGlobally)
 struct DeskPreviewTest {
@@ -53,10 +53,17 @@ struct DeskPreviewTest {
         var trees: [LayoutDescription] = []
         var windows: [String] = []
         var cascade: [Int] = []
+        var all: [String] = []
+        var shown: [String] = []
+        var focus = ""
 
         @MainActor init(_ workspaces: [Workspace]) {
             trees = workspaces.flatMap { [$0.layoutDescription, $0.rootTilingContainer.layoutDescription] }
             cascade = workspaces.map(\.layoutMemory.cascadeStep)
+            all = Workspace.all.map(\.name)
+            shown = Monitor.all.sorted { $0.info.position.topLeftCorner.x < $1.info.position.topLeftCorner.x }.flatMap(\.children)
+                .compactMap { $0 as? WorkspacesContainer }.map { "\($0.visibleWorkspaceNameOrStale ?? "-") \($0.prevVisibleWorkspaceName ?? "-")" }
+            focus = "\(globalFocus.workspace.name) \(String(describing: globalFocus.windowOrNil?.windowId))"
             windows = workspaces.flatMap(\.allLeafWindowsRecursive).map {
                 "\($0.windowId) \($0.isFloatedByWorkspaceLayout) \($0.tiledOnFloatingWorkspace?.name ?? "-") \(String(describing: $0.floatingFrameToApply)) " +
                     "\(String(describing: $0.floatingFrameOfWorkspaceLayout)) \($0.isFullscreen) \($0.lifeStatus) \(String(describing: $0.lastAppliedLayoutPhysicalRect))"
@@ -164,6 +171,40 @@ struct DeskPreviewTest {
             assertEquals(State([a, b]), before)
         }
         Desk.shared.letGo()
+    }
+
+    enum WorkspaceDrop: CaseIterable { case hidden, shown, inPlaceOfTheFocusedOne, onNewMonitor }
+
+    @Test(arguments: WorkspaceDrop.allCases)
+    func testThePictureOfAWorkspaceOnAnotherMonitor(_ drop: WorkspaceDrop) async throws {
+        setTestMonitorSizes([CGSize(width: 1920, height: 1080), CGSize(width: 2560, height: 1440)])
+        gcMonitors()
+        config.persistentWorkspaces = ["a", "b", "c"]
+        let (first, second) = (globalSortedMonitorInfos[0], globalSortedMonitorInfos[1])
+        let c = Workspace.get(byName: "c")
+        // A new monitor shows an empty workspace, which goes away when another one is shown there
+        if drop != .onNewMonitor { #expect(second.takeWorkspace(c)) }
+        _ = second.visibleWorkspace // It's there from now on
+        for (id, workspace) in [(1, a), (2, a), (3, b), (4, c)] as [(UInt64, Workspace)] {
+            TestWindow.new(id: OpaqueWindowId(id), parent: workspace.rootTilingContainer)
+        }
+        #expect(a.focusWorkspace())
+        await settle()
+        let action: DeskAction = switch drop {
+            case .hidden, .onNewMonitor: .moveWorkspace("b", toMonitor: second.position)
+            case .shown: .moveWorkspace("a", toMonitor: second.position)
+            case .inPlaceOfTheFocusedOne: .moveWorkspace("c", toMonitor: first.position)
+        }
+        let (before, picture) = (State([a, b, c]), Desk.shared.picture)
+        Desk.shared.hold(for: action)
+        let promised = try #require(Desk.shared.pictureOfTheDrop)
+        #expect(promised != picture)
+        assertEquals(State([a, b, c]), before) // It was only tried
+        assertEquals(await action.perform(), .done)
+        Desk.shared.letGo()
+        await settle()
+        assertEquals(Desk.shared.picture, promised)
+        assertEquals(Desk.shared.picture.focusedWorkspace?.isVisible, true)
     }
 
     @Test func testItsDialogsGoAlong() async throws {

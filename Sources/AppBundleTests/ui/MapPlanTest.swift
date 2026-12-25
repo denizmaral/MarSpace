@@ -39,6 +39,73 @@ struct MapPlanTest {
         }
     }
 
+    /// Whichever workspace goes there from another one: with more columns the whole map gets a little smaller. All is there, and nothing goes over the edge
+    @Test func testTheMonitorUnderTheMouseStaysThere() throws {
+        for area in Self.areas {
+            for (first, second) in [(1, 1), (1, 5), (2, 5), (3, 4), (4, 1), (5, 5)] {
+                for empty in [0, 6, 30] {
+                    try eachWorkspaceGoes(on: .window(.zero, area: area), where: { _ in true }, desk([Self.laptop, Self.display], [first, second], empty: empty)) { before, after in
+                        #expect(abs(before.top - after.top) < 0.01, "\(first) \(second) \(empty) in \(area)")
+                        for screen in after.plan.screens.values { #expect(area.insetBy(dx: -0.01, dy: -0.01).contains(screen)) }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Where there is no room left for more, it moves a little
+    @Test func testTheMonitorUnderTheMouseStaysUnderItOnACrowdedMap() throws {
+        for area in Self.areas {
+            for workspaces in [[9, 3], [3, 9], [20, 20], [36, 1], [4, 2, 5]] {
+                let picture = desk([Self.laptop, Self.display, Self.laptop].dropLast(3 - workspaces.count), workspaces, empty: 30)
+                try eachWorkspaceGoes(on: .window(.zero, area: area), where: { _ in true }, picture) { before, after in
+                    for part in [0.1, 0.5, 0.9] {
+                        for heights in before.plan.heights.values where heights.lowerBound == before.top {
+                            let point = CGPoint(x: 0, y: before.top + (heights.upperBound - heights.lowerBound) * part)
+                            assertEquals(after.plan.monitor(at: point), before.plan.monitor(at: point), additionalMsg: "\(workspaces) in \(area)")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The other monitors too: the panel gets no smaller
+    @Test func testTheMonitorsStayWhereTheyAreInThePanel() throws {
+        for workspaces in [[1, 1], [4, 1], [1, 4], [7, 3], [4, 4, 4]] {
+            try eachWorkspaceGoes(on: .panel(width: 400), where: \.isListed, desk(workspaces.map { _ in Self.laptop }, workspaces)) { before, after in
+                assertEquals(after.top, before.top)
+                #expect(after.plan.size.height >= before.plan.size.height)
+            }
+        }
+    }
+
+    private typealias Map = (plan: MapPlan, top: CGFloat)
+
+    /// Each one to each other monitor
+    /// - Parameter check: the map before and after, with the top of the monitor that gets it
+    private func eachWorkspaceGoes(on stage: MapStage, where isOnTheMap: (WorkspacePicture) -> Bool, _ picture: DeskPicture, _ check: (Map, Map) -> Void) throws {
+        let before = MapPlan(picture, on: stage)
+        for (held, workspace) in picture.workspaces.enumerated() where !workspace.isEffectivelyEmpty {
+            for (target, monitor) in picture.monitors.enumerated() where target != workspace.monitorIndex {
+                var after = picture // As ``Monitor/takeWorkspace(_:)`` leaves it: its old monitor shows another one, or a new one
+                for index in after.workspaces.indices where after.workspaces[index].monitorIndex == target { after.workspaces[index].isVisible = false }
+                (after.workspaces[held].monitorIndex, after.workspaces[held].isVisible) = (target, true)
+                if after.workspace(shownOnMonitor: workspace.monitorIndex) == nil {
+                    let next = after.workspaces.firstIndex { $0.monitorIndex == workspace.monitorIndex && !$0.isEffectivelyEmpty }
+                    if let next { after.workspaces[next].isVisible = true } else {
+                        after.workspaces.append(WorkspacePicture(name: "new", monitorIndex: workspace.monitorIndex, isVisible: true, isEffectivelyEmpty: true))
+                    }
+                }
+                let plan = before.rearranged(for: after, keeping: monitor.position)
+                assertEquals(Set(plan.screens.keys), Set(after.workspaces.filter(isOnTheMap).map(\.name)))
+                check(
+                    (before, try #require(before.heights[monitor.position]).lowerBound), (plan, try #require(plan.heights[monitor.position]).lowerBound),
+                )
+            }
+        }
+    }
+
     @Test func testAllWorkspacesAreThereAndNoneCoversAnother() {
         for (monitors, workspaces, empty) in [
             ([Self.laptop], [1], 0), ([Self.laptop], [1], 35), ([Self.laptop], [8], 6), ([Self.laptop], [36], 0), ([Self.laptop], [80], 20),

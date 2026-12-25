@@ -76,6 +76,21 @@ struct MonitorTest {
         assertEquals(prevFocus?.windowOrNil, windows[0])
     }
 
+    /// The focus is never on a workspace that nobody sees: the one that takes its place gets it. One that has it keeps it wherever it goes
+    @Test func testAWorkspaceThatTakesThePlaceOfTheFocusedOneGetsTheFocus() {
+        setTestMonitorSizes([CGSize(width: 1920, height: 1080), CGSize(width: 1920, height: 1080)])
+        gcMonitors()
+        let (here, there) = (Workspace.get(byName: "here"), Workspace.get(byName: "there"))
+        #expect(globalSortedMonitorInfos[1].takeWorkspace(there))
+        #expect(here.focusWorkspace())
+        #expect(globalSortedMonitorInfos[0].takeWorkspace(there))
+        assertEquals(globalFocus.workspace, there)
+        #expect(globalSortedMonitorInfos[1].takeWorkspace(there))
+        assertEquals(globalFocus.workspace, there)
+        #expect(globalSortedMonitorInfos[1].takeWorkspace(here))
+        assertEquals(globalFocus.workspace, here)
+    }
+
     /// The second one has the focus at the end
     private func focusTwoWindows(of workspace: Workspace) async -> [TestWindow] {
         let windows = [1, 2].map { TestWindow.new(id: $0, parent: workspace.rootTilingContainer) }

@@ -30,6 +30,17 @@ struct MoveCommand: Command {
         switch currentWindow.windowParentCases {
             case nil: return .fail
             case .tilingContainer(let parent):
+                if args.boundaries == .allMonitorsOuterFrame,
+                   currentWindow.closestParent(hasInhabitedChildrenInDirection: direction, withLayout: nil) == nil
+                {
+                    guard let (monitors, index) = currentWindow.nodeMonitorInfo?.findRelativeMonitor(inDirection: direction) else {
+                        return .fail(io.err("Should never happen. Can't find the current monitor"))
+                    }
+                    if let monitor = monitors.getOrNil(atIndex: index) {
+                        // A step further, not a new home: no rule of its app comes from it, unlike from a move to a workspace or a monitor (`assignAppWorkspace`)
+                        return moveWindow(currentWindow, to: monitor, direction, io, focusFollowsWindow: globalFocus.windowOrNil == currentWindow, failIfNoop: false)
+                    }
+                }
                 guard let indexOfCurrent = currentWindow.ownIndex(in: .all) else { return .fail(io.err(bugPrompt())) }
                 if parent.orientation == direction.orientation,
                    let siblingIndex = parent.inhabitedSiblingIndex(of: indexOfCurrent, in: direction)
@@ -43,7 +54,7 @@ struct MoveCommand: Command {
                             return .succ
                     }
                 } else {
-                    return moveOut(tilingWindow: currentWindow, direction: direction, io, args, env)
+                    return moveOut(tilingWindow: currentWindow, direction: direction, io, args)
                 }
             case .floatingWindowsContainer: // floating window
                 return .fail(io.err("moving floating windows isn't yet supported")) // todo
@@ -58,42 +69,6 @@ struct MoveCommand: Command {
 @MainActor private func hitWorkspaceBoundaries(
     _ window: Window,
     _ workspace: Workspace,
-    _ io: CmdIo,
-    _ args: MoveCmdArgs,
-    _ direction: CardinalDirection,
-    _ env: CmdEnv,
-) -> BinaryExitCode {
-    switch args.boundaries {
-        case .workspace:
-            switch args.boundariesAction {
-                case .stop: return .succ
-                case .fail: return .fail
-                case .createImplicitContainer:
-                    // The columns of a scrolling workspace stay its root container
-                    if workspace.rootTilingContainer.layout == .scrolling { return .succ }
-                    createImplicitContainerAndMoveWindow(window, workspace, direction)
-                    return .succ
-            }
-        case .allMonitorsOuterFrame:
-            guard let (monitors, index) = window.nodeMonitorInfo?.findRelativeMonitor(inDirection: direction) else {
-                return .fail(io.err("Should never happen. Can't find the current monitor"))
-            }
-
-            if monitors.indices.contains(index) {
-                let moveNodeToMonitorArgs = MoveNodeToMonitorCmdArgs(target: .direction(direction))
-                    .with(\.windowId, window.windowId)
-                    .with(\.focusFollowsWindow, globalFocus.windowOrNil == window)
-
-                return MoveNodeToMonitorCommand(args: moveNodeToMonitorArgs).run(env, io)
-            } else {
-                return hitAllMonitorsOuterFrameBoundaries(window, workspace, args, direction)
-            }
-    }
-}
-
-@MainActor private func hitAllMonitorsOuterFrameBoundaries(
-    _ window: Window,
-    _ workspace: Workspace,
     _ args: MoveCmdArgs,
     _ direction: CardinalDirection,
 ) -> BinaryExitCode {
@@ -101,6 +76,8 @@ struct MoveCommand: Command {
         case .stop: return .succ
         case .fail: return .fail
         case .createImplicitContainer:
+            // The columns of a scrolling workspace stay its root container
+            if workspace.rootTilingContainer.layout == .scrolling { return .succ }
             createImplicitContainerAndMoveWindow(window, workspace, direction)
             return .succ
     }
@@ -113,7 +90,6 @@ private let moveOutMacosUnconventionalWindow = "moving macOS fullscreen, minimiz
     direction: CardinalDirection,
     _ io: CmdIo,
     _ args: MoveCmdArgs,
-    _ env: CmdEnv,
 ) -> BinaryExitCode {
     let proposedSibling = window.parents.first(where: { proposedSibling in
         return switch proposedSibling.parent?.cases {
@@ -144,7 +120,7 @@ private let moveOutMacosUnconventionalWindow = "moving macOS fullscreen, minimiz
             window.bind(to: parent, adaptiveWeight: WEIGHT_AUTO, index: ownIndex + direction.insertionOffset)
             return .succ
         case .workspace(let parent):
-            return hitWorkspaceBoundaries(window, parent, io, args, direction, env)
+            return hitWorkspaceBoundaries(window, parent, args, direction)
     }
 }
 

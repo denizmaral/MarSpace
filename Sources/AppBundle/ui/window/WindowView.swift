@@ -76,7 +76,7 @@ struct WindowView: View {
         .ignoresSafeArea()
         .onChange(of: model.store.settings.appearance.gaps, initial: true) { model.showGaps() }
         .environment(model.store)
-        .tint(Color(nsColor: .controlAccentColor))
+        .tint(.colorOfTheUser)
         .allowsWindowActivationEvents() // The first click already does something: it isn't only for bringing the window to the front
     }
 

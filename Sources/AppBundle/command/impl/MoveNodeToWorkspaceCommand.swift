@@ -24,6 +24,7 @@ struct MoveNodeToWorkspaceCommand: Command {
             case .direct(let name):
                 targetWorkspace = Workspace.get(byName: name.raw)
         }
+        assignAppWorkspace(of: window, targetWorkspace)
         return moveWindowToWorkspace(window, targetWorkspace, io, focusFollowsWindow: args.focusFollowsWindow, failIfNoop: args.failIfNoop)
     }
 }
@@ -36,7 +37,6 @@ func moveWindowToWorkspace(_ window: Window, _ targetWorkspace: Workspace, _ io:
         focusLogger.notice("\(message, privacy: .public)")
         return failIfNoop ? .fail(io.err(message)) : .succ(io.err(message))
     }
-    assignAppWorkspace(of: window, targetWorkspace) // A move by the user: the rule of the app moves its windows there
     if source == targetWorkspace {
         return switch failIfNoop {
             case true: .fail
@@ -50,11 +50,13 @@ func moveWindowToWorkspace(_ window: Window, _ targetWorkspace: Workspace, _ io:
 
 extension Window {
     /// What the move of a window to another workspace changes in the trees: the window, and what goes along with it
+    /// - Parameter index: among the tiles. A scrolling workspace doesn't follow it: the end of its strip can be far beside the screen
     @MainActor
     func move(to target: Workspace, index: Int? = nil) {
         let source = nodeWorkspace
-        // A scrolling workspace puts it next to the most recent column, like a new window
-        if index == nil && !isFloating && (config.newWindowPlacement.splitsAnchorWindow || target.rootTilingContainer.layout == .scrolling) {
+        // Next to the last used column, which is in sight, like a new window
+        let isNewColumn = target.rootTilingContainer.layout == .scrolling
+        if !isFloating && (isNewColumn || index == nil && config.newWindowPlacement.splitsAnchorWindow) {
             bindAsNewTilingWindow(to: target)
         } else {
             let container: NonLeafTreeNodeObject = isFloating ? target.floatingWindowsContainer : target.rootTilingContainer

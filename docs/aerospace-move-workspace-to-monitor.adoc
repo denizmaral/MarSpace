@@ -21,6 +21,7 @@ aerospace move-workspace-to-monitor [-h|--help] [--workspace <workspace>] [--] <
 // tag::body[]
 {manpurpose}
 Focus follows the focused workspace, so the workspace stays focused.
+A workspace that takes the place of the focused one (`--workspace`) gets the focus.
 
 The command fails for workspaces xref:guide.adoc#assign-workspaces-to-monitors[that have monitor force assignment].
 

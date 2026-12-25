@@ -48,7 +48,7 @@ struct ShortcutTableTest {
         let (config, problems, table) = compile(shortcuts)
         assertEquals(table.claims(chord, inMode: mainModeId).map(\.source), [.workspace("1"), .shortcut(shortcuts.ids[0]), .shortcut(shortcuts.ids[1])])
         assertEquals(table.winner(chord, inMode: mainModeId)?.source, .shortcut(shortcuts.ids[1]))
-        assertEquals(config.modes[mainModeId]?.bindings["alt-ctrl-1"]?.commands.shellOfCommandsDescription, "focus right")
+        assertEquals(config.modes[mainModeId]?.bindings["alt-ctrl-1"]?.commands.shellOfCommandsDescription, Action.focus(.right).commandLine)
         assertEquals(problems.map(\.place), [.shortcut(shortcuts.ids[0]), .shortcut(shortcuts.ids[1])])
         assertEquals(problems.map(\.message), ["It's also the shortcut of a workspace", "The shortcut is used twice"])
     }

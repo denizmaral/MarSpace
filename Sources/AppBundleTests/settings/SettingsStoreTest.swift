@@ -322,7 +322,7 @@ struct SettingsStoreTest {
         let after = registeredHotkeys
         assertEquals(after.count, 2)
         assertEquals(after.count(where: { new in before.contains { $0 === new } }), 1) // F17: the same hotkey
-        assertEquals(config.modes[mainModeId]?.bindings.values.map(\.commands.shellOfCommandsDescription).sorted(), ["focus down", "focus up"])
+        assertEquals(config.modes[mainModeId]?.bindings.values.map(\.commands.shellOfCommandsDescription).sorted(), [Action.focus(.down), .focus(.up)].map(\.commandLine))
     }
 
     /// The mode that the user is in is removed in the window of MarSpace: its shortcuts are gone, the one that leaves it too

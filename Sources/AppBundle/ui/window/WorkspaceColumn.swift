@@ -71,7 +71,7 @@ struct WorkspaceColumn: View {
     private var monitorMenu: some View {
         let name = monitors.getOrNil(atIndex: workspace.monitorIndex)?.name ?? ""
         if workspace.isAssignedToMonitor {
-            Text(name).font(.body14).foregroundStyle(.quiet).help("Your settings keep it on this monitor")
+            Text(name).font(.body14).foregroundStyle(.quiet).help(DeskAction.Refusal.workspaceIsKept.message)
         } else {
             Choice(title: "Monitor", value: name) {
                 ForEach(monitors, id: \.position) { monitor in

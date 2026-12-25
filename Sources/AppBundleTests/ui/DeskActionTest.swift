@@ -62,16 +62,15 @@ struct DeskActionTest {
         assertEquals(a.rootTilingContainer.layoutDescription, .h_tiles([.window(1)]))
     }
 
-    /// The settings keep the workspace on its monitor: the command has the words
-    @Test func testARefusalInTheWordsOfTheCommand() async throws {
+    /// The words of the command are for who knows the command line
+    @Test func testAWorkspaceThatTheSettingsKeepOnItsMonitor() async {
         setTestMonitorSizes(Array(repeating: CGSize(width: 1920, height: 1080), count: 2))
         gcMonitors()
         config.workspaceToMonitorForceAssignment = ["b": [.sequenceNumber(1)]]
         TestWindow.new(id: 1, parent: b.rootTilingContainer)
         let action = DeskAction.moveWorkspace("b", toMonitor: globalSortedMonitorInfos[1].position)
-        let result = try #require(await (try action.command)?.run(.defaultEnv, .emptyStdin))
-        #expect(!result.stderr.isEmpty)
-        assertEquals(await action.perform(), .refused(.words(result.stderr.joined(separator: "\n"))))
+        assertEquals(await action.perform(), .refused(.workspaceIsKept))
+        assertEquals(b.workspaceMonitorInfo.position, .ofMainMonitor)
     }
 
     /// The test monitors are equal displays: same name, same size

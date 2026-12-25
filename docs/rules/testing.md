@@ -25,6 +25,8 @@ paths:
 - A test of a function doesn't compare two of its own results: both sides have the same mistake. It compares with a value or goes
   back through the reader. Evidence: `SettingsTest.testTypedActionsBuildTheCommandsOfTheirCommandLines` compared the descriptions
   of two equal commands, and the description of `workspace 1#main` meant the workspace 1.
+- What is beside a window, and where a workspace ends, is tried with a column too (`h[1, v[2, 3]]`): with two tiles side by side the container of the window is the
+  root. Evidence: "Move" went on to the next monitor only from the root, and its tests had two tiles (`NextMonitorTest.testAWindowOfAColumnGoesOnAtOnce`).
 - A test shows nothing on the Mac that it runs on, and never takes its keyboard: somebody works there. Its windows are transparent, behind all others
   and never activated (`WindowMouse`), and it opens no menu: that one is above everything and takes every key. Evidence: a test that chose
   from the menu of "Add Shortcut" interrupted the typing of the owner. A panel that doesn't activate its app gets the keyboard with a click, and with
