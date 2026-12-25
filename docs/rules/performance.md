@@ -12,3 +12,5 @@ paths:
   (instructions with `proc_pid_rusage`, accessibility calls), and say the load beside the numbers. A threshold is for our own work, so that a
   line in the log is an error of MarSpace. Memory is a course, not one value: Core Animation gives buffers back seconds after a window
   opened. Evidence: `FrameTimes.overworked`, "Measured" in `dev-docs/window-architecture.md`.
+- A limit for what the user does (a key, a click) is compared with all that it costs, not with one call: SwiftUI can read a computed property
+  several times for one change. Count the calls in the real view. Evidence: `SearchModelTest.testAKeySearchesOnce`.

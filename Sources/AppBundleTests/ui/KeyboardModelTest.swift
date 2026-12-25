@@ -267,7 +267,7 @@ final class KeyboardModelTest {
     /// The command line of the action that it replaces is a place to start from. A new one has none
     @Test func testWhereACustomCommandStarts() {
         func custom(_ previous: Action?) -> Action {
-            ActionKind.custom.defaultAction(previous: previous, mode: mainModeId, workspace: "1", context: .shortcut)
+            ActionKind.custom.standardAction(previous: previous, mode: mainModeId, workspace: "1", context: .shortcut)
         }
         assertEquals(custom(.balanceSizes), .custom("balance-sizes"))
         assertEquals(custom(nil), .custom(""))

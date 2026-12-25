@@ -37,7 +37,7 @@ let subcommandDescriptions = [
     ["  reload-config", "Reload the settings"],
     ["  resize", "Resize the focused window"],
     ["  run-callback", "Run the window rules and the automations on demand"],
-    ["  search", "Search for a window or a workspace and go there"],
+    ["  search", "Search for windows, workspaces and commands"],
     ["  split", "Split focused window"],
     ["  subscribe", "Subscribe to AeroSpace events and receive notifications via socket"],
     ["  summon-workspace", "Move the requested workspace to the focused monitor."],

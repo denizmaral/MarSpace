@@ -28,6 +28,15 @@ struct SearchSlipsTest {
         assertEquals(titles(typed).first, first)
     }
 
+    /// The commands beside them take nothing away: what is typed for an app finds that app
+    @Test(arguments: [
+        ("safri", "Safari"), ("terminl", "Terminal"), ("calender", "Calendar"), ("mial", "Mail"), ("xocde", "Xcode"), ("obsidna", "Obsidian"), ("1passwrod", "1Password"),
+        ("visaul studio", "Visual Studio Code"), ("spoitfy", "Spotify"), ("focsu lfet", "Focus left"), ("balnce", "Balance the sizes"),
+    ])
+    func testASlipFindsItBesideTheCommands(typed: String, first: String) {
+        assertEquals(FullDesk.withCommands.found(by: typed, limit: 1).map(\.title), [first])
+    }
+
     /// The gaps have their name from the heading above them. The whole word is before the beginning of another one, "pas" of 1Password
     @Test func testTheHeadingOfASettingToo() {
         assertEquals(found("gpas").prefix(3).map(\.target), [.setting(.gapsBetweenWindows), .setting(.gapsAtTheEdges), .setting(.noGapsAroundSingleWindow)])
@@ -73,13 +82,14 @@ struct SearchSlipsTest {
     ])
     func testNoiseIsNotShown(typed: String) {
         assertEquals(titles(typed), [])
+        assertEquals(FullDesk.withCommands.found(by: typed, limit: .max).map(\.title), [])
     }
 }
 
 /// How far a word is from others
 struct TypedWordTest {
     @Test func testTheSlipsAreCounted() {
-        func slips(_ typed: String, _ word: String) -> Int? { TypedWord(typed).closest(of: [word[...]], slips: 2)?.slips }
+        func slips(_ typed: String, _ word: String) -> Int? { TypedWord(typed).match(word[...], slips: 2)?.slips }
         assertEquals(slips("mail", "mail"), 0)
         assertEquals(slips("mal", "mail"), 1)
         assertEquals(slips("maul", "mail"), 1)
@@ -94,11 +104,13 @@ struct TypedWordTest {
     }
 
     @Test func testTheClosestWordCounts() {
-        func closest(_ words: [Substring]) -> (slips: Int, extent: TypedWord.Extent)? { TypedWord("calender").closest(of: words, slips: 2) }
+        var typed = MistypedWord(TypedWord("calender"))
+        func closest(_ words: [Substring], slips: Int = 2) -> TypedWord.Match? { typed.closest(of: words, slips: slips) }
         #expect(closest(["colander", "calendar"])! == (1, .wholeWord))
         #expect(closest(["calendars", "calendar", "colander"])! == (1, .wholeWord))
         #expect(closest(["calendars"])! == (1, .beginning))
         #expect(closest(["mail", "terminal"]) == nil)
+        #expect(closest(["colander"], slips: 1) == nil) // Two slips: it was close enough before
     }
 
     @Test func testALongerWordMayHaveMoreSlips() {
@@ -151,17 +163,22 @@ enum FullDesk {
         ("Z", "zoom.us", "Zoom Meeting"),
     ]
 
+    private static let ids = windows.indices.map { OpaqueWindowId(UInt64($0 + 1)) }
+    private static let titles = Dictionary(uniqueKeysWithValues: zip(ids, windows.map(\.title)))
+    private static let picture = DeskPicture(workspaces: Settings.defaults.workspaces.persistent.map { name in
+        let windows = zip(ids, windows).filter { $1.workspace == name }.map { WindowPicture(id: $0, appName: $1.app) }
+        return WorkspacePicture(name: name, isEffectivelyEmpty: windows.isEmpty, windows: windows)
+    })
+
+    /// The search over all apps
+    static let withCommands = Search(picture, titles: titles, recent: [], Settings.defaults.compile().shortcuts, modes: [mainModeId], mode: mainModeId, windowsAboveTheCommands: 7)
+
     static let search: Search = {
-        let ids = windows.indices.map { OpaqueWindowId(UInt64($0 + 1)) }
         var settings = Settings.defaults
         settings.windowRules = [
             Settings.WindowRule(condition: .init(appBundleId: "com.example.calculator"), actions: [.layout([.floating])]),
             Settings.WindowRule(condition: .init(appBundleId: "com.example.podcasts"), actions: [.moveWindowToWorkspace("S")]),
         ]
-        let picture = DeskPicture(workspaces: settings.workspaces.persistent.map { name in
-            let windows = zip(ids, windows).filter { $1.workspace == name }.map { WindowPicture(id: $0, appName: $1.app) }
-            return WorkspacePicture(name: name, isEffectivelyEmpty: windows.isEmpty, windows: windows)
-        })
-        return Search(picture, titles: Dictionary(uniqueKeysWithValues: zip(ids, windows.map(\.title))), recent: [], settings)
+        return Search(picture, titles: titles, recent: [], settings)
     }()
 }

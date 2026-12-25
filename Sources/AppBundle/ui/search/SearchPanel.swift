@@ -2,8 +2,8 @@ import AppKit
 import Common
 import SwiftUI
 
-/// The search over all apps: opened from anywhere with the shortcut of the action, it goes to a window or a workspace. MarSpace doesn't
-/// become the active app for it, so Escape leaves everything as it was. The panel exists only while it's open
+/// The search over all apps: opened from anywhere with the shortcut of the action, it goes to a window or a workspace, or does what a shortcut
+/// can do. MarSpace doesn't become the active app for it, so Escape leaves everything as it was. The panel exists only while it's open
 @MainActor
 final class SearchPanel: NSObject, NSWindowDelegate {
     static let shared = SearchPanel()
@@ -17,13 +17,14 @@ final class SearchPanel: NSObject, NSWindowDelegate {
     private override init() {}
 
     /// The same shortcut closes it
-    func toggle() {
-        if model == nil { open() } else { close() }
+    func toggle(_ store: SettingsStore = .shared) {
+        if model == nil { open(store) } else { close() }
     }
 
-    private func open() {
+    private func open(_ store: SettingsStore) {
         let start = ContinuousClock.now
-        let model = SearchModel(.desk) { [weak self] target in self?.go(to: target) }
+        let mode = activeMode ?? mainModeId
+        let model = SearchModel(.desk(store, mode: mode)) { [weak self] target in self?.open(target, store, mode: mode) }
         self.model = model
         if isUnitTest { return }
         let window = makeWindow(for: model)
@@ -59,12 +60,27 @@ final class SearchPanel: NSObject, NSWindowDelegate {
         resetFocusFollowsMouse(because: "the search was closed") // The mouse may be over another window by now
     }
 
-    private func go(to target: Search.Target) {
+    private func open(_ target: Search.Target, _ store: SettingsStore, mode: String) {
         close()
         switch target {
             case .window(let id): DeskAction.goToWindow(id).start()
             case .workspace(let name): DeskAction.goToWorkspace(name).start()
+            case .binding(let chord):
+                run("the shortcut \(KeyLabels.symbols(chord))") { store.compiled.shortcuts.winner(chord, inMode: mode)?.binding?.commands }
+            case .run(let action): run(action.commandLine) { action.command.cmdOrNil }
             case .setting, .shortcut, .rule, .action: break // They aren't on the desk
+        }
+    }
+
+    /// The panel is gone: why nothing happened is only in the log
+    private func run(_ what: String, _ commands: @escaping @MainActor () -> Shell<any Command>?) {
+        Task.startUnstructured { @MainActor in
+            guard let token: RunSessionGuard = .isServerEnabled else { return windowsLogger.notice("search: \(what, privacy: .public) isn't done, MarSpace is off") }
+            try await runShortcut(token) {
+                let commands = commands()
+                if commands == nil { windowsLogger.error("search: \(what, privacy: .public) isn't done, it has no command") }
+                return commands
+            }
         }
     }
 

@@ -28,39 +28,62 @@ struct TypedWord {
         return (part == .sentence ? letters.count - Self.furtherLettersInASentence : letters.count) / Self.lettersForASlip
     }
 
-    /// The closest of the words that this one begins with at most so many slips.
+    typealias Match = (slips: Int, extent: Extent)
+
+    /// nil: the other word doesn't begin with this one, not with so many slips either.
     ///
     /// The table of the edit distance ("optimal string alignment"), with a row for each letter of the other word: `row[n]` is the number of
     /// slips between that word so far and the first `n` letters that were typed. So the last cells of the rows are the distances to the
     /// beginnings of the word. A row whose cells are all over the limit ends it: for most words the second or the third one
-    func closest(of words: [Substring], slips limit: Int) -> (slips: Int, extent: Extent)? {
-        let nothingRead = Array(0 ... letters.count)
-        var (row, previous, beforePrevious) = (nothingRead, nothingRead, nothingRead)
-        var closest: (slips: Int, extent: Extent)? = nil
+    func match(_ word: Substring, slips limit: Int) -> Match? {
         // A word with too few letters can't be it. It has at least as many bytes, and those needn't be counted
-        for word in words where word.utf8.count >= letters.count - limit {
-            row = nothingRead
-            var fewest = letters.count
-            var previousLetter: Unicode.Scalar? = nil
-            for (index, letter) in word.unicodeScalars.enumerated() {
-                (beforePrevious, previous, row) = (previous, row, beforePrevious)
-                row[0] = index + 1
-                var fewestOfTheRow = row[0]
-                for (column, typed) in letters.enumerated() {
-                    var slips = min(previous[column] + (typed == letter ? 0 : 1), previous[column + 1] + 1, row[column] + 1)
-                    if column > 0, typed == previousLetter, letters[column - 1] == letter {
-                        slips = min(slips, beforePrevious[column - 1] + 1)
-                    }
-                    row[column + 1] = slips
-                    fewestOfTheRow = min(fewestOfTheRow, slips)
+        guard word.utf8.count >= letters.count - limit else { return nil }
+        var row = Array(0 ... letters.count) // Nothing is read yet
+        var (previous, beforePrevious) = (row, row)
+        var fewest = letters.count
+        var previousLetter: Unicode.Scalar? = nil
+        for (index, letter) in word.unicodeScalars.enumerated() {
+            (beforePrevious, previous, row) = (previous, row, beforePrevious)
+            row[0] = index + 1
+            var fewestOfTheRow = row[0]
+            for (column, typed) in letters.enumerated() {
+                var slips = min(previous[column] + (typed == letter ? 0 : 1), previous[column + 1] + 1, row[column] + 1)
+                if column > 0, typed == previousLetter, letters[column - 1] == letter {
+                    slips = min(slips, beforePrevious[column - 1] + 1)
                 }
-                if fewestOfTheRow > limit { break }
-                fewest = min(fewest, row[letters.count])
-                previousLetter = letter
+                row[column + 1] = slips
+                fewestOfTheRow = min(fewestOfTheRow, slips)
             }
-            if fewest > limit { continue }
-            let match = (slips: fewest, extent: row[letters.count] == fewest ? Extent.wholeWord : .beginning)
-            if closest.map({ match < $0 }) ?? true { closest = match }
+            if fewestOfTheRow > limit { break }
+            fewest = min(fewest, row[letters.count])
+            previousLetter = letter
+        }
+        if fewest > limit { return nil }
+        return (slips: fewest, extent: row[letters.count] == fewest ? .wholeWord : .beginning)
+    }
+}
+
+/// A typed word that begins nothing, while one search looks for it among the words of all entries. The commands have the same few words again and
+/// again: each is compared once
+struct MistypedWord {
+    let typed: TypedWord
+    /// By how many slips were allowed
+    private var known: [Int: [Substring: TypedWord.Match?]] = [:]
+
+    init(_ typed: TypedWord) { self.typed = typed }
+
+    /// The closest of the words that this one begins with at most so many slips
+    mutating func closest(of words: [Substring], slips limit: Int) -> TypedWord.Match? {
+        var closest: TypedWord.Match? = nil
+        for word in words {
+            let match: TypedWord.Match?
+            if let before = known[limit]?[word] {
+                match = before
+            } else {
+                match = typed.match(word, slips: limit)
+                known[limit, default: [:]].updateValue(match, forKey: word)
+            }
+            if let match, closest.map({ match < $0 }) ?? true { closest = match }
         }
         return closest
     }
