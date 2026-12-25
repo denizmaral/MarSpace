@@ -93,7 +93,7 @@ open class Window: TreeNode, Hashable {
 
     @MainActor
     @discardableResult
-    override func bind(to newParent: NonLeafTreeNodeObject, adaptiveWeight: CGFloat, index: Int) -> BindingData? {
+    override func bind(to newParent: NonLeafTreeNodeObject, adaptiveWeight: CGFloat, index: Int, recency: BindingRecency = .most) -> BindingData? {
         // Placed somewhere else (e.g. moved by a command) while in a macOS native state: it doesn't go back to its old place
         if tilingSlot != nil,
            !(newParent is MacosFullscreenWindowsContainer || newParent is MacosHiddenAppsWindowsContainer || newParent is MacosMinimizedWindowsContainer)
@@ -104,7 +104,7 @@ open class Window: TreeNode, Hashable {
             isPinned = false
             poppedOut = nil
         }
-        return super.bind(to: newParent, adaptiveWeight: adaptiveWeight, index: index)
+        return super.bind(to: newParent, adaptiveWeight: adaptiveWeight, index: index, recency: recency)
     }
 
     /// Unbinds the window that was closed

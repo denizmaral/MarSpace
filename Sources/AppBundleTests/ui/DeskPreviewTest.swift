@@ -54,6 +54,7 @@ struct DeskPreviewTest {
         var windows: [String] = []
         var cascade: [Int] = []
         var all: [String] = []
+        var homes: [DisplayId?] = []
         var shown: [String] = []
         var focus = ""
 
@@ -61,8 +62,9 @@ struct DeskPreviewTest {
             trees = workspaces.flatMap { [$0.layoutDescription, $0.rootTilingContainer.layoutDescription] }
             cascade = workspaces.map(\.layoutMemory.cascadeStep)
             all = Workspace.all.map(\.name)
+            homes = Workspace.all.map(\.home)
             shown = Monitor.all.sorted { $0.info.position.topLeftCorner.x < $1.info.position.topLeftCorner.x }.flatMap(\.children)
-                .compactMap { $0 as? WorkspacesContainer }.map { "\($0.visibleWorkspaceNameOrStale ?? "-") \($0.prevVisibleWorkspaceName ?? "-")" }
+                .compactMap { $0 as? WorkspacesContainer }.map { "\($0.visibleWorkspaceNameOrStale ?? "-") \($0.prevVisibleWorkspaceName ?? "-") \($0.workspaceThatIsElsewhere ?? "-")" }
             focus = "\(globalFocus.workspace.name) \(String(describing: globalFocus.windowOrNil?.windowId))"
             windows = workspaces.flatMap(\.allLeafWindowsRecursive).map {
                 "\($0.windowId) \($0.isFloatedByWorkspaceLayout) \($0.tiledOnFloatingWorkspace?.name ?? "-") \(String(describing: $0.floatingFrameToApply)) " +

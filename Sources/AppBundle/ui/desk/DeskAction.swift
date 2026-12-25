@@ -140,7 +140,7 @@ enum DeskAction: Equatable {
     @MainActor
     private var isWorkspaceKept: Bool {
         guard case .moveWorkspace(let name, _) = self else { return false }
-        return Workspace.all.first { $0.name == name }?.forceAssignedMonitorInfo != nil
+        return Workspace.all.first { $0.name == name }?.assignedMonitor != nil
     }
 
     /// The user leaves the picture for what is on the screen

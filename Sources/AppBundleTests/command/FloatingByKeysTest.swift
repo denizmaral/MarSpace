@@ -86,7 +86,7 @@ struct FloatingByKeysTest {
         setTestMonitorSizes([size, size])
         gcMonitors()
         let other = Workspace.get(byName: name)
-        #expect(globalSortedMonitorInfos[1].setVisibleWorkspace(other))
+        #expect(globalSortedMonitorInfos[1].takeWorkspace(other))
         return other
     }
 

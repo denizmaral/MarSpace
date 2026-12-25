@@ -11,11 +11,12 @@ import Common
 ///
 /// `change` can't await: no session sees the trees that are tried. It must not send frames (lay out with
 /// `Workspace.tilesOnTheScreen()`, not with `layoutWorkspace()`), and it changes only the nodes of the workspaces, which one each monitor shows,
-/// which ones there are, the focus and the minimized windows (a window that leaves its place gives its weight back to its dwindle split anchor, which may be
+/// which ones there are and their homes, the focus and the minimized windows (a window that leaves its place gives its weight back to its dwindle split anchor, which may be
 /// minimized, see `returnWeightToDwindleSplitAnchor()`)
 /// - Parameter gaps: what is tried is laid out with them. nil: with those of the engine
 @MainActor
 func tryOut<T>(_ workspaces: [Workspace], gaps: Gaps? = nil, _ change: () -> T) -> T {
+    MonitorNodes.arrangeIfNeeded() // Not in the middle of it: the nodes of the monitors aren't taken back
     var nodes: [TreeNode] = []
     var seen: Set<ObjectIdentifier> = []
     func collect(_ node: TreeNode) {
@@ -37,6 +38,7 @@ func tryOut<T>(_ workspaces: [Workspace], gaps: Gaps? = nil, _ change: () -> T) 
     let places = nodes.compactMap { $0 as? Window }.map { ($0, $0.placeState) }
     let shown = nodes.compactMap { $0 as? WorkspacesContainer }.map { ($0, $0.shownState) }
     let all = Workspace.all
+    let homes = all.map { ($0, $0.home) }
     let memories = workspaceLayoutMemories // The next step of the cascade of a floating workspace
     let manipulated = currentlyManipulatedWithMouseWindowId
     currentlyManipulatedWithMouseWindowId = nil
@@ -51,6 +53,7 @@ func tryOut<T>(_ workspaces: [Workspace], gaps: Gaps? = nil, _ change: () -> T) 
         for (window, state) in places { window.restore(state) }
         for (container, state) in shown { container.restore(state) }
         Workspace.restore(all: all)
+        for (workspace, home) in homes { workspace.home = home }
         workspaceLayoutMemories = memories
     }
     return keepingTheFocus(change)

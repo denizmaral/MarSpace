@@ -355,9 +355,9 @@ struct WorkspaceInTheHandTest {
         setTestMonitorSizes([Self.size, Self.size])
         gcMonitors()
         (a, b, other) = (Workspace.get(byName: "a"), Workspace.get(byName: "b"), Workspace.get(byName: "other"))
-        #expect(globalSortedMonitorInfos[0].setVisibleWorkspace(b))
-        #expect(globalSortedMonitorInfos[0].setVisibleWorkspace(a))
-        #expect(globalSortedMonitorInfos[1].setVisibleWorkspace(other))
+        #expect(globalSortedMonitorInfos[0].takeWorkspace(b))
+        #expect(globalSortedMonitorInfos[0].takeWorkspace(a))
+        #expect(globalSortedMonitorInfos[1].takeWorkspace(other))
         #expect(a.focusWorkspace())
         for (id, workspace) in [(1, a), (2, a), (3, b), (4, other)] as [(UInt64, Workspace)] {
             TestWindow.new(id: OpaqueWindowId(id), parent: workspace.rootTilingContainer)

@@ -88,6 +88,10 @@ Async functions take a `CancellationMode` (`.cancellable` / `.nonCancellable`). 
   - a `rootTilingContainer`;
   - a `floatingWindowsContainer`;
   - containers for macOS-minimized, fullscreen, hidden-app and popup windows.
+- A `Monitor` node belongs to a display (`DisplayId`), not to a position: `MonitorNodes` matches the nodes to the screens and keeps those of displays that
+  are away. On which monitor a workspace is follows from one rule, `Workspace.monitorToBeOn`: the assignment of the settings, else its `home` (the display
+  where the user put it), else the main monitor. `Workspace.placeWorkspaces()` applies it in every session. Only `MonitorInfo.takeWorkspace` moves a
+  workspace for the user: a workspace that is bound to another monitor in any other way is taken back.
 - A `TilingContainer` has an `orientation` (`.h`/`.v`) and a `layout` (`.tiles`/`.accordion`, and `.scrolling` for the root only: columns on a strip longer than the screen, see `Layout.scrolling` and `layoutScrolling`).
 - A workspace tiles, scrolls or floats (`WorkspaceLayout`, `workspace-layout`, `tree/workspaceLayouts.swift`). It remembers the tree of each layout it leaves (`WorkspaceLayoutMemory`, by workspace name). The windows that a floating workspace floated are marked (`isFloatedByWorkspaceLayout`). `Workspace.applyFloatingLayouts()` runs in the refresh sessions, after the window rules: it floats the tiles that come to floating workspaces, and tiles the marked windows that left them.
 - `TreeNode` (`TreeNode.swift`) owns binding and unbinding, per-child `adaptiveWeight` (sizes inside `tiles` containers), and a most-recently-used child stack that drives focus and new-window placement.

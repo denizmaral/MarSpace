@@ -23,6 +23,10 @@ aerospace move-workspace-to-monitor [-h|--help] [--workspace <workspace>] [--] <
 Focus follows the focused workspace, so the workspace stays focused.
 A workspace that takes the place of the focused one (`--workspace`) gets the focus.
 
+The workspace belongs to that monitor from then on: when the monitor is unplugged, the workspace goes to the main monitor, and
+it returns when the monitor is plugged in again. Moving it to the monitor that it's on changes nothing, also while the one that it belongs
+to is unplugged.
+
 The command fails for workspaces xref:guide.adoc#assign-workspaces-to-monitors[that have monitor force assignment].
 
 // =========================================================== Options

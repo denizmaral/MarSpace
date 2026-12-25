@@ -20,7 +20,7 @@ struct WorkspaceOnAnotherMonitorTest {
         for (index, name) in ["hidden", "c", "a", "b"].enumerated() {
             let workspace = Workspace.get(byName: name)
             TestWindow.new(id: OpaqueWindowId(UInt64(index + 1)), parent: workspace.rootTilingContainer)
-            #expect((name == "b" ? second : first).setVisibleWorkspace(workspace))
+            #expect((name == "b" ? second : first).takeWorkspace(workspace))
         }
         #expect(Workspace.get(byName: "b").focusWorkspace())
     }

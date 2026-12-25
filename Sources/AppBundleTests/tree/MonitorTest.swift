@@ -12,33 +12,30 @@ struct MonitorTest {
 
     @Test func testMonitorFollowsTheScreenThatTookItsPlace() async throws {
         defer { gcMonitors() } // The monitor of the tests again
-        let monitor = mainMonitorInfo.toMonitorOrRearrangeMonitors()
         let workspace = globalFocus.workspace
         let windows = [TestWindow.new(id: 1, parent: workspace.rootTilingContainer), TestWindow.new(id: 2, parent: workspace.rootTilingContainer)]
 
         let builtIn = ScreenForTest(name: "Built-in Retina Display", rect: Rect(topLeftX: 0, topLeftY: 0, width: 1800, height: 1169))
         gcMonitors([builtIn])
-        #expect(mainMonitorInfo.toMonitorOrRearrangeMonitors() === monitor) // With its workspaces
         assertEquals(workspace.workspaceMonitorInfo.rect, builtIn.rect)
+        #expect(workspace.isVisible)
 
         try await workspace.layoutWorkspace()
         assertEquals(windows.map { $0.lastAppliedLayoutPhysicalRect?.width }, [900, 900])
         assertEquals(windows.map { $0.lastAppliedLayoutPhysicalRect?.minY }, [40, 40])
     }
 
-    @Test func testTwoEqualMonitorsHaveTwoPositions() throws {
+    @Test func testTwoEqualMonitorsHaveTwoPositions() {
         let size = CGSize(width: 1920, height: 1080)
         setTestMonitorSizes([size, size])
         gcMonitors()
         let positions = globalSortedMonitorInfos.map(\.position)
         assertEquals(positions.map(\.topLeftCorner), [.zero, CGPoint(x: 1920, y: 0)])
-        let second = try #require(positions.last)
-        assertEquals(second.monitorInfo?.monitorId_oneBased, 2)
+        assertEquals(Monitor.all.count, 2)
 
         resetTestMonitors() // It's unplugged
         gcMonitors()
-        assertEquals(second.monitorInfo?.monitorId_oneBased, nil)
-        assertEquals(MonitorPosition.ofMainMonitor.monitorInfo?.monitorId_oneBased, 1)
+        assertEquals(Monitor.all.map(\.info.position), [.ofMainMonitor])
     }
 
     /// The number of a monitor counts from the left. The focus is where it was: no callback runs, and `focus-back-and-forth` knows
@@ -132,6 +129,7 @@ struct MonitorTest {
 
 private struct ScreenForTest: MonitorInfo {
     let monitorAppKitNsScreenScreensId = 1
+    let cgDisplayId: CGDirectDisplayID = 2 // Not the one that a test begins with
     let name: String
     let rect: Rect
     var dockHeight: CGFloat = 0

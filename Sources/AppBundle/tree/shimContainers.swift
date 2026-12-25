@@ -7,6 +7,8 @@ final class FloatingWindowsContainer: TreeNode, NonLeafTreeNodeObject {
 final class WorkspacesContainer: TreeNode, NonLeafTreeNodeObject {
     var visibleWorkspaceNameOrStale: String? = nil
     var prevVisibleWorkspaceName: String? = nil
+    /// The screens changed, and the workspace that the monitor showed went to another one: the visible one only stands in for it
+    var workspaceThatIsElsewhere: String? = nil
     /// What the monitor showed when the focus left it, see ``MonitorInfo/space``
     var spaceWhenTheFocusLeft: MonitorSpace = .desktop
     @MainActor init(parent: Monitor) { super.init(parent: parent, adaptiveWeight: 1, index: INDEX_BIND_LAST) }
@@ -15,15 +17,20 @@ final class WorkspacesContainer: TreeNode, NonLeafTreeNodeObject {
     struct ShownState {
         fileprivate let visible: String?
         fileprivate let previous: String?
+        fileprivate let elsewhere: String?
         fileprivate let spaceWhenTheFocusLeft: MonitorSpace
     }
 
     @MainActor var shownState: ShownState {
-        ShownState(visible: visibleWorkspaceNameOrStale, previous: prevVisibleWorkspaceName, spaceWhenTheFocusLeft: spaceWhenTheFocusLeft)
+        ShownState(
+            visible: visibleWorkspaceNameOrStale, previous: prevVisibleWorkspaceName, elsewhere: workspaceThatIsElsewhere,
+            spaceWhenTheFocusLeft: spaceWhenTheFocusLeft,
+        )
     }
 
     @MainActor func restore(_ state: ShownState) {
-        (visibleWorkspaceNameOrStale, prevVisibleWorkspaceName, spaceWhenTheFocusLeft) = (state.visible, state.previous, state.spaceWhenTheFocusLeft)
+        (visibleWorkspaceNameOrStale, prevVisibleWorkspaceName) = (state.visible, state.previous)
+        (workspaceThatIsElsewhere, spaceWhenTheFocusLeft) = (state.elsewhere, state.spaceWhenTheFocusLeft)
     }
 }
 

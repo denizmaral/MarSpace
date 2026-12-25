@@ -192,6 +192,7 @@ enum RunSessionGuard: Sendable {
 
 @MainActor
 func refreshModel_nonCancellable() async {
+    gcMonitors() // What follows depends on where the workspaces are
     if refreshSessionEvent?.isFocusFollowsMouse == true {
         await checkOnFocusChangedCallbacks_nonCancellable()
     } else {
@@ -209,7 +210,7 @@ func refreshModel_nonCancellable() async {
 @MainActor
 func settleWorkspaces() {
     Workspace.garbageCollectUnusedWorkspaces()
-    Workspace.forceAssignWorkspaces()
+    Workspace.placeWorkspaces() // The settings may assign one to another monitor now
     Workspace.movePinnedWindowsToVisibleWorkspaces()
 }
 

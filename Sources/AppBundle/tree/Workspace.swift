@@ -34,13 +34,16 @@ import Common
 final class Workspace: TreeNode, NonLeafTreeNodeObject, Hashable, Comparable {
     let name: String
     nonisolated private let nameLogicalSegments: StringLogicalSegments
+    /// The display where the user wants it, also while that one is away. nil: the main monitor, whichever that is. Where the workspace is follows
+    /// from it (see ``placeWorkspaces()``). Written when the user moves it (``MonitorInfo/takeWorkspace(_:)``), and when a monitor takes it
+    /// to have one to show (``WorkspacesContainer/showAnotherWorkspace()``). After the lock screen, it gets back the one that it had (`FrozenWorkspace`)
+    var home: DisplayId? = nil
 
     @MainActor private init(_ name: String) {
         self.name = name
         self.nameLogicalSegments = name.toLogicalSegments()
-        let container = mainMonitorInfo.toMonitorOrRearrangeMonitors().getWorkspacesContainerOrCreate()
+        let container = Self.monitorToBeOn(name, home: nil).getWorkspacesContainerOrCreate()
         super.init(parent: container, adaptiveWeight: 0, index: 0)
-        check(forceAssignedMonitorInfo?.toMonitorOrRearrangeMonitors().getWorkspacesContainerOrCreate().bindWorkspace(self) != false)
     }
 
     /// Sorted by name
@@ -82,20 +85,35 @@ final class Workspace: TreeNode, NonLeafTreeNodeObject, Hashable, Comparable {
         return "Workspace(\(description))"
     }
 
-    @MainActor static func forceAssignWorkspaces() {
-        for wsName in config.workspaceToMonitorForceAssignment.keys {
-            let ws = Workspace.get(byName: wsName)
-            check(ws.forceAssignedMonitorInfo?.bindWorkspace(ws) != false)
+    /// Every workspace goes to the monitor where it belongs, by the monitors that there are, the settings, and its home (see ``monitorToBeOn``). The one
+    /// that is there stays untouched. It's no use of a workspace: the ones that come are less recent than those that are there, in the order
+    /// that they had
+    /// - Returns: how many went to another monitor
+    @MainActor @discardableResult static func placeWorkspaces() -> Int {
+        let moves = all.compactMap { workspace -> (workspace: Workspace, to: WorkspacesContainer)? in
+            let container = workspace.monitorToBeOn.getWorkspacesContainerOrCreate()
+            return workspace.parent === container ? nil : (workspace, container)
         }
+        if moves.isEmpty { return 0 }
+        var recency: [ObjectIdentifier: Int] = [:]
+        var sources: Set<ObjectIdentifier> = []
+        for case let source as WorkspacesContainer in moves.map(\.workspace.parent) where sources.insert(ObjectIdentifier(source)).inserted {
+            for (index, workspace) in source._mruChildren.enumerated() { recency[ObjectIdentifier(workspace)] = index }
+        }
+        for move in moves.sortedBy({ recency[ObjectIdentifier($0.workspace)] ?? .max }) {
+            move.workspace.bind(to: move.to, adaptiveWeight: 1, index: INDEX_BIND_LAST, recency: .least)
+        }
+        return moves.count
     }
 
     @MainActor static func garbageCollectUnusedWorkspaces() {
-        for name in config.persistentWorkspaces {
-            _ = get(byName: name) // Make sure that all persistent workspaces are "cached"
+        let kept = Set(config.persistentWorkspaces).union(config.workspaceToMonitorForceAssignment.keys)
+        for name in kept {
+            _ = get(byName: name) // Make sure that all persistent and all assigned workspaces are "cached"
         }
         let focus = globalFocus
         let garbage = Registry.sorted.filter { workspace in
-            !config.persistentWorkspaces.contains(workspace.name) &&
+            !kept.contains(workspace.name) &&
                 workspace.isEffectivelyEmpty &&
                 !workspace.isVisible &&
                 workspace.name != focus.workspace.name

@@ -17,8 +17,7 @@ struct WorkspaceTest {
     @Test func testGarbageCollectAndForceAssignDontDuplicateWorkspaces() {
         config.workspaceToMonitorForceAssignment = ["a": [.main]]
         for _ in 1 ... 3 {
-            Workspace.garbageCollectUnusedWorkspaces()
-            Workspace.forceAssignWorkspaces()
+            settleWorkspaces()
         }
         let container = mainMonitorInfo.toMonitorOrRearrangeMonitors().getWorkspacesContainerOrCreate()
         #expect(container.children.filterIsInstance(of: Workspace.self).count { $0.name == "a" } == 1)
