@@ -127,7 +127,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .move: .move(.left)
             case .swap: .swap(.left)
             case .joinWith: .joinWith(.left)
-            case .resize: .resize(.smart, .add(Action.ResizeAmount.step))
+            case .resize: .resize(.smart, .add(Action.step))
             case .moveWindowToMonitor: .moveWindowToMonitor(.next, follows: context == .shortcut) // A rule moves a window without the user
             case .workspace: .workspace(workspace)
             case .workspaceBackAndForth: .workspaceBackAndForth
@@ -164,7 +164,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .move: CardinalDirection.allCases.map(Action.move)
             case .swap: CardinalDirection.allCases.map(Action.swap)
             case .joinWith: CardinalDirection.allCases.map(Action.joinWith)
-            case .resize: [.resize(.smart, .add(Action.ResizeAmount.step)), .resize(.smart, .subtract(Action.ResizeAmount.step))]
+            case .resize: [.resize(.smart, .add(Action.step)), .resize(.smart, .subtract(Action.step))]
             case .moveWindowToMonitor: Action.MonitorStep.allCases.map { .moveWindowToMonitor($0, follows: context == .shortcut) }
             case .workspace: workspaces.map(Action.workspace)
             case .moveWindowToWorkspace: workspaces.map(Action.moveWindowToWorkspace)

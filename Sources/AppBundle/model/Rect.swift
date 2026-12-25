@@ -58,6 +58,50 @@ extension Rect {
 
     func getDimension(_ orientation: Orientation) -> CGFloat { orientation == .h ? width : height }
 
+    /// The smallest one that holds both
+    func union(_ other: Rect) -> Rect {
+        let minX = min(minX, other.minX), minY = min(minY, other.minY)
+        return Rect(topLeftX: minX, topLeftY: minY, width: max(maxX, other.maxX) - minX, height: max(maxY, other.maxY) - minY)
+    }
+
+    /// The nearest place in `bounds`. What is longer than they are begins at the left or at the top
+    func moved(into bounds: Rect) -> Rect {
+        Rect(
+            topLeftX: minX.coerce(in: bounds.minX ... max(bounds.minX, bounds.maxX - width)),
+            topLeftY: minY.coerce(in: bounds.minY ... max(bounds.minY, bounds.maxY - height)),
+            width: width,
+            height: height,
+        )
+    }
+
+    /// Where the top left corner is on the screen, in parts of its width and its height
+    func place(on screen: Rect) -> CGPoint {
+        CGPoint(x: (minX - screen.minX) / screen.width, y: (minY - screen.minY) / screen.height)
+    }
+
+    /// - Parameter place: see ``place(on:)``
+    func moved(to place: CGPoint, on screen: Rect) -> Rect {
+        Rect(topLeftX: screen.minX + place.x * screen.width, topLeftY: screen.minY + place.y * screen.height, width: width, height: height).moved(into: screen)
+    }
+
+    /// The same place on another screen
+    func moved(from screen: Rect, to other: Rect) -> Rect { moved(to: place(on: screen), on: other) }
+
+    /// From the edge of the rect to the same edge of `screen`. Below zero beyond it
+    func room(_ direction: CardinalDirection, in screen: Rect) -> CGFloat {
+        switch direction {
+            case .left: minX - screen.minX
+            case .right: screen.maxX - maxX
+            case .up: minY - screen.minY
+            case .down: screen.maxY - maxY
+        }
+    }
+
+    func moved(_ direction: CardinalDirection, by distance: CGFloat) -> Rect {
+        let topLeft = topLeftCorner.addingOffset(direction.orientation, direction.isPositive ? distance : -distance)
+        return Rect(topLeftX: topLeft.x, topLeftY: topLeft.y, width: width, height: height)
+    }
+
     /// nil if they don't overlap
     func intersection(_ other: Rect) -> Rect? {
         let minX = max(minX, other.minX), maxX = min(maxX, other.maxX)

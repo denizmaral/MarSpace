@@ -9,6 +9,10 @@ final class TestWindow: Window, CustomStringConvertible {
     var minimumSizeForTest: CGSize? = nil
     /// The app refuses a bigger size, e.g. System Settings is at most 740 wide
     var maximumSizeForTest: CGSize? = nil
+    /// It can't be resized, like many dialogs: every size fails, also the one that it has
+    var isOfAFixedSizeForTest = false
+    /// The app gives it no size that reaches beyond this screen from where the window is
+    var screenItIsKeptOnForTest: Rect? = nil
     /// Terminal takes whole lines and characters: the size is rounded to whole cells of this size
     var characterGridForTest: CGSize? = nil
     /// A whole frame gets a line more than the same size asked alone (Terminal answered 785 to MarSpace's frame for
@@ -93,6 +97,35 @@ final class TestWindow: Window, CustomStringConvertible {
             frameWasReadBack(frame, generation: readBack, fitted: fitted, at: readBackInstantForTest ?? .now)
         }
     }
+
+    override func sendFloatingFrame(_ frame: FloatingFrame, readBack: UInt) {
+        sentFrames.append((frame.rect.topLeftCorner, frame.rect.size))
+        var now = axRectForTest ?? frame.rect
+        let asks = frame.apply(
+            resize: { size in
+                if isOfAFixedSizeForTest { return false }
+                now.width = apply(size).width
+                now.height = apply(size).height
+                if let screen = screenItIsKeptOnForTest {
+                    now.width = min(now.width, screen.maxX - now.minX)
+                    now.height = min(now.height, screen.maxY - now.minY)
+                }
+                return true
+            },
+            frame: { now },
+            move: { topLeft in
+                placesForTest.append(topLeft)
+                now = Rect(topLeftX: topLeft.x, topLeftY: topLeft.y, width: now.width, height: now.height)
+                return true
+            },
+        )
+        check(asks != nil)
+        axRectForTest = now
+        frameWasReadBack(now, generation: readBack, at: readBackInstantForTest ?? .now)
+    }
+
+    /// Every place that the frames of the floating window put it at, one after the other
+    private(set) var placesForTest: [CGPoint] = []
 
     /// The sizes that the window was asked for after the first one of a frame, to fit into its tile (see ``TileFitting``)
     private(set) var sizeAsksForTest: [CGSize] = []

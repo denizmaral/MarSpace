@@ -90,8 +90,8 @@ the places of all 31 workspaces took 1.75 ms, one with those of the focused work
     `currentlyManipulatedWithMouseWindowId` for every try.
 - A window in macOS fullscreen fills the screen. A column beyond the edge of a scrolling workspace is at its place on the
   strip, the hidden children of an accordion are behind the shown one.
-- A floating window that no session has seen on the screen yet has no place. The stage shows it in the list of the
-  workspace, not on the map.
+- A floating window has a place from its registration on, which reads its frame. One whose app didn't answer then has none until a session
+  sees it on the screen: the stage shows it in the list of the workspace, not on the map.
 - No app is asked: no accessibility calls. The titles are apart, see below.
 - The places are rounded to the pixels of the largest stage that is open. An equal picture isn't published:
   `@Observable` compares it with the one before.

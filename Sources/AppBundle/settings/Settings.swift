@@ -124,7 +124,7 @@ struct Settings: Codable, Sendable, Equatable {
         var chord: KeyChord
         var actions: IdentifiedList<Action> = []
         /// The actions run again and again while the keys are held, like a key that types. nil: by what the shortcut does
-        /// (``repeats``)
+        /// (``keyRepeat``)
         var repeatsWhileHeld: Bool? = nil
     }
 
@@ -266,14 +266,20 @@ extension Settings.Shortcut {
     /// Just added, without an action yet: it's shown, and the engine skips it (it doesn't take its keys)
     var isComplete: Bool { !actions.isEmpty }
 
-    /// Unless it's set: a shortcut that only makes the window bigger or smaller repeats, one step isn't the size one wants
-    var repeats: Bool {
-        repeatsWhileHeld ?? (isComplete && actions.allSatisfy {
-            switch $0 {
-                case .resize(_, .add), .resize(_, .subtract): true
-                default: false
-            }
-        })
+    /// Unless it's set: a shortcut that only goes a step repeats, one step isn't the size or the place that one wants
+    var keyRepeat: KeyRepeat {
+        repeatsWhileHeld.map { $0 ? .always : .never } ?? keyRepeatOfTheActions
+    }
+
+    private var keyRepeatOfTheActions: KeyRepeat {
+        let ofActions = Set(actions.map(\.keyRepeat))
+        return ofActions.count == 1 ? ofActions.first ?? .never : .never
+    }
+
+    /// The switch of the shortcut. What it does by itself anyway isn't set: so a switch that is turned on and off again leaves nothing behind
+    var isAlwaysRepeated: Bool {
+        get { keyRepeat == .always }
+        set { repeatsWhileHeld = newValue == (keyRepeatOfTheActions == .always) ? nil : newValue }
     }
 }
 

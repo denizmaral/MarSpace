@@ -93,7 +93,7 @@ extension HotKey {
 /// The shortcut that repeats right now: one at a time, like the keys that type
 @MainActor private var hotkeyRepeat: (id: String, task: Task<(), any Error>)? = nil
 
-/// A shortcut that repeats while its keys are held (``HotkeyBinding/repeatsWhileHeld``, e.g. resizing) runs again and
+/// A shortcut that repeats while its keys are held (``HotkeyBinding/keyRepeat``, e.g. resizing) runs again and
 /// again, with the key repeat delay and rate of macOS (System Settings › Keyboard). Hotkeys (Carbon) fire once per press
 @MainActor
 private func startHotkeyRepeat(_ id: String, _ key: Key, _ modifiers: NSEvent.ModifierFlags) {
@@ -128,10 +128,11 @@ private func stopHotkeyRepeat(_ id: String) {
 }
 
 /// The binding of the keys in the active mode, if it repeats. Looked up every time: the mode or the settings may change
-/// while the keys are held
+/// while the keys are held, or another window has the focus
 @MainActor
-private func repeatingBinding(_ id: String) -> HotkeyBinding? {
-    guard !areHotkeysPaused, let binding = activeMode.flatMap({ config.modes[$0] })?.bindings[id], binding.repeatsWhileHeld else { return nil }
+func repeatingBinding(_ id: String) -> HotkeyBinding? {
+    guard !areHotkeysPaused, let binding = activeMode.flatMap({ config.modes[$0] })?.bindings[id], binding.keyRepeat.applies(to: globalFocus.windowOrNil)
+    else { return nil }
     return binding
 }
 
@@ -152,26 +153,41 @@ func repeatWhileHeld(delay: Duration, interval: Duration, isHeld: @MainActor () 
     }
 }
 
+/// Whether the commands of a shortcut run again and again while its keys are held. See ``startHotkeyRepeat(_:_:_:)``
+enum KeyRepeat: Sendable, Equatable {
+    case never, always
+    /// A floating window moves in steps. A tile that trades places would be at the other end of the workspace before the keys are released
+    case ofFloatingWindow
+
+    @MainActor
+    func applies(to focused: Window?) -> Bool {
+        switch self {
+            case .never: false
+            case .always: true
+            case .ofFloatingWindow: focused?.isFloating == true
+        }
+    }
+}
+
 struct HotkeyBinding: Equatable, Sendable {
     let modifiers: NSEvent.ModifierFlags
     let keyCode: Key
     let commands: Shell<any Command>
     let descriptionWithKeyCode: String
     let descriptionWithKeyNotation: String
-    /// The commands run again and again while the keys are held. See ``startHotkeyRepeat(_:_:_:)``
-    let repeatsWhileHeld: Bool
+    let keyRepeat: KeyRepeat
 
     init(
         _ modifiers: NSEvent.ModifierFlags,
         _ keyCode: Key,
         _ commands: Shell<any Command>,
         descriptionWithKeyNotation: String,
-        repeatsWhileHeld: Bool = false,
+        keyRepeat: KeyRepeat = .never,
     ) {
         self.modifiers = modifiers
         self.keyCode = keyCode
         self.commands = commands
-        self.repeatsWhileHeld = repeatsWhileHeld
+        self.keyRepeat = keyRepeat
         self.descriptionWithKeyCode = modifiers.isEmpty
             ? keyCode.toString()
             : modifiers.toString() + "-" + keyCode.toString()
@@ -182,7 +198,7 @@ struct HotkeyBinding: Equatable, Sendable {
         lhs.modifiers == rhs.modifiers &&
             lhs.keyCode == rhs.keyCode &&
             lhs.descriptionWithKeyCode == rhs.descriptionWithKeyCode &&
-            lhs.repeatsWhileHeld == rhs.repeatsWhileHeld &&
+            lhs.keyRepeat == rhs.keyRepeat &&
             lhs.commands.strictEquals(rhs.commands)
     }
 }

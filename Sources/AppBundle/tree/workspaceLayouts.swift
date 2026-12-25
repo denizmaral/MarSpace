@@ -179,11 +179,15 @@ extension Window {
         tilingSlot = nil // The remembered tree of the workspace has its place
         bindAsFloatingWindow(to: workspace)
         let screen = workspace.workspaceMonitorInfo.visibleRect
-        if let frame = floatingFrameOfWorkspaceLayout, screen.contains(frame.center) {
-            floatingFrameToApply = frame
-        } else {
-            floatingFrameToApply = workspace.nextCascadeFrame()
-        }
+        let remembered = floatingFrameOfWorkspaceLayout.flatMap { screen.contains($0.center) ? $0 : nil }
+        floatingFrameToApply = FloatingFrame(remembered ?? workspace.nextCascadeFrame(), on: screen)
+    }
+
+    /// The layout of a workspace on the screen puts the floating window there, or found it there. The floating workspace remembers it here and not
+    /// when the window leaves: a command may have given it its next place by then
+    @MainActor
+    func isShownFloating(at frame: Rect) {
+        if isFloatedByWorkspaceLayout { floatingFrameOfWorkspaceLayout = frame }
     }
 
     /// The window floats on its own account from now on, or it's about to be a tile again
@@ -191,7 +195,6 @@ extension Window {
     func stopFloatingByWorkspaceLayout() {
         guard isFloatedByWorkspaceLayout else { return }
         isFloatedByWorkspaceLayout = false
-        if floatingFrameToApply == nil, let frame = observedFrame { floatingFrameOfWorkspaceLayout = frame }
         floatingFrameToApply = nil
     }
 }

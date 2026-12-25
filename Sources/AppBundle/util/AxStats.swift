@@ -85,7 +85,8 @@ enum AxStats {
         perfLogger.debug("batched read failed: \(attributes, privacy: .public) \(String(describing: failure), privacy: .public)")
     }
 
-    /// A frame job fitted a window into its tile (see `TileFitting`): `asks` sizes after the first one, in `duration`
+    /// A frame job fitted a window into its tile (see `TileFitting`), or placed a floating one by its size (see `FloatingFrame`): `asks` sizes after
+    /// the first one, in `duration`
     static func recordSizeFitting(asks: Int, duration: Duration) {
         session?.recordSizeFitting(asks: asks, duration: duration)
     }

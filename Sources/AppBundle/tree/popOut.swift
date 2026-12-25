@@ -29,15 +29,18 @@ extension Window {
         isFullscreen = false
         let screen = workspace.workspaceMonitorInfo.visibleRect
         if let frame = lastPoppedOutFrame, screen.contains(frame.center), frame.width <= screen.width, frame.height <= screen.height {
-            floatingFrameToApply = frame
+            floatingFrameToApply = FloatingFrame(frame, on: screen)
         } else {
             let width = min(1300, (screen.width * 0.9).rounded())
             let height = min(900, (screen.height * 0.9).rounded())
-            floatingFrameToApply = Rect(
-                topLeftX: (screen.minX + (screen.width - width) / 2).rounded(),
-                topLeftY: (screen.minY + (screen.height - height) / 2).rounded(),
-                width: width,
-                height: height,
+            floatingFrameToApply = FloatingFrame(
+                Rect(
+                    topLeftX: (screen.minX + (screen.width - width) / 2).rounded(),
+                    topLeftY: (screen.minY + (screen.height - height) / 2).rounded(),
+                    width: width,
+                    height: height,
+                ),
+                on: screen,
             )
         }
     }
@@ -49,7 +52,7 @@ extension Window {
         let origin = poppedOut
         poppedOut = nil
         isPinned = false // Back in the layout of its workspace. Earlier versions pinned popped out windows
-        if let frame = floatingFrameToApply ?? observedFrame { lastPoppedOutFrame = frame }
+        if let frame = floatingFrameToApply?.rect ?? observedFrame { lastPoppedOutFrame = frame }
         floatingFrameToApply = nil
         switch origin {
             case .floating(let frame?): setAxFrame(frame.topLeftCorner, frame.size)

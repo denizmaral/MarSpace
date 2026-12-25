@@ -259,7 +259,7 @@ extension Settings {
                 let binding = commands.map {
                     HotkeyBinding(
                         shortcut.chord.modifiers.eventFlags, shortcut.chord.key, $0,
-                        descriptionWithKeyNotation: notation, repeatsWhileHeld: shortcut.repeats,
+                        descriptionWithKeyNotation: notation, keyRepeat: shortcut.keyRepeat,
                     )
                 }
                 table.add(.init(source: .shortcut(id), actions: Array(shortcut.actions), binding: binding), shortcut.chord, inMode: mode.name)

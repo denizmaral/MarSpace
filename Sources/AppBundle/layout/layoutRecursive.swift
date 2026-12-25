@@ -114,12 +114,16 @@ extension TreeNode {
                     window.isParkedOffTheScreen = false
                     if let windowRect { window.observeFrame(windowRect) }
                     // The size that it goes back to when it's made floating again, and when MarSpace quits
-                    if let frame = window.floatingFrameToApply { // The workspace floats it, see Window.floatByWorkspaceLayout
+                    if let frame = window.floatingFrameToApply {
                         window.floatingFrameToApply = nil
-                        window.lastFloatingSize = frame.size
-                        window.setAxFrame(frame.topLeftCorner, frame.size)
+                        window.lastFloatingSize = frame.rect.size
+                        window.setFloatingFrame(frame)
+                        window.isShownFloating(at: frame.rect)
                     } else {
-                        if let windowRect { window.lastFloatingSize = windowRect.size }
+                        if let windowRect {
+                            window.lastFloatingSize = windowRect.size
+                            window.isShownFloating(at: windowRect)
+                        }
                         window.layoutFloatingWindow(context, windowRect)
                     }
                 }
@@ -346,20 +350,7 @@ extension Window {
         let workspace = context.workspace
         let currentMonitor = windowRect?.center.monitorApproximation
         if let currentMonitor, let windowRect, workspace != currentMonitor.visibleWorkspace {
-            let windowTopLeftCorner = windowRect.topLeftCorner
-            let xProportion = (windowTopLeftCorner.x - currentMonitor.visibleRect.topLeftX) / currentMonitor.visibleRect.width
-            let yProportion = (windowTopLeftCorner.y - currentMonitor.visibleRect.topLeftY) / currentMonitor.visibleRect.height
-
-            let workspaceRect = workspace.workspaceMonitorInfo.visibleRect
-            var newX = workspaceRect.topLeftX + xProportion * workspaceRect.width
-            var newY = workspaceRect.topLeftY + yProportion * workspaceRect.height
-
-            let windowWidth = windowRect.width
-            let windowHeight = windowRect.height
-            newX = newX.coerce(in: workspaceRect.minX ... max(workspaceRect.minX, workspaceRect.maxX - windowWidth))
-            newY = newY.coerce(in: workspaceRect.minY ... max(workspaceRect.minY, workspaceRect.maxY - windowHeight))
-
-            setAxFrame(CGPoint(x: newX, y: newY), nil)
+            setAxFrame(windowRect.moved(from: currentMonitor.visibleRect, to: workspace.workspaceMonitorInfo.visibleRect).topLeftCorner, nil)
         }
         if isFullscreen {
             layoutFullscreen(context)

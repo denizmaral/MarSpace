@@ -81,8 +81,9 @@ struct PlacesOfTheWindowsTest {
         let floating = TestWindow.new(id: 2, parent: workspace.floatingWindowsContainer)
         let unseen = TestWindow.new(id: 3, parent: workspace.floatingWindowsContainer)
         let screen = workspace.workspaceMonitorInfo.visibleRect
-        floating.floatingFrameToApply = Rect(
-            topLeftX: screen.minX + screen.width / 4, topLeftY: screen.minY + screen.height / 4, width: screen.width / 2, height: screen.height / 2,
+        floating.floatingFrameToApply = FloatingFrame(
+            Rect(topLeftX: screen.minX + screen.width / 4, topLeftY: screen.minY + screen.height / 4, width: screen.width / 2, height: screen.height / 2),
+            on: screen,
         )
         #expect(unseen.floatingFrameWhenShown == nil)
         assertEquals(percent(workspace), [1: [0, 0, 100, 100], 2: [25, 25, 50, 50]])
@@ -162,7 +163,7 @@ struct PlacesOfTheWindowsTest {
         window.lastFloatingSize = CGSize(width: 480, height: 270)
         assertEquals(window.floatingFrameWhenShown, Rect(topLeftX: 960, topLeftY: 540, width: 480, height: 270))
         let given = Rect(topLeftX: 10, topLeftY: 20, width: 300, height: 300)
-        window.floatingFrameToApply = given
+        window.floatingFrameToApply = FloatingFrame(given, on: Workspace.get(byName: name).workspaceMonitorInfo.visibleRect)
         assertEquals(window.floatingFrameWhenShown, given)
     }
 
@@ -200,7 +201,7 @@ struct PlacesOfTheWindowsTest {
         let window = TestWindow.new(id: 1, parent: workspace.floatingWindowsContainer)
         let screen = workspace.workspaceMonitorInfo.visibleRect
         func place(_ x: CGFloat) -> CGRect? {
-            window.floatingFrameToApply = Rect(topLeftX: screen.minX + x, topLeftY: screen.minY, width: 960, height: 540)
+            window.floatingFrameToApply = FloatingFrame(Rect(topLeftX: screen.minX + x, topLeftY: screen.minY, width: 960, height: 540), on: screen)
             return workspace.placesOfTheWindows(pixels: Self.pixels)[1]
         }
         assertEquals(place(480), place(481))

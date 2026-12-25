@@ -76,8 +76,9 @@ private struct ShortcutEditor: View {
         let isRecording = model.recording == .shortcut(id)
         Pane {
             ActionRows(actions: shortcut.actions, context: .shortcut)
-            LabeledRow(title: "Repeats while held") {
-                Switch(title: "Repeats while held", isOn: Binding(get: { shortcut.wrappedValue.repeats }, set: { shortcut.wrappedValue.repeatsWhileHeld = $0 }))
+            let floats = shortcut.wrappedValue.keyRepeat == .ofFloatingWindow
+            LabeledRow(title: "Repeats while held", note: floats ? "A floating window always does: it moves in steps" : nil) {
+                Switch(title: "Repeats while held", isOn: shortcut.isAlwaysRepeated)
             }
         }
         HStack(spacing: 20) {
