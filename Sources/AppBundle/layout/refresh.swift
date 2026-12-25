@@ -56,8 +56,9 @@ func runHeavyCompleteRefreshSession(
     defer { axCost.sessionDidFinish() }
     let res = await Result {
         try await $refreshSessionEvent.withValue(event) { try await AxStats.$session.withValue(axCost) {
+            var nativeFocused: Window? = nil
             if scope != .layout { // The focus changes with the windows and the apps
-                let nativeFocused = try await getNativeFocusedWindow(.cancellable)
+                nativeFocused = try await getNativeFocusedWindow(.cancellable)
                 if let nativeFocused { try await debugWindowsIfRecording(nativeFocused, .cancellable) }
                 updateFocusCache(nativeFocused)
             }
@@ -73,7 +74,7 @@ func runHeavyCompleteRefreshSession(
 
             try await settleModel(scope, missed: missed)
             SecureInputPanel.shared.refresh()
-            if shouldLayoutWorkspaces { try await layoutWorkspaces() }
+            try await showModel(layoutWorkspaces: shouldLayoutWorkspaces, nativeFocused: nativeFocused)
             Desk.shared.layoutDidFinish()
             FocusBorderController.shared.update()
             WindowPlacementStore.persistIfChanged()
@@ -94,6 +95,13 @@ func settleModel(_ scope: RefreshScope, missed: MissedChanges) async throws {
     if scope != .layout { try await normalizeLayoutReason(scope.pids, missed: missed) }
     settleWindows() // New windows (after the window rules) and windows back from macOS native states
     Desk.shared.takePicture()
+}
+
+/// What a heavy session makes of the settled model on the screen: the frames of the windows, and who has the keyboard
+@MainActor
+func showModel(layoutWorkspaces shouldLayoutWorkspaces: Bool = true, nativeFocused: Window?) async throws {
+    if shouldLayoutWorkspaces { try await layoutWorkspaces() }
+    giveMacosTheFocus(isFocusOfMarSpace: false, nativeFocused: nativeFocused)
 }
 
 /// - Parameter readOnly: The body doesn't change the model (e.g. list-* queries that status bars poll every second).
@@ -138,9 +146,7 @@ private func lightSession<T>(_ event: RefreshSessionEvent, readOnly: Bool, body:
         Desk.shared.takePicture()
         SecureInputPanel.shared.refresh()
         if !event.isFocusFollowsMouse { try await layoutWorkspaces() }
-        if focusBefore != focusAfter, !event.keepsTheKeyboard {
-            focusAfter?.nativeFocus() // syncFocusToMacOs
-        }
+        giveMacosTheFocus(isFocusOfMarSpace: focusBefore != focusAfter && !event.keepsTheKeyboard, nativeFocused: nativeFocused)
         Desk.shared.layoutDidFinish()
         FocusBorderController.shared.update()
         MoveFlash.shared.flashPending()

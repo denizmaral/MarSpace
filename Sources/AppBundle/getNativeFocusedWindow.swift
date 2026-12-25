@@ -17,6 +17,29 @@ private func focusedApp(_ cm: CancellationMode) async throws -> (any AbstractApp
     }
 }
 
+/// Now, not when the session began: the user may have chosen another app meanwhile. Asks nobody
+@MainActor
+func isInFront(_ app: any AbstractApp) -> Bool {
+    isUnitTest ? appForTests === app : RunningApps.frontmost?.pid == app.pid
+}
+
+/// Whether MarSpace has the keyboard, and what for
+struct MarSpaceInFront {
+    let isInFront: Bool
+    let hasKeyWindow: Bool
+    /// The window of MarSpace, also when it's in the Dock
+    let isWindowOpen: Bool
+
+    /// No window of MarSpace is there: the keys go nowhere
+    var isWithoutAWindow: Bool { isInFront && !hasKeyWindow && !isWindowOpen }
+
+    @MainActor static var now: Self {
+        isUnitTest
+            ? Self(isInFront: appForTests == nil, hasKeyWindow: false, isWindowOpen: false)
+            : Self(isInFront: NSApp.isActive, hasKeyWindow: NSApp.keyWindow != nil, isWindowOpen: WindowController.shared.window != nil)
+    }
+}
+
 @MainActor
 func getNativeFocusedWindow(_ cm: CancellationMode) async throws -> Window? {
     try await focusedApp(cm)?.getFocusedWindow(cm)

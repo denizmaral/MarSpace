@@ -10,6 +10,7 @@ public final class MarSpaceAppDelegate: NSObject, NSApplicationDelegate {
         // message window) isn't open. macOS would end an app without windows a few seconds after it started
         ProcessInfo.processInfo.disableAutomaticTermination("MarSpace manages the windows")
         MenuBarItem.shared.start()
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { keyForMarSpace($0, .now) }
     }
 
     /// SwiftUI ends an app whose only scene is a window when no window is open, also right after the launch

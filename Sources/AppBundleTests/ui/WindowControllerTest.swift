@@ -128,6 +128,19 @@ struct WindowControllerTest {
         assertEquals(TestApp.shared.focusedWindow?.windowId, expected)
     }
 
+    /// macOS goes back to the app before, whose window is on another workspace. The user stays where they are
+    @Test func testTheFocusStaysOnAnEmptyWorkspaceWhenItCloses() async throws {
+        let window = TestWindow.new(id: 1, parent: Workspace.get(byName: "a").rootTilingContainer)
+        #expect(Workspace.get(byName: "b").focusWorkspace())
+        let controller = controller()
+        controller.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))
+        controller.giveTheKeyboardBack(hasIt: true, appBefore: window.app.pid)
+        window.landNativeFocusForTest()
+        _ = try await runLightSession(.menuBarButton, .forceRun) {}
+        assertEquals(globalFocus.workspace.name, "b")
+        #expect(appForTests == nil)
+    }
+
     /// The Edit menu and ⌘Z
     @Test func testAChangeInTheWindowCanBeUndone() throws {
         let controller = controller()

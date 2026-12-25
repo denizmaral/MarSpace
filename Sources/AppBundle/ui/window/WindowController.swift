@@ -98,8 +98,14 @@ final class WindowController: NSObject, NSWindowDelegate {
     /// macOS gives it to the window that had it before. If another one got the focus of MarSpace meanwhile, e.g. since that one was dropped on
     /// another workspace, macOS would go there
     /// - Parameter hasIt: this window. Otherwise the user is somewhere else already
-    func giveTheKeyboardBack(hasIt: Bool) {
-        if hasIt, let focus = globalFocus.windowOrNil, focus.windowId != focusBefore { focus.nativeFocus() }
+    /// - Parameter appBefore: the app that had the keyboard before MarSpace
+    func giveTheKeyboardBack(hasIt: Bool, appBefore: @autoclosure () -> pid_t? = RunningApps.frontmostHistory.previousPid) {
+        guard hasIt else { return }
+        switch globalFocus.asLeaf {
+            case .window(let focus): if focus.windowId != focusBefore { focus.nativeFocus() }
+            // The user stays there: that macOS goes back to that app isn't their choice, and the next session takes the keyboard again
+            case .emptyWorkspace: if let pid = appBefore() { macosFocus.macosIsTold(of: nil, of: pid) }
+        }
     }
 
     private func releaseWindowIfClosed() {

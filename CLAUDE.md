@@ -71,8 +71,9 @@ Checklist for a new command (from `dev-docs/architecture.md`):
 
 ### Sessions and refresh (`AppBundle/layout/refresh.swift`)
 Everything runs on `@MainActor`. Use `Task.startUnstructured`, never `Task {}` or `Task.init`; `lint.sh` enforces this.
-- **`runLightSession`**: wraps each CLI command and hotkey. It refreshes the model, runs the body, lays out workspaces, syncs focus to macOS, then schedules a heavy refresh.
+- **`runLightSession`**: wraps each CLI command and hotkey. It refreshes the model, runs the body, lays out workspaces, gives macOS the focus, then schedules a heavy refresh.
 - **`runHeavyCompleteRefreshSession`**: triggered by accessibility observer events (`GlobalObserver.swift`). It detects new or closed windows, normalizes, and lays out.
+- **The focus and macOS** (`giveMacosTheFocus.swift`, `MacosFocus` in `focusCache.swift`): a session takes over the focus of macOS when it begins and gives it back at its end. A heavy one does it only for an empty workspace, and for a window while MarSpace has the keyboard for nobody. On an empty workspace MarSpace takes the keyboard itself, without a window: left with a window of another workspace, choosing its app again would be no change. An app that comes to the front since MarSpace asked for it earlier isn't the choice of the user.
 - **`RefreshScope`** (`layout/RefreshScope.swift`): what a heavy session asks the apps.
   - An accessibility notification asks only its app (`.apps`), and a window's size read-back only lays out (`.layout`).
   - The follow-up after a command asks the apps of the focus before and after it plus the frontmost app (`afterLightSession`). A click asks the app under the mouse plus the frontmost app (`afterClick`), and an activation the new and the previous frontmost app (`afterActivation`).

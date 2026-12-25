@@ -39,8 +39,28 @@ final class TestWindow: Window, CustomStringConvertible {
     nonisolated var description: String { "TestWindow(\(windowId))" }
 
 
+    /// How far a request for the focus gets by itself
+    enum NativeFocusForTest {
+        case landed
+        /// macOS knows it, and does it when ``landNativeFocusForTest()`` is called
+        case told
+        /// The app is still raising the window, macOS doesn't know it
+        case raising
+    }
+    var nativeFocusForTest = NativeFocusForTest.landed
+    private(set) var nativeFocusRequestsForTest = 0
+
     @MainActor
-    override func nativeFocus() {
+    override func sendNativeFocus() {
+        nativeFocusRequestsForTest += 1
+        if nativeFocusForTest == .raising { return }
+        macosFocus.macosIsTold(of: windowId, of: app.pid) // Like `MacApp.activate`
+        if nativeFocusForTest == .landed { landNativeFocusForTest() }
+    }
+
+    /// macOS focuses the window. On its own, it's the user or an app that did it
+    @MainActor
+    func landNativeFocusForTest() {
         appForTests = app
         (app as? TestApp).orDie().focusedWindow = self
     }
