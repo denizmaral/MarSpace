@@ -98,9 +98,7 @@ open class TreeNode: Equatable, AeroAny {
         _parent = newParent
         bindingGeneration &+= 1
         unboundStacktrace = nil
-        // todo consider disabling automatic mru propogation
-        // 1. "floating windows" in FocusCommand break the MRU because of that :(
-        // 2. Misbehaved apps that abuse real window as popups AeroSpace issue #106 (the
+        // todo consider disabling automatic mru propogation: misbehaved apps that abuse real window as popups AeroSpace issue #106 (the
         //    last appeared window, is not necessarily the one that has the focus)
         if recency == .least {
             newParent._mruChildren.pushAsLeastRecent(self)
