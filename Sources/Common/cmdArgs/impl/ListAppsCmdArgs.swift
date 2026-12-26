@@ -1,58 +1,23 @@
-public struct ListAppsCmdArgs: CmdArgs {
+public struct ListAppsCmdArgs: ListCmdArgs {
     /*conforms*/ public var commonState: CmdArgsCommonState
     public init(rawArgs: StrArrSlice) { self.commonState = .init(rawArgs) }
+    public static let objects = AeroObjKind.app
+    public static let defaultFormat: [InterToken<InterVar>] = [
+        .interVar(.formatVar(.app(.appPid))), .interVar(.plainInterVar(.rightPadding)), .literal(" | "),
+        .interVar(.formatVar(.app(.appBundleId))), .interVar(.plainInterVar(.rightPadding)), .literal(" | "),
+        .interVar(.formatVar(.app(.appName))),
+    ]
     public static let parser: CmdParser<Self> = .init(
         kind: .listApps,
         help: list_apps_help_generated,
         arguments: [
             .flagOrNo(.macosNativeHidden, \.macosHidden),
-            .format(\._format, for: .app),
-            .flag(.count, \.outputOnlyCount),
-            .flag(.json, \.json),
-        ],
-        rules: [
-            .atMostOne([.count, .format]),
-            .atMostOne([.count, .json]),
-        ],
+        ] + Argument.output,
+        rules: .ofTheOutput,
     )
 
     public var macosHidden: Bool?
     public var _format: [InterToken<InterVar>] = []
     public var outputOnlyCount: Bool = false
     public var json: Bool = false
-}
-
-extension ListAppsCmdArgs {
-    public var format: [InterToken<InterVar>] {
-        _format.isEmpty
-            ? [
-                .interVar(.formatVar(.app(.appPid))), .interVar(.plainInterVar(.rightPadding)), .literal(" | "),
-                .interVar(.formatVar(.app(.appBundleId))), .interVar(.plainInterVar(.rightPadding)), .literal(" | "),
-                .interVar(.formatVar(.app(.appName))),
-            ]
-            : _format
-    }
-}
-
-extension SubCommandParser<ListAppsCmdArgs> {
-    static var listApps: Self {
-        .init(ListAppsCmdArgs.init) { raw in
-            if raw.json, let msg = getErrorIfFormatIsIncompatibleWithJson(raw._format) { .failure([msg]) } else { .cmd(raw) }
-        }
-    }
-}
-
-func getErrorIfFormatIsIncompatibleWithJson(_ format: [InterToken<InterVar>]) -> String? {
-    for x in format {
-        switch x {
-            case .interVar(.plainInterVar(.rightPadding)):
-                return "%{right-padding} interpolation variable is not allowed when --json is used"
-            case .interVar: break // skip
-            case .literal(let literal):
-                if literal.contains(where: { $0 != " " }) {
-                    return "Only interpolation variables and spaces are allowed in '--format' when '--json' is used"
-                }
-        }
-    }
-    return nil
 }

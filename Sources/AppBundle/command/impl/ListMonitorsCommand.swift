@@ -6,7 +6,7 @@ struct ListMonitorsCommand: Command {
     /*conforms*/ let shouldResetClosedWindowsCache = false
     /*conforms*/ let isReadOnly = true
 
-    func run(_ env: CmdEnv, _ io: CmdIo) -> BinaryExitCode {
+    func run(_ env: CmdEnv, _ io: CmdIo) async -> BinaryExitCode {
         let focus = globalFocus
         var result = globalSortedMonitorInfos
         if let focused = args.focused {
@@ -17,20 +17,6 @@ struct ListMonitorsCommand: Command {
             result = result.filter { (monitor) in (monitor.visibleWorkspace == mouseWorkspace) == mouse }
         }
 
-        lazy var list = result.map(AeroObj.monitor)
-        return switch true {
-            case args.outputOnlyCount:
-                .succ(io.out("\(result.count)"))
-            case args.json:
-                switch list.formatToJson(args.format, ignoreRightPaddingVar: args._format.isEmpty) {
-                    case .success(let json): .succ(io.out(json))
-                    case .failure(let msg): .fail(io.err(msg))
-                }
-            default:
-                switch list.format(args.format) {
-                    case .success(let lines): .succ(io.out(lines))
-                    case .failure(let msg): .fail(io.err(msg.map(\.description).joinErrors()))
-                }
-        }
+        return await args.print(count: result.count, io) { result.map(AeroObj.monitor) }
     }
 }

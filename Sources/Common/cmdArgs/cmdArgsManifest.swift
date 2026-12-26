@@ -96,13 +96,13 @@ func initSubcommands() -> [String: any SubCommandParserProtocol] {
             case .layout:
                 result[kind.rawValue] = SubCommandParser(LayoutCmdArgs.init)
             case .listApps:
-                result[kind.rawValue] = SubCommandParser.listApps
+                result[kind.rawValue] = SubCommandParser(list: ListAppsCmdArgs.init)
             case .listExecEnvVars:
                 result[kind.rawValue] = SubCommandParser(ListExecEnvVarsCmdArgs.init)
             case .listModes:
                 result[kind.rawValue] = SubCommandParser(ListModesCmdArgs.init)
             case .listMonitors:
-                result[kind.rawValue] = SubCommandParser.listMonitors
+                result[kind.rawValue] = SubCommandParser(list: ListMonitorsCmdArgs.init)
             case .listWindows:
                 result[kind.rawValue] = SubCommandParser.listWindows
             case .listWorkspaces:

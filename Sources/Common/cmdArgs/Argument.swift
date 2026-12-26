@@ -141,12 +141,6 @@ extension Argument where Root: CmdArgs {
     static var workspace: Self { .option(.workspace, \.workspaceName, .workspaceName) }
     static var stdin: Self { .flag(.stdin, \.commonState.explicitStdinFlag) }
     static var noStdin: Self { .flag(.noStdin, \.commonState.explicitStdinFlag, sets: false) }
-
-    static func format(_ keyPath: SendableWritableKeyPath<Root, [InterToken<InterVar>]>, for kind: AeroObjKind) -> Self {
-        var value: ArgValue<[InterToken<InterVar>]> = .interpolatedText("<output-format>")
-        value.hint = "Possible variables:\n" + getAvailableInterVars(for: kind).joined(separator: "\n").prependLines("  ")
-        return .option(.format, keyPath, value)
-    }
 }
 
 extension ParsedCliArgs {

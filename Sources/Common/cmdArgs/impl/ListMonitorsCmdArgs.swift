@@ -1,20 +1,19 @@
-public struct ListMonitorsCmdArgs: CmdArgs {
+public struct ListMonitorsCmdArgs: ListCmdArgs {
     /*conforms*/ public var commonState: CmdArgsCommonState
     public init(rawArgs: StrArrSlice) { self.commonState = .init(rawArgs) }
+    public static let objects = AeroObjKind.monitor
+    public static let defaultFormat: [InterToken<InterVar>] = [
+        .interVar(.formatVar(.monitor(.monitorId_oneBased))), .interVar(.plainInterVar(.rightPadding)), .literal(" | "),
+        .interVar(.formatVar(.monitor(.monitorName))),
+    ]
     public static let parser: CmdParser<Self> = .init(
         kind: .listMonitors,
         help: list_monitors_help_generated,
         arguments: [
             .flagOrNo(.focused, \.focused),
             .flagOrNo(.mouse, \.mouse),
-            .format(\._format, for: .monitor),
-            .flag(.count, \.outputOnlyCount),
-            .flag(.json, \.json),
-        ],
-        rules: [
-            .atMostOne([.count, .format]),
-            .atMostOne([.count, .json]),
-        ],
+        ] + Argument.output,
+        rules: .ofTheOutput,
     )
 
     public var focused: Bool?
@@ -22,23 +21,4 @@ public struct ListMonitorsCmdArgs: CmdArgs {
     public var _format: [InterToken<InterVar>] = []
     public var outputOnlyCount: Bool = false
     public var json: Bool = false
-}
-
-extension ListMonitorsCmdArgs {
-    public var format: [InterToken<InterVar>] {
-        _format.isEmpty
-            ? [
-                .interVar(.formatVar(.monitor(.monitorId_oneBased))), .interVar(.plainInterVar(.rightPadding)), .literal(" | "),
-                .interVar(.formatVar(.monitor(.monitorName))),
-            ]
-            : _format
-    }
-}
-
-extension SubCommandParser<ListMonitorsCmdArgs> {
-    static var listMonitors: Self {
-        .init(ListMonitorsCmdArgs.init) { raw in
-            if raw.json, let msg = getErrorIfFormatIsIncompatibleWithJson(raw._format) { .failure([msg]) } else { .cmd(raw) }
-        }
-    }
 }
