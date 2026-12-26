@@ -315,14 +315,25 @@ final class MoveFlash {
     static let duration: TimeInterval = 0.45
 
     private var pending: [Window] = []
-    private var panels: [FocusBorderPanel] = []
-    private var fadeOut: Task<(), any Error>? = nil
+    private let flashes = FlashPanels<FocusBorderPanel>(
+        make: { FocusBorderPanel() },
+        remove: { $0.orderOut(nil) },
+        fadeOut: { panels, completion in
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = MoveFlash.duration
+                context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+                for panel in panels { panel.animator().alphaValue = 0 }
+            } completionHandler: {
+                MainActor.assumeIsolated { completion() }
+            }
+        },
+    )
 
     private init() {}
 
     /// The panels of the flash on the screen: next to a window for a moment, they don't count where the focus border checks
     /// that its panel is right next to the focused window
-    var shownPanelNumbers: Set<Int> { Set(panels.lazy.filter(\.isVisible).map(\.windowNumber)) }
+    var shownPanelNumbers: Set<Int> { Set(flashes.panels.lazy.filter(\.isVisible).map(\.windowNumber)) }
 
     /// The windows flash when the refresh session has laid them out (see ``flashPending()``)
     func flashAfterLayout(_ windows: [Window]) {
@@ -336,7 +347,7 @@ final class MoveFlash {
         pending = []
         guard !windows.isEmpty, EngineState.shared.isEnabled, !MissionControl.isActive else { return }
         let border = config.focusBorder.with(\.width, config.focusBorder.width * Self.timesTheBorder)
-        let flashes: [(frame: CGRect, nativeWindowId: UInt32)] = windows.compactMap { window in
+        let places: [(frame: CGRect, nativeWindowId: UInt32)] = windows.compactMap { window in
             guard let window = window as? MacWindow,
                   let nativeWindowId = window.macApp.nativeWindowId(of: window.windowId),
                   let windowFrame = window.focusBorderRect
@@ -345,27 +356,14 @@ final class MoveFlash {
             guard windowRect.width > 0, windowRect.height > 0 else { return nil }
             return (focusBorderPanelFrame(windowRect: windowRect, borderWidth: border.width, mainMonitorHeight: mainMonitorInfo.height), nativeWindowId)
         }
-        guard !flashes.isEmpty else { return }
-        while panels.count < flashes.count { panels.append(FocusBorderPanel()) }
-        let shown = Array(panels.prefix(flashes.count))
-        for (panel, flash) in zip(shown, flashes) {
-            panel.draw(size: flash.frame.size, border)
-            panel.setFrame(flash.frame, display: false)
+        guard !places.isEmpty else { return }
+        flashes.flash(places) { panel, place in
+            panel.draw(size: place.frame.size, border)
+            panel.setFrame(place.frame, display: false)
             panel.alphaValue = 1
             // Right below the window like the focus border: it shows in the gap around the window, nothing of MarSpace covers
             // the window (a secure dialog over it keeps its buttons, see FocusBorderPlacement)
-            panel.order(.below, relativeTo: Int(flash.nativeWindowId))
-        }
-        for panel in panels.dropFirst(flashes.count) { panel.orderOut(nil) }
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = Self.duration
-            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
-            for panel in shown { panel.animator().alphaValue = 0 }
-        }
-        fadeOut?.cancel()
-        fadeOut = Task.startUnstructured { @MainActor in
-            try await Task.sleep(for: .seconds(Self.duration)) // It began after the animation, so that is over
-            for panel in shown { panel.orderOut(nil) }
+            panel.order(.below, relativeTo: Int(place.nativeWindowId))
         }
     }
 }
