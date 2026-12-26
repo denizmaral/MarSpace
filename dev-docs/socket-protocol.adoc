@@ -16,6 +16,9 @@ MarSpace listens on a Unix-domain stream socket:
 
 `${USER}` is the result of `NSUserName()` in Swift (typically equivalent to `$USER` / `id -un` / `whoami` in shell).
 
+Only the user can connect to the socket (its permissions are `0600`). Every user of the Mac can make files in `/tmp`, though: before you connect, check that the file belongs to you.
+The `marspace` CLI does, and sends nothing to a socket of another user.
+
 [#socket-wire-format]
 === Wire format
 
@@ -145,7 +148,7 @@ A minimal Python client that runs `marspace list-workspaces --focused`:
 
 [source,python]
 ----
-import getpass, json, socket, struct
+import getpass, json, os, socket, struct
 
 SOCKET_PROTOCOL_VERSION = 1
 sock_path = f"/tmp/com.denizmaral.MarSpace-{getpass.getuser()}.sock"
@@ -165,6 +168,10 @@ def recv_exact(s, n):
 def recv_frame(s):
     (length,) = struct.unpack("<I", recv_exact(s, 4))
     return recv_exact(s, length)
+
+# Another user can have made the file
+if os.lstat(sock_path).st_uid != os.getuid():
+    raise PermissionError(f"{sock_path} belongs to another user")
 
 with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
     s.connect(sock_path)
