@@ -19,7 +19,7 @@ final class TestWindow: Window, CustomStringConvertible {
     /// 777.5, and 771 to the size)
     var frameAnswersALineMoreForTest = false
     /// The frames read back after sends, delivered by ``deliverReadBacksForTest()``. nil: delivered right away
-    var heldReadBacksForTest: [(frame: Rect, generation: UInt, fitted: FittedFrame?, floating: FloatingFrame?)]? = nil
+    var heldReadBacksForTest: [(result: FrameJobResult, generation: UInt)]? = nil
     /// When the frames are read back. nil: now
     var readBackInstantForTest: ContinuousClock.Instant? = nil
     var isMacosFullscreenForTest = false
@@ -95,7 +95,7 @@ final class TestWindow: Window, CustomStringConvertible {
 
     /// macOS doesn't wait for the app any longer: the write failed. The app does it all the same when it answers again
     @MainActor func frameTimesOutForTest() {
-        if let frameOnItsWay { frameWasNotApplied(generation: frameOnItsWay.generation) }
+        if let frameOnItsWay { frameJobDidEnd(.notApplied, generation: frameOnItsWay.generation) }
     }
 
     /// Like `MacApp.setPlaceAtQuit`. The app answers before MarSpace is gone
@@ -132,14 +132,14 @@ final class TestWindow: Window, CustomStringConvertible {
             fitted = FittedFrame(negotiation: negotiation, topLeft: placed, duration: .zero)
         }
         wasSet(to: frame)
-        if readBack { wasReadBack((frame, generation, fitted, nil)) } else { frameWasApplied(generation: generation) }
+        if readBack { wasReadBack(.readBack(frame, fitted), generation) } else { frameJobDidEnd(.applied, generation: generation) }
     }
 
-    @MainActor private func wasReadBack(_ answer: (frame: Rect, generation: UInt, fitted: FittedFrame?, floating: FloatingFrame?)) {
+    @MainActor private func wasReadBack(_ result: FrameJobResult, _ generation: UInt) {
         if heldReadBacksForTest != nil {
-            heldReadBacksForTest?.append(answer)
+            heldReadBacksForTest?.append((result, generation))
         } else {
-            frameWasReadBack(answer.frame, generation: answer.generation, fitted: answer.fitted, floating: answer.floating, at: readBackInstantForTest ?? .now)
+            frameJobDidEnd(result, generation: generation, at: readBackInstantForTest ?? .now)
         }
     }
 
@@ -170,7 +170,7 @@ final class TestWindow: Window, CustomStringConvertible {
         )
         check(asks != nil)
         wasSet(to: now)
-        wasReadBack((now, generation, nil, frame))
+        wasReadBack(.readBack(now, floating: frame), generation)
     }
 
     /// Every place that the frames of the floating window put it at, one after the other
@@ -201,9 +201,7 @@ final class TestWindow: Window, CustomStringConvertible {
     func deliverReadBacksForTest() {
         let readBacks = heldReadBacksForTest ?? []
         heldReadBacksForTest = []
-        for (frame, generation, fitted, floating) in readBacks {
-            frameWasReadBack(frame, generation: generation, fitted: fitted, floating: floating, at: readBackInstantForTest ?? .now)
-        }
+        for (result, generation) in readBacks { frameJobDidEnd(result, generation: generation, at: readBackInstantForTest ?? .now) }
     }
 
     /// The app doesn't have the window anymore, and the session has found that out: like `MacWindow.garbageCollect`

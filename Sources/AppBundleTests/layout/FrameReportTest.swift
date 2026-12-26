@@ -5,7 +5,7 @@ import Synchronization
 import Testing
 
 /// macOS reports every move and resize of a window, the ones of MarSpace too. Those cost nothing more: every frame was
-/// written twice, and each report asked for a session (see `Window.wasMovedBySomebodyElse(to:)`)
+/// written twice, and each report asked for a session (see `Window.followReport(_:at:)`)
 @MainActor
 @Suite(.serializedGlobally)
 struct FrameReportTest {
@@ -105,7 +105,6 @@ struct FrameReportTest {
         assertEquals(left.axRectForTest, tile)
     }
 
-    /// Also the only thing that tells of macOS fullscreen: the frame that MarSpace sent isn't there anymore
     @Test func aResizeBySomebodyElseIsTakenBack() async throws {
         let tile = try #require(right.axRectForTest)
         right.axRectForTest = Rect(topLeftX: tile.minX, topLeftY: tile.minY, width: tile.width - 40, height: tile.height)
@@ -135,7 +134,10 @@ struct FrameReportTest {
         try await run("resize width +50")
         let own = try #require(left.axRectForTest)
         let moved = Rect(topLeftX: own.minX + 30, topLeftY: own.minY, width: own.width, height: own.height)
-        left.heldReadBacksForTest = left.heldReadBacksForTest?.map { (moved, $0.generation, $0.fitted, $0.floating) }
+        left.heldReadBacksForTest = left.heldReadBacksForTest?.map { held in
+            guard case .readBack(_, let fitted, let floating) = held.result else { return held }
+            return (.readBack(moved, fitted, floating: floating), held.generation)
+        }
         left.deliverReadBacksForTest()
         try await #expect(report(moved, of: left).session)
     }
@@ -245,12 +247,62 @@ struct FrameReportTest {
         try await run("resize width +50")
         let next = right.generationOnItsWayForTest
         assertNotEquals(next, failed)
-        right.frameWasNotApplied(generation: failed)
+        right.frameJobDidEnd(.notApplied, generation: failed)
         try await heavySteps(.everything, missed: MissedChanges.notCollected) {}
         assertEquals(right.generationOnItsWayForTest, next)
         let before = right.sentFrames.count
         right.isBusyForTest = false
         assertEquals(right.sentFrames.count, before + 1)
         try await assertEquals(cost {}, Cost(frames: 0, sessions: 0, reports: 2))
+    }
+
+    /// It was put off for a frame that never came: somebody may have moved the window. Also if that frame was replaced by another one, which failed
+    @Test(arguments: [false, true])
+    func aReportBeforeAFrameThatFailsIsFollowedThen(isSentAgain: Bool) async throws {
+        let moved = Rect(topLeftX: 100, topLeftY: 100, width: 300, height: 300)
+        right.isBusyForTest = true
+        try await run("resize width +50")
+        try await #expect(!report(moved, of: right).session)
+        if isSentAgain { try await run("resize width +50") }
+        completeRefreshSessionsAskedForInTests = []
+        completeRefreshScopesAskedForInTests = []
+        right.frameTimesOutForTest()
+        assertEquals(completeRefreshSessionsAskedForInTests.count, 1)
+        assertEquals(completeRefreshScopesAskedForInTests, [.app(right.app.pid)])
+
+        // Nothing was reported since: nobody asks for a session
+        try await heavySteps(.everything, missed: MissedChanges.notCollected) {}
+        right.frameTimesOutForTest()
+        assertEquals(completeRefreshSessionsAskedForInTests.count, 1)
+    }
+
+    /// The frame arrived, and replaced what was reported
+    @Test func aReportBeforeAFrameThatArrivesIsOver() async throws {
+        right.isBusyForTest = true
+        try await run("resize width +50")
+        try await #expect(!report(Rect(topLeftX: 100, topLeftY: 100, width: 300, height: 300), of: right).session)
+        let before = completeRefreshSessionsAskedForInTests.count
+        right.isBusyForTest = false
+        right.isBusyForTest = true
+        try await run("resize width +50") // Not a report of this one
+        right.frameTimesOutForTest()
+        assertEquals(completeRefreshSessionsAskedForInTests.count, before + 1) // The one after the command
+    }
+
+    /// A step of a slide replaces the place, `layout floating` the size. Somebody else changed the other half: it stays, so it's followed right away
+    @Test func aFrameOnItsWayReplacesOnlyWhatItSets() async throws {
+        let own = try #require(left.axRectForTest)
+        let elsewhere = own.topLeftCorner + CGPoint(x: 300, y: 0)
+        let moved = Rect(topLeft: elsewhere, size: own.size)
+        let resized = Rect(topLeft: own.topLeftCorner, size: CGSize(width: 300, height: 300))
+        left.isBusyForTest = true
+        left.setAxFrame(own.topLeftCorner + CGPoint(x: 100, y: 0), nil, readBack: false)
+        try await #expect(!report(moved, of: left).session)
+        try await #expect(report(resized, of: left).session)
+        left.setAxFrame(nil, CGSize(width: 500, height: 500))
+        try await #expect(!report(Rect(topLeft: left.observedFrame.orDie().topLeftCorner, size: resized.size), of: left).session)
+        try await #expect(report(moved, of: left).session)
+        left.setAxFrame(nil, CGSize(width: 500, height: 500))
+        try await #expect(report(nil, of: left).session) // The app didn't tell where it is
     }
 }

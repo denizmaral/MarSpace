@@ -21,6 +21,9 @@ final class MacApp: AbstractApp {
     private let windows: ThreadGuardedValue<[UInt32: AxWindow]> = .init([:])
     var lastFocusedNativeWindowOpaqueId: OpaqueWindowId? = nil
     private var thread: Thread?
+    /// A canceled job tells the window nothing, and the window waits for the end of the frame that it sent (`Window.followReport(_:at:)`).
+    /// Whoever cancels one without sending a newer frame forgets the sent frame (`Window.invalidateSentFrame()`), unless the window, its app
+    /// or MarSpace is gone
     private var setFrameJobs: [OpaqueWindowId: RunLoopJob] = [:]
     private var nativeWindows = NativeWindows()
     @MainActor private static var focusJob: RunLoopJob? = nil
@@ -242,22 +245,14 @@ final class MacApp: AbstractApp {
         }
     }
 
-    /// One at a time for a window: the last frame counts. The window is told how it ended, whatever happened: until then, the reports of
-    /// macOS about it aren't followed (see `Window.wasMovedBySomebodyElse(to:)`)
+    /// One at a time for a window: the last frame counts. The window is told how the job ended, also if the window isn't there anymore.
+    /// Not if the job was canceled: see ``setFrameJobs``
     private func startFrameJob(
         _ windowId: OpaqueWindowId, generation: UInt, _ body: @escaping @Sendable (AXUIElement, RunLoopJob) throws -> FrameJobResult,
     ) {
         setFrameJobs.removeValue(forKey: windowId)?.cancel()
         let didEnd = { @Sendable (result: FrameJobResult) in
-            _ = Task.startUnstructured { @MainActor in
-                guard let window = Window.get(byId: windowId) else { return }
-                switch result {
-                    case .notApplied: window.frameWasNotApplied(generation: generation)
-                    case .applied: window.frameWasApplied(generation: generation)
-                    case .readBack(let frame, let fitted, let floating):
-                        window.frameWasReadBack(frame, generation: generation, fitted: fitted, floating: floating)
-                }
-            }
+            _ = Task.startUnstructured { @MainActor in Window.get(byId: windowId)?.frameJobDidEnd(result, generation: generation) }
         }
         setFrameJobs[windowId] = withWindowAsync(windowId, .cancellable, orElse: { didEnd(.notApplied) }) { [axApp] window, job in
             didEnd(try disableAnimations(app: axApp.threadGuarded, job) { try body(window, job) })
@@ -351,6 +346,7 @@ final class MacApp: AbstractApp {
         } == true
     }
 
+    /// The caller forgets the sent frame, see ``setFrameJobs``
     func setNativeFullscreen(_ windowId: OpaqueWindowId, _ value: Bool) {
         setFrameJobs.removeValue(forKey: windowId)?.cancel()
         setFrameJobs[windowId] = withWindowAsync(windowId, .cancellable) { window, job in
@@ -358,6 +354,7 @@ final class MacApp: AbstractApp {
         }
     }
 
+    /// The caller forgets the sent frame, see ``setFrameJobs``
     func setNativeMinimized(_ windowId: OpaqueWindowId, _ value: Bool) {
         setFrameJobs.removeValue(forKey: windowId)?.cancel()
         setFrameJobs[windowId] = withWindowAsync(windowId, .cancellable) { window, job in
@@ -770,15 +767,6 @@ func nativeState(of window: some AxUiElementMock) -> MacosWindowNativeState {
     if isFullscreen == true { return .nativeFullscreen }
     if isMinimized == true { return .nativeMinimized }
     return .normal
-}
-
-private enum FrameJobResult: Sendable {
-    /// An AX write failed (e.g. the app is busy), or the window is gone
-    case notApplied
-    /// Nothing was read back
-    case applied
-    /// - Parameter floating: the frame that a floating window was given
-    case readBack(Rect, FittedFrame? = nil, floating: FloatingFrame? = nil)
 }
 
 /// Asks the window for less while it rounds its tile up (see ``TileFitting/negotiate(sent:got:_:)``), and moves it to
