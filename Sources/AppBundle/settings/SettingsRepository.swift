@@ -4,7 +4,8 @@ import Foundation
 /// Stores the settings in `~/Library/Application Support/MarSpace`. The user never sees or edits the file.
 ///
 /// Safety:
-/// - Integrity: a header with the SHA-256 of the payload. A damaged file is detected, never half read
+/// - Integrity: a header with the SHA-256 of the payload. A damaged file is detected, never half read. It's no signature: a program of
+///   the user can write settings with their sum (dev-docs/settings-architecture.md, "Who can change the file")
 /// - Atomic: the new file is written next to the old one and renamed over it. The previous valid file becomes the backup.
 ///   A crash at any point leaves a valid file or a valid backup
 /// - A damaged file is replaced by the backup (and kept aside for diagnosis), never silently by defaults

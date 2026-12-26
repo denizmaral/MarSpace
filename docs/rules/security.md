@@ -3,6 +3,7 @@ paths:
   - "Sources/AppBundle/server.swift"
   - "Sources/AppBundle/util/accessibility.swift"
   - "Sources/AppBundle/command/**"
+  - "Sources/AppBundle/settings/SettingsRepository.swift"
   - "Sources/Common/util/**"
   - "Sources/Cli/**"
 ---
@@ -13,6 +14,8 @@ paths:
   every app could end MarSpace with a size that is a string (`BatchedAxReadTest.testAFrameOfAnotherTypeIsNoFrame`).
 - Every user of the Mac can make a file in `/tmp`, before MarSpace does. Files are in a folder of the user, and what has to be in `/tmp` (the socket, which other clients know) is
   asked for its owner. Evidence: `ClientServerTest.testTheClientSendsNothingToTheServerOfAnotherUser`, `ReportTest`.
+- A checksum finds damage, not a forger. A program of the same user can write every file of MarSpace, the settings too: that's accepted (`dev-docs/settings-architecture.md`, "Who can
+  change the file"), so what is read from them is checked like any input, and nothing trusts that MarSpace wrote it.
 - A look that failed isn't one that found nothing: "couldn't find out" is a refusal, with its reason. Evidence: `try?` made "no file" of the owner of the socket, and the client went on
   to connect, also to a file that another user made a moment later (`ClientServerTest.testTheClientDoesntConnectWhereNoFileIs`).
 - A protection is there before what it protects can be reached, not a moment later, and without it nothing is reachable. Evidence: the socket got its permissions when it already listened at its

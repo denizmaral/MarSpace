@@ -58,6 +58,20 @@ migration of AeroSpace's configuration, no TOML, defaults written in Swift.
    of complete settings, one at a time, and requires them to load. Settings of a newer MarSpace (a higher
    `schemaVersion`) are refused: saving them would drop what this version doesn't know
 
+## Who can change the file
+
+Only programs of the user: the file is `0600` in a folder that is `0700`. But any of them can write settings that MarSpace takes. The SHA-256 in the header finds damage, not a forger:
+whoever writes the file writes the sum too. What such a program gains: over the socket it has every command but `exec-and-forget`, in the settings it can have that one too, when MarSpace
+starts or with a shortcut. macOS holds MarSpace responsible for what is started like that, so it has MarSpace's permission to control other apps.
+
+There is no protection against it, on purpose (decided by the owner, 2026-12-26):
+
+- A signature needs a key that the other programs of the user don't get. That is the keychain, which may ask the user, and when the key can't be read, neither can the settings.
+- Not to give the permission to what `exec-and-forget` starts needs a private API, and would break the scripts that control apps, which is what they are for.
+- A program that runs as the user can already do most of what the user can: read the files, change the shell profile, add a login item.
+
+So nothing may rest on the file being MarSpace's own, and no secret belongs into it.
+
 ## What stays AeroSpace's, and why
 
 The line between MarSpace's settings and AeroSpace's engine is `Config`. Everything before it is MarSpace's; what is
