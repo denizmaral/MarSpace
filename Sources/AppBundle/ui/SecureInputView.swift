@@ -16,6 +16,7 @@ public final class SecureInputPanel: NSPanelHud {
 
     @MainActor
     public func refresh() {
+        if isUnitTest { return } // Somebody may type a password on the Mac that the tests run on
         if let activeMode, EngineState.shared.isEnabled &&
             config.modes[activeMode]?.bindings.isEmpty == false && IsSecureEventInputEnabled()
         {
