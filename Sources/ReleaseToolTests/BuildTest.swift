@@ -45,29 +45,34 @@ struct BuildTest {
         #expect(message.contains("unexpected: Contents/unexpected"))
     }
 
-    private enum FormerCli: CaseIterable {
-        case link, copy, linkToAnotherFile
-    }
-
-    @Test(arguments: FormerCli.allCases) private func theFormerNameOfTheCliIsALinkToIt(_ formerCli: FormerCli) throws {
-        let fixture = try Fixture()
-        defer { fixture.remove() }
-        let app = fixture.folder.appending(path: appBundleName)
+    /// An app with the files of a release, which are empty, and nothing in the place of the former name of the tool
+    private func appWithoutTheFormerCli(in fixture: Fixture) throws -> URL {
         // The folders come with their files
         for path in bundleLayout where path != formerCliPathInBundle && !bundleLayout.contains(where: { $0.hasPrefix(path + "/") }) {
             try fixture.write("", "\(appBundleName)/\(path)")
         }
-        let link = app.appending(path: formerCliPathInBundle).path
-        switch formerCli {
-            case .link: try linkFormerCliName(in: app)
-            case .copy: try fixture.write("", "\(appBundleName)/\(formerCliPathInBundle)")
-            case .linkToAnotherFile: try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: "../MacOS/MarSpace")
-        }
-        if formerCli == .link {
-            try validateLayout(app)
+        return fixture.folder.appending(path: appBundleName)
+    }
+
+    @Test func theFormerNameOfTheCliIsALinkToIt() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let app = try appWithoutTheFormerCli(in: fixture)
+        try linkFormerCliName(in: app)
+        try validateLayout(app)
+    }
+
+    /// - Parameter destination: of a link. nil: a copy of the tool
+    @Test(arguments: [nil, "../MacOS/MarSpace"]) func theFormerNameOfTheCliIsNothingElse(destination: String?) throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let app = try appWithoutTheFormerCli(in: fixture)
+        if let destination {
+            try FileManager.default.createSymbolicLink(atPath: app.appending(path: formerCliPathInBundle).path, withDestinationPath: destination)
         } else {
-            let error = #expect(throws: ReleaseError.self) { try validateLayout(app) }
-            #expect(error?.description.contains("\(formerCliPathInBundle) isn't a link to \(cliName)") == true)
+            try fixture.write("", "\(appBundleName)/\(formerCliPathInBundle)")
         }
+        let error = #expect(throws: ReleaseError.self) { try validateLayout(app) }
+        #expect(error?.description.contains("\(formerCliPathInBundle) isn't a link to \(cliName)") == true)
     }
 }

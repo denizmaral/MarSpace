@@ -22,5 +22,6 @@ paths:
   that is unmounted but still attached isn't found by its folder, `hdiutil` fails, and macOS has it until the Mac restarts (`DiskImageTest`).
 - macOS can refuse it all the same, for as long as another program has the device open. That's no failure of the work that is done, and nothing waits for it: `DiskImage.withMounted`
   first gives back what was left under the name of its file, so that name is the caller's own, never the one that the release gives it. Evidence: an update that was copied and checked was given up because `hdiutil detach -force` ended with 16 (`anImageThatMacOSIsBusyWithIsGivenBackLater`).
-- Every refusal of `Validation.swift` has a test that gets as far as it, and says what is wrong in its own words. Evidence: the check of the link `aerospace` came after the check of the
+- Every refusal of `validateLayout` has a test that gets as far as it, and says what is wrong in its own words. Those of `validate(_:commit:)` (architectures, libraries, the commit, the
+  signature) are reached by a whole release build only. Evidence: the check of the link `aerospace` came after the check of the
   layout, which every test failed first, and for a copy of the tool in its place it gave an error of Foundation (`BuildTest`).
