@@ -72,7 +72,8 @@ extension Repository {
         let app = try await build(BuildPlan(codesignIdentity: options.codesignIdentity, version: version.description, signing: .release))
         try await withTemporaryFolder { folder in
             try await step("The signature of release \(latest.version)") {
-                let download = try await download(latest.asset, into: folder)
+                let download = try await latest.asset.download(into: folder)
+                say("    \(latest.asset.name): \(latest.asset.size) bytes")
                 try await withApp(in: download, latest.asset.kind) { previous in
                     try checkSigningIdentity(of: app, updating: previous, options.signingIdentityChange)
                 }
@@ -125,34 +126,12 @@ func makeDiskImage(
     return image
 }
 
-private func download(_ asset: ReleaseAsset, into folder: URL) async throws -> URL {
-    let request = ReleaseFeed.request(asset.url, accept: "application/octet-stream")
-    let (file, response) = try await URLSession(configuration: ReleaseFeed.sessionConfiguration(.now)).download(for: request)
-    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-    let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-    guard status == 200, size == asset.size else {
-        throw ReleaseError.download("HTTP status \(status), \(size) of \(asset.size) bytes")
-    }
-    say("    \(asset.name): \(size) bytes")
-    let destination = folder.appending(path: asset.name)
-    try FileManager.default.moveItem(at: file, to: destination)
-    return destination
-}
-
 /// The app of a release file, for the duration of the body
 func withApp<T>(in file: URL, _ kind: ReleaseAsset.Kind, _ body: (URL) async throws -> T) async throws -> T {
     try await withTemporaryFolder { folder in
         switch kind {
             case .diskImage:
-                try run(["hdiutil", "attach", "-quiet", "-nobrowse", "-readonly", "-mountpoint", folder.path, file.path])
-                do {
-                    let result = try await body(try app(in: folder))
-                    try run(["hdiutil", "detach", "-quiet", folder.path])
-                    return result
-                } catch {
-                    try? run(["hdiutil", "detach", "-quiet", "-force", folder.path])
-                    throw error
-                }
+                return try await DiskImage.withMounted(file, at: folder) { try await body(try app(in: $0)) }
             case .legacyZip:
                 // In a folder of their version
                 try run(["ditto", "-x", "-k", file.path, folder.path])
@@ -164,6 +143,6 @@ func withApp<T>(in file: URL, _ kind: ReleaseAsset.Kind, _ body: (URL) async thr
 private func app(in folder: URL) throws -> URL {
     let folders = [folder] + (try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil))
     let apps = folders.map { $0.appending(path: appBundleName) }.filter { FileManager.default.fileExists(atPath: $0.path) }
-    guard let app = apps.first else { throw ReleaseError.download("there is no \(appBundleName) in it") }
+    guard let app = apps.first else { throw ReleaseError.refused("there is no \(appBundleName) in the latest release") }
     return app
 }

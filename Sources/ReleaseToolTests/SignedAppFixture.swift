@@ -23,7 +23,7 @@ struct Fixture {
     ///
     /// - Parameter requirement: what the app requires of its updates. nil: the one that codesign gives an ad hoc signature
     ///   (the hash of this very build)
-    func app(_ name: String, identifier: String, requirement: String? = nil) throws -> URL {
+    func app(_ name: String, identifier: String, version: String = "1.0.0", minimumMacOS: String = "15.0", requirement: String? = nil) throws -> URL {
         let app = folder.appending(path: "\(name)/\(appBundleName)")
         try write(
             """
@@ -32,7 +32,8 @@ struct Fixture {
                 <key>CFBundleIdentifier</key><string>\(identifier)</string>
                 <key>CFBundleExecutable</key><string>MarSpace</string>
                 <key>CFBundlePackageType</key><string>APPL</string>
-                <key>LSMinimumSystemVersion</key><string>15.0</string>
+                <key>CFBundleShortVersionString</key><string>\(version)</string>
+                <key>LSMinimumSystemVersion</key><string>\(minimumMacOS)</string>
             </dict></plist>
             """,
             "\(name)/\(appBundleName)/Contents/Info.plist",
