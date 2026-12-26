@@ -105,6 +105,7 @@ extension SubCommandParserProtocol {
         let positions = CommandLines.positionalArgs(of: kind)
         var lines: [String] = []
         let alone: [String] = flags.flatMap { flag in CommandLines.values(of: flag).map { "\(flag) \($0)" } }
+        lines += alone.map { "\($0) -h" }
         for flags in [""] + alone + flags.map({ "\($0) \($0)" }) + ["-h", "--no-such-flag"] {
             lines += [flags, "\(flags) --"]
             for position in positions { lines += ["\(flags) \(position)", "\(position) \(flags)", "\(flags) -- \(position)"] }
@@ -154,12 +155,12 @@ private enum CommandLines {
         "--get": (["name"], [""]),
         "--macos-native-hidden": (["", "no"], ["yes"]),
         "--mode": (["main"], [""]),
-        "--monitor": (["all", "focused mouse 1"], ["", "0", "nothing"]),
+        "--monitor": (["all", "focused mouse 1"], ["", "0", "nothing", "nothing all"]),
         "--mouse": (["", "no"], ["yes"]),
         "--pid": (["7"], ["", "nothing"]),
         "--visible": (["", "no"], ["yes"]),
         "--window-id": (["7"], ["", "-7", "nothing"]),
-        "--workspace": (["A", "focused visible A"], ["", "next", "_A"]),
+        "--workspace": (["A", "focused visible A"], ["", "next", "_A", "_A visible"]),
     ]
 
     /// Each kind of value that the command takes, and one that it doesn't
@@ -169,10 +170,10 @@ private enum CommandLines {
             case .enable: ["on", "off", "toggle", "nothing"]
             case .eval: ["text", "text more"]
             case .focus: ["left", "up", "dfs-next", "dfs-prev", "nothing"]
-            case .focusMonitor, .moveNodeToMonitor, .moveWorkspaceToMonitor: ["left", "next", "main", "secondary 2", "main left", "0", "next left"]
+            case .focusMonitor, .moveNodeToMonitor, .moveWorkspaceToMonitor: ["left", "next", "main", "secondary 2", "main left", "0", "next left", "0 left", "0 main"]
             case .fullscreen, .macosNativeFullscreen: ["on", "off", "toggle", "on off"]
             case .joinWith, .move: ["left", "down", "next"]
-            case .layout: ["tiles", "tiling", "floating", "floating tiling", "h_tiles v_accordion", "horizontal", "vertical tiling", "list h_list v_list", "tiles nothing"]
+            case .layout: ["tiles", "tiling", "floating", "floating tiling", "h_tiles v_accordion", "horizontal", "vertical tiling", "list h_list v_list", "tiles nothing", "nothing tiles"]
             case .mode: ["main", "main more", "-main"]
             case .moveMouse: ["window-lazy-center", "window-force-center", "monitor-lazy-center", "monitor-force-center", "nothing"]
             case .moveNodeToWorkspace, .workspace: ["A", "next", "prev", "focused", "A B"]
@@ -184,13 +185,13 @@ private enum CommandLines {
                 ]
             case .runCallback: ["on-window-detected", "on-focus-changed", "on-focused-monitor-changed", "nothing"]
             case .split: ["horizontal", "vertical", "opposite", "nothing"]
-            case .subscribe: ["focus-changed", "focus-changed mode-changed", "focus-changed focus-changed", "nothing", "focus-changed nothing"]
+            case .subscribe: ["focus-changed", "focus-changed mode-changed", "focus-changed focus-changed", "nothing", "focus-changed nothing", "nothing focus-changed", "focus-changed focus-changed nothing"]
             case .summonWorkspace: ["A", "next", "A B"]
             case .swap: ["left", "dfs-next", "nothing"]
             case .test, .testNot: ["%{app-name} = a", "%{app-name} ~= a", "%{app-name} a a", "a = a", "%{app-name} = %{app-name}", "%{nothing} = a", "%{app-name} =", "%{app-name}"]
             case .triggerBinding: ["alt-a", "alt-a more", "-a"]
             case .volume: ["up", "down", "mute-toggle", "mute-on", "mute-off", "set 0", "set 100", "set 101", "set -1", "set nothing", "set", "up down", "nothing"]
-            case .workspaceLayout: ["tiling", "tiling scrolling floating", "nothing", "tiling nothing"]
+            case .workspaceLayout: ["tiling", "tiling scrolling floating", "nothing", "tiling nothing", "nothing tiling"]
             case .balanceSizes, .close, .closeAllWindowsButCurrent, .config, .debugWindows, .execAndForget, ._false, .flattenWorkspaceTree, .focusBackAndForth, .listApps,
                  .listExecEnvVars, .listModes, .listMonitors, .listWindows, .listWorkspaces, .macosNativeMinimize, .reloadConfig, .search, .tileFloatingWindows, ._true,
                  .workspaceBackAndForth:
