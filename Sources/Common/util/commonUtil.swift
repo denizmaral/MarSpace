@@ -13,9 +13,34 @@ public var refreshSessionEvent: RefreshSessionEvent? = nil
 
 /// The error that ends the process, while ``beforeEnding(with:_:tell:)`` does what comes before that, and the errors on the way
 @TaskLocal
-private var errorsThatEndTheProcess: [String] = []
+private var errorsThatEndTheProcess: [ErrorText] = []
 
-public func bugPrompt(_ __message: String = "", isDie: Bool = false, fileId: MyFileId = #myFileId) -> String {
+/// An error for each of its readers
+struct ErrorText: Sendable {
+    /// For the user, who can post it. With the arguments of the command that ran, which can be what makes the error
+    let report: String
+    /// For the message with which the process ends: the Swift runtime writes it into the system log too. The same, but of the command it has the name only
+    let systemLog: String
+
+    func with(earlier: ErrorText) -> ErrorText {
+        func both(_ later: String, _ first: String) -> String { "\(later)\n\nIt happened while the process was about to end because of this error:\n\n\(first)" }
+        return ErrorText(report: both(report, earlier.report), systemLog: both(systemLog, earlier.systemLog))
+    }
+}
+
+/// - Returns: a text for who ran the command. Not for the system log
+public func bugPrompt(_ message: String = "", fileId: MyFileId = #myFileId) -> String {
+    errorText(message, isDie: false, fileId: fileId).report
+}
+
+func errorText(_ __message: String, isDie: Bool, fileId: MyFileId = #myFileId) -> ErrorText {
+    let stackTrace = StackTrace.now
+    let now = Date.now
+    func text(_ event: String?) -> String { errorText(__message, event: event, isDie: isDie, fileId: fileId, now: now, stackTrace: "\(stackTrace)") }
+    return ErrorText(report: text(refreshSessionEvent?.descriptionWithArguments), systemLog: text(refreshSessionEvent?.description))
+}
+
+private func errorText(_ __message: String, event: String?, isDie: Bool, fileId: MyFileId, now: Date, stackTrace: String) -> String {
     let _message = __message.contains("\n") ? "\n" + __message.prefixLines(with: "    ") : __message
     let thread = Thread.current
     return """
@@ -26,8 +51,8 @@ public func bugPrompt(_ __message: String = "", isDie: Bool = false, fileId: MyF
         Message: \(_message)
         Version: \(aeroSpaceAppVersion)
         Git hash: \(gitHash)
-        refreshSessionEvent: \(refreshSessionEvent.prettyDescription)
-        Date: \(Date.now)
+        refreshSessionEvent: \(event.prettyDescription)
+        Date: \(now)
         Thread name: \(thread.name.prettyDescription)
         Is main thread: \(thread.isMainThread)
         axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken.prettyDescription)
@@ -40,19 +65,19 @@ public func bugPrompt(_ __message: String = "", isDie: Bool = false, fileId: MyF
         Displays have separate spaces: \(NSScreen.screensHaveSeparateSpaces)
 
         Stacktrace:
-        \(StackTrace.now)
+        \(stackTrace)
         """
 }
 
 public func dieT<T>(_ __message: String = "", fileId: MyFileId = #myFileId) -> T {
-    let message = beforeEnding(with: bugPrompt(__message, isDie: true, fileId: fileId), terminationHandler) { message, isDuringTermination in
+    let message = beforeEnding(with: errorText(__message, isDie: true, fileId: fileId), terminationHandler) { report, isDuringTermination in
         if isUnitTest || !isServer { return }
         showMessageInGui(
             filenameIfConsoleApp: isDuringTermination
                 ? "aerospace-runtime-error-recursion.txt"
                 : "aerospace-runtime-error.txt",
             title: "\(aeroSpaceAppName) Runtime Error",
-            message: message,
+            message: report,
         )
     }
     fatalError("\n" + message, file: fileId.file, line: fileId.line)
@@ -64,21 +89,21 @@ public func dieT<T>(_ __message: String = "", fileId: MyFileId = #myFileId) -> T
 /// An error in here doesn't begin again: it's told together with the first one, which nobody would hear of otherwise. If even that fails, only the crash report
 /// of macOS has it
 /// - Parameters:
-///   - tell: the message, and whether it's of an error in here
-/// - Returns: the message
-func beforeEnding(with error: String, _ handler: (any TerminationHandler)?, tell: (_ message: String, _ isDuringTermination: Bool) -> Void) -> String {
+///   - tell: the report for the user, and whether it's of an error in here
+/// - Returns: the message to end with, which the system log gets
+func beforeEnding(with error: ErrorText, _ handler: (any TerminationHandler)?, tell: (_ report: String, _ isDuringTermination: Bool) -> Void) -> String {
     let earlier = errorsThatEndTheProcess
-    let message = earlier.last.map { "\(error)\n\nIt happened while the process was about to end because of this error:\n\n\($0)" } ?? error
-    let errors = earlier + [message]
+    let text = earlier.last.map(error.with(earlier:)) ?? error
+    let errors = earlier + [text]
     if earlier.isEmpty, let handler {
         MainActor.runSync { // Not a task: the errors are set in there
             $errorsThatEndTheProcess.withValue(errors) { handler.beforeTermination() }
         }
     }
     if earlier.count < 2 {
-        $errorsThatEndTheProcess.withValue(errors) { tell(message, !earlier.isEmpty) }
+        $errorsThatEndTheProcess.withValue(errors) { tell(text.report, !earlier.isEmpty) }
     }
-    return message
+    return text.systemLog
 }
 
 extension MainActor {
@@ -123,6 +148,10 @@ public enum RefreshSessionEvent: Sendable, CustomStringConvertible {
         if case .deskAction(keepsTheKeyboard: true) = self { return true } else { return false }
     }
 
+    /// For the system log, which every administrator of the Mac can read, and which is sent along with a diagnostic report: a command has its name only. Its
+    /// arguments are what the user, or a script of theirs, wrote. Which command is slow is told by its name and the numbers of its session.
+    ///
+    /// No `default`: whoever adds an event decides here whether its text is the user's
     public var description: String {
         switch self {
             case .ax(let str): "ax(\(str))"
@@ -133,7 +162,7 @@ public enum RefreshSessionEvent: Sendable, CustomStringConvertible {
             case .deskAction: "deskAction"
             case .settingsChanged: "settingsChanged"
             case .resetManipulatedWithMouse: "resetManipulatedWithMouse"
-            case .socketServer(let args): "socketServer: \(args)"
+            case .socketServer(let args): "socketServer: \(type(of: args).info.kind.rawValue)"
             case .startup: "startup"
             case .focusFollowsMouse: "focusFollowsMouse"
             case .popupRecheck: "popupRecheck"
@@ -141,6 +170,11 @@ public enum RefreshSessionEvent: Sendable, CustomStringConvertible {
             case .trackpadScroll: "trackpadScroll"
             case .appAnswered: "appAnswered"
         }
+    }
+
+    /// For the user only, never for a log
+    var descriptionWithArguments: String {
+        if case .socketServer(let args) = self { "socketServer: \(args)" } else { description }
     }
 }
 
