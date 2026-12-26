@@ -134,6 +134,9 @@ open class TreeNode: Equatable, AeroAny {
 
     var mostRecentChild: TreeNode? { _mruChildren.mostRecent ?? children.last }
 
+    /// The window that was used last. A child without windows says nothing: e.g. the container of the floating windows, whose last one was just closed
+    var mostRecentWindowRecursive: Window? { self as? Window ?? _mruChildren.lazy.compactMap(\.mostRecentWindowRecursive).first }
+
     /// The windows of the node, the most recently used one first: the order in which they cover each other, as far as
     /// MarSpace knows it (the window server isn't asked)
     @MainActor
