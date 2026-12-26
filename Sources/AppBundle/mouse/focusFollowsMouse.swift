@@ -37,7 +37,7 @@ import Common
                 // MarSpace's own windows (its main window, the menu) are above the windows that it manages
                 isOverOwnWindow(location.withYAxisFlipped) ? [] : location.monitorApproximation.visibleWorkspace.windowsThatTheMouseMayFocus(location)
             },
-            frontmost: frontmostWindow(of:),
+            frontmost: frontmostWindow(of:), desktop: { location.monitorApproximation.desktop },
         )
         if move != .stay { focusLogger.info("ffm \(String(describing: move), privacy: .public) over \(mouseTracker.windowIds.map(\.description).joined(separator: ","), privacy: .public)") }
         switch move {
@@ -164,10 +164,10 @@ struct FocusFollowsMouseTracker {
     private var isOverAnotherWindow = false
     /// See ``takeTheNextWindowsAsTheyAre()``
     private var isBaselineNeeded = false
-    /// The mouse was moved while the Space of a window in macOS fullscreen was shown, and has been over no window since then: that Space covers the windows of
-    /// the desktop, which aren't there meanwhile. The next window under the mouse is one that it enters, wherever the mouse was at its previous move: the
+    /// The mouse was moved while the windows of the desktop weren't there (the Space of a window in macOS fullscreen covers them, see ``DesktopState``), and
+    /// has been over none of them since then. The next one under the mouse is one that it enters, wherever the mouse was at its previous move: the
     /// windows come back, they didn't move. Until then, however long it takes: the focus is back before the windows are
-    private var isBackFromAFullscreenSpace = false
+    private var wasDesktopAway = false
 
     /// - Parameter windows: the windows under the mouse right now. The one on top (`top`, if known) is not focused until
     ///   the mouse enters another window
@@ -181,20 +181,21 @@ struct FocusFollowsMouseTracker {
     /// crossing a window border (e.g. another workspace is shown while the mouse rests)
     mutating func takeTheNextWindowsAsTheyAre() {
         isBaselineNeeded = true
-        isBackFromAFullscreenSpace = false
+        wasDesktopAway = false
         recheckAt = nil
     }
 
     /// - Parameter windowsAt: the windows whose observed frames contain a location. In memory
-    /// - Parameter frontmost: see ``mouseMoved(over:before:focused:focusChanges:now:frontmost:)``
+    /// - Parameter frontmost, desktop: see ``mouseMoved(over:before:focused:focusChanges:now:frontmost:desktop:)``
     mutating func mouseMoved(
         to location: CGPoint, focused: Window?, focusChanges: UInt, now: ContinuousClock.Instant,
-        windowsAt: (CGPoint) -> [Window], frontmost: ([Window]) -> Window?,
+        windowsAt: (CGPoint) -> [Window], frontmost: ([Window]) -> Window?, desktop: () -> DesktopState,
     ) -> MouseMove {
         let previous = self.location
         self.location = location
         return mouseMoved(
             over: windowsAt(location), before: { previous.map(windowsAt) }, focused: focused, focusChanges: focusChanges, now: now, frontmost: frontmost,
+            desktop: desktop,
         )
     }
 
@@ -203,16 +204,25 @@ struct FocusFollowsMouseTracker {
     ///   windows than then: a move within a window costs one hit test
     /// - Parameter frontmost: the frontmost of the windows in the stacking of the window server, nil if unknown. Asked only where
     ///   windows overlap, when the mouse enters there or they moved under it
+    /// - Parameter desktop: of the monitor that the mouse is on. Asked only when the mouse is over other windows than before, or over none
     /// - Parameter focusChanges: ``focusChangesByOtherMeans``
     mutating func mouseMoved(
         over windows: [Window], before: () -> [Window]?, focused: Window?, focusChanges: UInt, now: ContinuousClock.Instant, frontmost: ([Window]) -> Window?,
+        desktop: () -> DesktopState,
     ) -> MouseMove {
-        let areBack = isBackFromAFullscreenSpace
-        isBackFromAFullscreenSpace = windows.isEmpty && (areBack || focused?.parent is MacosFullscreenWindowsContainer)
-        if isBaselineNeeded {
-            isBaselineNeeded = false
-            take(windows, frontmost)
-            return .leave
+        var areBack = false
+        if isBaselineNeeded || windows.isEmpty || !isOver(windows) {
+            let desktop = desktop()
+            areBack = wasDesktopAway && desktop == .shown
+            wasDesktopAway = desktop != .shown || wasDesktopAway && windows.isEmpty
+            if isBaselineNeeded {
+                // The next windows are those that come back: a shortcut left the Space of a window in macOS fullscreen, which takes a moment
+                isBaselineNeeded = desktop == .withoutItsWindows
+                if isBaselineNeeded { wasDesktopAway = false }
+                let isWaiting = isBaselineNeeded && isOver(windows)
+                take(windows, frontmost)
+                return isWaiting ? .stay : .leave
+            }
         }
         if !isOver(windows), !areBack, let before = before(), !isOver(before) {
             take(before, frontmost)

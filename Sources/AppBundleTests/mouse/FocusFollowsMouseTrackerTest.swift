@@ -387,22 +387,16 @@ struct FocusFollowsMouseTrackerTest {
         let (left, right) = (TestWindow.new(id: 1, parent: root), TestWindow.new(id: 2, parent: root))
         let fullscreen = TestWindow.new(id: 3, parent: Workspace.get(byName: itsWorkspace).rootTilingContainer, app: TestApp(pid: 7))
         fullscreen.isMacosFullscreenForTest = true
-        func session(_ whatTheAppsTell: () -> Void = {}) async throws {
-            try await heavySteps(.everything, missed: MissedChanges.notCollected) { whatTheAppsTell() }
-        }
-        right.landNativeFocusForTest()
-        try await session()
+        try await macOsFocusesInASession(right)
         mouseTracker = FocusFollowsMouseTracker()
         _ = moved(to: 1500, at: 0)
 
-        fullscreen.landNativeFocusForTest()
-        try await session { for window in [left, right] { window.lifeStatus = .onHiddenSpace } }
+        try await macOsFocusesInASession(fullscreen) { for window in [left, right] { window.lifeStatus = .onHiddenSpace } }
         #expect(fullscreen.parent is MacosFullscreenWindowsContainer)
         assertEquals(globalFocus.windowOrNil, fullscreen)
         for x in [1400, 700, 100] as [CGFloat] { #expect([.leave, .stay].contains(moved(to: x, at: 100))) }
 
-        right.landNativeFocusForTest()
-        try await session {
+        try await macOsFocusesInASession(right) {
             assertEquals(globalFocus.windowOrNil, right)
             assertEquals(moved(to: 101, at: 200), .stay) // The windows aren't back yet
             for window in [left, right] { window.lifeStatus = .alive }
@@ -411,6 +405,140 @@ struct FocusFollowsMouseTrackerTest {
         assertEquals(moved(to: 102, at: 300), .enter)
         assertEquals(mouseTracker.checked(real: left, focused: right, focusChanges: focusChangesByOtherMeans, now: at(305)), left)
         assertEquals(moved(to: 103, at: 400), .stay)
+    }
+
+    enum Visit: CaseIterable {
+        /// A dialog of the window in fullscreen has the focus, and the mouse is over it when the visit ends
+        case ofADialog
+        /// MarSpace knows no window there, e.g. a video in fullscreen. The focus stays what it was
+        case ofAnUnknownWindow
+    }
+
+    /// The focus isn't with a window in macOS fullscreen while its Space is shown, and the mouse wins all the same: on the workspace that was left, and on
+    /// another one, whose window was chosen in the Dock or with cmd-tab
+    @Test(arguments: Visit.allCases, [name, "other"])
+    func testTheMouseComesBackFromASpaceWithoutAFocusedFullscreenWindow(_ visit: Visit, to workspace: String) async throws {
+        let desktop = setUpTheDesktop()
+        try await macOsFocusesInASession(desktop.right)
+        _ = moved(to: 1500, at: 0)
+
+        let dialog = try await self.visit(visit, desktop)
+        for x in [1400, 700, 100] as [CGFloat] { #expect([.leave, .stay].contains(moved(to: x, at: 100))) }
+
+        let (left, right) = workspace == name ? (desktop.left, desktop.right) : (desktop.otherLeft, desktop.otherRight)
+        try await macOsFocusesInASession(right) {
+            _ = moved(to: 101, at: 200) // The windows aren't back yet
+            for window in desktop.all { window.lifeStatus = .alive }
+            dialog?.lifeStatus = .onHiddenSpace
+        }
+        assertEquals(globalFocus.windowOrNil, right)
+        assertEquals(moved(to: 102, at: 300), .enter)
+        assertEquals(mouseTracker.checked(real: left, focused: right, focusChanges: focusChangesByOtherMeans, now: at(305)), left)
+    }
+
+    /// The apps tell one after the other: a window of a workspace that isn't shown is back, so the desktop is, and those of the shown one come later
+    @Test func testTheWindowsUnderTheMouseComeBackAfterThoseOfAnotherWorkspace() async throws {
+        let desktop = setUpTheDesktop()
+        try await macOsFocusesInASession(desktop.right)
+        _ = moved(to: 1500, at: 0)
+        _ = try await visitTheFullscreenWindow(desktop)
+        _ = moved(to: 100, at: 100)
+
+        try await macOsFocusesInASession(desktop.right) { desktop.otherLeft.lifeStatus = .alive }
+        assertEquals(mainMonitorInfo.desktop, .shown)
+        assertEquals(moved(to: 101, at: 200), .stay)
+        try await session { for window in desktop.all { window.lifeStatus = .alive } }
+        assertEquals(moved(to: 103, at: 300), .enter)
+    }
+
+    /// The windows aren't there while the screen is locked either, and the mouse moves before they are back: nobody was on another Space
+    @Test func testTheMouseMovesWhileTheScreenIsLocked() async throws {
+        let desktop = setUpTheDesktop()
+        try await macOsFocusesInASession(desktop.right)
+        _ = moved(to: 1500, at: 0)
+
+        allAppsWereAsked(isScreenLocked: true)
+        TestApp.shared.focusedWindow = nil
+        try await session { for window in desktop.all { window.lifeStatus = .onHiddenSpace } }
+        assertEquals(moved(to: 100, at: 100), .leave)
+        try await macOsFocusesInASession(desktop.right) { for window in desktop.all { window.lifeStatus = .alive } }
+        allAppsWereAsked(isScreenLocked: false)
+
+        assertEquals(moved(to: 101, at: 200), .leave)
+        assertEquals(moved(to: 102, at: 700), .stay)
+    }
+
+    /// A shortcut leaves the window in fullscreen, and the mouse moves before the windows of the desktop are back: the keyboard chose the window
+    @Test func testTheMouseMovesWhileAShortcutLeavesTheFullscreenSpace() async throws {
+        let desktop = setUpTheDesktop()
+        try await macOsFocusesInASession(desktop.right)
+        _ = moved(to: 1500, at: 0)
+        _ = try await visitTheFullscreenWindow(desktop)
+        _ = moved(to: 100, at: 100)
+
+        try await runLightSession(.hotkeyBinding, .forceRun) {
+            #expect(desktop.right.focusWindow())
+            desktop.right.nativeFocus()
+        }
+        assertEquals(moved(to: 101, at: 200), .stay)
+        assertEquals(moved(to: 102, at: 210), .stay)
+        try await session { for window in desktop.all { window.lifeStatus = .alive } }
+        assertEquals(moved(to: 103, at: 300), .leave)
+        assertEquals(moved(to: 104, at: 800), .stay)
+        assertEquals(moved(to: 1500, at: 900), .leave)
+        assertEquals(moved(to: 104, at: 1000), .enter)
+    }
+
+    /// Two tiles on the workspace of the test, and two on another one
+    private struct TwoWorkspaces {
+        let left, right, otherLeft, otherRight: TestWindow
+        var all: [TestWindow] { [left, right, otherLeft, otherRight] }
+    }
+
+    private func setUpTheDesktop() -> TwoWorkspaces {
+        config.automaticallyUnhideMacosHiddenApps = true // The hidden app check needs MacApp
+        mouseTracker = FocusFollowsMouseTracker()
+        let (root, other) = (Workspace.get(byName: name).rootTilingContainer, Workspace.get(byName: "other").rootTilingContainer)
+        return TwoWorkspaces(
+            left: TestWindow.new(id: 1, parent: root), right: TestWindow.new(id: 2, parent: root),
+            otherLeft: TestWindow.new(id: 5, parent: other), otherRight: TestWindow.new(id: 6, parent: other),
+        )
+    }
+
+    /// - Returns: the dialog
+    private func visit(_ visit: Visit, _ desktop: TwoWorkspaces) async throws -> TestWindow? {
+        switch visit {
+            case .ofADialog:
+                let fullscreen = try await visitTheFullscreenWindow(desktop)
+                let place = Rect(topLeftX: 50, topLeftY: 100, width: 300, height: 800)
+                let dialog = TestWindow.new(id: 4, parent: Workspace.get(byName: "fullscreen").floatingWindowsContainer, rect: place)
+                dialog.dialogLink = DialogLink(of: dialog.windowId, isModal: true, mainWindow: dialog.windowId, lastFocused: fullscreen.windowId)
+                try await macOsFocusesInASession(dialog)
+                assertEquals(globalFocus.windowOrNil, dialog)
+                return dialog
+            case .ofAnUnknownWindow:
+                TestApp.shared.focusedWindow = nil
+                try await session { for window in desktop.all { window.lifeStatus = .onHiddenSpace } }
+                assertEquals(globalFocus.windowOrNil, desktop.right)
+                return nil
+        }
+    }
+
+    private func visitTheFullscreenWindow(_ desktop: TwoWorkspaces) async throws -> TestWindow {
+        let fullscreen = TestWindow.new(id: 3, parent: Workspace.get(byName: "fullscreen").rootTilingContainer)
+        fullscreen.isMacosFullscreenForTest = true
+        try await macOsFocusesInASession(fullscreen) { for window in desktop.all { window.lifeStatus = .onHiddenSpace } }
+        #expect(fullscreen.parent is MacosFullscreenWindowsContainer)
+        return fullscreen
+    }
+
+    private func macOsFocusesInASession(_ window: TestWindow, _ whatTheAppsTell: () -> Void = {}) async throws {
+        window.landNativeFocusForTest()
+        try await session(whatTheAppsTell)
+    }
+
+    private func session(_ whatTheAppsTell: () -> Void) async throws {
+        try await heavySteps(.everything, missed: MissedChanges.notCollected) { whatTheAppsTell() }
     }
 
     /// The mouse rested over the right window, the keyboard focused the left one. A visit of the fullscreen Space without
@@ -477,14 +605,17 @@ struct FocusFollowsMouseTrackerTest {
     }
 
     private func moved(over windows: [Window], focused: Window, at milliseconds: Int) -> FocusFollowsMouseTracker.MouseMove {
-        mouseTracker.mouseMoved(over: windows, focused: focused, focusChanges: focusChangesByOtherMeans, now: at(milliseconds), frontmost: { nil })
+        mouseTracker.mouseMoved(
+            over: windows, before: { nil }, focused: focused, focusChanges: focusChangesByOtherMeans, now: at(milliseconds), frontmost: { _ in nil },
+            desktop: { mainMonitorInfo.desktop },
+        )
     }
 
     /// Like the event of the mouse, with the windows that are there now
     private func moved(to x: CGFloat, at milliseconds: Int) -> FocusFollowsMouseTracker.MouseMove {
         mouseTracker.mouseMoved(
             to: CGPoint(x: x, y: 500), focused: globalFocus.windowOrNil, focusChanges: focusChangesByOtherMeans, now: at(milliseconds),
-            windowsAt: { globalFocus.workspace.windowsThatTheMouseMayFocus($0) }, frontmost: { _ in nil },
+            windowsAt: { globalFocus.workspace.windowsThatTheMouseMayFocus($0) }, frontmost: { _ in nil }, desktop: { mainMonitorInfo.desktop },
         )
     }
 
@@ -513,8 +644,8 @@ struct FocusFollowsMouseTrackerTest {
 }
 
 extension FocusFollowsMouseTracker {
-    /// Where the windows didn't move since the previous event: only the mouse did
+    /// Where the windows didn't move since the previous event, only the mouse did, and the desktop is shown
     mutating func mouseMoved(over windows: [Window], focused: Window?, focusChanges: UInt, now: ContinuousClock.Instant, frontmost: () -> Window?) -> MouseMove {
-        mouseMoved(over: windows, before: { nil }, focused: focused, focusChanges: focusChanges, now: now, frontmost: { _ in frontmost() })
+        mouseMoved(over: windows, before: { nil }, focused: focused, focusChanges: focusChanges, now: now, frontmost: { _ in frontmost() }, desktop: { .shown })
     }
 }

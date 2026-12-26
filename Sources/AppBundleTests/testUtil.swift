@@ -61,6 +61,7 @@ func setUpWorkspacesForTests() {
     resetClosedWindowsCache() // The windows of another test have the same ids
     mouseLocationForTest = .zero
     theUserDidMoreThanMovingTheMouse()
+    allAppsWereAsked(isScreenLocked: false)
 
     // Don't create any bindings and workspaces for tests
     config.modes = [mainModeId: Mode(bindings: [:])]
@@ -98,6 +99,14 @@ func setUpWorkspacesForTests() {
     dialogsWithoutTheirWindow = [:]
     completeRefreshSessionsAskedForInTests = []
     completeRefreshScopesAskedForInTests = []
+}
+
+/// The last complete refresh session, whose windows are what MarSpace knows
+@MainActor
+func allAppsWereAsked(isScreenLocked: Bool) {
+    let blindness = BlindPeriods.Snapshot(epoch: WindowServerBlindness.shared.epoch, isBlind: isScreenLocked)
+    let plan = fullSweeps.begin(.everything, now: .now) { blindness }
+    _ = fullSweeps.end(plan, now: .now) { blindness }
 }
 
 extension ParsedCmd {

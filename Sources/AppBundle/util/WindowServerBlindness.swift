@@ -20,6 +20,9 @@ final class WindowServerBlindness {
 
     init(readsWindowServer: @escaping () -> Bool) { self.readsWindowServer = readsWindowServer }
 
+    /// The last period that is known, without reading the window server
+    var epoch: UInt64 { periods.epoch }
+
     /// Reads the window server: the state now
     func observeNow() -> BlindPeriods.Snapshot {
         let state = signposter.beginInterval(#function)

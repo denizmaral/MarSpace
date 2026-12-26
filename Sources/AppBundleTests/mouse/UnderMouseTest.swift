@@ -59,6 +59,7 @@ struct UnderMouseTest {
         let move = mouseTracker.mouseMoved(
             to: location, focused: globalFocus.windowOrNil, focusChanges: focusChangesByOtherMeans, now: at(milliseconds),
             windowsAt: { Workspace.get(byName: name).windowsThatTheMouseMayFocus($0) }, frontmost: { _ in nil },
+            desktop: { mainMonitorInfo.desktop },
         )
         switch move {
             case .stay, .leave: return nil
