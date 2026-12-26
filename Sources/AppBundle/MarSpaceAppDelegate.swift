@@ -10,6 +10,7 @@ public final class MarSpaceAppDelegate: NSObject, NSApplicationDelegate {
         // message window) isn't open. macOS would end an app without windows a few seconds after it started
         ProcessInfo.processInfo.disableAutomaticTermination("MarSpace manages the windows")
         MenuBarItem.shared.start()
+        UpdateNotification.shared.listen()
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { keyForMarSpace($0, .now) }
     }
 

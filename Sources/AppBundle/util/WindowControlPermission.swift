@@ -173,7 +173,6 @@ extension WindowControlPermission.System {
 // MARK: - The question of a new process
 
 extension WindowControlPermission {
-    private static let argumentOfNewProcess = "--is-window-control-granted"
     /// Measured on macOS 27.2.1 (2026-12-23): 10 ms, and 360 ms for the first start of a new build, which macOS checks
     private static let slowAnswerOfNewProcess: Duration = .milliseconds(500)
     /// Longer than the slowest answer above by far. AltTab stops its process after the same time
@@ -205,16 +204,13 @@ extension WindowControlPermission {
         }
     }
 
-    /// MarSpace started itself only to ask macOS: it answers with its exit code
-    static func answerIfThisProcessIsOnlyAsked() {
-        guard CommandLine.arguments.dropFirst() == [argumentOfNewProcess] else { return }
-        exit(ExitCode(shared.answerOfThisProcess()).rawValue)
-    }
+    /// See ``SingleJob/answerPermission``
+    static func exitWithAnswer() -> Never { exit(ExitCode(shared.answerOfThisProcess()).rawValue) }
 
     fileprivate static func askNewProcess() async -> Answer {
         guard let executable = Bundle.main.executableURL else { return .unknown("\(aeroSpaceAppName) doesn't find its own executable") }
         let start = ContinuousClock.now
-        let end = await Process.run(executable, [argumentOfNewProcess], deadline: deadlineOfNewProcess)
+        let end = await Process.run(executable, SingleJob.answerPermissionArguments, deadline: deadlineOfNewProcess)
         let duration = ContinuousClock.now - start
         let message = "asked in a new process for the permission: ms=\(duration.milliseconds) end=\(end)"
         if duration > slowAnswerOfNewProcess {

@@ -45,17 +45,31 @@ struct SettingRow: View {
                 .padding(.vertical, 6)
                 .paneRow()
             case .sides(let sides, let limits): SidesRow(title: item.title, sides: sides, limits: limits)
-            case .choice(let choice):
-                LabeledRow(title: item.title, note: item.note) {
-                    Choice(title: item.title, options: choice.titles.enumerated().map { ($0.offset, $0.element) }, selection: Binding(
-                        get: { choice.chosen(store.settings) ?? -1 }, set: { index in store.update { choice.choose(index, &$0) } },
-                    ))
+            case .choice(let choice): ChoiceRow(item: item, choice: choice)
+            case .updates(let choice):
+                VStack(spacing: 0) {
+                    ChoiceRow(item: item, choice: choice)
+                    UpdateRow().paneRow()
                 }
             case .placement(let placement): PlacementChoices(placement: $store.settings[dynamicMember: placement])
             case .color(let color): BorderColorRow(title: item.title, color: $store.settings[dynamicMember: color])
             case .persistentWorkspaces: PersistentWorkspacesRow(title: item.title, note: item.note)
             case .monitorAssignments: MonitorAssignmentRows()
             case .itsPlace: EmptyView()
+        }
+    }
+}
+
+private struct ChoiceRow: View {
+    let item: SettingItem
+    let choice: SettingChoice
+    @Environment(SettingsStore.self) private var store
+
+    var body: some View {
+        LabeledRow(title: item.title, note: item.note) {
+            Choice(title: item.title, options: choice.titles.enumerated().map { ($0.offset, $0.element) }, selection: Binding(
+                get: { choice.chosen(store.settings) ?? -1 }, set: { index in store.update { choice.choose(index, &$0) } },
+            ))
         }
     }
 }

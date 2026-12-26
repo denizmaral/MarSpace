@@ -12,7 +12,7 @@ enum SettingItem: CaseIterable {
     case workspaceLayout, orientation, accordionPadding, mergeContainers, alternateOrientation, persistentWorkspaces
     case columnWidth, columnsFillTheScreen, centersFocusedColumn, animateScrolling, trackpad, trackpadModifier, trackpadDirection
     case monitorAssignments
-    case startAtLogin, unhideApps
+    case startAtLogin, unhideApps, updates
     case shortcuts, workspaceShortcuts
     case windowRules, automation
 
@@ -45,6 +45,7 @@ enum SettingItem: CaseIterable {
             case .monitorAssignments: "Workspaces that stay on a monitor"
             case .startAtLogin: "Open at login"
             case .unhideApps: "Unhide hidden apps"
+            case .updates: "New versions"
             case .shortcuts: "Shortcuts"
             case .workspaceShortcuts: "Shortcuts of the workspaces"
             case .windowRules: "When a window opens"
@@ -67,6 +68,7 @@ enum SettingItem: CaseIterable {
             case .trackpad: "Sideways on the trackpad. Up and down stays with the apps"
             case .trackpadModifier: "Without the key, the apps get the two fingers"
             case .unhideApps: "Apps hidden with ⌘H come back right away"
+            case .updates: "Asks GitHub, without a word about you or your Mac. Nothing is installed without a click"
             default: nil
         }
     }
@@ -108,6 +110,7 @@ enum SettingItem: CaseIterable {
             case .monitorAssignments: .monitorAssignments
             case .startAtLogin: .toggle(\.general.startAtLogin)
             case .unhideApps: .toggle(\.general.automaticallyUnhideMacosHiddenApps)
+            case .updates: .updates(SettingChoice(\.general.updates, UpdatePolicy.allCases.map { ($0, $0.title) }))
             case .shortcuts, .workspaceShortcuts, .windowRules, .automation: .itsPlace
         }
     }
@@ -122,7 +125,7 @@ enum SettingItem: CaseIterable {
             case .workspaceLayout, .orientation, .accordionPadding, .mergeContainers, .alternateOrientation, .persistentWorkspaces: .workspaces
             case .columnWidth, .columnsFillTheScreen, .centersFocusedColumn, .animateScrolling, .trackpad, .trackpadModifier, .trackpadDirection: .scrolling
             case .monitorAssignments: .monitors
-            case .startAtLogin, .unhideApps: .marSpace
+            case .startAtLogin, .unhideApps, .updates: .marSpace
             case .shortcuts, .workspaceShortcuts: .shortcuts
             case .windowRules, .automation: .rules
         }
@@ -186,6 +189,8 @@ enum SettingControl {
     /// One slider while they are equal
     case sides([(title: String, value: WritableKeyPath<Settings, Int>)], SettingLimits)
     case choice(SettingChoice)
+    /// With what is known about the next version
+    case updates(SettingChoice)
     case placement(WritableKeyPath<Settings, NewWindowPlacement>)
     case color(WritableKeyPath<Settings, BorderColor>)
     case persistentWorkspaces

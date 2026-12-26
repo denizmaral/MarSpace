@@ -16,6 +16,7 @@ final class PanelModel {
     }
 
     private(set) var page: Page
+    @ObservationIgnored let updates: UpdateController
     private let requests = DeskRequests()
     /// Why the last thing that was asked for didn't happen
     var refusal: String? { requests.refusal }
@@ -26,8 +27,9 @@ final class PanelModel {
     @ObservationIgnored private let exits: Exits
 
     /// - Parameter page: the one that it opens with
-    init(desk: Desk = .shared, page: Page = .workspaces, exits: Exits) {
+    init(desk: Desk = .shared, updates: UpdateController = .shared, page: Page = .workspaces, exits: Exits) {
         self.page = page
+        self.updates = updates
         self.exits = exits
         hand = Hand(desk: desk) { [requests] in try await requests.perform($0) }
         let screens = MapPlan(desk.picture, on: PanelView.stage).screens.values

@@ -18,7 +18,7 @@ func startUnixSocketServer() {
 }
 
 func toggleReleaseServerIfDebug(_ state: EnableCmdArgs.State) async {
-    if serverArgs.isReadOnly { return }
+    if serverArgs.options.isReadOnly { return }
     if !isDebug { return }
     let socketFile = "/tmp/\(stableAeroSpaceAppId)-\(unixUserName).sock"
     let connection = NWConnection(to: NWEndpoint.unix(path: socketFile), using: .tcp)

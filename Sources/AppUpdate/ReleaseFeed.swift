@@ -73,13 +73,18 @@ public struct ReleaseFeed: Sendable {
 
     private let transport: Transport
 
-    public init(transport: @escaping Transport = { request, configuration in
-        let session = URLSession(configuration: configuration)
-        defer { session.finishTasksAndInvalidate() }
-        return try await session.data(for: request)
-    }) {
-        self.transport = transport
+    /// The latest release, for people
+    public static let page = URL(string: "https://github.com/\(marSpaceRepository)/releases/latest").orDie()
+
+    public init() {
+        self.init { request, configuration in
+            let session = URLSession(configuration: configuration)
+            defer { session.finishTasksAndInvalidate() }
+            return try await session.data(for: request, delegate: RequestLog())
+        }
     }
+
+    public init(transport: @escaping Transport) { self.transport = transport }
 
     /// Without cookies and cache
     public static func sessionConfiguration(_ check: Check) -> URLSessionConfiguration {
@@ -145,5 +150,16 @@ public struct ReleaseFeed: Sendable {
         guard let asset = assets.first(where: { $0.kind != .legacyZip }) ?? assets.first else { throw .noAsset(version) }
         guard asset.url.scheme == "https" else { throw .unreadableAnswer("the download of \(asset.name) isn't https") }
         return Release(version: version, page: answer.html_url, asset: asset)
+    }
+}
+
+/// How long the question took. A check by itself can wait for a network for hours before: that isn't counted
+private final class RequestLog: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, taskIsWaitingForConnectivity task: URLSessionTask) { updateLogger.notice("check: waits for a network") }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didFinishCollecting metrics: URLSessionTaskMetrics) {
+        guard let last = metrics.transactionMetrics.last, let start = last.requestStartDate, let end = last.responseEndDate else { return }
+        let status = (last.response as? HTTPURLResponse)?.statusCode ?? 0
+        updateLogger.notice("check: ms=\(Int(end.timeIntervalSince(start) * 1000)) status=\(status)")
     }
 }

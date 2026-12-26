@@ -20,6 +20,7 @@ struct Config: Withable {
     var newWindowPlacement: NewWindowPlacement = .dwindle
     var newDialogOnHiddenWorkspace: NewDialogOnHiddenWorkspace = .goToIt
     var startAtLogin: Bool = false
+    var updatePolicy: UpdatePolicy = .notify
     var automaticallyUnhideMacosHiddenApps: Bool = false
     var accordionPadding: Int = 30
     /// The length of a column of a scrolling workspace with weight 1, a share of the screen (see ``Layout/scrolling``)

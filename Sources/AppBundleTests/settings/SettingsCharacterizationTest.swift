@@ -62,6 +62,7 @@ struct SettingsCharacterizationTest {
             "persistent workspaces: \(Array(config.persistentWorkspaces))",
             "monitors: \(config.workspaceToMonitorForceAssignment.sorted(by: { $0.key < $1.key }))",
             "start at login: \(config.startAtLogin)",
+            "new versions: \(config.updatePolicy)",
             "focus follows mouse: \(config.focusFollowsMouse)",
             "new window placement: \(config.newWindowPlacement)",
             "new dialog on hidden workspace: \(config.newDialogOnHiddenWorkspace)",

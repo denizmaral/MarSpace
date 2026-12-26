@@ -44,7 +44,7 @@ The app must be granted the permission to control other apps to do anything (`Wi
 ### SPM targets (`Package.swift`)
 - **`Common`**: shared by the client and server, mostly command-line argument parsing (`Sources/Common/cmdArgs`).
 - **`Cli`**: the `aerospace` client. The release has it in the app bundle (`cliPathInBundle`).
-- **`AppUpdate`**: what the app and the release tool know about releases: `ReleaseFeed`, `ReleaseVersion`, `CodeIdentity` (which code may replace which). Design: `dev-docs/auto-update.md`.
+- **`AppUpdate`**: what the app and the release tool know about releases: `ReleaseFeed`, `ReleaseVersion`, `CodeIdentity` (which code may replace which), `UpdateInstaller` (download, check, swap). Design: `dev-docs/auto-update.md`.
 - **`ReleaseTool`**: builds and publishes the releases.
 - **`AppBundle`**: the server. Nearly all logic lives here, as a library.
 - **`AeroSpaceApp`**: a tiny executable entry point that Xcode wraps into `AeroSpace.app`.
@@ -56,6 +56,11 @@ Swift settings: Swift 6 language mode, `NonisolatedNonsendingByDefault`, and `st
 
 ### Client/server
 The CLI parses the arguments, reporting parse errors and printing `--help` itself, then sends them over a Unix socket. The server (`AppBundle/server.swift`) parses them again, runs the command, and returns stdout, stderr and the exit code.
+
+### Launch and quit
+- `initAppBundle()` first looks whether the process has only one job (`SingleJob`): asking macOS for the permission, or opening MarSpace again after an update. Such a process manages no windows.
+- Every way to quit goes through `runTerminationHandlerOnce()`: the windows come back on the screen, then a new version that the user asked for takes the place of the app (`UpdateController.act(atExitWith:)`). `die` only brings the windows back.
+- The flags of `LaunchOptions` are frozen: an old version starts a new one with them.
 
 ### Commands
 - `CmdKind` (`Common/cmdArgs/cmdArgsManifest.swift`) lists all commands.

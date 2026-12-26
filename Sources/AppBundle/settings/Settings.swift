@@ -57,6 +57,7 @@ struct Settings: Codable, Sendable, Equatable {
         var dragRearrangeDelay = 750
         /// Shorter can't be told from a quick drag
         static let dragRearrangeDelayLimits = SettingLimits(250 ... 2000, .milliseconds, step: 50)
+        var updates: UpdatePolicy = .notify
     }
 
     /// See ``General/trackpadScrollModifier``
