@@ -18,6 +18,23 @@ extension String {
         split(separator: "\n", omittingEmptySubsequences: false).map { with + $0 }.joined(separator: "\n")
     }
 
+    /// For a terminal, which takes control characters for commands: they write to the clipboard, or over the lines before. The title of a window
+    /// is whatever its app says, and a web page gives its own to the browser. They are shown as signs instead, only lines and tabs stay what they are
+    public var withVisibleControlCharacters: String {
+        var result = String.UnicodeScalarView()
+        for scalar in unicodeScalars {
+            let shown: Unicode.Scalar = switch scalar.value {
+                case 0x09, 0x0A: scalar
+                case 0x00 ... 0x1F: Unicode.Scalar(0x2400 + scalar.value) ?? "\u{FFFD}" // Unicode has a picture of each: ␛
+                case 0x7F: "\u{2421}"
+                case 0x80 ... 0x9F: "\u{FFFD}"
+                default: scalar
+            }
+            result.append(shown)
+        }
+        return String(result)
+    }
+
     public var firstLine: String { String(prefix { !$0.isNewline }) }
     public var singleQuoted: String { "'" + self + "'" }
     public var doubleQuoted: String { "\"" + self + "\"" }
