@@ -49,6 +49,11 @@ struct ResizeThroughSharesTest {
         testParseCommandFail("resize width \(args)", msg: "ERROR: Either shares or a <number>: '\(wrong)' isn't a share like 1/3 or 33%", exitCode: 2)
     }
 
+    @Test func testTooManyShares() {
+        let shares = (1 ... 9).lazy.map { "\($0)/9" }.joined(separator: " ")
+        testParseCommandFail("resize width \(shares)", msg: "ERROR: At most 8 shares, not 9", exitCode: 2)
+    }
+
     // MARK: Columns
 
     private func columns(_ count: Int) -> [TestWindow] {
@@ -183,15 +188,15 @@ struct ResizeThroughSharesTest {
         assertEquals(try await press("resize width 1/3 1/2 2/3", times: 6) { window.axRectForTest?.width }, [740, 740, 640, 740, 640, 740])
     }
 
-    /// None of the shares but the first: with fewer remembered answers it was asked for a forgotten one again and again
+    /// None of the shares but the first, and as many as there can be: with fewer remembered answers it was asked for a forgotten one again and again
     @Test func testAFloatingWindowThatTakesOnlyTheNarrowestOfAllShares() async throws {
         let window = floating(500, 600)
         window.maximumSizeForTest = CGSize(width: 500, height: 1080)
         try await settle()
-        let command = Action.resizeThrough(.width, Action.SizeShare.allCases).commandLine
-        let widths = try await press(command, times: 12) { window.axRectForTest?.width }
-        assertEquals(widths.suffix(7), [480, 500, 480, 500, 480, 500, 480])
-        #expect(Action.SizeShare.allCases.count < Window.rememberedFits)
+        let shares = (0 ..< ResizeCmdArgs.Units.maxShares).lazy.map { "\($0 + 5)/20" }.joined(separator: " ") // A quarter is 480
+        let widths = try await press("resize width \(shares)", times: 16) { window.axRectForTest?.width }
+        assertEquals(widths.suffix(8), [500, 480, 500, 480, 500, 480, 500, 480])
+        #expect(Action.SizeShare.allCases.count <= ResizeCmdArgs.Units.maxShares)
     }
 
     /// Terminal takes whole characters: each share ends below what was asked, and the half would be the next wider one again and again

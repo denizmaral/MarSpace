@@ -10,5 +10,8 @@ paths:
   announces only some of its views. What acts on the window under the mouse compares the frame with the bounds of the window server. Evidence:
   `UnderMouse.window(managed:)`, `UnderMouseTest.testTheMouseFocusesNothingWhileTheDesktopIsShown`. Still open: the swipes over the columns
   (`trackpadColumnScrolling.swift`) ask only the app.
+- What the mouse was over is recorded at its moves and kept until a move says otherwise, not as a sign for "the next move": moves come while a session is under
+  way (the focus is back from a fullscreen Space, its windows aren't yet), and the first one uses the sign up. Evidence:
+  `FocusFollowsMouseTrackerTest.testTheMouseComesBackFromAFullscreenSpaceOverAnotherWindow`.
 - A state that can last has an end, and the user does something else in between: the focus that was changed meanwhile stays. The exception is the way back from
   a window in macOS fullscreen (the owner, 2026-11-20: the mouse wins). Evidence: `UnderMouseTest.testTheWindowThatWasOpenedFromTheDesktopKeepsTheFocus`.

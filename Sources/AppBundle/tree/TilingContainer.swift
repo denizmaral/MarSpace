@@ -133,7 +133,7 @@ extension TilingContainer {
             case .tiles, .accordion: return proportionalLengths(children, total: total)
             case .scrolling:
                 let lengths = children.map { columnLength(weight: $0.getWeight(orientation), total: total) }
-                // Columns that fit share the screen, nothing is left empty (one column fills it)
+                // Columns that fit share the screen (one column fills it), unless they keep their lengths and leave the rest empty
                 return config.columnsFillTheScreen && lengths.reduce(0, +) <= total + 0.5 ? proportionalLengths(children, total: total) : lengths
         }
     }

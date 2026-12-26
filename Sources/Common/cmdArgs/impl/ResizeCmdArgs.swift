@@ -39,6 +39,10 @@ public struct ResizeCmdArgs: CmdArgs {
         case subtract(UInt)
         /// Each time, the next one of them. A set: the command takes them by their size, whatever their order here
         case shares([Share])
+
+        /// The server remembers what a floating window made of each of them, so there is an end. More than a shortcut needs, which is pressed until the right one
+        /// comes
+        public static let maxShares = 8
     }
 
     /// Of the whole length, e.g. of the screen: more than nothing, and at most all of it. A fraction and not a decimal number: three thirds are the whole
@@ -83,6 +87,9 @@ private func parseUnits(i: PosArgParserInput) -> ParsedCliArgs<ResizeCmdArgs.Uni
 }
 
 private func parseShares(_ args: ArrSlice<String>) -> ParsedCliArgs<ResizeCmdArgs.Units> {
+    if args.count > ResizeCmdArgs.Units.maxShares {
+        return .fail("At most \(ResizeCmdArgs.Units.maxShares) shares, not \(args.count)", advanceBy: args.count)
+    }
     var shares: [ResizeCmdArgs.Share] = []
     for arg in args {
         guard arg.isWrittenAsShare else {

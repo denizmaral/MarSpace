@@ -33,12 +33,15 @@ open class Window: TreeNode, Hashable {
     /// app can refuse a size (App Store is at least 1000 wide, System Settings at most 740), or round it (Terminal). The
     /// same tile gets the same answer again, wherever the window is (e.g. after a workspace switch hid it in a corner of
     /// the screen). A few: the size of its tile comes back after macOS fullscreen, or after a window was opened next to
-    /// it and closed again. The most recent first.
-    ///
-    /// More than the shares that a shortcut can switch a floating window through (``Action/SizeShare``): one that takes none of the longer ones
-    /// must know that of each of them, or it's asked for the forgotten one again and never gets to the shortest one
+    /// it and closed again. The most recent first
     private var fits: [SizeFit] = []
-    static let rememberedFits = 8
+    private static let rememberedFits = 4
+    /// What the window made of the last sizes that it was asked for while it floats, the most recent first. Apart from ``fits``: nothing is searched for a
+    /// floating window, and what it makes of a size says nothing about how to fit it into a tile of that size
+    private var floatingAnswers: [SizeAnswer] = []
+    /// One for each share of a `resize`: a window that takes none of the longer ones must know that of all of them, or it's asked for the forgotten one again
+    /// and never gets to the shortest one
+    private static let rememberedFloatingAnswers = ResizeCmdArgs.Units.maxShares
     /// The fittings in a row that asked the window for other sizes in the same tile: it answers the whole frame otherwise
     /// than the asks. See ``searchesFit(inTile:)``
     private var refits: (tile: CGSize, count: Int)? = nil
@@ -253,7 +256,7 @@ open class Window: TreeNode, Hashable {
     final func setFloatingFrame(_ frame: FloatingFrame) {
         let rect = frame.rect
         guard isAboutToSend(SentFrame(topLeft: rect.topLeftCorner, size: rect.size)) else { return }
-        setObservedFrame(frame.rect(for: expectedSize(of: rect.size)), updatesFocusBorder: false)
+        setObservedFrame(frame.rect(for: expectedFloatingSize(of: rect.size)), updatesFocusBorder: false)
         sendFloatingFrame(frame, readBack: frameGeneration)
     }
 
@@ -284,8 +287,13 @@ open class Window: TreeNode, Hashable {
 
     /// What the window makes of `request`, as far as it's known: its answer the last time, otherwise `request` itself
     /// (most windows accept it)
-    func expectedSize(of request: CGSize) -> CGSize {
+    private func expectedSize(of request: CGSize) -> CGSize {
         fits.first(where: { $0.request == request })?.got ?? request
+    }
+
+    /// The same for a window that floats
+    final func expectedFloatingSize(of request: CGSize) -> CGSize {
+        floatingAnswers.first(where: { $0.request == request })?.got ?? expectedSize(of: request)
     }
 
     private func remember(_ fit: SizeFit) {
@@ -369,8 +377,11 @@ open class Window: TreeNode, Hashable {
             countRefit(fitted.negotiation)
             learn(fitted.negotiation.fit, at: now)
         }
-        // Also if it answers otherwise than the last time (e.g. Terminal with another font): what it's asked for next depends on it
-        if let asked { learn(.firstAnswer(tile: asked, got: frame.size, gaps: config.gaps.inner.size), at: now) }
+        if let asked { // Also if it answers otherwise than the last time (e.g. Terminal with another font)
+            floatingAnswers.removeAll(where: { $0.request == asked })
+            floatingAnswers.insert(SizeAnswer(request: asked, got: frame.size), at: 0)
+            if floatingAnswers.count > Self.rememberedFloatingAnswers { floatingAnswers.removeLast() }
+        }
         guard generation == frameGeneration else { return } // Sent again or moved meanwhile: a newer read back follows
         if let fitted { // Where the job put it: the next layout with the same fit sends nothing
             sentFrame = SentFrame(topLeft: fitted.topLeft, size: fitted.negotiation.fit.request)

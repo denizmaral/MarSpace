@@ -376,23 +376,41 @@ struct FocusFollowsMouseTrackerTest {
         assertEquals(tracker.checked(real: second, focused: third, focusChanges: 1, now: at(705)), second)
     }
 
-    /// A swipe with four fingers to an app in macOS fullscreen and back. The window in fullscreen belongs to another
-    /// workspace: for MarSpace the focus went to that workspace and came back. The mouse was moved over the window in
-    /// fullscreen, on the way back it's over another window than the one that macOS focuses again: the first move focuses
-    /// it. It was taken as it is (another workspace is shown), and not focused until the mouse left it, or a click
-    @Test(arguments: [false, true]) func testTheMouseComesBackFromAFullscreenSpaceOverAnotherWindow(didItsAppQuit: Bool) async throws {
-        let (left, right, fullscreen) = await setUpTheMouseOverTheRightWindow()
-        try await Workspace.get(byName: name).layoutWorkspace()
-        assertEquals(moved(to: 1500, at: 0), .stay) // Over the right one
-        await macOsFocuses(fullscreen)
-        assertEquals(moved(to: 100, at: 100), .leave) // No window of its workspace is there
-        assertEquals(moved(to: 110, at: 200), .stay)
-        if didItsAppQuit { _ = fullscreen.unbindAsClosed() } // Its window is gone when the focus comes back
-        await macOsFocuses(right) // The window that had the focus on the desktop
+    /// A swipe with four fingers to an app in macOS fullscreen and back, or its app quits. For MarSpace the window in fullscreen belongs to the workspace
+    /// that it was opened on: this one or another. The mouse was moved over it, on the way back it's over another window than the one that macOS focuses
+    /// again: the first move focuses it (the owner, 2026-11-20). During the visit the windows of the desktop aren't there, and they come back after the focus:
+    /// a move in between finds none
+    @Test(arguments: [name, "fullscreen"], [false, true])
+    func testTheMouseComesBackFromAFullscreenSpaceOverAnotherWindow(itsWorkspace: String, didItsAppQuit: Bool) async throws {
+        config.automaticallyUnhideMacosHiddenApps = true // The hidden app check needs MacApp
+        let root = Workspace.get(byName: name).rootTilingContainer
+        let (left, right) = (TestWindow.new(id: 1, parent: root), TestWindow.new(id: 2, parent: root))
+        let fullscreen = TestWindow.new(id: 3, parent: Workspace.get(byName: itsWorkspace).rootTilingContainer, app: TestApp(pid: 7))
+        fullscreen.isMacosFullscreenForTest = true
+        func session(_ whatTheAppsTell: () -> Void = {}) async throws {
+            try await heavySteps(.everything, missed: MissedChanges.notCollected) { whatTheAppsTell() }
+        }
+        right.landNativeFocusForTest()
+        try await session()
+        mouseTracker = FocusFollowsMouseTracker()
+        _ = moved(to: 1500, at: 0)
 
-        assertEquals(moved(to: 111, at: 300), .enter)
+        fullscreen.landNativeFocusForTest()
+        try await session { for window in [left, right] { window.lifeStatus = .onHiddenSpace } }
+        #expect(fullscreen.parent is MacosFullscreenWindowsContainer)
+        assertEquals(globalFocus.windowOrNil, fullscreen)
+        for x in [1400, 700, 100] as [CGFloat] { #expect([.leave, .stay].contains(moved(to: x, at: 100))) }
+
+        right.landNativeFocusForTest()
+        try await session {
+            assertEquals(globalFocus.windowOrNil, right)
+            assertEquals(moved(to: 101, at: 200), .stay) // The windows aren't back yet
+            for window in [left, right] { window.lifeStatus = .alive }
+            if didItsAppQuit { fullscreen.unbindAsClosed() }
+        }
+        assertEquals(moved(to: 102, at: 300), .enter)
         assertEquals(mouseTracker.checked(real: left, focused: right, focusChanges: focusChangesByOtherMeans, now: at(305)), left)
-        assertEquals(moved(to: 112, at: 400), .stay)
+        assertEquals(moved(to: 103, at: 400), .stay)
     }
 
     /// The mouse rested over the right window, the keyboard focused the left one. A visit of the fullscreen Space without
