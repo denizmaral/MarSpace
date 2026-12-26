@@ -108,7 +108,6 @@ enum ReleaseError: Error, CustomStringConvertible {
     case invalidBuild(String)
     case refused(String)
     case notNotarized(String)
-    case download(String)
 
     var description: String {
         switch self {
@@ -119,7 +118,6 @@ enum ReleaseError: Error, CustomStringConvertible {
             case .invalidBuild(let reason): "the build isn't as it should be: \(reason)"
             case .refused(let reason): "not published: \(reason)"
             case .notNotarized(let reason): "not published, Apple didn't notarize the disk image: \(reason)"
-            case .download(let reason): "can't download the latest release: \(reason)"
         }
     }
 }

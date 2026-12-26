@@ -1,3 +1,5 @@
+import Foundation
+
 /// The version of a release, `X.Y.Z`. A build that has another kind of version (`0.0.0-SNAPSHOT`) is no release
 public struct ReleaseVersion: Comparable, Sendable, CustomStringConvertible {
     private let components: [Int]
@@ -20,8 +22,24 @@ public struct ReleaseVersion: Comparable, Sendable, CustomStringConvertible {
     public static func < (lhs: Self, rhs: Self) -> Bool { lhs.components.lexicographicallyPrecedes(rhs.components) }
 }
 
-/// The oldest macOS that an app runs on, as `LSMinimumSystemVersion` and the name of the release's disk image say it
-public struct MacOSVersion: Equatable, Sendable, CustomStringConvertible {
+/// As the string that it's written as everywhere
+extension ReleaseVersion: Codable {
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        guard let version = Self(try container.decode(String.self)) else {
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "not X.Y.Z")
+        }
+        self = version
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(description)
+    }
+}
+
+/// A macOS that an app runs on: the oldest one, as `LSMinimumSystemVersion` and the name of the release's disk image say it, or the running one
+public struct MacOSVersion: Comparable, Sendable, CustomStringConvertible {
     private let major: Int
     private let minor: Int
 
@@ -29,6 +47,15 @@ public struct MacOSVersion: Equatable, Sendable, CustomStringConvertible {
         guard let components = numbers(string, count: 2) else { return nil }
         (major, minor) = (components[0], components[1])
     }
+
+    public static let running = {
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        return MacOSVersion(major: version.majorVersion, minor: version.minorVersion)
+    }()
+
+    private init(major: Int, minor: Int) { (self.major, self.minor) = (major, minor) }
+
+    public static func < (lhs: Self, rhs: Self) -> Bool { (lhs.major, lhs.minor) < (rhs.major, rhs.minor) }
 
     public var description: String { "\(major).\(minor)" }
 }
