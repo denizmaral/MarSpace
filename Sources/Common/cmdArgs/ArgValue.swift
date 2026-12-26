@@ -23,18 +23,19 @@ extension ArgValue {
         .init(forms: [placeholder]) { .init(parse($0[0]), advanceBy: 1) }
     }
 
-    /// All words up to the next flag. At least one
+    /// All words up to the next flag, also if one of them is wrong: the ones behind it are no other arguments. At least one
     static func list<Element>(of element: ArgValue<Element>, distinct: Bool = false) -> Self where Value == [Element], Element: Equatable & Sendable {
         .init(forms: [element.placeholder + "..."]) { words in
+            let words = words.upToTheNextFlag
             var values: [Element] = []
-            for (index, word) in words.upToTheNextFlag.enumerated() {
+            for word in words {
                 switch element.read([word]).value {
-                    case .success(let value) where distinct && values.contains(value): return .fail("Duplicate \(word.singleQuoted)", advanceBy: index + 1)
+                    case .success(let value) where distinct && values.contains(value): return .fail("Duplicate \(word.singleQuoted)", advanceBy: words.count)
                     case .success(let value): values.append(value)
-                    case .failure(let message): return .fail(message, advanceBy: index + 1)
+                    case .failure(let message): return .fail(message, advanceBy: words.count)
                 }
             }
-            return .succ(values, advanceBy: values.count)
+            return .succ(values, advanceBy: words.count)
         }
     }
 
