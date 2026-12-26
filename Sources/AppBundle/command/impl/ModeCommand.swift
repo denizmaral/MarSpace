@@ -11,7 +11,6 @@ struct ModeCommand: Command {
         guard config.modes[mode] != nil else {
             return .fail(io.err("The '\(mode)' mode doesn't exist. The modes: \(config.modes.keys.sorted().joined(separator: ", "))"))
         }
-        await activateMode_nonCancellable(mode)
-        return .succ
+        return await activateMode_nonCancellable(mode) ? .succ : .fail(io.err("\(aeroSpaceAppName) is off, and has no active mode then"))
     }
 }
