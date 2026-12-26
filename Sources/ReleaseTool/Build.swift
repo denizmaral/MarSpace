@@ -15,12 +15,22 @@ struct BuildPlan {
     var signing: Signing
 }
 
-enum Signing {
-    /// For this Mac, with any identity
+/// Both have the hardened runtime: MarSpace may control every app, so no other program may get its code into it
+enum Signing: CaseIterable {
+    /// With any identity
     case local
-    /// What notarization asks for: the hardened runtime and a timestamp from Apple's server. Not for every identity: the
-    /// server may not serve a certificate that Apple didn't issue
+    /// With a timestamp from Apple's server, which notarization asks for too. Not for every identity: the server may not serve a
+    /// certificate that Apple didn't issue
     case release
+
+    /// Of `codesign`
+    var options: [String] {
+        let hardenedRuntime = ["--options", "runtime"]
+        return switch self {
+            case .local: hardenedRuntime
+            case .release: hardenedRuntime + ["--timestamp"]
+        }
+    }
 }
 
 extension BuildOptions {
@@ -134,11 +144,7 @@ func sign(_ app: URL, _ identity: String, _ signing: Signing, entitlements: URL)
 }
 
 func codesign(_ url: URL, _ identity: String, _ signing: Signing, _ options: [String]) throws {
-    let signingOptions = switch signing {
-        case .local: [String]()
-        case .release: ["--options", "runtime", "--timestamp"]
-    }
-    try run(["codesign", "--force", "--sign", identity] + signingOptions + options + [url.path])
+    try run(["codesign", "--force", "--sign", identity] + signing.options + options + [url.path])
 }
 
 func marketingVersion(projectYml: String) throws(ReleaseError) -> String {

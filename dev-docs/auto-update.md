@@ -217,9 +217,8 @@ swift run -c release ReleaseTool publish --notes notes.md --codesign-identity <i
    former script's library lists were older than the app: they are taken from the 0.0.7 binaries, without the library that the
    compiler adds to the app for macOS before 26.
 
-`publish` signs for a release: hardened runtime and a secure timestamp, on the CLI, the app and the disk
-image. Only `publish` does: Apple's timestamp server may not serve a certificate that Apple didn't issue, so `build`'s
-signature stays as it was.
+Everything that the tool signs has the **hardened runtime** (decision 6): the CLI, the app and the disk image, of `build` and of `publish`, with every identity, also ad hoc.
+`publish` with a Developer ID adds a secure timestamp. Only it does: Apple's timestamp server may not serve a certificate that Apple didn't issue.
 
 6. **Before the build**, which takes minutes: refuses an identity that isn't a **Developer ID Application** certificate,
    uncommitted files, a commit that isn't `origin/main`, an existing tag, a version not newer than the latest release.
@@ -242,7 +241,7 @@ signature stays as it was.
 `--dry-run` does everything but step 10, so it also notarizes: that is how a release is tried before it exists.
 
 `--not-notarized` waives the Developer ID certificate of step 6 and step 9 up to the ticket, nothing else (decision 4). The app and the image are signed as `build` signs
-them, without the hardened runtime and the timestamp, which only notarization asks for: that is the signature that was tried on a Mac before.
+them, without the timestamp: what was tried with `build` is what is released.
 
 `--prerelease` makes step 10 a prerelease. `releases/latest`, which the installed copies ask, doesn't show it, so the update to exactly this file can be tried first ("To check
 live"). `gh release edit vX.Y.Z --repo denizmaral/MarSpace --prerelease=false --latest` then makes it the release.
@@ -255,8 +254,20 @@ hotkeys need no entitlement, it loads only system libraries, and it has no JIT a
 `DYLD_` variables. But `exec-and-forget` runs the user's scripts, and macOS holds MarSpace responsible for what they
 do: a script that sends Apple events (`osascript -e 'tell application …'`) needs
 `com.apple.security.automation.apple-events` and `NSAppleEventsUsageDescription` on MarSpace, or it is refused without a
-question. Both are added, nothing else: a script that uses the camera or the microphone is refused. This rests on
+question. Both are added, nothing else: a script that uses the camera, the microphone, the location, the contacts, the calendars or the photos is
+refused. It was before, too: MarSpace has no usage description for them. This rests on
 Apple's documented rules, not on a trial (live check 10).
+
+What else the runtime takes away, tried with small programs that were signed ad hoc with and without it (macOS 27.2, 2026-12-26):
+
+- **Libraries of others.** `DYLD_INSERT_LIBRARIES` and a `dlopen` of a library that neither Apple nor the same team signed get no code into MarSpace anymore: that is
+  what it's for. MarSpace loads none itself, `Validation.swift` lists what it links.
+- **`DYLD_` variables of MarSpace's own environment** are gone when it runs, so its `exec-and-forget` children don't inherit them. An app that Finder or the login opens
+  has none, and a script can still set them for what it starts.
+- **Debugging.** `lldb` can't attach to the app, which has no `get-task-allow` (Apple's rules, not tried): use a debug build, it isn't built by this tool. `sample`, `vmmap`,
+  `heap`, `leaks` and `footprint` work as well as without it.
+- **Not the identity.** What an installed copy requires of its update names the identifier and the certificate, not the runtime
+  (`ReleaseCheckTest.aReleaseWithoutTheHardenedRuntimeAcceptsTheBuild`), and macOS keys the permission to the same requirement.
 
 Changed with the tool: `README.md` (the build command, where the CLI is), `CLAUDE.md` (the table row, the `xcodebuild`
 recipe, the target list), `dev-docs/development.md` (the script table), the comment in
@@ -344,7 +355,7 @@ given to the check.
 | 1 | `CodeIdentityTest` | a signed bundle passes; other identifier, changed resource, changed helper, unsigned fail |
 | 1 | `ReleaseCheckTest` | publish refuses a build the previous app's requirement refuses; only the override passes it; an identity without a Developer ID Application certificate is refused |
 | 1 | `NotarizationTest` | nothing is published unless the answer is `Accepted` and the ticket is stapled; a refusal prints the log; a stapled image that fails the requirement isn't published; `--dry-run` publishes nothing. The answers are written after `notarytool`'s format, none is recorded yet (live check 12) |
-| 1 | `SigningTest` | a release is signed with the hardened runtime, the app with the entitlements of the repository and without `get-task-allow` |
+| 1 | `SigningTest` | every build is signed with the hardened runtime, the app with the entitlements of the repository and without `get-task-allow`; only a release asks for a timestamp |
 | 2 | `UpdateInstallerTest`, `ReleaseDownloadTest` | stages from a disk image that a test server sends; an image or an app of somebody else is refused, the image before it's mounted; older or mismatching version refused; a bundle that needs a newer macOS is a typed failure; a file of another size isn't kept; an app that was changed or removed after its check isn't swapped; nothing is left of a refused release; the image that an earlier update left is given back |
 | 2 | `UpdateSupportTest` | each reason |
 | 2 | `UpdateControllerTest` | `.manual` never asks by itself; `.notify` downloads on a click only; `.byHand` never downloads; a release for a newer macOS isn't downloaded; a check by itself leaves the state as it is while it waits and until it answers; "Check now" is `.checking` and replaces it; a failed "Check now" leaves the check by itself waiting or scheduled; a failed check is in the state and is retried; a refused release isn't fetched again |
@@ -408,10 +419,25 @@ The list, signed with the real certificate:
 8. A user who can't write `/Applications` gets `.byHand`.
 9. A MarSpace that was **started at login** updates and comes back (tried with a launchd job, not with a login item).
 
-With part 1's release, under the hardened runtime, once the certificate and the keychain profile exist:
+With the first build that has the hardened runtime, together with the user, before it's released (0.0.8 and the releases before it don't have it). It needs no
+Developer ID: `ReleaseTool build` with the certificate of the installed release, installed over it. First `codesign --display --verbose=2 /Applications/MarSpace.app` and
+the same of `Contents/Helpers/marspace` in it: both have `flags=0x10000(runtime)`.
 
-10. A custom command with `osascript` that controls another app: macOS asks, and it works.
-11. The app starts and manages windows, the trackpad scrolling and the hotkeys work, the CLI runs.
+10. **A custom command that controls another app.** Bind a shortcut to a custom command line `exec-and-forget osascript -e 'tell application "Finder" to make new Finder window'` and press it.
+    - macOS asks once whether MarSpace may control Finder, with the sentence "Your custom commands run scripts that control other apps." After "OK" Finder opens a
+      window, and at the next press without a question. If it was allowed before, there is no question: `tccutil reset AppleEvents com.denizmaral.MarSpace` makes macOS ask again.
+    - Wrong is: nothing happens and nothing asks. Then the entitlement or the usage description is missing in the build.
+    - The scripts that the user has in their settings run as before, above all those that use a tool of Homebrew.
+11. **The app does its work.**
+    - It starts, and the permission to control the windows is still granted: no prompt, `marspace list-windows --all` answers (that is the CLI in the app, too).
+    - New windows are tiled, each shortcut works, also those that move a window to another workspace, and the modes.
+    - On a scrolling workspace two fingers sideways scroll the columns (the event tap), and a sideways swipe over a row in Mail stays Mail's.
+    - The borders, the panel, the window with the settings and "Open at login" are as before.
+    - `log show --last 10m --predicate 'process == "MarSpace" OR process == "amfid" OR process == "tccd"'` has no line that refuses a library or a permission of MarSpace.
+    - The update from it to the next version installs and restarts (the list above): the helper is the same binary, so it has the runtime, too.
+
+With the first notarized release, once the certificate and the keychain profile exist:
+
 12. `publish --dry-run`: the requirement accepts the owner's certificate, notarytool's answer is read, the ticket is
     stapled. A refused submission prints the log. Then the real answers of `notarytool` (accepted and refused) are
     recorded and replace the written ones in `NotarizationTest`.
@@ -430,6 +456,8 @@ Decided by the owner (2026-12-23):
    first Developer ID release has to be installed by hand by everybody who has 0.0.8 or a later one signed like it.
 5. **The release tool replaces `build-release.sh`.** It needs bash 5 and swiftly on the releasing Mac for `generate.sh`
    (`brew install bash swiftly`).
+6. **The hardened runtime for every build of the tool (2026-12-26)**, not only for a notarized release as decided at first ("`build`'s signature stays as it was").
+   0.0.8 was released without it, so any program of the user could start it with a library of its own, and macOS takes that code for MarSpace, which may control every app.
 
 Built as recommended, the owner hasn't said anything about it yet:
 

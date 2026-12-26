@@ -88,7 +88,7 @@ struct NotarizationTest {
         #expect(error == nil)
     }
 
-    /// Only the hardened runtime and the timestamp, which notarization asks for, go with it
+    /// Only the timestamp goes with it: Apple's server may not serve such an identity
     @Test func whatNotarizationAsksOfTheIdentity() async throws {
         #expect(Notarization.byApple(profile: "profile").signing == .release)
         await #expect(throws: ReleaseError.self) { try await requireIdentity("-", for: .byApple(profile: "profile")) }
