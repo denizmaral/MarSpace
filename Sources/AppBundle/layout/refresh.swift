@@ -152,6 +152,7 @@ private func lightSession<T>(_ event: RefreshSessionEvent, readOnly: Bool, body:
         // Read-only sessions don't cancel a running complete refresh session, they may interleave with it at await
         // points. So they don't normalize the tree, garbage collect or run callbacks
         if readOnly { return try await body() }
+        if !event.isFocusFollowsMouse { theUserDidMoreThanMovingTheMouse() }
         await refreshModel_nonCancellable()
         let result = try await body()
         await refreshModel_nonCancellable()

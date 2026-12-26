@@ -31,13 +31,15 @@ import Common
     focusFollowsMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { @MainActor event in
         guard let token: RunSessionGuard = .isServerEnabled, focusMayFollowTheMouse(keyWindow: NSApp.keyWindow) else { return }
         let location = event.locationInWindow.withYAxisFlipped
-        // MarSpace's own windows (its main window, the menu) are above the windows that it manages
-        let windows = isOverOwnWindow(event.locationInWindow) ? [] : location.monitorApproximation.visibleWorkspace.windowsThatTheMouseMayFocus(location)
         let move = mouseTracker.mouseMoved(
-            over: windows, focused: globalFocus.windowOrNil, focusChanges: focusChangesByOtherMeans, now: .now,
-            frontmost: { frontmostWindow(of: windows) },
+            to: location, focused: globalFocus.windowOrNil, focusChanges: focusChangesByOtherMeans, now: .now,
+            windowsAt: { location in
+                // MarSpace's own windows (its main window, the menu) are above the windows that it manages
+                isOverOwnWindow(location.withYAxisFlipped) ? [] : location.monitorApproximation.visibleWorkspace.windowsThatTheMouseMayFocus(location)
+            },
+            frontmost: frontmostWindow(of:),
         )
-        if move != .stay { focusLogger.info("ffm \(String(describing: move), privacy: .public) over \(windows.map(\.windowId.description).joined(separator: ","), privacy: .public)") }
+        if move != .stay { focusLogger.info("ffm \(String(describing: move), privacy: .public) over \(mouseTracker.windowIds.map(\.description).joined(separator: ","), privacy: .public)") }
         switch move {
             case .stay: return
             case .leave:
@@ -118,6 +120,8 @@ struct FocusFollowsMouseCheckpoint {
 ///   the others) or the only one. Otherwise, and before focusing another window, the accessibility API tells which window
 ///   is really on top: the windows overlap, a floating window can be behind a tiling one, a menu, a popover or a window
 ///   that AeroSpace doesn't manage can be over them
+/// - The mouse enters a window, not a window the mouse. If other windows are now where the mouse was at the previous move, they moved (the columns of
+///   a scrolling workspace, a slide, a window that was closed or opened): those are what the mouse was over, and the move is judged from there
 /// - It's focused only if it's another window than the one that was really under the mouse before. Moving the mouse
 ///   doesn't steal the focus that was changed by other means (keyboard, Mission Control, cmd-tab) while the mouse stays
 ///   over the same window, also where it passes over the border of a window behind it
@@ -141,7 +145,9 @@ struct FocusFollowsMouseTracker {
     }
 
     /// The windows under the mouse as of the previous mouseMoved event
-    private var windowIds: Set<OpaqueWindowId>
+    private(set) var windowIds: Set<OpaqueWindowId>
+    /// Of the previous mouseMoved event. nil: there was none
+    private var location: CGPoint? = nil
     /// The window really on top under the mouse. nil: none that AeroSpace manages
     private weak var realWindow: Window?
     /// false: which window is on top under the mouse is not known (overlapping windows, not checked yet)
@@ -157,6 +163,8 @@ struct FocusFollowsMouseTracker {
     private var isOverAnotherWindow = false
     /// See ``takeTheNextWindowsAsTheyAre()``
     private var isBaselineNeeded = false
+    /// See ``takeTheNextWindowsAsEntered()``
+    private var areTheNextWindowsEntered = false
 
     /// - Parameter windows: the windows under the mouse right now. The one on top (`top`, if known) is not focused until
     ///   the mouse enters another window
@@ -173,20 +181,46 @@ struct FocusFollowsMouseTracker {
         recheckAt = nil
     }
 
-    /// - Parameter windows: the windows whose observed frames contain the mouse location
-    /// - Parameter frontmost: the frontmost of them in the stacking of the window server, nil if unknown. Asked only where
-    ///   windows overlap, when the mouse enters there
+    /// The windows under the mouse at the next move count as entered, wherever the mouse was: it was over a window in macOS fullscreen, whose Space covered
+    /// them. ``takeTheNextWindowsAsTheyAre()`` wins, if no move came since then: the mouse has never been over the other window
+    mutating func takeTheNextWindowsAsEntered() {
+        areTheNextWindowsEntered = true
+    }
+
+    /// - Parameter windowsAt: the windows whose observed frames contain a location. In memory
+    /// - Parameter frontmost: see ``mouseMoved(over:before:focused:focusChanges:now:frontmost:)``
+    mutating func mouseMoved(
+        to location: CGPoint, focused: Window?, focusChanges: UInt, now: ContinuousClock.Instant,
+        windowsAt: (CGPoint) -> [Window], frontmost: ([Window]) -> Window?,
+    ) -> MouseMove {
+        let previous = self.location
+        self.location = location
+        return mouseMoved(
+            over: windowsAt(location), before: { previous.map(windowsAt) }, focused: focused, focusChanges: focusChanges, now: now, frontmost: frontmost,
+        )
+    }
+
+    /// - Parameter windows: under the mouse
+    /// - Parameter before: the windows that are now where the mouse was at the previous move, nil if there was none. Asked only when the mouse is over other
+    ///   windows than then: a move within a window costs one hit test
+    /// - Parameter frontmost: the frontmost of the windows in the stacking of the window server, nil if unknown. Asked only where
+    ///   windows overlap, when the mouse enters there or they moved under it
     /// - Parameter focusChanges: ``focusChangesByOtherMeans``
-    mutating func mouseMoved(over windows: [Window], focused: Window?, focusChanges: UInt, now: ContinuousClock.Instant, frontmost: () -> Window?) -> MouseMove {
+    mutating func mouseMoved(
+        over windows: [Window], before: () -> [Window]?, focused: Window?, focusChanges: UInt, now: ContinuousClock.Instant, frontmost: ([Window]) -> Window?,
+    ) -> MouseMove {
+        let areEntered = areTheNextWindowsEntered
+        areTheNextWindowsEntered = false
         if isBaselineNeeded {
             isBaselineNeeded = false
-            windowIds = Set(windows.map(\.windowId))
-            let top = windows.count == 1 ? windows.first : frontmost()
-            realWindow = top
-            isRealWindowKnown = top != nil || windows.isEmpty
+            take(windows, frontmost)
             return .leave
         }
-        if windows.count == windowIds.count, windows.allSatisfy({ windowIds.contains($0.windowId) }) {
+        if !isOver(windows), !areEntered, let before = before(), !isOver(before) {
+            take(before, frontmost)
+            if isOver(windows) { return .leave }
+        }
+        if isOver(windows) {
             guard let recheckAt, now >= recheckAt else { return .stay }
             self.recheckAt = nil
             if isOverAnotherWindow { focusChangesWhenEntered = focusChanges }
@@ -201,7 +235,7 @@ struct FocusFollowsMouseTracker {
         }
         // Not assumed to be the focused window: the focus can be ahead of the stacking (a focus that is still applied, an
         // app that is being activated) or behind it (a window that stays on top without being focused)
-        let top = windows.count == 1 ? windows.first : frontmost()
+        let top = windows.count == 1 ? windows.first : frontmost(windows)
         if let top, top == focused || isRealWindowKnown && top === realWindow {
             realWindow = top
             isRealWindowKnown = true
@@ -209,6 +243,17 @@ struct FocusFollowsMouseTracker {
         }
         focusChangesWhenEntered = focusChanges
         return .enter
+    }
+
+    private func isOver(_ windows: [Window]) -> Bool { windows.count == windowIds.count && windows.allSatisfy { windowIds.contains($0.windowId) } }
+
+    /// The mouse is over these windows, and didn't enter them
+    private mutating func take(_ windows: [Window], _ frontmost: ([Window]) -> Window?) {
+        windowIds = Set(windows.map(\.windowId))
+        let top = windows.count > 1 ? frontmost(windows) : windows.first
+        realWindow = top
+        isRealWindowKnown = top != nil || windows.isEmpty
+        recheckAt = nil
     }
 
     /// - Parameter real: the window really on top under the mouse. nil: not managed by AeroSpace, a menu or a popover

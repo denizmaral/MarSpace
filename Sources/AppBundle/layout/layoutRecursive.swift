@@ -52,10 +52,12 @@ extension Workspace {
     }
 
     /// The part of the monitor for the tiling windows: without the gaps at the screen edges. A single tiling window gets
-    /// the whole monitor with "no gaps around a single window" (``Gaps/noneAroundSingleWindow``): there is nothing to tell apart
+    /// the whole monitor with "no gaps around a single window" (``Gaps/noneAroundSingleWindow``): there is nothing to tell apart. Not a column that
+    /// doesn't fill the screen: the empty part is around it, and it stays where it is when the second one opens
     @MainActor
     var tilingRectPaddedByOuterGaps: Rect {
-        config.gaps.noneAroundSingleWindow && rootTilingContainer.hasSingleInhabitedWindow
+        config.gaps.noneAroundSingleWindow && rootTilingContainer.hasSingleInhabitedWindow &&
+            (rootTilingContainer.layout != .scrolling || config.columnsFillTheScreen)
             ? workspaceMonitorInfo.visibleRect
             : workspaceMonitorInfo.visibleRectPaddedByOuterGaps
     }
@@ -551,11 +553,25 @@ extension TilingContainer {
         let stripLength = scrollingStripLength(screen: screenLength)
         let wasLaidOut = lastLayoutLength != nil // The windows are where the previous offset put them
         lastLayoutLength = stripLength
-        let strip = ScrollingStrip(lengths: childLengths(columns, total: stripLength), screen: screenLength, gap: gap)
+        let strip = ScrollingStrip(
+            lengths: childLengths(columns, total: stripLength), screen: screenLength, gap: gap,
+            centersFocusedColumn: config.centersFocusedColumn, fillsTheScreen: config.columnsFillTheScreen,
+        )
         let focused = mostRecentInhabitedChild.flatMap { columns.firstIndex(of: $0) } ?? 0
         let previousOffset = scrollOffset
-        scrollOffset = strip.offset(showing: focused, from: scrollOffset)
-        let placements = strip.placements(offset: scrollOffset, isStartEdgeFree: screen.isStartEdgeFree, isEndEdgeFree: screen.isEndEdgeFree)
+        func placements(_ offset: CGFloat) -> [ScrollingColumnPlacement] {
+            strip.placements(offset: offset, isStartEdgeFree: screen.isStartEdgeFree, isEndEdgeFree: screen.isEndEdgeFree)
+        }
+        // The user only moved the mouse into the column: the columns stay where they are, or the mouse would be over another one. Not if another column was
+        // closed or resized meanwhile, and took this one off the screen
+        let isHovered = columns[focused].mostRecentWindowRecursive.map { windowsFocusedByTheMouse.contains($0.windowId) } == true
+        let keptOffset = strip.limited(previousOffset)
+        if isHovered && !placements(keptOffset)[focused].span.isParked {
+            scrollOffset = keptOffset
+        } else {
+            scrollOffset = strip.offset(showing: focused, from: previousOffset)
+        }
+        let placements = placements(scrollOffset)
         // The screen slides along the strip (see ScrollAnimation). Not where another monitor is behind an edge: the
         // windows that slide off the screen would be seen there
         let previousPlacements = wasLaidOut && !context.sendsNothing && config.animatesScrolling && abs(scrollOffset - previousOffset) >= 1 &&
@@ -628,26 +644,42 @@ enum ScrollingColumnPlacement: Equatable {
 
 /// The columns of a scrolling container on their strip (see ``Layout/scrolling``). A column is its tile and half a gap on
 /// each side, so the strip shows `screen` and a gap: the gaps at the ends of the strip are off the screen. Columns that
-/// fit on the screen are laid out like tiles
+/// fit on the screen and fill it are laid out like tiles
 struct ScrollingStrip {
     /// Of the columns, with their gaps
     let lengths: [CGFloat]
     let screen: CGFloat
     let gap: CGFloat
+    /// ``Config/centersFocusedColumn``
+    var centersFocusedColumn = false
+    /// ``Config/columnsFillTheScreen``: nothing of the screen is left empty, as far as there are columns
+    var fillsTheScreen = true
 
-    /// The offset that shows the column at `index` whole, as close to `previous` as possible: the screen moves only as
-    /// far as needed, and never beyond the ends of the strip
+    /// The part of the strip that the screen shows
+    private var visible: CGFloat { screen + gap }
+
+    /// The offset that shows the column at `index`: in the middle of the screen, or whole and as close to `previous` as possible (the screen moves only
+    /// as far as needed)
     func offset(showing index: Int, from previous: CGFloat) -> CGFloat {
-        let visible = screen + gap
-        let total = lengths.reduce(0, +)
         var offset = previous
         if lengths.indices.contains(index) {
             let start = lengths[..<index].reduce(0, +)
             let end = start + lengths[index]
-            if start < offset { offset = start }
-            if end > offset + visible { offset = end - visible }
+            if centersFocusedColumn {
+                offset = (start + end - visible) / 2
+            } else {
+                if start < offset { offset = start }
+                if end > offset + visible { offset = end - visible }
+            }
         }
-        return offset.coerce(in: 0 ... max(0, total - visible))
+        return limited(offset)
+    }
+
+    /// Never beyond the ends of the strip, where nothing is. The exception is a column in the middle of a screen that isn't filled: the first and the last one
+    /// are there too, with nothing beside them
+    func limited(_ offset: CGFloat) -> CGFloat {
+        if centersFocusedColumn && !fillsTheScreen { return offset }
+        return offset.coerce(in: 0 ... max(0, lengths.reduce(0, +) - visible))
     }
 
     /// - Parameter isStartEdgeFree: a column can reach beyond the edge of the screen where the strip starts: no monitor is

@@ -24,6 +24,10 @@ struct Config: Withable {
     var accordionPadding: Int = 30
     /// The length of a column of a scrolling workspace with weight 1, a share of the screen (see ``Layout/scrolling``)
     var scrollingColumnWidth: CGFloat = 0.5
+    /// Columns that fit on the screen share it, one column fills it. Off: each keeps its length, and the rest of the screen stays empty
+    var columnsFillTheScreen: Bool = true
+    /// The focused column is in the middle of the screen, as far as nothing would be left empty for it (see ``ScrollingStrip``)
+    var centersFocusedColumn: Bool = false
     /// The screen of a scrolling workspace slides along the columns (see ``ScrollAnimation``)
     var animatesScrolling: Bool = true
     /// Two fingers sideways on the trackpad move through the columns of a scrolling workspace (see TrackpadColumnScrolling)

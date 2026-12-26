@@ -35,6 +35,9 @@ struct Settings: Codable, Sendable, Equatable {
         /// The length of a column of a scrolling workspace, in percent of the screen
         var scrollingColumnWidth = 50
         static let scrollingColumnWidthLimits = SettingLimits(20 ... 100, .percent)
+        /// Columns that fit on the screen of a scrolling workspace share it. Off: each keeps its width
+        var columnsFillTheScreen = true
+        var centersFocusedColumn = false
         /// The screen of a scrolling workspace slides along the columns
         var animateScrolling = true
         /// Two fingers sideways on the trackpad move through the columns of a scrolling workspace

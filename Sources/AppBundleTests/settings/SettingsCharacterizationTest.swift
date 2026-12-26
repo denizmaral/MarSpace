@@ -67,6 +67,7 @@ struct SettingsCharacterizationTest {
             "new dialog on hidden workspace: \(config.newDialogOnHiddenWorkspace)",
             "root: \(config.defaultRootContainerLayout) \(config.defaultRootContainerOrientation)",
             "normalization: \(config.enableNormalizationFlattenContainers) \(config.enableNormalizationOppositeOrientationForNestedContainers)",
+            "columns: \(config.scrollingColumnWidth) of the screen, filling it \(config.columnsFillTheScreen), focused in the middle \(config.centersFocusedColumn)",
             "accordion padding: \(config.accordionPadding)",
             "unhide hidden apps: \(config.automaticallyUnhideMacosHiddenApps)",
         ]

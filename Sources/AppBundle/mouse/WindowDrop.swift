@@ -51,8 +51,26 @@ extension WindowDrop {
         guard let target = point.findWindowRecursively(in: root, virtual: true, fullscreenCoversAll: false),
               target != window,
               let tile = target.lastAppliedLayoutVirtualRect
-        else { return nil }
+        else { return isRearranging ? beyondTheColumns(point, of: root, dragging: window) : nil }
         return isRearranging ? .beside(target, tile.nearestEdge(to: point)) : .swap(target)
+    }
+
+    /// The empty part of a scrolling workspace whose columns don't fill the screen (``Config/columnsFillTheScreen``): a column beside the first or the last one
+    /// - Returns: nil where a column is, and if the window is the only one of the column that it would go beside
+    @MainActor
+    private static func beyondTheColumns(_ point: CGPoint, of root: TilingContainer, dragging window: Window) -> WindowDrop? {
+        guard root.layout == .scrolling, root.lastAppliedLayoutPhysicalRect?.contains(point) == true else { return nil }
+        let columns = root.inhabitedChildren
+        func position(_ point: CGPoint) -> CGFloat { root.orientation == .h ? point.x : point.y }
+        let (column, side): (TreeNode?, CardinalDirection) = if let first = columns.first?.lastAppliedLayoutVirtualRect, position(point) < position(first.topLeftCorner) {
+            (columns.first, root.orientation == .h ? .left : .up)
+        } else if let last = columns.last?.lastAppliedLayoutVirtualRect, position(point) >= position(last.bottomRightCorner) {
+            (columns.last, root.orientation == .h ? .right : .down)
+        } else {
+            (nil, .right)
+        }
+        // Another window of the column: the dragged one may leave a stack there
+        return column?.allLeafWindowsRecursive.first { $0 != window && $0.lifeStatus.isInhabited }.map { .beside($0, side) }
     }
 
     @MainActor

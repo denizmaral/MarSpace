@@ -104,7 +104,7 @@ enum Layout: String {
     /// length (``Config/scrollingColumnWidth`` of the screen), the others keep their lengths when one is resized. The
     /// screen shows the part of the strip with the most recent column (``TilingContainer/scrollOffset``), the columns
     /// that are off the screen wait in a corner of it. Columns that fit on the screen together share it (one column
-    /// fills it)
+    /// fills it), unless the user wants them to keep their lengths (``Config/columnsFillTheScreen``)
     case scrolling
 }
 
@@ -134,7 +134,7 @@ extension TilingContainer {
             case .scrolling:
                 let lengths = children.map { columnLength(weight: $0.getWeight(orientation), total: total) }
                 // Columns that fit share the screen, nothing is left empty (one column fills it)
-                return lengths.reduce(0, +) <= total + 0.5 ? proportionalLengths(children, total: total) : lengths
+                return config.columnsFillTheScreen && lengths.reduce(0, +) <= total + 0.5 ? proportionalLengths(children, total: total) : lengths
         }
     }
 
