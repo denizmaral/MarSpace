@@ -4,7 +4,7 @@ import os
 
 public let updateLogger = Logger(subsystem: aeroSpaceAppId, category: "update")
 
-/// A step of an update: a signpost and a line in the log with its duration, an error above its limit
+/// A step of an update: a signpost and a line in the log with its duration and the memory after it, an error above its limit
 enum UpdateStep: String {
     case download, verification, staging, swap
 
@@ -22,23 +22,24 @@ enum UpdateStep: String {
 
     func measured<T, Failure: Error>(_ body: () throws(Failure) -> T) throws(Failure) -> T {
         let end = begin()
-        defer { end() }
+        defer { end("") }
         return try body()
     }
 
     func measured<T, Failure: Error>(_ body: () async throws(Failure) -> T) async throws(Failure) -> T {
         let end = begin()
-        defer { end() }
+        defer { end("") }
         return try await body()
     }
 
-    private func begin() -> () -> Void {
+    /// - Returns: ends the step. What it's called with goes to the end of the line
+    func begin() -> (_ details: String) -> Void {
         let start = ContinuousClock.now
         let interval = Self.signposter.beginInterval("update step", "\(rawValue, privacy: .public)")
-        return {
+        return { details in
             Self.signposter.endInterval("update step", interval)
             let duration = ContinuousClock.now - start
-            let message = "\(rawValue): ms=\(Int(duration / .milliseconds(1)))"
+            let message = "\(rawValue): ms=\(Int(duration / .milliseconds(1))) footprintMB=\(MemoryFootprint.megabytes ?? -1)\(details)"
             if let limit, duration > limit {
                 updateLogger.error("slow: \(message, privacy: .public)")
             } else {

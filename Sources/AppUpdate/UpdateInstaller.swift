@@ -60,8 +60,14 @@ public struct UpdateInstaller: Equatable, Sendable {
     /// What the update has to satisfy is asked of this app, on the disk: macOS keys the permission to control the windows to it
     public let installed: URL
     private let runningMacOS: MacOSVersion
+    /// Where the releases wait. nil: where macOS wants it, on the volume of the installed app
+    private let stagingArea: URL?
 
-    public init(installed: URL, runningMacOS: MacOSVersion = .running) { (self.installed, self.runningMacOS) = (installed, runningMacOS) }
+    public init(installed: URL) { self.init(installed: installed, runningMacOS: .running) }
+
+    init(installed: URL, runningMacOS: MacOSVersion, stagingArea: URL? = nil) {
+        (self.installed, self.runningMacOS, self.stagingArea) = (installed, runningMacOS, stagingArea)
+    }
 
     /// Downloads the release, checks it, and puts its app on the volume of the installed one
     ///
@@ -100,6 +106,11 @@ public struct UpdateInstaller: Equatable, Sendable {
     /// On the volume of the installed app: only there two apps can trade places
     private func newFolder() throws(InstallFailure) -> URL {
         do {
+            if let stagingArea {
+                let folder = stagingArea.appending(path: UUID().uuidString)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                return folder
+            }
             return try FileManager.default.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: installed, create: true)
         } catch {
             throw .staging(error.localizedDescription)
@@ -110,9 +121,7 @@ public struct UpdateInstaller: Equatable, Sendable {
         _ asset: ReleaseAsset, into folder: URL, _ configuration: URLSessionConfiguration, _ progress: @escaping @Sendable (Double) -> Void,
     ) async throws(InstallFailure) -> URL {
         do throws(ReleaseDownloadError) {
-            return try await UpdateStep.download.measured { () async throws(ReleaseDownloadError) in
-                try await asset.download(into: folder, configuration, progress: progress)
-            }
+            return try await asset.download(into: folder, configuration, progress: progress)
         } catch {
             throw .download(error)
         }
