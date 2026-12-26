@@ -170,7 +170,7 @@ enum Ax {
 
     static let parentWindowRecursive = ReadableAttrImpl<AXUIElement>(
         key: kAXWindowAttribute,
-        getter: { ($0 as! AXUIElement) },
+        getter: axElementOrNil,
     )
     static let parentAttr = ReadableAttrImpl<any AxUiElementMock>(
         key: kAXParentAttribute,
@@ -314,7 +314,12 @@ enum Ax {
 
 let kAXAeroSynthetic = "Aero.synthetic"
 
-private func castToAxUiElementMock(_ a: AnyObject) -> AxUiElementMock {
+/// nil: the app answered something else. A cast to a type of Core Foundation takes everything, so the type is asked
+func axElementOrNil(_ answer: AnyObject) -> AXUIElement? {
+    CFGetTypeID(answer) == AXUIElementGetTypeID() ? (answer as! AXUIElement) : nil
+}
+
+private func castToAxUiElementMock(_ a: AnyObject) -> AxUiElementMock? {
     if isUnitTest {
         if let str = a as? String, let commaIndex = str.firstIndex(of: ",") {
             let windowId = UInt32.init(String(str.prefix(upTo: commaIndex)).removePrefix("AXUIElement(windowId_native="))
@@ -329,17 +334,15 @@ private func castToAxUiElementMock(_ a: AnyObject) -> AxUiElementMock {
         if let dict = a as? [String: Json] { // Convert from _SwiftDeferredNSDictionary<String, Json>
             return dict as? AxUiElementMock ?? dieT("Cannot cast \(type(of: a)) to AxUiElementMock")
         }
-        die("Can't convert \(a) to AxUiElementMock")
     }
-    return a as! AXUIElement
+    return axElementOrNil(a)
 }
 
 typealias WindowIdAndAxUiElement = (windowId: UInt32, ax: AXUIElement)
 typealias WindowIdAndAxUiElementMock = (windowId: UInt32, ax: AxUiElementMock)
 
 private func windowOrNil(_ any: Any?) -> WindowIdAndAxUiElementMock? {
-    guard let any else { return nil }
-    let potentialWindow = castToAxUiElementMock(any as AnyObject)
+    guard let any, let potentialWindow = castToAxUiElementMock(any as AnyObject) else { return nil }
     // Filter out non-window objects (e.g. Finder's desktop)
     return switch potentialWindow.containingNativeWindowId() {
         case let windowId?: (windowId, potentialWindow)
