@@ -5,26 +5,44 @@ import os
 
 private let serverLogger = Logger(subsystem: aeroSpaceAppId, category: "server")
 
+/// The socket gets its path only once nobody but the user can connect to it. macOS lets everybody connect who may write to a socket, and gives a new one the
+/// permissions that the umask leaves, which isn't ours: until they are right, it's in a folder that only the user can open. Then it takes the place of the
+/// one before in one step: a restarted MarSpace has the clients from there on, whether the old one is still there or not. If that fails, nothing listens
 @discardableResult
 func startUnixSocketServer(at path: String = socketPath) -> NWListener {
-    try? FileManager.default.removeItem(atPath: path)
+    // Beside the path: a file changes its name only on the same volume
+    let folder = URL(filePath: path).deletingLastPathComponent().appending(path: "MarSpace-\(UUID().uuidString.prefix(8))").path
+    let unpublished = folder + "/s" // Short: macOS takes at most 103 bytes for a socket, and this one must not be what exceeds them
     let params = NWParameters.tcp
-    params.requiredLocalEndpoint = .unix(path: path)
+    params.requiredLocalEndpoint = .unix(path: unpublished)
     let listener = Result { try NWListener(using: params) }.getOrDie()
-    listener.stateUpdateHandler = { state in
+
+    @Sendable func fail(_ reason: String) {
+        serverLogger.error("no command reaches MarSpace, it can't listen at \(path, privacy: .public): \(reason, privacy: .public)")
+    }
+    guard unsafe mkdir(folder, 0o700) == 0 else {
+        fail(lastPosixError())
+        listener.cancel()
+        return listener
+    }
+    listener.stateUpdateHandler = { state in // It keeps the listener until it's replaced below
+        func giveUp(_ reason: String) {
+            fail(reason)
+            listener.stateUpdateHandler = nil
+            listener.cancel()
+        }
         switch state {
             case .ready:
-                // macOS lets everybody connect who may write to the socket, and gives it the permissions that the umask leaves, which isn't ours
-                do {
-                    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
-                } catch {
-                    serverLogger.error("the permissions of \(path, privacy: .public) stay as they are: \(error.localizedDescription, privacy: .public)")
+                if unsafe chmod(unpublished, 0o600) == 0 && rename(unpublished, path) == 0 {
+                    listener.stateUpdateHandler = { if case .failed(let error) = $0 { fail(error.localizedDescription) } }
+                } else { // E.g. a file of another user is at the path
+                    giveUp(lastPosixError())
                 }
-            case .failed(let error), .waiting(let error): // E.g. a file of another user is there, which can't be removed
-                serverLogger.error("no command reaches MarSpace, it can't listen at \(path, privacy: .public): \(error.localizedDescription, privacy: .public)")
-            case .setup, .cancelled: break
-            @unknown default: break
+            case .failed(let error), .waiting(let error): giveUp(error.localizedDescription)
+            case .setup, .cancelled: return
+            @unknown default: return
         }
+        try? FileManager.default.removeItem(atPath: folder)
     }
     listener.newConnectionHandler = { connection in
         Task.startUnstructured {
@@ -36,6 +54,9 @@ func startUnixSocketServer(at path: String = socketPath) -> NWListener {
     listener.start(queue: .global())
     return listener
 }
+
+/// Of the call just before
+private func lastPosixError() -> String { POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO).localizedDescription }
 
 func toggleReleaseServerIfDebug(_ state: EnableCmdArgs.State) async {
     if serverArgs.options.isReadOnly { return }

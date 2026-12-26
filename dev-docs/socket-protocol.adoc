@@ -16,7 +16,7 @@ MarSpace listens on a Unix-domain stream socket:
 
 `${USER}` is the result of `NSUserName()` in Swift (typically equivalent to `$USER` / `id -un` / `whoami` in shell).
 
-Only the user can connect to the socket (its permissions are `0600`). Every user of the Mac can make files in `/tmp`, though: before you connect, check that the file belongs to you.
+Only the user can connect to the socket (its permissions are `0600`). Every user of the Mac can make files in `/tmp`, though: before you connect, check that the file belongs to you, and don't connect if there is none.
 The `marspace` CLI does, and sends nothing to a socket of another user.
 
 [#socket-wire-format]
