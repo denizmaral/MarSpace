@@ -26,14 +26,17 @@ need to disable SIP) and its `marspace` CLI, and replaces the config file with a
   window: enter macOS fullscreen".
 - **Dwindle and balanced placement.** A new window splits the focused or the largest window, like Hyprland.
 - **Tiling, scrolling or floating**, for each workspace. Scrolling puts the windows into columns on a strip that is longer than the screen, and it
-  slides to the one that you go to, with the keyboard or with two fingers.
+  slides to the one that you go to, with the keyboard or with two fingers. The columns can keep their widths, with the focused one in the middle.
 - **Focus border.** A solid or gradient border around the focused window, following its real frame, also when an app
   refuses to shrink to its tile.
 - **Focus follows the mouse.** It also works where windows overlap and when the focus changed by the keyboard, and it
   doesn't hide a focused floating window behind the tiled window under it.
 - **Windows stay where they belong.** After a restart of MarSpace, windows return to their workspaces and to their
-  places in the layout. After fullscreen, minimize or hide, they return to their place too.
+  places in the layout. After fullscreen, minimize or hide, they return to their place too. When you plug a monitor in again, its
+  workspaces go back to it.
+- **Dialogs open where their window is**, and MarSpace takes you there, or lets them wait there by a setting.
 - **Menu bar panel** with every workspace and its windows where they are: click one to go there, drag a window to move it.
+- **Updates with one click.** MarSpace asks GitHub for a new version once a day, or only when you ask. Your windows stay where they are.
 - **Fast and light.** Only changed window frames are sent to apps, the window gives most of its memory back when it's closed, and
   the settings file is checksummed, written atomically and backed up.
 
@@ -54,24 +57,33 @@ Open it from the menu bar panel, or open MarSpace again while it runs.
 
 [How MarSpace works](./docs/guide.md) explains the tree of windows, the layouts, the workspaces and multiple monitors.
 
-## Building
+## Installing
 
-MarSpace needs macOS 26 or later. It's built from source, with Xcode and Swift 6.4:
+MarSpace needs macOS 26 or later.
 
-```
-swift run -c release ReleaseTool build --codesign-identity <your code signing identity>
-```
+1. Download the disk image of the [latest release](https://github.com/denizmaral/MarSpace/releases/latest), open it, and drag
+   `MarSpace.app` to your Applications folder before you start it: from the disk image it can't update itself.
+2. The app isn't notarized by Apple, so macOS blocks the first launch. Open it once, then choose **Open Anyway** in System Settings ›
+   Privacy & Security.
+3. MarSpace asks for the permission to move windows, and on macOS 27.3 or later it tells you how to give it: in System Settings ›
+   Privacy & Security › System & App Protection Override, for all apps.
 
-This builds `.release/MarSpace.app`: move it to `/Applications`. The `marspace` CLI is in the app; link it into a
-folder in your `PATH`, for example:
+The `marspace` CLI is in the app. To use it, link it into a folder in your `PATH`, for example:
 
 ```
 ln -sf /Applications/MarSpace.app/Contents/Helpers/marspace /usr/local/bin/marspace
 ```
 
-On the first launch, MarSpace asks for the permission to move windows,
-and on macOS 27.3 or later it tells you how to give it: in System Settings › Privacy & Security › System & App Protection
-Override, for all apps. See [dev-docs/development.md](./dev-docs/development.md) for the development setup.
+## Building
+
+With Xcode and Swift 6.4:
+
+```
+swift run -c release ReleaseTool build --codesign-identity <your code signing identity>
+```
+
+This builds `.release/MarSpace.app`: move it to `/Applications`. See [dev-docs/development.md](./dev-docs/development.md) for the
+development setup.
 
 ## Compatibility
 

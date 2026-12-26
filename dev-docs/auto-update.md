@@ -257,17 +257,17 @@ recipe, the target list), `dev-docs/development.md` (the script table), the comm
 `Sources/Common/buildInfo.swift`, `script/setup.sh` (`xcodebuild-pretty` and the `xcbeautify` entry, used by nothing
 else). With part 2: the architecture in `CLAUDE.md` (`SingleJob`, the exit action). Neither `README.md` nor the guide
 says anything about Gatekeeper ("Open Anyway"), so nothing there becomes wrong; `README.md` may offer the download once
-a notarized release exists.
+a notarized release exists. (It offers it since 0.0.8, which isn't notarized, and says how to open it: decision 4.)
 
 **What the change of certificate costs, once.** Releases up to 0.0.7 are signed with an "Apple Development" certificate.
 The first Developer ID release doesn't satisfy their requirement: it is published with
 `--accept-changed-signing-identity`, installed by hand, and gets the permission to control the windows again. That is why
-it happens in part 1, before the first release that updates itself.
+it was meant to happen in part 1, before the first release that updates itself (0.0.8 came first: decision 4).
 
 **Signing key.** The requirement of a Developer ID signature names the team, not one certificate: a renewed certificate,
 or a second Developer ID Application certificate of the same team, satisfies it, and installed versions accept the
 update. With the secure timestamp a release stays valid after its certificate expired, so the expiry of the old
-certificate (April 2027) is no question anymore; it signs no further release. Keep the private key: export the Developer
+certificate (April 2027) is no question once releases are signed with Developer ID. Keep the private key: export the Developer
 ID Application identity (Keychain Access, that one identity) and keep file and password outside the Mac. A lost key is
 replaced by a new certificate of the team.
 
@@ -402,6 +402,10 @@ Decided by the owner (2026-12-23):
 3. **The default policy is `.notify`:** it looks by itself, and installs only on a click.
 4. **Developer ID and notarization.** The owner has a paid Apple Developer membership. Releases are signed with a
    Developer ID Application certificate and notarized, starting with part 1's release.
+   **Put off for 0.0.8 (2026-12-26):** Apple gives a Developer ID certificate only to the Account Holder of the team, and Xcode refused it to the
+   account on the releasing Mac. So 0.0.8 is signed with the "Apple Development" certificate of the releases before it, isn't notarized, and is
+   published by hand, since `publish` refuses that certificate. What it costs: macOS blocks the first launch after a download, and the
+   first Developer ID release has to be installed by hand by everybody who has 0.0.8 or a later one signed like it.
 5. **The release tool replaces `build-release.sh`.** It needs bash 5 and swiftly on the releasing Mac for `generate.sh`
    (`brew install bash swiftly`).
 
