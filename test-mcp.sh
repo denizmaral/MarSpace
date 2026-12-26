@@ -5,10 +5,11 @@ source ./script/setup.sh
 
 targets=$(swift package dump-package | jq -r '.targets[].name')
 
+# `Mcp` is the planned name of the target of the server. Whoever names it otherwise changes it here: under another name it isn't noticed
 if ! grep -qx Mcp <<< "$targets"; then
-    echo "NOTHING WAS TESTED: there is no target Mcp in Package.swift, so there is no MCP server that could conform"
+    echo "NOTHING WAS TESTED: Package.swift has no target named Mcp"
     exit 0
 fi
 
-echo "There is a target Mcp, but no test of it here: the branch that brings the server brings the conformance test too" > /dev/stderr
+echo "Package.swift has a target named Mcp, but there is no conformance test here yet: it belongs on the same branch" > /dev/stderr
 exit 1

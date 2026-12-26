@@ -5,6 +5,10 @@
 
 # Unignored top level .dirs
 !/.github
+# Of .claude only the gates for merges. The worktrees and the settings of a developer are in it too
+!/.claude
+/.claude/*
+!/.claude/gates.json
 
 /xcode/.xcode-build
 

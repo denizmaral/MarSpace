@@ -20,8 +20,8 @@ Without swiftly or bash 5, `swift build --build-tests` and `swift test` still wo
 | `run-debug.sh` | Runs the debug build (a running MarSpace is turned off meanwhile) |
 | `run-cli.sh <args>` | Runs the `marspace` CLI against the running server |
 | `swift-test.sh` | The unit tests |
-| `test.sh` | Everything a review checks: a build with warnings as errors, the tests, `lint.sh`, `generate.sh`, and no uncommitted generated files |
-| `test-mcp.sh` | The conformance test of the MCP server. `.claude/gates.json` makes it a gate: a `wip` branch is merged only after it passed on its last commit. While there is no server, it says that it tested nothing |
+| `test.sh` | What a review checks, but for the conformance test below: a build with warnings as errors, the tests, `lint.sh`, `generate.sh`, and no uncommitted generated files |
+| `test-mcp.sh` | The conformance test of the MCP server, a gate for merges (`.claude/gates.json`). GitHub doesn't enforce it: the merge hook on the maintainer's Mac does, which merges a `wip` branch only after the script passed on its last commit. A `wip` branch that doesn't have the script yet takes `main` in first. While there is no server, it says that it tested nothing |
 | `format.sh`, `lint.sh` | swiftformat; swiftformat + swiftlint + periphery (unused code). The tools are downloaded into `.deps` |
 | `generate.sh` | Regenerates the generated files: the CLI help from `docs/marspace-*.adoc`, `xcode/AeroSpace.xcodeproj` from `xcode/project.yml` |
 | `script/readme-pictures.sh` | Draws the pictures of the README into `docs/screenshots`, from the real views and without showing anything. Needs `ffmpeg` for the film |
