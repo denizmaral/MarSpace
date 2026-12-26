@@ -60,6 +60,57 @@ struct TerminationTest {
         assertEquals(handler.relaunchesBefore, [0])
         assertEquals(world.relaunches.count, 1)
     }
+
+    /// The save waits for the last change (a slider that is dragged). A quit in between, e.g. for an update, lost it. The new version reads the settings when it starts
+    @Test func testAChangeRightBeforeTheQuitIsThereForTheNextRun() async throws {
+        let world = UpdateWorld()
+        didRunTerminationHandler = false
+        defer { didRunTerminationHandler = false }
+        let updates = world.updates()
+        updates.checkNow()
+        await world.answer(.success(UpdateWorld.release("1.0.1")))
+        updates.install()
+        await world.settle()
+
+        let folder = FileManager.default.temporaryDirectory.appending(path: "TerminationTest-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = SettingsStore(repository: SettingsRepository(directory: folder), applyToEngine: { _ in Issue.record("Applied to an engine that ends") })
+        store.update { $0.appearance.gaps.innerHorizontal = 41 }
+        var innerGapAtTheRelaunch: Int? = nil
+        world.beforeRelaunch = {
+            guard case .loaded(let settings) = SettingsRepository(directory: folder).load(repair: false) else { return }
+            innerGapAtTheRelaunch = settings.appearance.gaps.innerHorizontal
+        }
+        runTerminationHandlerOnce(updates, store)
+        assertEquals(world.relaunches.count, 1)
+        assertEquals(innerGapAtTheRelaunch, 41)
+        try await Task.sleep(for: .milliseconds(400)) // Nothing comes after it
+    }
+
+    /// The disk is full, or the folder can't be written
+    @Test func testAQuitGoesOnWhenTheSettingsCantBeSaved() async throws {
+        let world = UpdateWorld()
+        didRunTerminationHandler = false
+        let message = MessageModel.shared.message
+        defer {
+            didRunTerminationHandler = false
+            MessageModel.shared.message = message
+        }
+        let updates = world.updates()
+        updates.checkNow()
+        await world.answer(.success(UpdateWorld.release("1.0.1")))
+        updates.install()
+        await world.settle()
+
+        let file = FileManager.default.temporaryDirectory.appending(path: "TerminationTest-\(UUID().uuidString)")
+        try Data().write(to: file) // A file where the folder has to be
+        defer { try? FileManager.default.removeItem(at: file) }
+        let store = SettingsStore(repository: SettingsRepository(directory: file), applyToEngine: { _ in })
+        store.update { $0.appearance.gaps.innerHorizontal = 41 }
+        runTerminationHandlerOnce(updates, store)
+        #expect(store.fileProblem != nil)
+        assertEquals(world.relaunches.count, 1)
+    }
 }
 
 struct PlaceAtQuitTest {

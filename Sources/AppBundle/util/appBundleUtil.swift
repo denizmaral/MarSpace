@@ -37,13 +37,14 @@ func initTerminationHandler() {
 @MainActor var didRunTerminationHandler = false
 
 /// Puts the windows back on screen before MarSpace quits, however it quits: "Quit" in the menu, ⌘Q or the Dock while the
-/// window is open, logging out, `kill`. Only once: "Quit" runs it and then terminates the app, which runs it again. Then a new version takes its
-/// place, if the user asked for it. A crash doesn't come here (`die` only brings the windows back)
+/// window is open, logging out, `kill`. Only once: "Quit" runs it and then terminates the app, which runs it again. Then the last change of the settings is
+/// saved, and a new version takes its place, if the user asked for it: it reads them. A crash doesn't come here (`die` only brings the windows back)
 @MainActor
-func runTerminationHandlerOnce(_ updates: UpdateController = .shared) {
+func runTerminationHandlerOnce(_ updates: UpdateController = .shared, _ settings: SettingsStore = .shared) {
     if didRunTerminationHandler { return }
     didRunTerminationHandler = true
     terminationHandler?.beforeTermination()
+    settings.saveBeforeQuit()
     updates.act(atExitWith: serverArgs.options)
 }
 
