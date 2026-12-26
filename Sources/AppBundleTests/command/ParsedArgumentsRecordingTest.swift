@@ -37,13 +37,18 @@ struct ParsedArgumentsRecordingTest {
     private static func recordedLines() throws -> [String] { try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init) }
     private static func commandLine(of line: String) -> String { line.range(of: separator).map { String(line[..<$0.lowerBound]) } ?? line }
 
-    /// The recording says nothing about a rule that no line runs into. One that names an argument which the command doesn't have is found here too: it never refuses
+    /// The recording says nothing about a rule that no line runs into. The parsers of former names are asked too, for the rules that they go by
     @Test func testEveryRuleRefusesARecordedLine() throws {
         let lines = try Self.recordedLines().map { Self.commandLine(of: $0).split(separator: " ").map(String.init).slice }
         for (name, parser) in subcommandParsers.sorted(by: { $0.key < $1.key }) {
             let ofTheCommand = lines.filter { $0.first == name }.map { $0.slice(1...).orDie() }
             #expect(try parser.rulesWithoutALine(ofTheCommand) == [], "\(name)")
         }
+    }
+
+    /// Such an argument is never given: the rule would refuse too much, or have a part that does nothing. No line shows that
+    @Test func testTheRulesNameOnlyWhatTheirCommandDeclares() {
+        for (name, parser) in subcommandParsers { #expect(parser.undeclaredNamesInRules == [], "\(name)") }
     }
 
     private static func record(_ commandLine: String) -> String {
@@ -97,7 +102,20 @@ extension Argument {
     }
 }
 
+extension ArgRule {
+    fileprivate var names: [ArgName] {
+        switch self {
+            case .atLeastOne(let names), .atMostOne(let names): names
+            case .needs(let argument, let other), .excludes(let argument, let other): [argument.name, other.name]
+            case .alone(let name, let exceptions, _): [name] + exceptions
+            case .single(let name, let other): [name, other]
+        }
+    }
+}
+
 extension SubCommandParserProtocol {
+    fileprivate var undeclaredNamesInRules: Set<ArgName> { Set(rules.flatMap(\.names)).subtracting(T.parser.names) }
+
     fileprivate func commandLines(_ name: String) -> [String] {
         let kind = T.info.kind
         let named = T.parser.arguments.compactMap(\.named)
@@ -127,7 +145,7 @@ extension SubCommandParserProtocol {
 
     fileprivate func rulesWithoutALine(_ lines: [StrArrSlice]) throws -> [String] {
         let args = try #require(lines.lazy.compactMap { _parse($0).cmdOrNil }.first) // Which one doesn't matter, the rules look at the words
-        return T.parser.rules.filter { rule in
+        return rules.filter { rule in
             !lines.contains { parseSpecificCmdArgs(args, $0, rules: []).cmdOrNil != nil && parseSpecificCmdArgs(args, $0, rules: [rule]).cmdOrNil == nil }
         }.map { "\($0)" }
     }

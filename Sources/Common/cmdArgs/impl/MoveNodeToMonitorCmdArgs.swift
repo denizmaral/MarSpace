@@ -12,7 +12,7 @@ public struct MoveNodeToMonitorCmdArgs: CmdArgs {
             .flag(.failIfNoop, \.failIfNoop),
         ],
         rules: [
-            .atMostOne([.wrapAround, .monitorPatterns]),
+            .patternsDontWrapAround,
             .needs(.failIfNoop, .monitorPatterns),
         ],
     )

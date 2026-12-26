@@ -46,6 +46,17 @@ extension ArgValue {
         }
     }
 
+    /// One of the words, else another value
+    static func oneOf(_ words: KeyValuePairs<String, Value>, orElse other: Self) -> Self where Value: Sendable {
+        let forms = other.forms + words.map(\.key)
+        let value: @Sendable (String) -> Value? = { word in words.first { $0.key == word }?.value }
+        return .init(forms: forms, hint: other.hint, mayBeNegativeNumber: other.mayBeNegativeNumber, takes: { value($0) != nil || other.takes($0) }) { given in
+            if let value = value(given[0]) { return .succ(value, advanceBy: 1) }
+            let read = other.read(given)
+            return .init(read.value.mapError { $0 + possibleValues(forms.joinedCliArgs) }, advanceBy: read.advanceBy)
+        }
+    }
+
     /// A word that needs a value, e.g. `set 40`
     static func word(_ word: String, followedBy value: Self) -> Self {
         .init(forms: ["\(word) \(value.placeholder)"], takes: { $0 == word }) { words in
@@ -59,7 +70,7 @@ extension ArgValue {
 extension ArgValue where Value: CaseIterable & RawRepresentable & Sendable & Equatable, Value.RawValue == String {
     /// - Parameters:
     ///   - words: those that can be written here
-    ///   - otherSpellings: still read, but not offered
+    ///   - otherSpellings: still read, but not offered. A rule that names the word doesn't recognize them (`ArgRule.Given`)
     static func word(_: Value.Type, _ words: [Value] = Array(Value.allCases), otherSpellings: [String: Value] = [:]) -> Self {
         let parse: @Sendable (String) -> Value? = { word in words.first { $0.rawValue == word } ?? otherSpellings[word] }
         let forms = words.map(\.rawValue)
@@ -104,7 +115,9 @@ extension StrArrSlice {
     var upToTheNextFlag: StrArrSlice { slice(0 ..< (firstIndex(where: \.isCliDashFlag) ?? count)).orDie() }
 }
 
-func cantParse(_ word: String, possibleValues: String) -> String { "Can't parse \(word.singleQuoted).\nPossible values: \(possibleValues)" }
+func cantParse(_ word: String, possibleValues: String) -> String { "Can't parse \(word.singleQuoted)." + Common.possibleValues(possibleValues) }
+
+private func possibleValues(_ values: String) -> String { "\nPossible values: \(values)" }
 
 // todo reuse in config
 public func parseEnum<T: RawRepresentable>(_ raw: String, _ _: T.Type) -> ResOrStr<T> where T.RawValue == String, T: CaseIterable {

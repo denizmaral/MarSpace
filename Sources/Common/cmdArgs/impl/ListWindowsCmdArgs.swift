@@ -16,8 +16,8 @@ public struct ListWindowsCmdArgs: CmdArgs {
         ],
         rules: [
             .atLeastOne([.all, .focused, .monitor, .workspace]),
-            .excludes(.all, [.focused, .monitor, .workspace, .pid, .appBundleId]),
-            .excludes(.focused, [.monitor, .workspace, .pid, .appBundleId]),
+            .alone(.all, except: .ofTheOutput, hint: "'--monitor all' lists the same windows and goes with other filters"),
+            .alone(.focused, except: .ofTheOutput),
             .atMostOne([.count, .format]),
             .atMostOne([.count, .json]),
         ],
@@ -51,12 +51,13 @@ extension ListWindowsCmdArgs {
     }
 }
 
-func parseListWindowsCmdArgs(_ args: StrArrSlice) -> ParsedCmd<ListWindowsCmdArgs> {
-    parseSpecificCmdArgs(ListWindowsCmdArgs(commonState: .init(args)), args)
-        .map { raw in
-            raw.allAlias ? raw.with(\.filteringFlags.monitors, [.all]).with(\.allAlias, false) : raw // Normalize alias
+extension SubCommandParser<ListWindowsCmdArgs> {
+    static var listWindows: Self {
+        .init({ .init(commonState: .init($0)) }) { raw in
+            if raw.json, let msg = getErrorIfFormatIsIncompatibleWithJson(raw._format) { return .failure([msg]) }
+            return .cmd(raw.allAlias ? raw.with(\.filteringFlags.monitors, [.all]).with(\.allAlias, false) : raw) // Normalize alias
         }
-        .flatMap { if $0.json, let msg = getErrorIfFormatIsIncompatibleWithJson($0._format) { .failure([msg]) } else { .cmd($0) } }
+    }
 }
 
 public enum WorkspaceFilter: Equatable, Sendable {
@@ -67,13 +68,7 @@ public enum WorkspaceFilter: Equatable, Sendable {
 
 extension ArgValue<WorkspaceFilter> {
     fileprivate static var workspaceFilter: Self {
-        .init(forms: ["<workspace-name>", "focused", "visible"]) { words in
-            switch words[0] {
-                case "focused": .succ(.focused, advanceBy: 1)
-                case "visible": .succ(.visible, advanceBy: 1)
-                default: ArgValue<WorkspaceName>.workspaceName.map { .name($0) }.read(words)
-            }
-        }
+        .oneOf(["focused": .focused, "visible": .visible], orElse: ArgValue<WorkspaceName>.workspaceName.map { .name($0) })
     }
 }
 

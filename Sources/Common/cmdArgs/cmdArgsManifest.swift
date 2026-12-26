@@ -96,17 +96,17 @@ func initSubcommands() -> [String: any SubCommandParserProtocol] {
             case .layout:
                 result[kind.rawValue] = SubCommandParser(LayoutCmdArgs.init)
             case .listApps:
-                result[kind.rawValue] = SubCommandParser(parseListAppsCmdArgs)
+                result[kind.rawValue] = SubCommandParser.listApps
             case .listExecEnvVars:
                 result[kind.rawValue] = SubCommandParser(ListExecEnvVarsCmdArgs.init)
             case .listModes:
                 result[kind.rawValue] = SubCommandParser(ListModesCmdArgs.init)
             case .listMonitors:
-                result[kind.rawValue] = SubCommandParser(parseListMonitorsCmdArgs)
+                result[kind.rawValue] = SubCommandParser.listMonitors
             case .listWindows:
-                result[kind.rawValue] = SubCommandParser(parseListWindowsCmdArgs)
+                result[kind.rawValue] = SubCommandParser.listWindows
             case .listWorkspaces:
-                result[kind.rawValue] = SubCommandParser(parseListWorkspacesCmdArgs)
+                result[kind.rawValue] = SubCommandParser.listWorkspaces
             case .macosNativeFullscreen:
                 result[kind.rawValue] = SubCommandParser(MacosNativeFullscreenCmdArgs.init)
             case .macosNativeMinimize:
@@ -130,7 +130,7 @@ func initSubcommands() -> [String: any SubCommandParserProtocol] {
             case .moveWorkspaceToMonitor:
                 result[kind.rawValue] = SubCommandParser(MoveWorkspaceToMonitorCmdArgs.init)
                 // deprecated. It takes --wrap-around with a monitor pattern too, as ever
-                result["move-workspace-to-display"] = SubCommandParser(MoveWorkspaceToMonitorCmdArgs.init, rules: [])
+                result["move-workspace-to-display"] = SubCommandParser(MoveWorkspaceToMonitorCmdArgs.init, without: .patternsDontWrapAround)
             case .reloadConfig:
                 result[kind.rawValue] = SubCommandParser(ReloadConfigCmdArgs.init)
             case .resize:
@@ -142,7 +142,7 @@ func initSubcommands() -> [String: any SubCommandParserProtocol] {
             case .split:
                 result[kind.rawValue] = SubCommandParser(SplitCmdArgs.init)
             case .subscribe:
-                result[kind.rawValue] = SubCommandParser(parseSubscribeCmdArgs)
+                result[kind.rawValue] = SubCommandParser.subscribe
             case .summonWorkspace:
                 result[kind.rawValue] = SubCommandParser(SummonWorkspaceCmdArgs.init)
             case .swap:

@@ -4,11 +4,8 @@ public struct TestNotCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: .testNot,
         help: test_not_help_generated,
-        arguments: [
-            .position(\.testArgs.lhs, .value(.variable, .formatVar("<lhs>"))),
-            .position(\.testArgs.infixOperator, .value(.operation, .word(InfixOperator.self))),
-            .position(\.testArgs.rhs, .value(.text, .literal("<rhs>"))),
-        ],
+        arguments: TestCmdArgs.parser.arguments.map { $0.at(\.testArgs) },
+        rules: TestCmdArgs.parser.rules,
     )
     public typealias ExitCodeType = ConditionalExitCode
 

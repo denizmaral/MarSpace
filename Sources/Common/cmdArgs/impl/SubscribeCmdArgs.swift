@@ -22,12 +22,15 @@ public struct SubscribeCmdArgs: CmdArgs {
     public var events: Set<ServerEventType> = []
 }
 
-public func parseSubscribeCmdArgs(_ args: StrArrSlice) -> ParsedCmd<SubscribeCmdArgs> {
-    parseSpecificCmdArgs(SubscribeCmdArgs(rawArgs: args), args)
-        .map { raw in
-            raw.allAlias ? raw.with(\.events, Set(ServerEventType.allCases)).with(\.allAlias, false) : raw
+extension SubCommandParser<SubscribeCmdArgs> {
+    static var subscribe: Self {
+        .init(SubscribeCmdArgs.init) { raw in
+            .cmd(raw.allAlias ? raw.with(\.events, Set(ServerEventType.allCases)).with(\.allAlias, false) : raw)
         }
+    }
 }
+
+public func parseSubscribeCmdArgs(_ args: StrArrSlice) -> ParsedCmd<SubscribeCmdArgs> { SubCommandParser.subscribe._parse(args) }
 
 public enum ServerEventType: String, Codable, CaseIterable, Sendable {
     case focusChanged = "focus-changed"

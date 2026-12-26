@@ -10,7 +10,7 @@ public struct MoveWorkspaceToMonitorCmdArgs: CmdArgs {
             .flag(.wrapAround, \.wrapAround),
         ],
         rules: [
-            .atMostOne([.wrapAround, .monitorPatterns]),
+            .patternsDontWrapAround,
         ],
     )
 

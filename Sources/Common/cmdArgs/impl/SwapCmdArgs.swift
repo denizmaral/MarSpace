@@ -5,11 +5,7 @@ public struct SwapCmdArgs: CmdArgs {
         kind: .swap,
         help: swap_help_generated,
         arguments: [
-            .position(
-                \.target,
-                .value(.direction, .word(CardinalDirection.self)) { .direction($0) },
-                .value(.dfsStep, .word(DfsNextPrev.self)) { .dfsNextPrev($0) },
-            ),
+            .position(\.target, .direction, .dfsStep),
             .windowId,
             .flag(.swapFocus, \.swapFocus),
             .flag(.wrapAround, \.wrapAround),

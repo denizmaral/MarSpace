@@ -9,23 +9,24 @@ struct ListWindowsTest {
     init() { setUpWorkspacesForTests() }
 
     @Test func testParse() {
+        let advice = ".\n       '--monitor all' lists the same windows and goes with other filters"
         assertEquals(parseCommand("list-windows --pid 1").errorOrNil, "ERROR: One of these arguments is mandatory: --all, --focused, --monitor, --workspace")
         assertNil(parseCommand("list-windows --workspace M --pid 1").errorOrNil)
         assertEquals(parseCommand("list-windows --pid 1 --focused").errorOrNil, "ERROR: --focused is incompatible with --pid")
-        assertEquals(parseCommand("list-windows --pid 1 --all").errorOrNil, "ERROR: --all is incompatible with --pid")
+        assertEquals(parseCommand("list-windows --pid 1 --all").errorOrNil, "ERROR: --all is incompatible with --pid\(advice)")
         assertNil(parseCommand("list-windows --all").errorOrNil)
-        assertEquals(parseCommand("list-windows --all --workspace M").errorOrNil, "ERROR: --all is incompatible with --workspace")
-        assertEquals(parseCommand("list-windows --all --focused").errorOrNil, "ERROR: --all is incompatible with --focused")
+        assertEquals(parseCommand("list-windows --all --workspace M").errorOrNil, "ERROR: --all is incompatible with --workspace\(advice)")
+        assertEquals(parseCommand("list-windows --all --focused").errorOrNil, "ERROR: --all is incompatible with --focused\(advice)")
         assertEquals(parseCommand("list-windows --all --count --format %{window-title}").errorOrNil, "ERROR: Conflicting arguments: --count, --format")
         assertEquals(
             parseCommand("list-windows --all --focused --monitor mouse").errorOrNil,
-            "ERROR: --all is incompatible with --focused, --monitor")
+            "ERROR: --all is incompatible with --focused, --monitor\(advice)")
         assertEquals(
             parseCommand("list-windows --all --focused --monitor mouse --workspace focused").errorOrNil,
-            "ERROR: --all is incompatible with --focused, --monitor, --workspace")
+            "ERROR: --all is incompatible with --focused, --monitor, --workspace\(advice)")
         assertEquals(
             parseCommand("list-windows --all --workspace focused").errorOrNil,
-            "ERROR: --all is incompatible with --workspace")
+            "ERROR: --all is incompatible with --workspace\(advice)")
         assertNil(parseCommand("list-windows --monitor mouse").errorOrNil)
 
         // --json

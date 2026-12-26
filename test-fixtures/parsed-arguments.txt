@@ -3420,29 +3420,29 @@ list-windows --json nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-windows nothing --json => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --json -- nothing => refused (2): ERROR: Unknown argument '--'
 list-windows --monitor all => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[all]))
-list-windows --monitor all -- => refused (2): ERROR: Can't convert '--' to <monitor-id>
-list-windows --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
+list-windows --monitor all -- => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows nothing --monitor all => refused (2): ERROR: Unknown argument 'nothing'
-list-windows --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-windows --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows --monitor focused mouse 1 => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[focused, mouse, index(0)]))
-list-windows --monitor focused mouse 1 -- => refused (2): ERROR: Can't convert '--' to <monitor-id>
-list-windows --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
+list-windows --monitor focused mouse 1 -- => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows nothing --monitor focused mouse 1 => refused (2): ERROR: Unknown argument 'nothing'
-list-windows --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-windows --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows --monitor => refused (2): ERROR: '--monitor' must be followed by (<monitor-id>|focused|mouse|all)...
-list-windows --monitor -- => refused (2): ERROR: Can't convert '--' to <monitor-id>
-list-windows --monitor nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
+list-windows --monitor -- => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --monitor nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows nothing --monitor => refused (2): ERROR: Unknown argument 'nothing'
-list-windows --monitor -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-windows --monitor -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows --monitor 0 => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[index(-1)]))
-list-windows --monitor 0 -- => refused (2): ERROR: Can't convert '--' to <monitor-id>
-list-windows --monitor 0 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
+list-windows --monitor 0 -- => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --monitor 0 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows nothing --monitor 0 => refused (2): ERROR: Unknown argument 'nothing'
-list-windows --monitor 0 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
-list-windows --monitor nothing -- => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-windows --monitor nothing nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
+list-windows --monitor 0 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --monitor nothing -- => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --monitor nothing nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows nothing --monitor nothing => refused (2): ERROR: Unknown argument 'nothing'
-list-windows --monitor nothing -- nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
+list-windows --monitor nothing -- nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows --pid 7 => refused (2): ERROR: One of these arguments is mandatory: --all, --focused, --monitor, --workspace
 list-windows --pid 7 -- => refused (2): ERROR: Unknown argument '--'
 list-windows --pid 7 nothing => refused (2): ERROR: Unknown argument 'nothing'
@@ -3458,30 +3458,30 @@ list-windows --pid nothing nothing => refused (2): ERROR: Can't convert 'nothing
 list-windows nothing --pid nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --pid nothing -- nothing => refused (2): ERROR: Can't convert 'nothing' to <pid>\nERROR: Unknown argument '--'
 list-windows --workspace A => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[name(WorkspaceName(raw=A))]))
-list-windows --workspace A -- => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --workspace A -- => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --workspace A nothing => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[name(WorkspaceName(raw=A)), name(WorkspaceName(raw=nothing))]))
 list-windows nothing --workspace A => refused (2): ERROR: Unknown argument 'nothing'
-list-windows --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --workspace focused visible A => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[focused, visible, name(WorkspaceName(raw=A))]))
-list-windows --workspace focused visible A -- => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --workspace focused visible A -- => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --workspace focused visible A nothing => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[focused, visible, name(WorkspaceName(raw=A)), name(WorkspaceName(raw=nothing))]))
 list-windows nothing --workspace focused visible A => refused (2): ERROR: Unknown argument 'nothing'
-list-windows --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --workspace => refused (2): ERROR: '--workspace' must be followed by (<workspace-name>|focused|visible)...
-list-windows --workspace -- => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --workspace -- => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --workspace nothing => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[name(WorkspaceName(raw=nothing))]))
 list-windows nothing --workspace => refused (2): ERROR: Unknown argument 'nothing'
-list-windows --workspace -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
-list-windows --workspace next => refused (2): ERROR: 'next' is a reserved workspace name
-list-windows --workspace next -- => refused (2): ERROR: 'next' is a reserved workspace name
-list-windows --workspace next nothing => refused (2): ERROR: 'next' is a reserved workspace name
+list-windows --workspace -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
+list-windows --workspace next => refused (2): ERROR: 'next' is a reserved workspace name\n       Possible values: (<workspace-name>|focused|visible)
+list-windows --workspace next -- => refused (2): ERROR: 'next' is a reserved workspace name\n       Possible values: (<workspace-name>|focused|visible)
+list-windows --workspace next nothing => refused (2): ERROR: 'next' is a reserved workspace name\n       Possible values: (<workspace-name>|focused|visible)
 list-windows nothing --workspace next => refused (2): ERROR: Unknown argument 'nothing'
-list-windows --workspace next -- nothing => refused (2): ERROR: 'next' is a reserved workspace name
-list-windows --workspace _A => refused (2): ERROR: Workspace names starting with underscore are reserved for future use
-list-windows --workspace _A -- => refused (2): ERROR: Workspace names starting with underscore are reserved for future use
-list-windows --workspace _A nothing => refused (2): ERROR: Workspace names starting with underscore are reserved for future use
+list-windows --workspace next -- nothing => refused (2): ERROR: 'next' is a reserved workspace name\n       Possible values: (<workspace-name>|focused|visible)
+list-windows --workspace _A => refused (2): ERROR: Workspace names starting with underscore are reserved for future use\n       Possible values: (<workspace-name>|focused|visible)
+list-windows --workspace _A -- => refused (2): ERROR: Workspace names starting with underscore are reserved for future use\n       Possible values: (<workspace-name>|focused|visible)
+list-windows --workspace _A nothing => refused (2): ERROR: Workspace names starting with underscore are reserved for future use\n       Possible values: (<workspace-name>|focused|visible)
 list-windows nothing --workspace _A => refused (2): ERROR: Unknown argument 'nothing'
-list-windows --workspace _A -- nothing => refused (2): ERROR: Workspace names starting with underscore are reserved for future use
+list-windows --workspace _A -- nothing => refused (2): ERROR: Workspace names starting with underscore are reserved for future use\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --app-id com.example.app => refused (2): ERROR: One of these arguments is mandatory: --all, --focused, --monitor, --workspace
 list-windows --app-id com.example.app -- => refused (2): ERROR: Unknown argument '--'
 list-windows --app-id com.example.app nothing => refused (2): ERROR: Unknown argument 'nothing'
@@ -3523,20 +3523,20 @@ list-windows --json --json nothing => refused (2): ERROR: Duplicated flag '--jso
 list-windows nothing --json --json => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --json --json -- nothing => refused (2): ERROR: Duplicated flag '--json'\nERROR: Unknown argument '--'
 list-windows --monitor --monitor => refused (2): ERROR: '--monitor' must be followed by (<monitor-id>|focused|mouse|all)...\nERROR: Duplicated flag '--monitor'\nERROR: '--monitor' must be followed by (<monitor-id>|focused|mouse|all)...
-list-windows --monitor --monitor -- => refused (2): ERROR: '--monitor' must be followed by (<monitor-id>|focused|mouse|all)...\nERROR: Duplicated flag '--monitor'\nERROR: Can't convert '--' to <monitor-id>
-list-windows --monitor --monitor nothing => refused (2): ERROR: '--monitor' must be followed by (<monitor-id>|focused|mouse|all)...\nERROR: Duplicated flag '--monitor'\nERROR: Can't convert 'nothing' to <monitor-id>
+list-windows --monitor --monitor -- => refused (2): ERROR: '--monitor' must be followed by (<monitor-id>|focused|mouse|all)...\nERROR: Duplicated flag '--monitor'\nERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --monitor --monitor nothing => refused (2): ERROR: '--monitor' must be followed by (<monitor-id>|focused|mouse|all)...\nERROR: Duplicated flag '--monitor'\nERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows nothing --monitor --monitor => refused (2): ERROR: Unknown argument 'nothing'
-list-windows --monitor --monitor -- nothing => refused (2): ERROR: '--monitor' must be followed by (<monitor-id>|focused|mouse|all)...\nERROR: Duplicated flag '--monitor'\nERROR: Can't convert '--' to <monitor-id>
+list-windows --monitor --monitor -- nothing => refused (2): ERROR: '--monitor' must be followed by (<monitor-id>|focused|mouse|all)...\nERROR: Duplicated flag '--monitor'\nERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows --pid --pid => refused (2): ERROR: '--pid' must be followed by <pid>\nERROR: Duplicated flag '--pid'\nERROR: '--pid' must be followed by <pid>
 list-windows --pid --pid -- => refused (2): ERROR: '--pid' must be followed by <pid>\nERROR: Duplicated flag '--pid'\nERROR: Can't convert '--' to <pid>
 list-windows --pid --pid nothing => refused (2): ERROR: '--pid' must be followed by <pid>\nERROR: Duplicated flag '--pid'\nERROR: Can't convert 'nothing' to <pid>
 list-windows nothing --pid --pid => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --pid --pid -- nothing => refused (2): ERROR: '--pid' must be followed by <pid>\nERROR: Duplicated flag '--pid'\nERROR: Can't convert '--' to <pid>\nERROR: Unknown argument 'nothing'
 list-windows --workspace --workspace => refused (2): ERROR: '--workspace' must be followed by (<workspace-name>|focused|visible)...\nERROR: Duplicated flag '--workspace'\nERROR: '--workspace' must be followed by (<workspace-name>|focused|visible)...
-list-windows --workspace --workspace -- => refused (2): ERROR: '--workspace' must be followed by (<workspace-name>|focused|visible)...\nERROR: Duplicated flag '--workspace'\nERROR: Workspace names starting with dash are disallowed
+list-windows --workspace --workspace -- => refused (2): ERROR: '--workspace' must be followed by (<workspace-name>|focused|visible)...\nERROR: Duplicated flag '--workspace'\nERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --workspace --workspace nothing => refused (2): ERROR: '--workspace' must be followed by (<workspace-name>|focused|visible)...\nERROR: Duplicated flag '--workspace'
 list-windows nothing --workspace --workspace => refused (2): ERROR: Unknown argument 'nothing'
-list-windows --workspace --workspace -- nothing => refused (2): ERROR: '--workspace' must be followed by (<workspace-name>|focused|visible)...\nERROR: Duplicated flag '--workspace'\nERROR: Workspace names starting with dash are disallowed
+list-windows --workspace --workspace -- nothing => refused (2): ERROR: '--workspace' must be followed by (<workspace-name>|focused|visible)...\nERROR: Duplicated flag '--workspace'\nERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --app-id --app-id => refused (2): ERROR: '--app-bundle-id' must be followed by <app-bundle-id>\nERROR: Duplicated flag '--app-bundle-id'\nERROR: '--app-bundle-id' must be followed by <app-bundle-id>
 list-windows --app-id --app-id -- => refused (2): ERROR: '--app-bundle-id' must be followed by <app-bundle-id>\nERROR: Duplicated flag '--app-bundle-id'
 list-windows --app-id --app-id nothing => refused (2): ERROR: '--app-bundle-id' must be followed by <app-bundle-id>\nERROR: Duplicated flag '--app-bundle-id'
@@ -3552,13 +3552,13 @@ list-windows --no-such-flag -- => refused (2): ERROR: Unknown flag '--no-such-fl
 list-windows --no-such-flag nothing => refused (2): ERROR: Unknown flag '--no-such-flag'
 list-windows nothing --no-such-flag => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --no-such-flag -- nothing => refused (2): ERROR: Unknown flag '--no-such-flag'
-list-windows --all --app-bundle-id com.example.app => refused (2): ERROR: --all is incompatible with --app-bundle-id
+list-windows --all --app-bundle-id com.example.app => refused (2): ERROR: --all is incompatible with --app-bundle-id.\n       '--monitor all' lists the same windows and goes with other filters
 list-windows --all --app-bundle-id com.example.app nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --all --app-bundle-id com.example.app -- nothing => refused (2): ERROR: Unknown argument '--'
 list-windows --all --count => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[all]) outputOnlyCount=true)
 list-windows --all --count nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --all --count -- nothing => refused (2): ERROR: Unknown argument '--'
-list-windows --all --focused => refused (2): ERROR: --all is incompatible with --focused
+list-windows --all --focused => refused (2): ERROR: --all is incompatible with --focused.\n       '--monitor all' lists the same windows and goes with other filters
 list-windows --all --focused nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --all --focused -- nothing => refused (2): ERROR: Unknown argument '--'
 list-windows --all --focused no => refused (2): ERROR: Unknown argument 'no'
@@ -3576,22 +3576,22 @@ list-windows --all --format %{app-name}%{right-padding} -- nothing => refused (2
 list-windows --all --json => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[all]) json=true)
 list-windows --all --json nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --all --json -- nothing => refused (2): ERROR: Unknown argument '--'
-list-windows --all --monitor all => refused (2): ERROR: --all is incompatible with --monitor
-list-windows --all --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-windows --all --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
-list-windows --all --monitor focused mouse 1 => refused (2): ERROR: --all is incompatible with --monitor
-list-windows --all --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-windows --all --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
-list-windows --all --pid 7 => refused (2): ERROR: --all is incompatible with --pid
+list-windows --all --monitor all => refused (2): ERROR: --all is incompatible with --monitor.\n       '--monitor all' lists the same windows and goes with other filters
+list-windows --all --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --all --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --all --monitor focused mouse 1 => refused (2): ERROR: --all is incompatible with --monitor.\n       '--monitor all' lists the same windows and goes with other filters
+list-windows --all --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --all --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --all --pid 7 => refused (2): ERROR: --all is incompatible with --pid.\n       '--monitor all' lists the same windows and goes with other filters
 list-windows --all --pid 7 nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --all --pid 7 -- nothing => refused (2): ERROR: Unknown argument '--'
-list-windows --all --workspace A => refused (2): ERROR: --all is incompatible with --workspace
-list-windows --all --workspace A nothing => refused (2): ERROR: --all is incompatible with --workspace
-list-windows --all --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
-list-windows --all --workspace focused visible A => refused (2): ERROR: --all is incompatible with --workspace
-list-windows --all --workspace focused visible A nothing => refused (2): ERROR: --all is incompatible with --workspace
-list-windows --all --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
-list-windows --all --app-id com.example.app => refused (2): ERROR: --all is incompatible with --app-bundle-id
+list-windows --all --workspace A => refused (2): ERROR: --all is incompatible with --workspace.\n       '--monitor all' lists the same windows and goes with other filters
+list-windows --all --workspace A nothing => refused (2): ERROR: --all is incompatible with --workspace.\n       '--monitor all' lists the same windows and goes with other filters
+list-windows --all --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
+list-windows --all --workspace focused visible A => refused (2): ERROR: --all is incompatible with --workspace.\n       '--monitor all' lists the same windows and goes with other filters
+list-windows --all --workspace focused visible A nothing => refused (2): ERROR: --all is incompatible with --workspace.\n       '--monitor all' lists the same windows and goes with other filters
+list-windows --all --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
+list-windows --all --app-id com.example.app => refused (2): ERROR: --all is incompatible with --app-bundle-id.\n       '--monitor all' lists the same windows and goes with other filters
 list-windows --all --app-id com.example.app nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --all --app-id com.example.app -- nothing => refused (2): ERROR: Unknown argument '--'
 list-windows --app-bundle-id com.example.app --count => refused (2): ERROR: One of these arguments is mandatory: --all, --focused, --monitor, --workspace
@@ -3616,20 +3616,20 @@ list-windows --app-bundle-id com.example.app --json => refused (2): ERROR: One o
 list-windows --app-bundle-id com.example.app --json nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --app-bundle-id com.example.app --json -- nothing => refused (2): ERROR: Unknown argument '--'
 list-windows --app-bundle-id com.example.app --monitor all => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[all] appIdFilter=some(com.example.app)))
-list-windows --app-bundle-id com.example.app --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-windows --app-bundle-id com.example.app --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-windows --app-bundle-id com.example.app --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --app-bundle-id com.example.app --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows --app-bundle-id com.example.app --monitor focused mouse 1 => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[focused, mouse, index(0)] appIdFilter=some(com.example.app)))
-list-windows --app-bundle-id com.example.app --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-windows --app-bundle-id com.example.app --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-windows --app-bundle-id com.example.app --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --app-bundle-id com.example.app --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows --app-bundle-id com.example.app --pid 7 => refused (2): ERROR: One of these arguments is mandatory: --all, --focused, --monitor, --workspace
 list-windows --app-bundle-id com.example.app --pid 7 nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --app-bundle-id com.example.app --pid 7 -- nothing => refused (2): ERROR: Unknown argument '--'
 list-windows --app-bundle-id com.example.app --workspace A => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[name(WorkspaceName(raw=A))] appIdFilter=some(com.example.app)))
 list-windows --app-bundle-id com.example.app --workspace A nothing => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[name(WorkspaceName(raw=A)), name(WorkspaceName(raw=nothing))] appIdFilter=some(com.example.app)))
-list-windows --app-bundle-id com.example.app --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --app-bundle-id com.example.app --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --app-bundle-id com.example.app --workspace focused visible A => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[focused, visible, name(WorkspaceName(raw=A))] appIdFilter=some(com.example.app)))
 list-windows --app-bundle-id com.example.app --workspace focused visible A nothing => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[focused, visible, name(WorkspaceName(raw=A)), name(WorkspaceName(raw=nothing))] appIdFilter=some(com.example.app)))
-list-windows --app-bundle-id com.example.app --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --app-bundle-id com.example.app --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --app-bundle-id com.example.app --app-id com.example.app => refused (2): ERROR: Duplicated flag '--app-bundle-id'
 list-windows --app-bundle-id com.example.app --app-id com.example.app nothing => refused (2): ERROR: Duplicated flag '--app-bundle-id'\nERROR: Unknown argument 'nothing'
 list-windows --app-bundle-id com.example.app --app-id com.example.app -- nothing => refused (2): ERROR: Duplicated flag '--app-bundle-id'\nERROR: Unknown argument '--'
@@ -3652,20 +3652,20 @@ list-windows --count --json => refused (2): ERROR: One of these arguments is man
 list-windows --count --json nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --count --json -- nothing => refused (2): ERROR: Unknown argument '--'
 list-windows --count --monitor all => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[all]) outputOnlyCount=true)
-list-windows --count --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-windows --count --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-windows --count --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --count --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows --count --monitor focused mouse 1 => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[focused, mouse, index(0)]) outputOnlyCount=true)
-list-windows --count --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-windows --count --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-windows --count --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --count --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows --count --pid 7 => refused (2): ERROR: One of these arguments is mandatory: --all, --focused, --monitor, --workspace
 list-windows --count --pid 7 nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --count --pid 7 -- nothing => refused (2): ERROR: Unknown argument '--'
 list-windows --count --workspace A => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[name(WorkspaceName(raw=A))]) outputOnlyCount=true)
 list-windows --count --workspace A nothing => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[name(WorkspaceName(raw=A)), name(WorkspaceName(raw=nothing))]) outputOnlyCount=true)
-list-windows --count --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --count --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --count --workspace focused visible A => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[focused, visible, name(WorkspaceName(raw=A))]) outputOnlyCount=true)
 list-windows --count --workspace focused visible A nothing => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[focused, visible, name(WorkspaceName(raw=A)), name(WorkspaceName(raw=nothing))]) outputOnlyCount=true)
-list-windows --count --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --count --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --count --app-id com.example.app => refused (2): ERROR: One of these arguments is mandatory: --all, --focused, --monitor, --workspace
 list-windows --count --app-id com.example.app nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --count --app-id com.example.app -- nothing => refused (2): ERROR: Unknown argument '--'
@@ -3694,11 +3694,11 @@ list-windows --focused no --json => refused (2): ERROR: Unknown argument 'no'
 list-windows --focused no --json nothing => refused (2): ERROR: Unknown argument 'no'
 list-windows --focused no --json -- nothing => refused (2): ERROR: Unknown argument 'no'
 list-windows --focused --monitor all => refused (2): ERROR: --focused is incompatible with --monitor
-list-windows --focused --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-windows --focused --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-windows --focused --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --focused --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows --focused --monitor focused mouse 1 => refused (2): ERROR: --focused is incompatible with --monitor
-list-windows --focused --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-windows --focused --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-windows --focused --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --focused --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows --focused no --monitor all => refused (2): ERROR: Unknown argument 'no'
 list-windows --focused no --monitor all nothing => refused (2): ERROR: Unknown argument 'no'
 list-windows --focused no --monitor all -- nothing => refused (2): ERROR: Unknown argument 'no'
@@ -3713,10 +3713,10 @@ list-windows --focused no --pid 7 nothing => refused (2): ERROR: Unknown argumen
 list-windows --focused no --pid 7 -- nothing => refused (2): ERROR: Unknown argument 'no'
 list-windows --focused --workspace A => refused (2): ERROR: --focused is incompatible with --workspace
 list-windows --focused --workspace A nothing => refused (2): ERROR: --focused is incompatible with --workspace
-list-windows --focused --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --focused --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --focused --workspace focused visible A => refused (2): ERROR: --focused is incompatible with --workspace
 list-windows --focused --workspace focused visible A nothing => refused (2): ERROR: --focused is incompatible with --workspace
-list-windows --focused --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --focused --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --focused no --workspace A => refused (2): ERROR: Unknown argument 'no'
 list-windows --focused no --workspace A nothing => refused (2): ERROR: Unknown argument 'no'
 list-windows --focused no --workspace A -- nothing => refused (2): ERROR: Unknown argument 'no'
@@ -3739,23 +3739,23 @@ list-windows --format %{app-name}%{right-padding} --json => refused (2): ERROR: 
 list-windows --format %{app-name}%{right-padding} --json nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --format %{app-name}%{right-padding} --json -- nothing => refused (2): ERROR: Unknown argument '--'
 list-windows --format %{app-name} --monitor all => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[all]) _format=[interVar(formatVar(app(appName)))])
-list-windows --format %{app-name} --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-windows --format %{app-name} --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-windows --format %{app-name} --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --format %{app-name} --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows --format %{app-name} --monitor focused mouse 1 => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[focused, mouse, index(0)]) _format=[interVar(formatVar(app(appName)))])
-list-windows --format %{app-name} --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-windows --format %{app-name} --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-windows --format %{app-name} --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --format %{app-name} --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows --format a%{app-name} --monitor all => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[all]) _format=[literal(a), interVar(formatVar(app(appName)))])
-list-windows --format a%{app-name} --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-windows --format a%{app-name} --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-windows --format a%{app-name} --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --format a%{app-name} --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows --format a%{app-name} --monitor focused mouse 1 => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[focused, mouse, index(0)]) _format=[literal(a), interVar(formatVar(app(appName)))])
-list-windows --format a%{app-name} --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-windows --format a%{app-name} --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-windows --format a%{app-name} --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --format a%{app-name} --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows --format %{app-name}%{right-padding} --monitor all => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[all]) _format=[interVar(formatVar(app(appName))), interVar(plainInterVar(rightPadding))])
-list-windows --format %{app-name}%{right-padding} --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-windows --format %{app-name}%{right-padding} --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-windows --format %{app-name}%{right-padding} --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --format %{app-name}%{right-padding} --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows --format %{app-name}%{right-padding} --monitor focused mouse 1 => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[focused, mouse, index(0)]) _format=[interVar(formatVar(app(appName))), interVar(plainInterVar(rightPadding))])
-list-windows --format %{app-name}%{right-padding} --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-windows --format %{app-name}%{right-padding} --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-windows --format %{app-name}%{right-padding} --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --format %{app-name}%{right-padding} --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows --format %{app-name} --pid 7 => refused (2): ERROR: One of these arguments is mandatory: --all, --focused, --monitor, --workspace
 list-windows --format %{app-name} --pid 7 nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --format %{app-name} --pid 7 -- nothing => refused (2): ERROR: Unknown argument '--'
@@ -3767,22 +3767,22 @@ list-windows --format %{app-name}%{right-padding} --pid 7 nothing => refused (2)
 list-windows --format %{app-name}%{right-padding} --pid 7 -- nothing => refused (2): ERROR: Unknown argument '--'
 list-windows --format %{app-name} --workspace A => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[name(WorkspaceName(raw=A))]) _format=[interVar(formatVar(app(appName)))])
 list-windows --format %{app-name} --workspace A nothing => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[name(WorkspaceName(raw=A)), name(WorkspaceName(raw=nothing))]) _format=[interVar(formatVar(app(appName)))])
-list-windows --format %{app-name} --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --format %{app-name} --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --format %{app-name} --workspace focused visible A => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[focused, visible, name(WorkspaceName(raw=A))]) _format=[interVar(formatVar(app(appName)))])
 list-windows --format %{app-name} --workspace focused visible A nothing => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[focused, visible, name(WorkspaceName(raw=A)), name(WorkspaceName(raw=nothing))]) _format=[interVar(formatVar(app(appName)))])
-list-windows --format %{app-name} --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --format %{app-name} --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --format a%{app-name} --workspace A => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[name(WorkspaceName(raw=A))]) _format=[literal(a), interVar(formatVar(app(appName)))])
 list-windows --format a%{app-name} --workspace A nothing => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[name(WorkspaceName(raw=A)), name(WorkspaceName(raw=nothing))]) _format=[literal(a), interVar(formatVar(app(appName)))])
-list-windows --format a%{app-name} --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --format a%{app-name} --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --format a%{app-name} --workspace focused visible A => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[focused, visible, name(WorkspaceName(raw=A))]) _format=[literal(a), interVar(formatVar(app(appName)))])
 list-windows --format a%{app-name} --workspace focused visible A nothing => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[focused, visible, name(WorkspaceName(raw=A)), name(WorkspaceName(raw=nothing))]) _format=[literal(a), interVar(formatVar(app(appName)))])
-list-windows --format a%{app-name} --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --format a%{app-name} --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --format %{app-name}%{right-padding} --workspace A => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[name(WorkspaceName(raw=A))]) _format=[interVar(formatVar(app(appName))), interVar(plainInterVar(rightPadding))])
 list-windows --format %{app-name}%{right-padding} --workspace A nothing => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[name(WorkspaceName(raw=A)), name(WorkspaceName(raw=nothing))]) _format=[interVar(formatVar(app(appName))), interVar(plainInterVar(rightPadding))])
-list-windows --format %{app-name}%{right-padding} --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --format %{app-name}%{right-padding} --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --format %{app-name}%{right-padding} --workspace focused visible A => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[focused, visible, name(WorkspaceName(raw=A))]) _format=[interVar(formatVar(app(appName))), interVar(plainInterVar(rightPadding))])
 list-windows --format %{app-name}%{right-padding} --workspace focused visible A nothing => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[focused, visible, name(WorkspaceName(raw=A)), name(WorkspaceName(raw=nothing))]) _format=[interVar(formatVar(app(appName))), interVar(plainInterVar(rightPadding))])
-list-windows --format %{app-name}%{right-padding} --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --format %{app-name}%{right-padding} --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --format %{app-name} --app-id com.example.app => refused (2): ERROR: One of these arguments is mandatory: --all, --focused, --monitor, --workspace
 list-windows --format %{app-name} --app-id com.example.app nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --format %{app-name} --app-id com.example.app -- nothing => refused (2): ERROR: Unknown argument '--'
@@ -3793,20 +3793,20 @@ list-windows --format %{app-name}%{right-padding} --app-id com.example.app => re
 list-windows --format %{app-name}%{right-padding} --app-id com.example.app nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --format %{app-name}%{right-padding} --app-id com.example.app -- nothing => refused (2): ERROR: Unknown argument '--'
 list-windows --json --monitor all => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[all]) json=true)
-list-windows --json --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-windows --json --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-windows --json --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --json --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows --json --monitor focused mouse 1 => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[focused, mouse, index(0)]) json=true)
-list-windows --json --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-windows --json --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-windows --json --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --json --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows --json --pid 7 => refused (2): ERROR: One of these arguments is mandatory: --all, --focused, --monitor, --workspace
 list-windows --json --pid 7 nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --json --pid 7 -- nothing => refused (2): ERROR: Unknown argument '--'
 list-windows --json --workspace A => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[name(WorkspaceName(raw=A))]) json=true)
 list-windows --json --workspace A nothing => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[name(WorkspaceName(raw=A)), name(WorkspaceName(raw=nothing))]) json=true)
-list-windows --json --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --json --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --json --workspace focused visible A => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[focused, visible, name(WorkspaceName(raw=A))]) json=true)
 list-windows --json --workspace focused visible A nothing => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[focused, visible, name(WorkspaceName(raw=A)), name(WorkspaceName(raw=nothing))]) json=true)
-list-windows --json --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --json --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --json --app-id com.example.app => refused (2): ERROR: One of these arguments is mandatory: --all, --focused, --monitor, --workspace
 list-windows --json --app-id com.example.app nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --json --app-id com.example.app -- nothing => refused (2): ERROR: Unknown argument '--'
@@ -3818,16 +3818,16 @@ list-windows --monitor focused mouse 1 --pid 7 nothing => refused (2): ERROR: Un
 list-windows --monitor focused mouse 1 --pid 7 -- nothing => refused (2): ERROR: Unknown argument '--'
 list-windows --monitor all --workspace A => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[all] workspaces=[name(WorkspaceName(raw=A))]))
 list-windows --monitor all --workspace A nothing => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[all] workspaces=[name(WorkspaceName(raw=A)), name(WorkspaceName(raw=nothing))]))
-list-windows --monitor all --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --monitor all --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --monitor all --workspace focused visible A => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[all] workspaces=[focused, visible, name(WorkspaceName(raw=A))]))
 list-windows --monitor all --workspace focused visible A nothing => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[all] workspaces=[focused, visible, name(WorkspaceName(raw=A)), name(WorkspaceName(raw=nothing))]))
-list-windows --monitor all --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --monitor all --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --monitor focused mouse 1 --workspace A => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[focused, mouse, index(0)] workspaces=[name(WorkspaceName(raw=A))]))
 list-windows --monitor focused mouse 1 --workspace A nothing => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[focused, mouse, index(0)] workspaces=[name(WorkspaceName(raw=A)), name(WorkspaceName(raw=nothing))]))
-list-windows --monitor focused mouse 1 --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --monitor focused mouse 1 --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --monitor focused mouse 1 --workspace focused visible A => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[focused, mouse, index(0)] workspaces=[focused, visible, name(WorkspaceName(raw=A))]))
 list-windows --monitor focused mouse 1 --workspace focused visible A nothing => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[focused, mouse, index(0)] workspaces=[focused, visible, name(WorkspaceName(raw=A)), name(WorkspaceName(raw=nothing))]))
-list-windows --monitor focused mouse 1 --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --monitor focused mouse 1 --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --monitor all --app-id com.example.app => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[all] appIdFilter=some(com.example.app)))
 list-windows --monitor all --app-id com.example.app nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --monitor all --app-id com.example.app -- nothing => refused (2): ERROR: Unknown argument '--'
@@ -3836,10 +3836,10 @@ list-windows --monitor focused mouse 1 --app-id com.example.app nothing => refus
 list-windows --monitor focused mouse 1 --app-id com.example.app -- nothing => refused (2): ERROR: Unknown argument '--'
 list-windows --pid 7 --workspace A => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[name(WorkspaceName(raw=A))] pidFilter=some(7)))
 list-windows --pid 7 --workspace A nothing => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[name(WorkspaceName(raw=A)), name(WorkspaceName(raw=nothing))] pidFilter=some(7)))
-list-windows --pid 7 --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --pid 7 --workspace A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --pid 7 --workspace focused visible A => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[focused, visible, name(WorkspaceName(raw=A))] pidFilter=some(7)))
 list-windows --pid 7 --workspace focused visible A nothing => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[focused, visible, name(WorkspaceName(raw=A)), name(WorkspaceName(raw=nothing))] pidFilter=some(7)))
-list-windows --pid 7 --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed
+list-windows --pid 7 --workspace focused visible A -- nothing => refused (2): ERROR: Workspace names starting with dash are disallowed\n       Possible values: (<workspace-name>|focused|visible)
 list-windows --pid 7 --app-id com.example.app => refused (2): ERROR: One of these arguments is mandatory: --all, --focused, --monitor, --workspace
 list-windows --pid 7 --app-id com.example.app nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-windows --pid 7 --app-id com.example.app -- nothing => refused (2): ERROR: Unknown argument '--'
@@ -3924,29 +3924,29 @@ list-workspaces --json nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-workspaces nothing --json => refused (2): ERROR: Unknown argument 'nothing'
 list-workspaces --json -- nothing => refused (2): ERROR: Unknown argument '--'
 list-workspaces --monitor all => ListWorkspacesCmdArgs(filteringFlags=FilteringFlags(onMonitors=[all]) _format=[interVar(formatVar(workspace(workspaceName)))])
-list-workspaces --monitor all -- => refused (2): ERROR: Can't convert '--' to <monitor-id>
-list-workspaces --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
+list-workspaces --monitor all -- => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces nothing --monitor all => refused (2): ERROR: Unknown argument 'nothing'
-list-workspaces --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-workspaces --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --monitor focused mouse 1 => ListWorkspacesCmdArgs(filteringFlags=FilteringFlags(onMonitors=[focused, mouse, index(0)]) _format=[interVar(formatVar(workspace(workspaceName)))])
-list-workspaces --monitor focused mouse 1 -- => refused (2): ERROR: Can't convert '--' to <monitor-id>
-list-workspaces --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
+list-workspaces --monitor focused mouse 1 -- => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces nothing --monitor focused mouse 1 => refused (2): ERROR: Unknown argument 'nothing'
-list-workspaces --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-workspaces --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --monitor => refused (2): ERROR: '--monitor' must be followed by (<monitor-id>|focused|mouse|all)...
-list-workspaces --monitor -- => refused (2): ERROR: Can't convert '--' to <monitor-id>
-list-workspaces --monitor nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
+list-workspaces --monitor -- => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --monitor nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces nothing --monitor => refused (2): ERROR: Unknown argument 'nothing'
-list-workspaces --monitor -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-workspaces --monitor -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --monitor 0 => ListWorkspacesCmdArgs(filteringFlags=FilteringFlags(onMonitors=[index(-1)]) _format=[interVar(formatVar(workspace(workspaceName)))])
-list-workspaces --monitor 0 -- => refused (2): ERROR: Can't convert '--' to <monitor-id>
-list-workspaces --monitor 0 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
+list-workspaces --monitor 0 -- => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --monitor 0 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces nothing --monitor 0 => refused (2): ERROR: Unknown argument 'nothing'
-list-workspaces --monitor 0 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
-list-workspaces --monitor nothing -- => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-workspaces --monitor nothing nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
+list-workspaces --monitor 0 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --monitor nothing -- => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --monitor nothing nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces nothing --monitor nothing => refused (2): ERROR: Unknown argument 'nothing'
-list-workspaces --monitor nothing -- nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
+list-workspaces --monitor nothing -- nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --visible => refused (2): ERROR: One of these arguments is mandatory: --all, --focused, --monitor
 list-workspaces --visible -- => refused (2): ERROR: Unknown argument '--'
 list-workspaces --visible nothing => refused (2): ERROR: Unknown argument 'nothing'
@@ -3993,10 +3993,10 @@ list-workspaces --json --json nothing => refused (2): ERROR: Duplicated flag '--
 list-workspaces nothing --json --json => refused (2): ERROR: Unknown argument 'nothing'
 list-workspaces --json --json -- nothing => refused (2): ERROR: Duplicated flag '--json'\nERROR: Unknown argument '--'
 list-workspaces --monitor --monitor => refused (2): ERROR: '--monitor' must be followed by (<monitor-id>|focused|mouse|all)...\nERROR: Duplicated flag '--monitor'\nERROR: '--monitor' must be followed by (<monitor-id>|focused|mouse|all)...
-list-workspaces --monitor --monitor -- => refused (2): ERROR: '--monitor' must be followed by (<monitor-id>|focused|mouse|all)...\nERROR: Duplicated flag '--monitor'\nERROR: Can't convert '--' to <monitor-id>
-list-workspaces --monitor --monitor nothing => refused (2): ERROR: '--monitor' must be followed by (<monitor-id>|focused|mouse|all)...\nERROR: Duplicated flag '--monitor'\nERROR: Can't convert 'nothing' to <monitor-id>
+list-workspaces --monitor --monitor -- => refused (2): ERROR: '--monitor' must be followed by (<monitor-id>|focused|mouse|all)...\nERROR: Duplicated flag '--monitor'\nERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --monitor --monitor nothing => refused (2): ERROR: '--monitor' must be followed by (<monitor-id>|focused|mouse|all)...\nERROR: Duplicated flag '--monitor'\nERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces nothing --monitor --monitor => refused (2): ERROR: Unknown argument 'nothing'
-list-workspaces --monitor --monitor -- nothing => refused (2): ERROR: '--monitor' must be followed by (<monitor-id>|focused|mouse|all)...\nERROR: Duplicated flag '--monitor'\nERROR: Can't convert '--' to <monitor-id>
+list-workspaces --monitor --monitor -- nothing => refused (2): ERROR: '--monitor' must be followed by (<monitor-id>|focused|mouse|all)...\nERROR: Duplicated flag '--monitor'\nERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --visible --visible => refused (2): ERROR: Duplicated flag '--visible'
 list-workspaces --visible --visible -- => refused (2): ERROR: Duplicated flag '--visible'\nERROR: Unknown argument '--'
 list-workspaces --visible --visible nothing => refused (2): ERROR: Duplicated flag '--visible'\nERROR: Unknown argument 'nothing'
@@ -4040,11 +4040,11 @@ list-workspaces --all --json => ListWorkspacesCmdArgs(filteringFlags=FilteringFl
 list-workspaces --all --json nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-workspaces --all --json -- nothing => refused (2): ERROR: Unknown argument '--'
 list-workspaces --all --monitor all => refused (2): ERROR: --all is incompatible with --monitor
-list-workspaces --all --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-workspaces --all --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-workspaces --all --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --all --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --all --monitor focused mouse 1 => refused (2): ERROR: --all is incompatible with --monitor
-list-workspaces --all --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-workspaces --all --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-workspaces --all --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --all --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --all --visible => refused (2): ERROR: --all is incompatible with --visible
 list-workspaces --all --visible nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-workspaces --all --visible -- nothing => refused (2): ERROR: Unknown argument '--'
@@ -4076,11 +4076,11 @@ list-workspaces --count --json => refused (2): ERROR: One of these arguments is 
 list-workspaces --count --json nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-workspaces --count --json -- nothing => refused (2): ERROR: Unknown argument '--'
 list-workspaces --count --monitor all => ListWorkspacesCmdArgs(filteringFlags=FilteringFlags(onMonitors=[all]) _format=[interVar(formatVar(workspace(workspaceName)))] outputOnlyCount=true)
-list-workspaces --count --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-workspaces --count --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-workspaces --count --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --count --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --count --monitor focused mouse 1 => ListWorkspacesCmdArgs(filteringFlags=FilteringFlags(onMonitors=[focused, mouse, index(0)]) _format=[interVar(formatVar(workspace(workspaceName)))] outputOnlyCount=true)
-list-workspaces --count --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-workspaces --count --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-workspaces --count --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --count --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --count --visible => refused (2): ERROR: One of these arguments is mandatory: --all, --focused, --monitor
 list-workspaces --count --visible nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-workspaces --count --visible -- nothing => refused (2): ERROR: Unknown argument '--'
@@ -4124,17 +4124,17 @@ list-workspaces --empty no --json => refused (2): ERROR: One of these arguments 
 list-workspaces --empty no --json nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-workspaces --empty no --json -- nothing => refused (2): ERROR: Unknown argument '--'
 list-workspaces --empty --monitor all => ListWorkspacesCmdArgs(filteringFlags=FilteringFlags(onMonitors=[all] empty=some(true)) _format=[interVar(formatVar(workspace(workspaceName)))])
-list-workspaces --empty --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-workspaces --empty --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-workspaces --empty --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --empty --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --empty --monitor focused mouse 1 => ListWorkspacesCmdArgs(filteringFlags=FilteringFlags(onMonitors=[focused, mouse, index(0)] empty=some(true)) _format=[interVar(formatVar(workspace(workspaceName)))])
-list-workspaces --empty --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-workspaces --empty --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-workspaces --empty --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --empty --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --empty no --monitor all => ListWorkspacesCmdArgs(filteringFlags=FilteringFlags(onMonitors=[all] empty=some(false)) _format=[interVar(formatVar(workspace(workspaceName)))])
-list-workspaces --empty no --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-workspaces --empty no --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-workspaces --empty no --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --empty no --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --empty no --monitor focused mouse 1 => ListWorkspacesCmdArgs(filteringFlags=FilteringFlags(onMonitors=[focused, mouse, index(0)] empty=some(false)) _format=[interVar(formatVar(workspace(workspaceName)))])
-list-workspaces --empty no --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-workspaces --empty no --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-workspaces --empty no --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --empty no --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --empty --visible => refused (2): ERROR: One of these arguments is mandatory: --all, --focused, --monitor
 list-workspaces --empty --visible nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-workspaces --empty --visible -- nothing => refused (2): ERROR: Unknown argument '--'
@@ -4172,11 +4172,11 @@ list-workspaces --focused no --json => refused (2): ERROR: Unknown argument 'no'
 list-workspaces --focused no --json nothing => refused (2): ERROR: Unknown argument 'no'
 list-workspaces --focused no --json -- nothing => refused (2): ERROR: Unknown argument 'no'
 list-workspaces --focused --monitor all => refused (2): ERROR: --focused is incompatible with --monitor
-list-workspaces --focused --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-workspaces --focused --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-workspaces --focused --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --focused --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --focused --monitor focused mouse 1 => refused (2): ERROR: --focused is incompatible with --monitor
-list-workspaces --focused --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-workspaces --focused --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-workspaces --focused --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --focused --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --focused no --monitor all => refused (2): ERROR: Unknown argument 'no'
 list-workspaces --focused no --monitor all nothing => refused (2): ERROR: Unknown argument 'no'
 list-workspaces --focused no --monitor all -- nothing => refused (2): ERROR: Unknown argument 'no'
@@ -4205,23 +4205,23 @@ list-workspaces --format %{app-name}%{right-padding} --json => refused (2): ERRO
 list-workspaces --format %{app-name}%{right-padding} --json nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-workspaces --format %{app-name}%{right-padding} --json -- nothing => refused (2): ERROR: Unknown argument '--'
 list-workspaces --format %{app-name} --monitor all => ListWorkspacesCmdArgs(filteringFlags=FilteringFlags(onMonitors=[all]) _format=[interVar(formatVar(app(appName)))])
-list-workspaces --format %{app-name} --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-workspaces --format %{app-name} --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-workspaces --format %{app-name} --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --format %{app-name} --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --format %{app-name} --monitor focused mouse 1 => ListWorkspacesCmdArgs(filteringFlags=FilteringFlags(onMonitors=[focused, mouse, index(0)]) _format=[interVar(formatVar(app(appName)))])
-list-workspaces --format %{app-name} --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-workspaces --format %{app-name} --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-workspaces --format %{app-name} --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --format %{app-name} --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --format a%{app-name} --monitor all => ListWorkspacesCmdArgs(filteringFlags=FilteringFlags(onMonitors=[all]) _format=[literal(a), interVar(formatVar(app(appName)))])
-list-workspaces --format a%{app-name} --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-workspaces --format a%{app-name} --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-workspaces --format a%{app-name} --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --format a%{app-name} --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --format a%{app-name} --monitor focused mouse 1 => ListWorkspacesCmdArgs(filteringFlags=FilteringFlags(onMonitors=[focused, mouse, index(0)]) _format=[literal(a), interVar(formatVar(app(appName)))])
-list-workspaces --format a%{app-name} --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-workspaces --format a%{app-name} --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-workspaces --format a%{app-name} --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --format a%{app-name} --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --format %{app-name}%{right-padding} --monitor all => ListWorkspacesCmdArgs(filteringFlags=FilteringFlags(onMonitors=[all]) _format=[interVar(formatVar(app(appName))), interVar(plainInterVar(rightPadding))])
-list-workspaces --format %{app-name}%{right-padding} --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-workspaces --format %{app-name}%{right-padding} --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-workspaces --format %{app-name}%{right-padding} --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --format %{app-name}%{right-padding} --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --format %{app-name}%{right-padding} --monitor focused mouse 1 => ListWorkspacesCmdArgs(filteringFlags=FilteringFlags(onMonitors=[focused, mouse, index(0)]) _format=[interVar(formatVar(app(appName))), interVar(plainInterVar(rightPadding))])
-list-workspaces --format %{app-name}%{right-padding} --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-workspaces --format %{app-name}%{right-padding} --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-workspaces --format %{app-name}%{right-padding} --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --format %{app-name}%{right-padding} --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --format %{app-name} --visible => refused (2): ERROR: One of these arguments is mandatory: --all, --focused, --monitor
 list-workspaces --format %{app-name} --visible nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-workspaces --format %{app-name} --visible -- nothing => refused (2): ERROR: Unknown argument '--'
@@ -4241,11 +4241,11 @@ list-workspaces --format %{app-name}%{right-padding} --visible no => refused (2)
 list-workspaces --format %{app-name}%{right-padding} --visible no nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-workspaces --format %{app-name}%{right-padding} --visible no -- nothing => refused (2): ERROR: Unknown argument '--'
 list-workspaces --json --monitor all => ListWorkspacesCmdArgs(filteringFlags=FilteringFlags(onMonitors=[all]) _format=[interVar(formatVar(workspace(workspaceName)))] json=true)
-list-workspaces --json --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-workspaces --json --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-workspaces --json --monitor all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --json --monitor all -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --json --monitor focused mouse 1 => ListWorkspacesCmdArgs(filteringFlags=FilteringFlags(onMonitors=[focused, mouse, index(0)]) _format=[interVar(formatVar(workspace(workspaceName)))] json=true)
-list-workspaces --json --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-workspaces --json --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>
+list-workspaces --json --monitor focused mouse 1 nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --json --monitor focused mouse 1 -- nothing => refused (2): ERROR: Can't convert '--' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces --json --visible => refused (2): ERROR: One of these arguments is mandatory: --all, --focused, --monitor
 list-workspaces --json --visible nothing => refused (2): ERROR: Unknown argument 'nothing'
 list-workspaces --json --visible -- nothing => refused (2): ERROR: Unknown argument '--'
@@ -9083,13 +9083,13 @@ list-modes --json --count => refused (2): ERROR: Conflicting arguments: --count,
 list-monitors --format %{monitor-id} --count => refused (2): ERROR: Conflicting arguments: --count, --format
 list-windows --all --count --format %{window-title} => refused (2): ERROR: Conflicting arguments: --count, --format
 list-windows --all --count --json => refused (2): ERROR: Conflicting arguments: --count, --json
-list-windows --all --focused --monitor mouse => refused (2): ERROR: --all is incompatible with --focused, --monitor
-list-windows --all --focused --monitor mouse --workspace focused => refused (2): ERROR: --all is incompatible with --focused, --monitor, --workspace
-list-windows --all --workspace M => refused (2): ERROR: --all is incompatible with --workspace
-list-windows --all --workspace focused => refused (2): ERROR: --all is incompatible with --workspace
+list-windows --all --focused --monitor mouse => refused (2): ERROR: --all is incompatible with --focused, --monitor.\n       '--monitor all' lists the same windows and goes with other filters
+list-windows --all --focused --monitor mouse --workspace focused => refused (2): ERROR: --all is incompatible with --focused, --monitor, --workspace.\n       '--monitor all' lists the same windows and goes with other filters
+list-windows --all --workspace M => refused (2): ERROR: --all is incompatible with --workspace.\n       '--monitor all' lists the same windows and goes with other filters
+list-windows --all --workspace focused => refused (2): ERROR: --all is incompatible with --workspace.\n       '--monitor all' lists the same windows and goes with other filters
 list-windows --monitor mouse => ListWindowsCmdArgs(filteringFlags=FilteringFlags(monitors=[mouse]))
 list-windows --pid 1 => refused (2): ERROR: One of these arguments is mandatory: --all, --focused, --monitor, --workspace
-list-windows --pid 1 --all => refused (2): ERROR: --all is incompatible with --pid
+list-windows --pid 1 --all => refused (2): ERROR: --all is incompatible with --pid.\n       '--monitor all' lists the same windows and goes with other filters
 list-windows --pid 1 --focused => refused (2): ERROR: --focused is incompatible with --pid
 list-windows --workspace M --pid 1 => ListWindowsCmdArgs(filteringFlags=FilteringFlags(workspaces=[name(WorkspaceName(raw=M))] pidFilter=some(1)))
 list-workspaces --all --focused --monitor mouse => refused (2): ERROR: --all is incompatible with --focused, --monitor
@@ -9481,16 +9481,16 @@ list-windows --workspace _A -h => help
 list-windows --workspace _A visible -h => help
 list-windows --app-id com.example.app -h => help
 list-windows --app-id -h => help
-list-windows --monitor nothing all => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-windows --monitor nothing all -- => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-windows --monitor nothing all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
+list-windows --monitor nothing all => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --monitor nothing all -- => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --monitor nothing all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-windows nothing --monitor nothing all => refused (2): ERROR: Unknown argument 'nothing'
-list-windows --monitor nothing all -- nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-windows --workspace _A visible => refused (2): ERROR: Workspace names starting with underscore are reserved for future use
-list-windows --workspace _A visible -- => refused (2): ERROR: Workspace names starting with underscore are reserved for future use
-list-windows --workspace _A visible nothing => refused (2): ERROR: Workspace names starting with underscore are reserved for future use
+list-windows --monitor nothing all -- nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-windows --workspace _A visible => refused (2): ERROR: Workspace names starting with underscore are reserved for future use\n       Possible values: (<workspace-name>|focused|visible)
+list-windows --workspace _A visible -- => refused (2): ERROR: Workspace names starting with underscore are reserved for future use\n       Possible values: (<workspace-name>|focused|visible)
+list-windows --workspace _A visible nothing => refused (2): ERROR: Workspace names starting with underscore are reserved for future use\n       Possible values: (<workspace-name>|focused|visible)
 list-windows nothing --workspace _A visible => refused (2): ERROR: Unknown argument 'nothing'
-list-windows --workspace _A visible -- nothing => refused (2): ERROR: Workspace names starting with underscore are reserved for future use
+list-windows --workspace _A visible -- nothing => refused (2): ERROR: Workspace names starting with underscore are reserved for future use\n       Possible values: (<workspace-name>|focused|visible)
 list-workspaces --all -h => help
 list-workspaces --count -h => help
 list-workspaces --empty -h => help
@@ -9514,11 +9514,11 @@ list-workspaces --monitor nothing all -h => help
 list-workspaces --visible -h => help
 list-workspaces --visible no -h => help
 list-workspaces --visible yes -h => refused (2): ERROR: Unknown argument 'yes'
-list-workspaces --monitor nothing all => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-workspaces --monitor nothing all -- => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
-list-workspaces --monitor nothing all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
+list-workspaces --monitor nothing all => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --monitor nothing all -- => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
+list-workspaces --monitor nothing all nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 list-workspaces nothing --monitor nothing all => refused (2): ERROR: Unknown argument 'nothing'
-list-workspaces --monitor nothing all -- nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>
+list-workspaces --monitor nothing all -- nothing => refused (2): ERROR: Can't convert 'nothing' to <monitor-id>\n       Possible values: (<monitor-id>|focused|mouse|all)
 macos-native-fullscreen --fail-if-noop -h => help
 macos-native-fullscreen --window-id 7 -h => help
 macos-native-fullscreen --window-id -h => help
