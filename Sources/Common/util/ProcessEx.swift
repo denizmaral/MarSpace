@@ -10,11 +10,13 @@ public enum ProcessEnd: Equatable, Sendable {
 }
 
 extension Process {
+    /// - Parameter output: what the process writes to its standard output. It's read after the end: nothing that is longer than a pipe holds (64 KB)
     /// - Parameter deadline: the process is stopped after it
-    public static func run(_ executable: URL, _ arguments: [String], deadline: Duration) async -> ProcessEnd {
+    public static func run(_ executable: URL, _ arguments: [String], output: Pipe? = nil, deadline: Duration) async -> ProcessEnd {
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
+        if let output { process.standardOutput = output }
         let start = ContinuousClock.now
         let watchdog = Task.startUnstructured {
             try await Task.sleep(for: deadline)

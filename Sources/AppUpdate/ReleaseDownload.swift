@@ -29,6 +29,8 @@ extension ReleaseAsset {
         let session = URLSession(configuration: configuration)
         defer { session.finishTasksAndInvalidate() }
         let watch = DownloadWatch(size: size, progress: progress)
+        let end = UpdateStep.download.begin()
+        defer { end(" bytes=\(watch.received) of=\(size)") } // Also of one that failed: whether it was slow or stopped early
         let destination = folder.appending(path: name)
         let response: URLResponse
         do {
@@ -55,6 +57,7 @@ extension ReleaseAsset {
 /// The async download of a session doesn't tell its delegate how far it is, its task does
 private final class DownloadWatch: NSObject, URLSessionTaskDelegate {
     private struct State {
+        var task: URLSessionTask?
         var observation: NSKeyValueObservation?
         var percent = 0
         var tooMany: Int?
@@ -66,12 +69,14 @@ private final class DownloadWatch: NSObject, URLSessionTaskDelegate {
 
     init(size: Int, progress: @escaping @Sendable (Double) -> Void) { (self.size, self.progress) = (size, progress) }
 
+    var received: Int { state.withLock { Int($0.task?.countOfBytesReceived ?? 0) } }
+
     /// The bytes that had arrived when the download was stopped, because the release has fewer
     var tooMany: Int? { state.withLock { $0.tooMany } }
 
     func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
         let observation = task.observe(\.countOfBytesReceived) { [weak self] task, _ in self?.received(task) }
-        state.withLock { $0.observation = observation }
+        state.withLock { ($0.task, $0.observation) = (task, observation) }
     }
 
     private func received(_ task: URLSessionTask) {

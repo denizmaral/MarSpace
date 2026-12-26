@@ -120,7 +120,7 @@ func makeDiskImage(
     let image = folder.appending(path: ReleaseAsset.diskImageName(version, minimumMacOS: minimumMacOS))
     try await withTemporaryFolder { content in
         try run(["ditto", app.path, content.appending(path: appBundleName).path])
-        try run(["hdiutil", "create", "-quiet", "-volname", "MarSpace", "-srcfolder", content.path, "-fs", "APFS", "-format", "ULFO", image.path])
+        try run(["diskutil", "image", "create", "from", "--format", "ULFO", "--volumeName", "MarSpace", content.path, image.path])
     }
     try codesign(image, identity, signing, ["--identifier", stableAeroSpaceAppId])
     return image

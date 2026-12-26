@@ -18,3 +18,5 @@ paths:
 - What the app links depends on the APIs that it uses, too: a change that uses a function of the system for the first time, or removes or replaces a part of the UI, is
   tried with a whole release build. No debug build, test or linter shows it. Evidence: the last `symbolEffect` went with the old panel, and `Validation.swift` refused the
   app without `Symbols.framework`; `CGDisplayCreateUUIDFromDisplayID` came with the way back of the workspaces, and it refused the app with `ColorSync.framework`.
+- What macOS lends (an attached disk image) is given back by what names it in every state, its device, by force if it has to be, and also after a failure. Evidence: an image
+  that is unmounted but still attached isn't found by its folder, `hdiutil` fails, and macOS has it until the Mac restarts (`DiskImageTest`).

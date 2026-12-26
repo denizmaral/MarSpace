@@ -50,3 +50,8 @@ paths:
   the user off an empty workspace.
 - A check that looked at nothing must not pass for a clean one: read how many files it saw. Evidence: `format.sh` said "0 files formatted, 1 file skipped"
   in every worktree below `.claude`, and four places went unnoticed.
+- That one step comes before another ("checked before it's mounted") is shown with an input on which the second one fails: with one that both take, the test is green in
+  either order. Evidence: `UpdateInstallerTest.anImageIsCheckedBeforeItIsMounted` has bytes that are no image.
+- That nothing is left behind is asked of the whole place where it would be, which the test chooses, not of the names that it expects. Evidence:
+  `UpdateInstallerTest.aRefusedReleaseIsRemoved` looked for the name of the image, and stayed green while the unpacked app stayed.
+- Tests that make or mount disk images are in `DiskImages`, one after the other: all programs look at every new disk, and one that is looked at isn't let go of.
