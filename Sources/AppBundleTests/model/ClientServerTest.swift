@@ -1,6 +1,7 @@
 @testable import AppBundle
 @testable import Common
 import Foundation
+import Network
 import Testing
 
 @MainActor
@@ -117,5 +118,52 @@ struct ClientServerTest {
             let event = try! JSONDecoder().decode(ServerEvent.self, from: data)
             assertEquals(event.eventType, expectedEventType)
         }
+    }
+
+    /// A server at a path of its own, and what stops it
+    private func server() -> (path: String, stop: () -> Void) {
+        let path = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString.prefix(8)).sock").path
+        let listener = startUnixSocketServer(at: path)
+        return (path, {
+            listener.cancel()
+            try? FileManager.default.removeItem(atPath: path)
+        })
+    }
+
+    /// 0: it isn't there
+    private func permissions(_ path: String) -> Int {
+        ((try? FileManager.default.attributesOfItem(atPath: path))?[.posixPermissions] as? NSNumber)?.intValue ?? 0
+    }
+
+    /// The umask of who starts MarSpace doesn't decide who may send commands to it
+    @Test func testOnlyTheUserMayConnect() async throws {
+        let (path, stop) = server()
+        defer { stop() }
+        let deadline = ContinuousClock.now + .seconds(10)
+        while permissions(path) != 0o600, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(permissions(path) == 0o600)
+    }
+
+    /// Another user can be the first to make a file at the path in /tmp
+    @Test func testTheClientSendsNothingToTheServerOfAnotherUser() async throws {
+        let (path, stop) = server()
+        defer { stop() }
+        let deadline = ContinuousClock.now + .seconds(10)
+        while permissions(path) == 0, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+
+        let refused = NWConnection(to: .unix(path: path), using: .tcp)
+        defer { refused.cancel() }
+        let error = await refused.initConnection(toServerOf: getuid() + 1).error // For somebody else, the server here is the one of another user
+        guard case .customError(let message) = error else {
+            Issue.record("not refused: \(String(describing: error))")
+            return
+        }
+        #expect(message.contains(path))
+        #expect(refused.state == .setup) // Never started
+
+        let own = NWConnection(to: .unix(path: path), using: .tcp)
+        defer { own.cancel() }
+        let ownError = await own.initConnection().error
+        #expect(ownError == nil)
     }
 }

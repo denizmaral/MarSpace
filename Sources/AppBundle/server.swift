@@ -1,12 +1,31 @@
 import AppKit
 import Common
 import Network
+import os
 
-func startUnixSocketServer() {
-    try? FileManager.default.removeItem(atPath: socketPath)
+private let serverLogger = Logger(subsystem: aeroSpaceAppId, category: "server")
+
+@discardableResult
+func startUnixSocketServer(at path: String = socketPath) -> NWListener {
+    try? FileManager.default.removeItem(atPath: path)
     let params = NWParameters.tcp
-    params.requiredLocalEndpoint = .unix(path: socketPath)
+    params.requiredLocalEndpoint = .unix(path: path)
     let listener = Result { try NWListener(using: params) }.getOrDie()
+    listener.stateUpdateHandler = { state in
+        switch state {
+            case .ready:
+                // macOS lets everybody connect who may write to the socket, and gives it the permissions that the umask leaves, which isn't ours
+                do {
+                    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
+                } catch {
+                    serverLogger.error("the permissions of \(path, privacy: .public) stay as they are: \(error.localizedDescription, privacy: .public)")
+                }
+            case .failed(let error), .waiting(let error): // E.g. a file of another user is there, which can't be removed
+                serverLogger.error("no command reaches MarSpace, it can't listen at \(path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            case .setup, .cancelled: break
+            @unknown default: break
+        }
+    }
     listener.newConnectionHandler = { connection in
         Task.startUnstructured {
             defer { connection.cancel() }
@@ -15,6 +34,7 @@ func startUnixSocketServer() {
         }
     }
     listener.start(queue: .global())
+    return listener
 }
 
 func toggleReleaseServerIfDebug(_ state: EnableCmdArgs.State) async {

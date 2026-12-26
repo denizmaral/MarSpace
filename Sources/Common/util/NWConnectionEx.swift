@@ -16,7 +16,13 @@ extension NWConnection {
         send(content: data, completion: .contentProcessed(completion))
     }
 
-    public func initConnection() async -> ((), error: InitConnectionError?) {
+    /// - Parameter user: whose server it has to be. The path of the socket is in /tmp, where every user of the Mac can make a file, also before the
+    ///   server does. Who has the socket reads the commands and writes the answers, and the scripts of the user go on with them. A file of the user
+    ///   can't be replaced there by another one
+    public func initConnection(toServerOf user: uid_t = getuid()) async -> ((), error: InitConnectionError?) {
+        if case .unix(let path) = endpoint, let owner = ownerOfFile(path), owner != user {
+            return ((), .customError("\(path) belongs to another user of this Mac (\(owner)): it isn't the socket of your MarSpace. Nothing was sent to it"))
+        }
         let error1 = await withCheckedContinuation { cont in
             let isDone = IsDone()
             stateUpdateHandler = { state in
@@ -123,6 +129,11 @@ extension UInt32 {
         check(bytes.count == 4)
         self = bytes.reversed().reduce(0) { $0 << 8 | UInt32($1) }
     }
+}
+
+/// Of a link itself, not of what it leads to. nil: there is none
+private func ownerOfFile(_ path: String) -> uid_t? {
+    ((try? FileManager.default.attributesOfItem(atPath: path))?[.ownerAccountID] as? NSNumber)?.uint32Value
 }
 
 private actor IsDone {
