@@ -30,6 +30,7 @@ struct SettingsTest {
             .cycleFocus(.next), .cycleFocus(.previous), .focusBackAndForth, .swap(.left), .swap(.up),
             .moveWindowToWorkspaceAndFollow("B"), .moveWindowToWorkspaceAndFollow("1#main"),
             .resize(.smart, .add(50)), .resize(.width, .subtract(50)), .resize(.height, .set(300)), .resize(.smartOpposite, .add(1)),
+            .resizeThrough(.width, Action.SizeShare.allCases), .resizeThrough(.smart, [.full, .half]),
             .workspace("T"), .workspace("1#main"), .workspace("A+B"), .workspace("dev's"), .workspace("27\""), .workspaceBackAndForth, .toggleWorkspace("T"), .toggleWorkspace("1#main"),
             .moveWindowToWorkspace("B"), .moveWindowToWorkspace("1#main"), .moveWindowToWorkspace("a;b"), .moveWindowToWorkspace("a'\"#b"),
             .moveWorkspaceToMonitor(.next, wrapAround: false), .moveWorkspaceToMonitor(.prev, wrapAround: true),
@@ -65,6 +66,8 @@ struct SettingsTest {
         assertEquals(Action.moveWindowToWorkspaceAndFollow("T").commandLine, "move-node-to-workspace --focus-follows-window T")
         assertEquals(Action.move(.left).commandLine, "swap left || move --boundaries all-monitors-outer-frame left")
         guard case .failure = Action.layout([]).command else { Issue.record("A layout command without a layout"); return }
+        assertEquals(Action.resizeThrough(.width, [.third, .full]).commandLine, "resize width 1/3 1/1")
+        guard case .failure = Action.resizeThrough(.width, []).command else { Issue.record("No size to switch to"); return }
     }
 
     /// The control never offers it, but it may be saved: the limits were wider before. What is saved stays as it is

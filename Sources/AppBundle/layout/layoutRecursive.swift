@@ -242,7 +242,7 @@ private struct ChildSpan {
 }
 
 extension CGSize {
-    fileprivate func along(_ orientation: Orientation) -> CGFloat { orientation == .h ? width : height }
+    func along(_ orientation: Orientation) -> CGFloat { orientation == .h ? width : height }
 
     fileprivate init(along orientation: Orientation, _ along: CGFloat, across: CGFloat) {
         self = orientation == .h ? CGSize(width: along, height: across) : CGSize(width: across, height: along)

@@ -132,8 +132,7 @@ extension TilingContainer {
         switch layout {
             case .tiles, .accordion: return proportionalLengths(children, total: total)
             case .scrolling:
-                let unit = total * config.scrollingColumnWidth
-                let lengths = children.map { min(max($0.getWeight(orientation), 0) * unit, total) }
+                let lengths = children.map { columnLength(weight: $0.getWeight(orientation), total: total) }
                 // Columns that fit share the screen, nothing is left empty (one column fills it)
                 return lengths.reduce(0, +) <= total + 0.5 ? proportionalLengths(children, total: total) : lengths
         }
@@ -146,9 +145,15 @@ extension TilingContainer {
         screen + CGFloat(config.gaps.inner.get(orientation))
     }
 
-    /// The length of a column with weight 1 in a scrolling container (see ``Layout/scrolling``), in ``sharedLength``
+    /// The length of its own that a column has by its weight, at most the whole one. While columns that fit share the screen, they are longer than
+    /// that (see ``childLengths(_:total:)``)
+    /// - Parameter total: ``scrollingStripLength(screen:)``
     @MainActor
-    var scrollingColumnLength: CGFloat? { sharedLength.map { $0 * config.scrollingColumnWidth } }
+    func columnLength(weight: CGFloat, total: CGFloat) -> CGFloat { min(max(weight, 0) * total * config.scrollingColumnWidth, total) }
+
+    /// The weight of a column that is `length` long
+    @MainActor
+    func columnWeight(length: CGFloat, total: CGFloat) -> CGFloat { length / (total * config.scrollingColumnWidth) }
 
     /// The length (along the orientation) that the children share: the length of the last layout. A container that
     /// wasn't laid out yet (e.g. created in this session), or a workspace that isn't visible (the monitor may have
@@ -165,7 +170,7 @@ extension TilingContainer {
     func pixelsToWeight(_ pixels: CGFloat) -> CGFloat {
         if layout == .scrolling { // The weights are lengths
             guard let length = sharedLength, length > 0 else { return pixels }
-            return pixels / (length * config.scrollingColumnWidth)
+            return columnWeight(length: pixels, total: length)
         }
         let sum = inhabitedChildren.reduce(0) { $0 + max($1.getWeight(orientation), 0) }
         guard let length = sharedLength, length > 0, sum > 0 else { return pixels }

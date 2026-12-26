@@ -21,6 +21,9 @@ enum Action: Codable, Sendable, Hashable {
     case swap(CardinalDirection)
     case joinWith(CardinalDirection)
     case resize(ResizeCmdArgs.Dimension, ResizeAmount)
+    /// Each time the next wider of the shares of the screen, after the widest the narrowest (niri's `switch-preset-column-width`). With a half and the
+    /// full screen it's niri's `maximize-column`
+    case resizeThrough(ResizeCmdArgs.Dimension, [SizeShare])
     /// To the workspace that is shown there. After the last monitor comes the first one
     /// - Parameter follows: the focus goes along
     case moveWindowToMonitor(MonitorStep, follows: Bool)
@@ -77,6 +80,22 @@ enum Action: Codable, Sendable, Hashable {
         case set(UInt)
     }
 
+    enum SizeShare: String, Codable, Sendable, CaseIterable {
+        case quarter, third, half, twoThirds, threeQuarters, full
+
+        var share: ResizeCmdArgs.Share {
+            let (numerator, denominator): (UInt, UInt) = switch self {
+                case .quarter: (1, 4)
+                case .third: (1, 3)
+                case .half: (1, 2)
+                case .twoThirds: (2, 3)
+                case .threeQuarters: (3, 4)
+                case .full: (1, 1)
+            }
+            return .init(numerator, denominator).orDie()
+        }
+    }
+
     enum PinState: String, Codable, Sendable, CaseIterable {
         case toggle, on, off
     }
@@ -123,6 +142,7 @@ enum Action: Codable, Sendable, Hashable {
                     case .subtract(let value): ["resize", dimension.rawValue, "-\(value)"]
                     case .set(let value): ["resize", dimension.rawValue, "\(value)"]
                 }
+            case .resizeThrough(let dimension, let shares): ["resize", dimension.rawValue] + shares.map(\.share.text)
             case .moveWindowToMonitor(let step, let follows):
                 ["move-node-to-monitor", "--wrap-around"] + (follows ? ["--focus-follows-window"] : []) + [step.rawValue]
             case .workspace(let name): ["workspace", name]
@@ -207,6 +227,9 @@ enum Action: Codable, Sendable, Hashable {
                     case .set(let value): .set(value)
                 }
                 args = ResizeCmdArgs(rawArgs: rawArgs, dimension: dimension, units: units)
+            case .resizeThrough(let dimension, let shares):
+                if shares.isEmpty { return .failure("No size is chosen", EXIT_CODE_TWO) }
+                args = ResizeCmdArgs(rawArgs: rawArgs, dimension: dimension, units: .shares(shares.map(\.share)))
             case .moveWindowToMonitor(let step, let follows):
                 args = MoveNodeToMonitorCmdArgs(rawArgs: rawArgs.slice, target: .relative(step.nextPrev)).with(\.wrapAround, true).with(\.focusFollowsWindow, follows)
             case .workspace(let name), .toggleWorkspace(let name), .moveWindowToWorkspace(let name), .moveWindowToWorkspaceAndFollow(let name), .summonWorkspace(let name):

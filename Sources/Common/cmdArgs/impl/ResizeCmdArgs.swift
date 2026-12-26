@@ -1,3 +1,5 @@
+import CoreGraphics
+
 public struct ResizeCmdArgs: CmdArgs {
     /*conforms*/ public var commonState: CmdArgsCommonState
     fileprivate init(rawArgs: StrArrSlice) { self.commonState = .init(rawArgs) }
@@ -9,7 +11,7 @@ public struct ResizeCmdArgs: CmdArgs {
         ],
         posArgs: [
             newMandatoryPosArgParser(\.dimension, parseDimension, placeholder: "(smart|smart-opposite|width|height)"),
-            newMandatoryPosArgParser(\.units, parseUnits, placeholder: "[+|-]<number>"),
+            newMandatoryPosArgParser(\.units, parseUnits, placeholder: "([+|-]<number>|<share>...)"),
         ],
     )
 
@@ -35,6 +37,26 @@ public struct ResizeCmdArgs: CmdArgs {
         case set(UInt)
         case add(UInt)
         case subtract(UInt)
+        /// Each time, the next one of them. A set: the command takes them by their size, whatever their order here
+        case shares([Share])
+    }
+
+    /// Of the whole length, e.g. of the screen: more than nothing, and at most all of it. A fraction and not a decimal number: three thirds are the whole
+    public struct Share: Hashable, Sendable {
+        public let numerator: UInt
+        public let denominator: UInt
+
+        /// - Returns: nil if it isn't a share
+        public init?(_ numerator: UInt, _ denominator: UInt) {
+            guard numerator > 0, numerator <= denominator else { return nil }
+            self.numerator = numerator
+            self.denominator = denominator
+        }
+
+        public func of(_ whole: CGFloat) -> CGFloat { whole * CGFloat(numerator) / CGFloat(denominator) }
+
+        /// As the command line has it
+        public var text: String { "\(numerator)/\(denominator)" }
     }
 }
 
@@ -47,7 +69,9 @@ private func parseDimension(i: PosArgParserInput) -> ParsedCliArgs<ResizeCmdArgs
 }
 
 private func parseUnits(i: PosArgParserInput) -> ParsedCliArgs<ResizeCmdArgs.Units> {
-    if let number = UInt(i.arg.removePrefix("+").removePrefix("-")) {
+    let args = i.nonFlagArgs()
+    if i.arg.isWrittenAsShare || args.contains(where: \.isWrittenAsShare) { return parseShares(args.isEmpty ? [i.arg] : args) }
+    return if let number = UInt(i.arg.removePrefix("+").removePrefix("-")) {
         switch true {
             case i.arg.starts(with: "+"): .succ(.add(number), advanceBy: 1)
             case i.arg.starts(with: "-"): .succ(.subtract(number), advanceBy: 1)
@@ -55,5 +79,33 @@ private func parseUnits(i: PosArgParserInput) -> ParsedCliArgs<ResizeCmdArgs.Uni
         }
     } else {
         .fail("<number> argument must be a number", advanceBy: 1)
+    }
+}
+
+private func parseShares(_ args: ArrSlice<String>) -> ParsedCliArgs<ResizeCmdArgs.Units> {
+    var shares: [ResizeCmdArgs.Share] = []
+    for arg in args {
+        guard arg.isWrittenAsShare else {
+            return .fail("Either shares or a <number>: '\(arg)' isn't a share like 1/3 or 33%", advanceBy: args.count)
+        }
+        guard let share = ResizeCmdArgs.Share(parsing: arg) else {
+            return .fail("Can't parse '\(arg)'. A share is written like 1/3 or 33%. It's more than nothing, and at most the whole", advanceBy: args.count)
+        }
+        shares.append(share)
+    }
+    return .succ(.shares(shares), advanceBy: args.count)
+}
+
+extension String {
+    /// Also one that isn't right, e.g. `+1/3`
+    fileprivate var isWrittenAsShare: Bool { contains("/") || contains("%") }
+}
+
+extension ResizeCmdArgs.Share {
+    fileprivate init?(parsing arg: String) {
+        let parts = arg.hasSuffix("%") ? [arg.dropLast(), "100"] : arg.split(separator: "/", omittingEmptySubsequences: false)
+        // Not `UInt(_:)` alone: it takes a sign
+        guard parts.count == 2, parts.allSatisfy({ $0.allSatisfy(\.isWholeNumber) }), let numerator = UInt(parts[0]), let denominator = UInt(parts[1]) else { return nil }
+        self.init(numerator, denominator)
     }
 }

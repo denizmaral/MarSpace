@@ -8,7 +8,7 @@ enum ActionContext {
 
 /// The kind of an action, to choose one. Each kind has the parameters of its action
 enum ActionKind: String, CaseIterable, Identifiable {
-    case focus, cycleFocus, focusBackAndForth, focusMonitor, move, swap, joinWith, resize, moveWindowToMonitor
+    case focus, cycleFocus, focusBackAndForth, focusMonitor, move, swap, joinWith, resize, resizeThrough, moveWindowToMonitor
     case workspace, workspaceBackAndForth, moveWindowToWorkspace, summonWorkspace, moveWorkspaceToMonitor
     case workspaceLayout, layout, fullscreen, pin, popOut, tileFloatingWindows, flattenWorkspaceTree, balanceSizes
     case minimizeWindow, closeWindow, closeAllWindowsButCurrent
@@ -26,6 +26,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .swap: "Swap with a window"
             case .joinWith: "Join with a window"
             case .resize: "Resize the window"
+            case .resizeThrough: "Switch through sizes"
             case .moveWindowToMonitor: "Move the window to another monitor"
             case .workspace: "Go to a workspace"
             case .workspaceBackAndForth: "Go to the previous workspace"
@@ -55,7 +56,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
     /// All that can be chosen, in the order in which it's offered. Settings apply right away: reloading them is only kept for existing shortcuts
     static let sections: [(title: String, kinds: [ActionKind])] = [
         ("Focus", [.focus, .cycleFocus, .focusBackAndForth, .focusMonitor]),
-        ("Move and resize", [.move, .swap, .joinWith, .resize, .balanceSizes, .moveWindowToMonitor]),
+        ("Move and resize", [.move, .swap, .joinWith, .resize, .resizeThrough, .balanceSizes, .moveWindowToMonitor]),
         ("Workspaces", [.workspace, .workspaceBackAndForth, .moveWindowToWorkspace, .summonWorkspace, .moveWorkspaceToMonitor]),
         ("Layout", [.workspaceLayout, .layout, .fullscreen, .pin, .popOut, .tileFloatingWindows, .flattenWorkspaceTree]),
         ("Minimize and close", [.minimizeWindow, .closeWindow, .closeAllWindowsButCurrent]),
@@ -90,6 +91,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .swap: .swap
             case .joinWith: .joinWith
             case .resize: .resize
+            case .resizeThrough: .resizeThrough
             case .moveWindowToMonitor: .moveWindowToMonitor
             case .workspace, .toggleWorkspace: .workspace
             case .workspaceBackAndForth: .workspaceBackAndForth
@@ -128,6 +130,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .swap: .swap(.left)
             case .joinWith: .joinWith(.left)
             case .resize: .resize(.smart, .add(Action.step))
+            case .resizeThrough: .resizeThrough(.width, [.third, .half, .twoThirds]) // The ones that niri begins with
             case .moveWindowToMonitor: .moveWindowToMonitor(.next, follows: context == .shortcut) // A rule moves a window without the user
             case .workspace: .workspace(workspace)
             case .workspaceBackAndForth: .workspaceBackAndForth
@@ -173,7 +176,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .fullscreen: Action.FullscreenKind.allCases.map(context == .shortcut ? Action.fullscreen : Action.enterFullscreen)
             case .enterMode: modes.map(Action.enterMode)
             case .volume: Action.VolumeStep.allCases.map(Action.volume)
-            case .focusBackAndForth, .workspaceBackAndForth, .workspaceLayout, .layout, .pin, .popOut, .tileFloatingWindows, .flattenWorkspaceTree, .balanceSizes,
+            case .resizeThrough, .focusBackAndForth, .workspaceBackAndForth, .workspaceLayout, .layout, .pin, .popOut, .tileFloatingWindows, .flattenWorkspaceTree, .balanceSizes,
                  .minimizeWindow, .closeWindow, .closeAllWindowsButCurrent, .search, .reloadSettings, .moveMouse, .custom: nil
         }
     }
@@ -204,6 +207,8 @@ extension Action {
             case .resize(let dimension, .add(let value)): "Grow \(dimension.words) by \(value)"
             case .resize(let dimension, .subtract(let value)): "Shrink \(dimension.words) by \(value)"
             case .resize(let dimension, .set(let value)): "Set \(dimension.words) to \(value)"
+            case .resizeThrough(let dimension, let shares):
+                "Switch \(dimension.words) through " + Action.SizeShare.allCases.filter(shares.contains).map(\.title).joined(separator: " / ")
             case .moveWindowToMonitor(let step, let follows): "Move the window to the \(step.word) monitor" + (follows ? " and go there" : "")
             case .workspace(let name): "Go to workspace \(name)"
             case .toggleWorkspace(let name): "Go to workspace \(name), or back"
@@ -246,6 +251,19 @@ extension Action {
 
 extension Action.MonitorStep {
     fileprivate var word: String { self == .next ? "next" : "previous" }
+}
+
+extension Action.SizeShare {
+    var title: String {
+        switch self {
+            case .quarter: "¼"
+            case .third: "⅓"
+            case .half: "½"
+            case .twoThirds: "⅔"
+            case .threeQuarters: "¾"
+            case .full: "Full"
+        }
+    }
 }
 
 extension ResizeCmdArgs.Dimension {
@@ -293,6 +311,7 @@ extension Action {
             case .resize(_, .add): "plus.rectangle"
             case .resize(_, .subtract): "minus.rectangle"
             case .resize(_, .set): "arrow.left.and.right"
+            case .resizeThrough(let dimension, _): dimension == .height ? "arrow.up.and.down.square" : "arrow.left.and.right.square"
             case .workspaceBackAndForth: "arrow.uturn.backward"
             case .moveWorkspaceToMonitor, .moveWindowToMonitor: "display.2"
             case .layout(let options): options.first == .accordion ? "square.stack" : options.first == .floating ? "macwindow.on.rectangle" : "square.grid.2x2"
