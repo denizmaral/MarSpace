@@ -430,12 +430,9 @@ private func tilingNeighbor(ofAwayNeighborsOf slot: TilingSlot, _ isTiling: (Tre
 @MainActor
 @discardableResult
 private func rewrapRoot(_ root: TilingContainer, as slot: TilingSlot, of flattener: Window) -> TilingContainer {
-    let children = root.children
-    let container = TilingContainer(parent: root, adaptiveWeight: slot.neighborAdaptiveWeight, root.orientation, root.layout, index: 0)
-    for child in children {
-        let binding = child.unbindFromParent()
-        child.bind(to: container, adaptiveWeight: binding.adaptiveWeight, index: INDEX_BIND_LAST)
-    }
+    let container = TilingContainer(parent: NilTreeNode.instance, adaptiveWeight: slot.neighborAdaptiveWeight, root.orientation, root.layout, index: 0)
+    container.takeChildren(of: root)
+    container.bind(to: root, adaptiveWeight: slot.neighborAdaptiveWeight, index: 0)
     root.changeOrientation(slot.orientation)
     root.layout = slot.layout
     // The windows that left the root while it had the children of the flattened container (after `flattener`, with its

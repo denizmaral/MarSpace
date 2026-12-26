@@ -1,5 +1,6 @@
 @testable import AppBundle
 import Common
+import CoreGraphics
 import Testing
 
 @MainActor
@@ -155,6 +156,67 @@ struct TreeNodeTest {
         workspace.normalizeContainers() // Binding to the root that took the lifeStatus of the child crashed
         assertEquals(workspace.rootTilingContainer.lifeStatus, .alive)
         assertEquals(workspace.rootTilingContainer.children.map(\.layoutDescription), [.window(1)])
+    }
+
+    /// The windows, the last used one first
+    private func orderOfUse(_ node: TreeNode) -> [UInt64] { node.windowsMostRecentFirst.map(\.windowId.rawId) }
+
+    /// h[1, v[2, 3, 4]] and 1 goes: the root takes the children of the column. A dialog was used last, and stays that
+    @Test(arguments: [false, true])
+    func testNormalizeContainers_rootKeepsTheOrderOfUse(isDialogFocused: Bool) {
+        config.enableNormalizationFlattenContainers = true
+        let workspace = Workspace.get(byName: name)
+        let root = workspace.rootTilingContainer
+        let window1 = TestWindow.new(id: 1, parent: root)
+        let column = TilingContainer.newVTiles(parent: root, adaptiveWeight: 1)
+        let windows = (2 ... 4).map { TestWindow.new(id: OpaqueWindowId(UInt64($0)), parent: column, adaptiveWeight: CGFloat($0)) }
+        let dialog = TestWindow.new(id: 5, parent: workspace.floatingWindowsContainer)
+        for window in [windows[2], windows[0], windows[1]] + (isDialogFocused ? [dialog] : []) { #expect(window.focusWindow()) }
+        window1.unbindFromParent()
+        let before = orderOfUse(workspace)
+        assertEquals(before, isDialogFocused ? [5, 3, 2, 4] : [3, 2, 4, 5])
+        workspace.normalizeContainers()
+        assertEquals(root.layoutDescription, .v_tiles([.window(2), .window(3), .window(4)]))
+        assertEquals(root.children.map { $0.getWeight(.v) }, [2, 3, 4])
+        assertEquals(orderOfUse(workspace), before)
+    }
+
+    /// h[1, v[2, 3], 4] and 3 goes, while another window has the focus: 2 comes to the place of the column, and wasn't used
+    @Test(arguments: [false, true])
+    func testNormalizeContainers_aColumnThatGoesKeepsTheOrderOfUse(isDialogFocused: Bool) {
+        config.enableNormalizationFlattenContainers = true
+        let workspace = Workspace.get(byName: name)
+        let root = workspace.rootTilingContainer
+        let window1 = TestWindow.new(id: 1, parent: root)
+        let column = TilingContainer.newVTiles(parent: root, adaptiveWeight: 7)
+        TestWindow.new(id: 2, parent: column)
+        let window3 = TestWindow.new(id: 3, parent: column)
+        let window4 = TestWindow.new(id: 4, parent: root)
+        let dialog = TestWindow.new(id: 5, parent: workspace.floatingWindowsContainer)
+        for window in [window4, window1] + (isDialogFocused ? [dialog] : []) { #expect(window.focusWindow()) }
+        window3.unbindFromParent()
+        let before = orderOfUse(workspace)
+        assertEquals(before, isDialogFocused ? [5, 1, 4, 2] : [1, 4, 2, 5])
+        workspace.normalizeContainers()
+        assertEquals(root.layoutDescription, .h_tiles([.window(1), .window(2), .window(4)]))
+        assertEquals(root.children.map { $0.getWeight(.h) }, [1, 7, 1])
+        assertEquals(orderOfUse(workspace), before)
+    }
+
+    /// Its app quit while another workspace was shown
+    @Test func testAWorkspaceComesBackWithTheWindowThatWasUsedLast() {
+        config.enableNormalizationFlattenContainers = true
+        let workspace = Workspace.get(byName: name)
+        let window1 = TestWindow.new(id: 1, parent: workspace.rootTilingContainer)
+        let column = TilingContainer.newVTiles(parent: workspace.rootTilingContainer, adaptiveWeight: 1)
+        let window2 = TestWindow.new(id: 2, parent: column)
+        TestWindow.new(id: 3, parent: column)
+        #expect(window2.focusWindow())
+        #expect(Workspace.get(byName: "other").focusWorkspace())
+        window1.unbindFromParent()
+        settleWindows()
+        #expect(workspace.focusWorkspace())
+        assertEquals(globalFocus.windowOrNil, window2)
     }
 
     @Test func testNormalizeContainers_removeEffectivelyEmpty() {

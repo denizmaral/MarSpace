@@ -15,17 +15,14 @@ extension TilingContainer {
     /// 2. It flattens containers that contain only a single child (excluding the root container)
     /// 3. It sets correct lifeStatus values
     ///
-    /// todo: It's not clear what happens with mru in this function (does mru get rewritten by the recursive calls?).
-    ///       Is it O(n^2) complexity?
+    /// The order of use of the windows stays as it is: the nodes only change their place (``TreeNode/replace(with:)``, ``takeChildren(of:)``), at every
+    /// level of the recursion. Each container is visited once, and a node moves up at most once per container that goes
     @MainActor fileprivate func unbindEmptyAndFlattenContainersRecursive() {
         if isRootContainer { // Special logic for root node to keep it always bound
             // The single column of a scrolling workspace stays a column: the root would take its orientation
             if layout != .scrolling, let child = children.singleOrNil() as? TilingContainer, config.enableNormalizationFlattenContainers {
                 child.unbindFromParent()
-                for grandChild in child.children {
-                    let data = grandChild.unbindFromParent()
-                    grandChild.bind(to: self, adaptiveWeight: data.adaptiveWeight, index: INDEX_BIND_LAST)
-                }
+                takeChildren(of: child)
                 self.copyFrom(child)
                 // copyFrom took the lifeStatus of the child (e.g. mustBeFlattened from the previous normalization).
                 // The root is always alive, and its children may be flattened into it below
@@ -37,15 +34,8 @@ extension TilingContainer {
             self.lifeStatus = .alive
         } else if let child = children.singleOrNil(), config.enableNormalizationFlattenContainers {
             child.unbindFromParent()
-            let mru = parent?.mostRecentChild
-            let previousBinding = unbindFromParent() // Kill the current node
-            child.bind(to: previousBinding.parent, adaptiveWeight: previousBinding.adaptiveWeight, index: previousBinding.index)
+            replace(with: child) // Kill the current node
             (child as? TilingContainer)?.unbindEmptyAndFlattenContainersRecursive()
-            if mru != self {
-                mru?.markAsMostRecentChild()
-            } else {
-                child.markAsMostRecentChild()
-            }
         } else {
             // Children that are flattened below are rebound to this container. Its lifeStatus from the previous
             // normalization may be stale (e.g. mustBeFlattened), and binding to not alive containers is illegal.

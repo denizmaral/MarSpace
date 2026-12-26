@@ -172,6 +172,51 @@ open class TreeNode: Equatable, AeroAny {
     func cleanUserData<T>(key: TreeNodeUserDataKey<T>) -> T? { userData.removeValue(forKey: key.key) as! T? }
 }
 
+// MARK: Nodes that only change their place
+
+// ``TreeNode/bind(to:adaptiveWeight:index:recency:)`` alone counts as a use of the node and of all that it's in: a node that MarSpace puts elsewhere by itself
+// would become the last one used
+
+extension TreeNode {
+    /// `node`, which is in no tree, comes to the place of this one, with its weight and its place in the order of use. This one is in no tree then
+    @MainActor
+    func replace(with node: TreeNode) {
+        guard let parent else { die("Only a node in a tree has a place") }
+        let orderOfUse = parent._mruChildren.map { $0 === self ? node : $0 }
+        let binding = unbindFromParent()
+        node.bind(to: parent, adaptiveWeight: binding.adaptiveWeight, index: binding.index, recency: .least)
+        parent._mruChildren.replaceAll(with: orderOfUse)
+    }
+}
+
+extension TilingContainer {
+    /// The children of `other` go to the end of this container, with their weights
+    @MainActor
+    func takeChildren(of other: TilingContainer) {
+        take(other.children, orderOfUse: Array(other._mruChildren))
+    }
+
+    /// The windows of `other` and of the containers in it go to the end of this container, which can be `other` itself. They are all equally large
+    @MainActor
+    func takeWindows(of other: TilingContainer) {
+        take(other.allLeafWindowsRecursive, orderOfUse: other.windowsMostRecentFirst, adaptiveWeight: 1)
+    }
+
+    /// In the order of `nodes`. Among the children that were used, they come after those that are there
+    /// - Parameters:
+    ///   - orderOfUse: `nodes`, the last used one first
+    ///   - adaptiveWeight: nil: each one keeps its own
+    @MainActor
+    private func take(_ nodes: [TreeNode], orderOfUse: [TreeNode], adaptiveWeight: CGFloat? = nil) {
+        for node in nodes {
+            let binding = node.unbindFromParent()
+            node.bind(to: self, adaptiveWeight: adaptiveWeight ?? binding.adaptiveWeight, index: INDEX_BIND_LAST, recency: .least)
+        }
+        let taken = Set(nodes.map(ObjectIdentifier.init))
+        _mruChildren.replaceAll(with: _mruChildren.filter { !taken.contains(ObjectIdentifier($0)) } + orderOfUse)
+    }
+}
+
 // MARK: A change of the tree that is tried and taken back (see `tryOut`)
 
 extension TreeNode {
@@ -229,7 +274,8 @@ let WEIGHT_AUTO = CGFloat(-1)
 
 let INDEX_BIND_LAST = -1
 
-/// Where a node that is bound comes among the children that were used recently
+/// Where a node that is bound comes among the children that were used recently. A node that keeps its place among them: ``TreeNode/replace(with:)`` and
+/// ``TilingContainer/takeChildren(of:)``
 enum BindingRecency {
     /// It's used now
     case most

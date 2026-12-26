@@ -1,5 +1,6 @@
 @testable import AppBundle
 import Common
+import CoreGraphics
 import Testing
 
 /// A tiling window that leaves the tiling tree for macOS native fullscreen comes back to the same place
@@ -93,6 +94,22 @@ struct TilingSlotTest {
             assertEquals(root.layoutDescription, .v_tiles([.window(2), .window(3)]))
         }
         assertEquals(root.layoutDescription, .h_tiles([.window(1), .v_tiles([.window(2), .window(3)])]))
+    }
+
+    /// The windows of the column that the root took, and that is there again, weren't used meanwhile
+    @Test func testFlattenedRootKeepsTheOrderOfUse() async throws {
+        let workspace = Workspace.get(byName: name)
+        let root = workspace.rootTilingContainer
+        let window1 = TestWindow.new(id: 1, parent: root)
+        let column = TilingContainer.newVTiles(parent: root, adaptiveWeight: 1)
+        let windows = (2 ... 4).map { TestWindow.new(id: OpaqueWindowId(UInt64($0)), parent: column, adaptiveWeight: CGFloat($0)) }
+        for window in [windows[2], windows[0], windows[1], window1] { #expect(window.focusWindow()) }
+        try await fullscreenRoundTrip(window1, workspace) {
+            assertEquals(root.windowsMostRecentFirst.map(\.windowId.rawId), [3, 2, 4])
+        }
+        assertEquals(root.layoutDescription, .h_tiles([.window(1), .v_tiles([.window(2), .window(3), .window(4)])]))
+        assertEquals((root.children.last as? TilingContainer)?.children.map { $0.getWeight(.v) }, [2, 3, 4])
+        assertEquals(root.windowsMostRecentFirst.map(\.windowId.rawId), [1, 3, 2, 4])
     }
 
     private func setFullscreen(_ windows: [TestWindow], _ isFullscreen: Bool, _ workspace: Workspace) async throws {
