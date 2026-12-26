@@ -10,7 +10,7 @@ struct BehaviorPlace: View {
             Signature()
         }
         .scrollsUnderTheBar(width: min(size.width - 2 * WindowGeometry.margin, WindowGeometry.page))
-        .scrollsToTheSetting()
+        .scrollsToTheSetting(of: .behavior)
         .frame(width: size.width, height: size.height)
     }
 }

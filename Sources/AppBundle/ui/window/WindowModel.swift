@@ -71,8 +71,13 @@ final class WindowModel {
         return nil
     }
 
-    func go(to place: WindowPlace) {
-        sought = nil
+    func go(to place: WindowPlace) { go(to: place, for: nil) }
+
+    /// Its place can be higher than the window
+    func go(toSetting item: SettingItem) { go(to: item.section.place, for: item) }
+
+    private func go(to place: WindowPlace, for item: SettingItem?) {
+        sought = item // Before the place: the page that comes in looks for it once, when it's made
         if place == self.place, opened == nil { return }
         closeWhatIsOpen?()
         (place == .look ? Motion.travel : .back).run {
@@ -80,12 +85,6 @@ final class WindowModel {
             opened = nil
             requests.forgetTheRefusal()
         }
-    }
-
-    /// Its place can be higher than the window
-    func go(toSetting item: SettingItem) {
-        go(to: item.section.place)
-        sought = item
     }
 
     func hasFoundTheSetting() { sought = nil }

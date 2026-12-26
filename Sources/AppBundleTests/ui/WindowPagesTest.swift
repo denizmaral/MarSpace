@@ -54,11 +54,18 @@ struct WindowPagesTest {
         }
     }
 
-    /// The way of a click on the notification: from another page to the row, which is far down, and that it's there says that it can be clicked
-    @Test func testAClickChecksForANewVersion() async throws {
+    /// The way of a click on the notification: from another page to the row, which is far down, and that it's there says that it can be clicked. The look and
+    /// an opened workspace have a column that scrolls too, and it's still there while the page of the setting comes in
+    @Test(arguments: [WindowPlace.rules, .look, .workspaces])
+    func testAClickChecksForANewVersion(from place: WindowPlace) async throws {
         let world = UpdateWorld()
         let updates = world.updates()
-        try await withTheWindow(updates: updates, at: .rules) { model, mouse in
+        try await withTheWindow(updates: updates, at: place) { model, mouse in
+            if place == .workspaces {
+                model.comeCloser(to: try #require(Desk.shared.picture.focusedWorkspace?.name))
+                try await Task.sleep(for: .milliseconds(400)) // Its column has come in
+                #expect(model.open(Desk.shared.picture) != nil)
+            }
             model.go(toSetting: .updates)
             try await Task.sleep(for: .milliseconds(400)) // The page has come in
             try await mouse.click(try mouse.middle(of: "Check Now"))
@@ -66,6 +73,19 @@ struct WindowPagesTest {
             assertEquals(world.checks, [.now])
         }
         await world.end(updates)
+    }
+
+    /// The last one of the look, which is below the smallest window, and from a page that scrolls to settings too
+    @Test func testTheWindowGoesToASettingOfTheLook() async throws {
+        var settings = AppBundle.Settings.defaults
+        settings.appearance.focusBorder.isEnabled = true
+        let size = WindowController.smallest
+        try await withTheWindow(settings, at: .behavior, size: size) { model, mouse in
+            model.go(toSetting: .borderCorners)
+            try await Task.sleep(for: .milliseconds(400)) // The page has come in
+            let row = try mouse.frame(of: SettingItem.borderCorners.title)
+            #expect(CGRect(origin: .zero, size: size).contains(row), "\(row)")
+        }
     }
 
     /// A free key and one that does something, with the modifier keys that are chosen: first ⌃⌥, then ⇧ is clicked too
