@@ -46,8 +46,15 @@ extension HotKey {
     }
 }
 
+/// nil: MarSpace is off
 @MainActor var activeMode: String? = mainModeId
-@MainActor func activateMode_nonCancellable(_ targetMode: String?) async {
+
+/// The shortcuts of the mode are the ones that work. While MarSpace is off there is no mode, whoever asks for one: `enable off` leaves the mode, which runs the
+/// automation "mode changed", and that can have a `mode` command
+/// - Returns: false if MarSpace is off, and a mode was asked for
+@discardableResult
+@MainActor func activateMode_nonCancellable(_ requestedMode: String?) async -> Bool {
+    let targetMode = EngineState.shared.isEnabled ? requestedMode : nil
     let targetBindings = targetMode.flatMap { config.modes[$0] }?.bindings ?? [:]
     for binding in targetBindings.values where !hotkeys.keys.contains(binding.descriptionWithKeyCode) {
         let id = binding.descriptionWithKeyCode
@@ -56,12 +63,12 @@ extension HotKey {
             modifiers: binding.modifiers,
             keyDownHandler: {
                 Task.startUnstructured {
-                    if let activeMode {
+                    if let activeMode, let token: RunSessionGuard = .isServerEnabled {
                         broadcastEvent(.bindingTriggered(
                             mode: activeMode,
                             binding: binding.descriptionWithKeyNotation,
                         ))
-                        try await runShortcut(.checkServerIsEnabledOrDie()) { config.modes[activeMode]?.bindings[id]?.commands }
+                        try await runShortcut(token) { config.modes[activeMode]?.bindings[id]?.commands }
                         startHotkeyRepeat(id, binding.keyCode, binding.modifiers)
                     }
                 }
@@ -78,6 +85,7 @@ extension HotKey {
         broadcastEvent(.modeChanged(mode: targetMode))
         _ = await config.onModeChanged.run(.defaultEnv, .emptyStdin)
     }
+    return targetMode == requestedMode
 }
 
 /// The session of a shortcut: its keys are pressed or held, or it's chosen in the search over all apps. So a window that is moved to a workspace
