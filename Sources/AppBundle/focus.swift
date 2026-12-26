@@ -131,9 +131,13 @@ extension Workspace {
 /// column. The window and not only that there was one: another one can get the focus without the user (this one was closed). Only the last one: the focus
 /// can also go back to one that was hovered before. By workspace: the mouse goes on to another monitor
 @MainActor private var tilesFocusedByTheMouse: [String: OpaqueWindowId] = [:]
+/// The last window that got the focus because the mouse went into it, of any kind. While it has the focus, the mouse is what put it there, and
+/// `tilesFocusedByTheMouse` are the tiles that the mouse left on its way
+@MainActor private var windowFocusedByTheMouse: OpaqueWindowId? = nil
 
 /// The mouse went into the window, and the window gets the focus. A floating one says nothing of the columns behind it
 @MainActor func theMouseFocuses(_ window: Window) {
+    windowFocusedByTheMouse = window.windowId
     guard !window.isFloating, let workspace = window.nodeWorkspace else { return }
     tilesFocusedByTheMouse[workspace.name] = window.windowId
 }
@@ -143,8 +147,12 @@ extension Workspace {
 @MainActor func theUserDidMoreThanMovingTheMouse() { tilesFocusedByTheMouse = [:] }
 
 extension Window {
-    /// The user only moved the mouse into it, see ``theMouseFocuses(_:)``
-    @MainActor var isHoveredOnly: Bool { nodeWorkspace.map { tilesFocusedByTheMouse[$0.name] == windowId } == true }
+    /// The user only moved the mouse into it, see ``theMouseFocuses(_:)``. Not if the focus fell back to it, or to any other window, because the one that
+    /// the mouse went on to was closed: a session finds that after its check of the focus (``checkOnFocusChangedCallbacks_nonCancellable()``)
+    @MainActor var isHoveredOnly: Bool {
+        guard let workspace = nodeWorkspace, tilesFocusedByTheMouse[workspace.name] == windowId else { return false }
+        return globalFocus.windowOrNil?.windowId == windowFocusedByTheMouse
+    }
 }
 
 /// macOS moved the focus since the last check (``checkOnFocusChangedCallbacks_nonCancellable()``), not a command of MarSpace

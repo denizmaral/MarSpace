@@ -195,6 +195,22 @@ struct ColumnsAndTheMouseTest {
     }
 
     /// The column before the hovered one is closed: with the same offset it would be off the screen
+    /// The mouse went over the column to a floating window, and that one is closed: the focus falls back to the column, which isn't the mouse's doing. The
+    /// same session shows it whole, no later one
+    @Test func testTheFloatingWindowThatWasHoveredAfterTheColumnIsClosed() async throws {
+        let windows = try await columns(0.6, 0.5, 0.5)
+        let floating = TestWindow.new(id: 4, parent: workspace.floatingWindowsContainer, rect: Rect(topLeftX: 1500, topLeftY: 100, width: 300, height: 200))
+        try await hover(windows[1])
+        try await runLightSession(.focusFollowsMouse, .forceRun) { focusFollowsMouse(to: floating, ifNothingChangedSince: .now) }
+        try await anotherApp()
+        assertEquals(offset, 0)
+        try await theAppsClose([floating])
+        assertEquals(globalFocus.windowOrNil, windows[1])
+        assertEquals(offset, 192)
+        try await anotherApp()
+        assertEquals(offset, 192)
+    }
+
     @Test func testTheHoveredColumnStaysOnTheScreen() async throws {
         let windows = try await columns(0.5, 0.5, 0.5, 0.5, 0.5, 0.5)
         try await focusWithTheKeyboard(windows[2])
