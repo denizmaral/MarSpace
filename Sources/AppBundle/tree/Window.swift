@@ -25,7 +25,7 @@ open class Window: TreeNode, Hashable {
     /// (``lastAppliedLayoutPhysicalRect``: the place in the tree), it's what the user sees: a window refuses a size
     /// smaller than its minimum (App Store is at least 1000 wide), or snaps to its character grid (Terminal).
     ///
-    /// The frame that was sent, corrected when it's read back in the same accessibility job (``frameWasReadBack(_:generation:)``).
+    /// The frame that was sent, corrected when it's read back in the same accessibility job (``frameJobDidEnd(_:generation:at:)``).
     /// Floating windows are read by every layout (``observeFrame(_:)``). Code that deals with the screen (the focus
     /// border, focus-follows-mouse) uses it, the layout and the tree commands use the tile
     private(set) var observedFrame: Rect? = nil
@@ -257,7 +257,7 @@ open class Window: TreeNode, Hashable {
     /// The layout runs at the end of every refresh session, and most of the time nothing changes. Each send costs
     /// several accessibility round trips to the app (and wakes the app up), so unchanged frames are skipped. The sent
     /// frame is forgotten (``invalidateSentFrame()``) whenever the window was moved or resized by somebody else
-    /// (``wasMovedBySomebodyElse(to:)``: macOS reports the moves of MarSpace too), or may have been: failed AX writes, app
+    /// (``followReport(_:at:)``: macOS reports the moves of MarSpace too), or may have been: failed AX writes, app
     /// activation, Space/display changes, wake, etc. Also when another native tab stands for the window: it never got the
     /// frame (see `NativeWindows.TabChange.handOver()`)
     ///
@@ -305,7 +305,9 @@ open class Window: TreeNode, Hashable {
         if !ScrollAnimation.isWriting { ScrollAnimation.stop(self) }
         if request == sentFrame?.request { return false }
         frameGeneration &+= 1
-        sentFrame = SentFrame(request: request, generation: frameGeneration, expected: expected)
+        // A report that was put off for a frame that never arrived waits for the one that replaces it
+        let putOff = sentFrame.flatMap { $0.isApplied ? nil : $0.putOffReport }
+        sentFrame = SentFrame(request: request, generation: frameGeneration, expected: expected, putOffReport: putOff)
         if let expected { setObservedFrame(expected, updatesFocusBorder: false) }
         return true
     }
@@ -392,47 +394,57 @@ open class Window: TreeNode, Hashable {
 
     /// macOS reported that the window was moved or resized. It reports the frames of MarSpace too, after the job that set
     /// them: then the window is where MarSpace put it, with the size that it made of it, and nothing is to be done.
-    /// Otherwise somebody else did it (the user, its app, another program).
+    /// Otherwise somebody else did it (the user, its app, another program), and the sent frame is forgotten: the next
+    /// layout sends it again.
     ///
-    /// While a frame is on its way, the report is older than that frame, which replaces whatever was reported: what the thread
-    /// of the app sends to the main thread arrives in its order, the end of the job too
+    /// While a frame is on its way, the report is older than that frame: the thread of the app starts a task on the main actor
+    /// for each of its reports and for the end of each job, `Task.init` enqueues it there directly, and they run in that order.
+    /// So the frame replaces what was reported, and the report is put off: it's followed if the job fails. A frame that sets
+    /// only the place or only the size (the steps of a slide, `layout floating`) replaces only that. The other half is compared
+    /// right away, and nothing is put off if somebody else changed it
     /// - Parameter frame: where the window is, read on the thread of its app when the report came. nil: the app didn't tell
-    /// - Returns: true: the sent frame is forgotten, the next layout sends it again
     @MainActor
-    final func wasMovedBySomebodyElse(to frame: Rect?) -> Bool {
-        if let sentFrame {
-            if !sentFrame.isApplied { return false }
-            if let frame, let expected = sentFrame.expected, frame.isAt(expected) { return false }
+    final func followReport(_ event: RefreshSessionEvent, at frame: Rect?) -> FrameReportOrigin {
+        if let sentFrame, let expected = sentFrame.expected {
+            if sentFrame.isApplied {
+                if frame?.isAt(expected) == true { return .ownFrame }
+            } else if sentFrame.request.willReplace(frame, by: expected) {
+                self.sentFrame?.putOffReport = event
+                return .putOff
+            }
         }
         invalidateSentFrame()
-        return true
+        return .somebodyElse
     }
 
-    /// The job of the app set the frame, and didn't read it back (every job ends with this, ``frameWasReadBack(_:generation:fitted:floating:at:)``
-    /// or ``frameWasNotApplied(generation:)``, unless a newer frame replaced it: see ``SentFrame/isApplied``)
+    /// Every job that sets a frame ends with this, whatever happened, unless it's canceled (see `MacApp.setFrameJobs`)
     /// - Parameter generation: the send
     @MainActor
-    final func frameWasApplied(generation: UInt) {
-        if sentFrame?.generation == generation { sentFrame?.isApplied = true }
+    final func frameJobDidEnd(_ result: FrameJobResult, generation: UInt, at now: ContinuousClock.Instant = .now) {
+        switch result {
+            case .notApplied: frameWasNotApplied(generation: generation)
+            case .applied: if sentFrame?.generation == generation { sentFrame?.isApplied = true }
+            case .readBack(let frame, let fitted, let floating):
+                frameWasReadBack(frame, generation: generation, fitted: fitted, floating: floating, at: now)
+        }
     }
 
-    /// E.g. the app is busy: the next layout sends the frame again. Not if another one was sent meanwhile
-    /// - Parameter generation: the send
+    /// The next layout sends the frame again. Not if another one was sent meanwhile. A report that was put off for the frame is followed now
     @MainActor
-    final func frameWasNotApplied(generation: UInt) {
-        if sentFrame?.generation == generation { invalidateSentFrame() }
+    private func frameWasNotApplied(generation: UInt) {
+        guard let sentFrame, sentFrame.generation == generation else { return }
+        invalidateSentFrame()
+        if let event = sentFrame.putOffReport { scheduleCancellableCompleteRefreshSession(event, scope: .app(app.pid)) }
     }
 
     /// - Parameter generation: the send that the frame was read back for
     /// - Parameter fitted: the job of the app fitted the window into its tile (see ``TileFitting``)
     /// - Parameter floating: the window floats, and the job of the app gave it this frame
     @MainActor
-    final func frameWasReadBack(
-        _ frame: Rect, generation: UInt, fitted: FittedFrame? = nil, floating: FloatingFrame? = nil, at now: ContinuousClock.Instant = .now,
-    ) {
+    private func frameWasReadBack(_ frame: Rect, generation: UInt, fitted: FittedFrame?, floating: FloatingFrame?, at now: ContinuousClock.Instant) {
         let asked = floating?.rect.size
         // What the window makes of its tile is the app's: learned also if the window was sent another frame or moved
-        // meanwhile (the asks for less move it, macOS reports that)
+        // meanwhile
         if let fitted {
             logFitting(fitted)
             countRefit(fitted.negotiation)
@@ -538,8 +550,8 @@ open class Window: TreeNode, Hashable {
 
     /// Use ``setAxFrame(_:_:readBack:fitting:)``
     ///
-    /// - Parameter generation: to report the end of the job with, see ``frameWasApplied(generation:)``
-    /// - Parameter readBack: the frame is reported to ``frameWasReadBack(_:generation:fitted:floating:at:)``
+    /// - Parameter generation: to report the end of the job with, see ``frameJobDidEnd(_:generation:at:)``
+    /// - Parameter readBack: the end of the job has what the window made of the frame (``FrameJobResult/readBack(_:_:floating:)``)
     /// - Parameter fitting: see ``TileFitting``, only with `readBack`
     @MainActor
     func sendAxFrame(_ topLeft: CGPoint?, _ size: CGSize?, generation: UInt, readBack: Bool, fitting: TileFitting?) { die("Not implemented") }
@@ -563,13 +575,39 @@ private struct SentFrame {
     var expected: Rect?
     /// The job of the app is over. Until then, the window is somewhere else
     var isApplied = false
+    /// The last report that came before the frame arrived, see `Window.followReport(_:at:)`
+    var putOffReport: RefreshSessionEvent? = nil
+}
+
+/// How the job of the app that sets a frame ended
+enum FrameJobResult: Sendable {
+    /// An AX write failed (e.g. the app is busy), or the window is gone
+    case notApplied
+    /// Nothing was read back
+    case applied
+    /// - Parameter floating: the frame that a floating window was given
+    case readBack(Rect, FittedFrame? = nil, floating: FloatingFrame? = nil)
+}
+
+/// Whose frame macOS reported, see `Window.followReport(_:at:)`
+enum FrameReportOrigin {
+    case ownFrame
+    /// It came before the frame that is on its way
+    case putOff
+    case somebodyElse
 }
 
 private struct FrameRequest: Equatable {
-    // periphery:ignore - only compared (Equatable)
     let topLeft: CGPoint?
     /// What the window was asked for, see `Window.expectedSize(of:)`
     let size: CGSize?
+
+    /// Nothing of `frame` is left when the request arrives, or what it doesn't set is as expected already
+    func willReplace(_ frame: Rect?, by expected: Rect) -> Bool {
+        if topLeft != nil && size != nil { return true }
+        guard let frame else { return false }
+        return Rect(topLeft: topLeft == nil ? frame.topLeftCorner : expected.topLeftCorner, size: size == nil ? frame.size : expected.size).isAt(expected)
+    }
 }
 
 enum MacosWindowNativeState: Sendable {

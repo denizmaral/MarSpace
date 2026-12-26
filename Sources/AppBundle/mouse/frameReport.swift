@@ -3,7 +3,7 @@ import Common
 
 /// macOS reports that a window was moved or resized (`movedObs`, `resizedObs`), on the thread of its app. It reports the
 /// frames of MarSpace too, and what follows from a report is a refresh session: whose frame it is, the window tells (see
-/// `Window.wasMovedBySomebodyElse(to:)`), and it's asked where it is right here. The jobs of the app run on the same thread,
+/// `Window.followReport(_:at:)`), and it's asked where it is right here. The jobs of the app run on the same thread,
 /// so its answer is never from the middle of one of them
 /// - Parameter withMouse: the user moves or resizes the window with the mouse
 func frameWasReported(
@@ -41,10 +41,10 @@ func followFrameReport(
     of window: Window?, pid: pid_t?, at frame: Rect?, _ event: RefreshSessionEvent, withMouse: @MainActor (Window) -> Void,
 ) async throws {
     if let window {
-        let isOfSomebodyElse = window.wasMovedBySomebodyElse(to: frame)
+        let origin = window.followReport(event, at: frame)
         // The text is made only while the log is streamed: a drag reports many times a second
-        layoutLogger.debug("window \(window.windowId, privacy: .public) \(event, privacy: .public): \(isOfSomebodyElse ? "moved by somebody else" : "own frame", privacy: .public)")
-        if !isOfSomebodyElse { return }
+        layoutLogger.debug("window \(window.windowId, privacy: .public) \(event, privacy: .public): \(String(describing: origin), privacy: .public)")
+        if origin != .somebodyElse { return }
     }
     guard let window, try await isManipulatedWithMouse(window) else {
         scheduleCancellableCompleteRefreshSession(event, scope: .app(pid))

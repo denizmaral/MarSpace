@@ -132,8 +132,8 @@ struct LayoutFrameCacheTest {
         try await workspace.layoutWorkspace() // 1920 wide
         TestWindow.new(id: 2, parent: workspace.rootTilingContainer)
         try await workspace.layoutWorkspace() // 960 wide
-        for (frame, generation, fitted, _) in (window.heldReadBacksForTest ?? []).reversed() { // The older one arrives last
-            window.frameWasReadBack(frame, generation: generation, fitted: fitted)
+        for (result, generation) in (window.heldReadBacksForTest ?? []).reversed() { // The older one arrives last
+            window.frameJobDidEnd(result, generation: generation)
         }
         assertEquals(window.observedFrame?.width, 960)
     }
