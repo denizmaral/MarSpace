@@ -201,8 +201,8 @@ A Swift executable target `ReleaseTool` that imports `AppUpdate`:
 
 ```
 swift run -c release ReleaseTool build [--codesign-identity <id>] [--build-version <v>]     # .release/
-swift run -c release ReleaseTool publish --notes notes.md --codesign-identity <id> --notary-profile <name>
-                                         [--dry-run] [--accept-changed-signing-identity]
+swift run -c release ReleaseTool publish --notes notes.md --codesign-identity <id> (--notary-profile <name> | --not-notarized)
+                                         [--dry-run | --prerelease] [--accept-changed-signing-identity]
 ```
 
 `build` carries every step of the former `build-release.sh` and `validate-release-binaries.sh`, with any identity:
@@ -241,6 +241,12 @@ signature stays as it was.
 
 `--dry-run` does everything but step 10, so it also notarizes: that is how a release is tried before it exists.
 
+`--not-notarized` waives the Developer ID certificate of step 6 and step 9 up to the ticket, nothing else (decision 4). The app and the image are signed as `build` signs
+them, without the hardened runtime and the timestamp, which only notarization asks for: that is the signature that was tried on a Mac before.
+
+`--prerelease` makes step 10 a prerelease. `releases/latest`, which the installed copies ask, doesn't show it, so the update to exactly this file can be tried first ("To check
+live"). `gh release edit vX.Y.Z --repo denizmaral/MarSpace --prerelease=false --latest` then makes it the release.
+
 The ticket is stapled to the disk image, not to the app in it: the first start of an app that was copied by hand from the
 image asks Apple once, and needs the network. (An updater's download has no quarantine, so nothing asks.)
 
@@ -255,9 +261,8 @@ Apple's documented rules, not on a trial (live check 10).
 Changed with the tool: `README.md` (the build command, where the CLI is), `CLAUDE.md` (the table row, the `xcodebuild`
 recipe, the target list), `dev-docs/development.md` (the script table), the comment in
 `Sources/Common/buildInfo.swift`, `script/setup.sh` (`xcodebuild-pretty` and the `xcbeautify` entry, used by nothing
-else). With part 2: the architecture in `CLAUDE.md` (`SingleJob`, the exit action). Neither `README.md` nor the guide
-says anything about Gatekeeper ("Open Anyway"), so nothing there becomes wrong; `README.md` may offer the download once
-a notarized release exists. (It offers it since 0.0.8, which isn't notarized, and says how to open it: decision 4.)
+else). With part 2: the architecture in `CLAUDE.md` (`SingleJob`, the exit action). `README.md` offers the download since 0.0.8, which isn't
+notarized, and says how to open it ("Open Anyway"): that sentence goes with the first notarized release.
 
 **What the change of certificate costs, once.** Releases up to 0.0.7 are signed with an "Apple Development" certificate.
 The first Developer ID release doesn't satisfy their requirement: it is published with
@@ -371,7 +376,15 @@ new app with `--read-only` and removed the old one; with the new app gone it ope
 
 ## To check live, before the first release with the updater
 
-With a throwaway build whose feed points at test releases (never released), signed with the real certificate:
+0.0.8 is that release. None of these was run with the real certificate while the updater was built, so 0.0.8 doesn't become the latest release before they are:
+
+- 1, 3, 4 and 8 by themselves, in the background, before the merge.
+- 0.0.8 is published with `--prerelease`, from `origin/main`. A throwaway build (never released) that calls itself 0.0.7 and asks for the tag `v0.0.8` instead of the latest
+  release takes the place of the installed app, and the user clicks **Update and Restart**: 1 to 4, 6 and 7 with the file that everybody gets. Only then it becomes the latest
+  release. If one of them fails, the prerelease and its tag are deleted, and nobody was offered it.
+- 5 and 9 need a login, 2 on macOS 27.3 and 26 a Mac that has it: they stay open, and the result says so.
+
+The list, signed with the real certificate:
 
 1. The DMG signed with the app's identifier passes the installed app's requirement, also after stapling (tried ad hoc
    only, without a ticket).
@@ -403,8 +416,8 @@ Decided by the owner (2026-12-23):
 4. **Developer ID and notarization.** The owner has a paid Apple Developer membership. Releases are signed with a
    Developer ID Application certificate and notarized, starting with part 1's release.
    **Put off for 0.0.8 (2026-12-26):** Apple gives a Developer ID certificate only to the Account Holder of the team, and Xcode refused it to the
-   account on the releasing Mac. So 0.0.8 is signed with the "Apple Development" certificate of the releases before it, isn't notarized, and is
-   published by hand, since `publish` refuses that certificate. What it costs: macOS blocks the first launch after a download, and the
+   account on the releasing Mac. So 0.0.8 is signed with the "Apple Development" certificate of the releases before it and isn't notarized
+   (`publish --not-notarized`). What it costs: macOS blocks the first launch after a download, and the
    first Developer ID release has to be installed by hand by everybody who has 0.0.8 or a later one signed like it.
 5. **The release tool replaces `build-release.sh`.** It needs bash 5 and swiftly on the releasing Mac for `generate.sh`
    (`brew install bash swiftly`).

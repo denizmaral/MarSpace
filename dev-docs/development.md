@@ -32,16 +32,17 @@ The release tool is a Swift program (`Sources/ReleaseTool`), run in the root of 
 
 ```
 swift run -c release ReleaseTool build [--codesign-identity <id>] [--build-version <version>]
-swift run -c release ReleaseTool publish --notes <file> --codesign-identity <id> --notary-profile <name>
-                                         [--dry-run] [--accept-changed-signing-identity]
+swift run -c release ReleaseTool publish --notes <file> --codesign-identity <id> (--notary-profile <name> | --not-notarized)
+                                         [--dry-run | --prerelease] [--accept-changed-signing-identity]
 ```
 
 `build` makes the signed `.release/MarSpace.app`, with the `marspace` CLI in `Contents/Helpers`, and checks what is in
 it. It needs what `generate.sh` needs, and a committed tree. `publish` builds and makes the GitHub release with the disk
 image: only of `origin/main`, only a newer version (`MARKETING_VERSION` in `xcode/project.yml`), and only signed so that
 the latest release accepts it as its update. The identity must be a Developer ID Application certificate: the release has
-the hardened runtime and is notarized. `--dry-run` does everything but create the release. (0.0.8 was published by hand without
-them, `dev-docs/auto-update.md`, decision 4.)
+the hardened runtime and is notarized. `--dry-run` does everything but create the release.
+`--not-notarized` is for an identity without Developer ID, as for 0.0.8 (`dev-docs/auto-update.md`, decision 4): macOS then blocks the first launch
+after a download. `--prerelease` publishes the file without offering it to anybody, to try the update to it first.
 
 `--notary-profile` names credentials in the keychain, stored once with
 `xcrun notarytool store-credentials <name>`.

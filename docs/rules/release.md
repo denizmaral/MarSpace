@@ -25,3 +25,7 @@ paths:
 - Every refusal of `validateLayout` has a test that gets as far as it, and says what is wrong in its own words. Those of `validate(_:commit:)` (architectures, libraries, the commit, the
   signature) are reached by a whole release build only. Evidence: the check of the link `aerospace` came after the check of the
   layout, which every test failed first, and for a copy of the tool in its place it gave an error of Foundation (`BuildTest`).
+- What a guard of `publish` refuses gets an option of `publish` that waives this one guard, not a release by hand: that skips every other check too. Evidence: 0.0.8 without
+  Developer ID, `--not-notarized`.
+- "To check live" in a design record is done and its results are written there before the release that it names. Evidence: the updater was merged and about to be released in 0.0.8
+  without one of its nine checks (`dev-docs/auto-update.md`).

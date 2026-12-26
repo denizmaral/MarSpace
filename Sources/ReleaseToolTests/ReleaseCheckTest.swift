@@ -41,6 +41,15 @@ struct ReleaseCheckTest {
         #expect(refusal { $0.remoteTags = tags }.contains("exists already"))
     }
 
+    @Test func onlyAPrereleaseIsHiddenFromTheInstalledApps() throws {
+        func command(_ publication: Publication) throws -> [String] {
+            createCommand(try versionToPublish(Self.state), commit: "abc", notes: URL(filePath: "/notes.md"), URL(filePath: "/image.dmg"), publication)
+        }
+        #expect(try command(.create).starts(with: ["gh", "release", "create", "v0.0.8"]))
+        #expect(!(try command(.create).contains("--prerelease")))
+        #expect(try command(.prerelease) == command(.create) + ["--prerelease"])
+    }
+
     private func apps(update: String) throws -> (Fixture, previous: URL, app: URL) {
         let fixture = try Fixture()
         let previous = try fixture.app("previous", identifier: "test.app", requirement: "identifier \"test.app\"")
