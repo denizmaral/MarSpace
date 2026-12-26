@@ -251,12 +251,12 @@ enum Ax {
         getter: { $0 as? Bool },
         setter: { $0 as CFTypeRef },
     )
+    // What an app answers is up to the app: another type, or a frame of no numbers, is no value. It doesn't end MarSpace
     static let sizeAttr = WritableAttrImpl<CGSize>(
         key: kAXSizeAttribute,
         getter: {
             var raw: CGSize = .zero
-            check(unsafe AXValueGetValue($0 as! AXValue, .cgSize, &raw))
-            return raw
+            return unsafe AXValueGetValue($0 as! AXValue, .cgSize, &raw) && raw.width.isFinite && raw.height.isFinite ? raw : nil
         },
         setter: {
             var size = $0
@@ -267,8 +267,7 @@ enum Ax {
         key: kAXPositionAttribute,
         getter: {
             var raw: CGPoint = .zero
-            check(unsafe AXValueGetValue($0 as! AXValue, .cgPoint, &raw))
-            return raw
+            return unsafe AXValueGetValue($0 as! AXValue, .cgPoint, &raw) && raw.x.isFinite && raw.y.isFinite ? raw : nil
         },
         setter: {
             var size = $0
@@ -460,7 +459,7 @@ extension Ax {
     }
 
     /// A value of `AXUIElementCopyMultipleAttributeValues`: an attribute that the element doesn't have is an error value
-    /// in the array (the getters of the attributes don't take it, the one of the position would fail its check)
+    /// in the array (the getters of the attributes don't know it)
     static func batchedValue(_ value: AnyObject) -> AnyObject? {
         if value is NSNull { return nil }
         if CFGetTypeID(value) == AXValueGetTypeID(), AXValueGetType(unsafe unsafeDowncast(value, to: AXValue.self)) == .axError { return nil }
