@@ -95,6 +95,22 @@ struct DwindleTest {
         assertEquals(root.children.map { $0.getWeight(.h) }, [1, 1])
     }
 
+    /// The window beside the column closes, and the root takes the windows of the column
+    @Test func testTheNextWindowSplitsTheFocusedOneAfterTheRootIsFlattened() async {
+        let workspace = Workspace.get(byName: name)
+        let root = workspace.rootTilingContainer
+        let window1 = TestWindow.new(id: 1, parent: root)
+        let column = TilingContainer.newVTiles(parent: root, adaptiveWeight: 1)
+        let window2 = TestWindow.new(id: 2, parent: column)
+        TestWindow.new(id: 3, parent: column)
+        #expect(window2.focusWindow())
+        window1.closeAxWindow()
+        settleWindows()
+        assertEquals(root.layoutDescription, .v_tiles([.window(2), .window(3)])) // Both are 1920x540 (wide)
+        await tileNewWindow(4, workspace)
+        assertEquals(root.layoutDescription, .v_tiles([.h_tiles([.window(2), .window(4)]), .window(3)]))
+    }
+
     @Test func testMoveNodeToWorkspaceSplitsTargetWorkspaceMostRecentWindow() async {
         let workspaceA = Workspace.get(byName: "a")
         let workspaceB = Workspace.get(byName: "b")
