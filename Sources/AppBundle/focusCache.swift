@@ -103,7 +103,7 @@ struct MacosFocus {
     let handover = nativeFocused.flatMap { macosFocus.handover(to: $0.app.pid) }
     if let handover { focusLogger.info("macOS brought the app of window \(nativeFocused?.windowId.description ?? "nil", privacy: .public) to the front: ms=\(handover.milliseconds, privacy: .public)") }
     if nativeFocused?.windowId != macosFocus.window {
-        let event = refreshSessionEvent?.description ?? "none"
+        let event = refreshSessionEvent?.logDescription ?? "none"
         let change = "\(nativeFocused?.windowId.description ?? "nil") (was \(macosFocus.window?.description ?? "nil")), session \(event)"
         if handover != nil, globalFocus.windowOrNil == nil {
             // MarSpace had asked for it, and the user went on to an empty workspace meanwhile. It would take them back

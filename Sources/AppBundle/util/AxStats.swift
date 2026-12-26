@@ -119,7 +119,8 @@ final class SessionAxCost: Sendable {
         var missedCheck: (check: MissedCheck, notices: Int)? = nil
     }
 
-    private let name: String
+    /// It's in the log: of a command only its name (`RefreshSessionEvent.logDescription`)
+    let name: String
     private let start = ContinuousClock.now
     private let state = Mutex(State())
     /// How long the session waited for the queue (see SessionQueue). nil: it didn't use it (a query)

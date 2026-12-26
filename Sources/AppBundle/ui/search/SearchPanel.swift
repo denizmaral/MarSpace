@@ -67,7 +67,7 @@ final class SearchPanel: NSObject, NSWindowDelegate {
             case .workspace(let name): DeskAction.goToWorkspace(name).start()
             case .binding(let chord):
                 run("the shortcut \(KeyLabels.symbols(chord))") { store.compiled.shortcuts.winner(chord, inMode: mode)?.binding?.commands }
-            case .run(let action): run(action.commandLine) { action.command.cmdOrNil }
+            case .run(let action): run("the action \(ActionKind(action).rawValue)") { action.command.cmdOrNil }
             case .setting, .shortcut, .rule, .action: break // They aren't on the desk
         }
     }

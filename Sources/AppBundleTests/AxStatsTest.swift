@@ -6,6 +6,16 @@ import Testing
 @MainActor
 @Suite(.serializedGlobally)
 struct AxStatsTest {
+    /// Its arguments are what the user wrote, and others can read the log
+    @Test(arguments: [("query", ["list-windows", "--workspace", "private"]), ("light", ["workspace", "private"]), ("light", ["eval", "workspace private"])])
+    func testTheLogHasOnlyTheNameOfACommand(_ session: String, _ line: [String]) async throws {
+        setUpWorkspacesForTests()
+        let command = parseCommand(line).cmdOrNil.orDie()
+        let name = try await runLightSession(.socketServer(command.args), .forceRun, readOnly: command.isReadOnly) { AxStats.session?.name }
+        assertEquals(name, "\(session) socketServer: \(line[0])")
+        #expect(RefreshSessionEvent.socketServer(command.args).description.contains("private")) // For the report of an error
+    }
+
     /// A session counts the calls of the jobs that it sends to the thread of an app, not the calls outside of it
     @Test func testSessionCountsTheCallsOfItsJobs() async throws {
         let thread = startRunLoopThread()
