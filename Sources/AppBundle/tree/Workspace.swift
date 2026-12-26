@@ -52,8 +52,11 @@ final class Workspace: TreeNode, NonLeafTreeNodeObject, Hashable, Comparable {
     /// - Parameter workspaces: ``all`` as it was. Only for `tryOut`: a change that is taken back may have made new ones
     @MainActor static func restore(all workspaces: [Workspace]) { Registry.restore(workspaces) }
 
+    /// For who only asks: ``get(byName:)`` makes the workspace, and it stays until a session that changes the model collects it
+    @MainActor static func existing(byName name: String) -> Workspace? { Registry[name] }
+
     @MainActor static func get(byName name: String) -> Workspace {
-        if let existing = Registry[name] {
+        if let existing = existing(byName: name) {
             return existing
         } else {
             let workspace = Workspace(name)

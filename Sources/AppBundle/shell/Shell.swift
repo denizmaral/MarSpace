@@ -90,7 +90,8 @@ extension Shell where T == any Command {
             case .cmd(let command):
                 let exitCode = Int32ExitCode(rawValue: await command.run(env, io).rawValue)
                 if command.shouldResetClosedWindowsCache { resetClosedWindowsCache() }
-                await refreshModel_nonCancellable()
+                // A query left nothing to settle, and another session may be in the middle of its change (see ``runLightSession(_:_:readOnly:body:)``)
+                if !command.isReadOnly { await refreshModel_nonCancellable() }
                 return exitCode
             case .and(let commands): return await runShellAnd(commands, env, io)
             case .empty: return Int32ExitCode(rawValue: EXIT_CODE_ZERO)
