@@ -19,6 +19,10 @@ MarSpace listens on a Unix-domain stream socket:
 Only the user can connect to the socket (its permissions are `0600`). Every user of the Mac can make files in `/tmp`, though: before you connect, check that the file belongs to you, and don't connect if there is none.
 The `marspace` CLI does, and sends nothing to a socket of another user.
 
+The socket stays in `/tmp`, not in a folder of the user, because this path is what other clients and older copies of the CLI know: it moves only together with a new version of the protocol.
+What is left is that another user of the Mac can take the path before MarSpace does. Then no command reaches MarSpace, which says so in the system log. That user reads and answers no command of
+the CLI.
+
 [#socket-wire-format]
 === Wire format
 
