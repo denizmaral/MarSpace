@@ -14,11 +14,12 @@ struct FocusCommand: Command {
         ) {
             return .fail
         }
-        // todo bug: floating windows break mru
-        let floatingWindows = args.floatingAsTiling ? await makeFloatingWindowsSeenAsTiling(workspace: target.workspace) : []
+        // The command goes by the order of use, and the floating windows are tiles only for it
+        let orderOfUse = OrderOfUse()
+        let floatingWindows = args.floatingAsTiling ? await makeFloatingWindowsSeenAsTiling(workspace: target.workspace, orderOfUse) : []
         defer {
             if args.floatingAsTiling {
-                restoreFloatingWindows(floatingWindows: floatingWindows, workspace: target.workspace)
+                restoreFloatingWindows(floatingWindows: floatingWindows, workspace: target.workspace, orderOfUse)
             }
         }
 
@@ -118,11 +119,8 @@ extension Workspace {
     return .from(bool: windowToFocus.focusWindow())
 }
 
-@MainActor private func makeFloatingWindowsSeenAsTiling(workspace: Workspace) async -> [FloatingWindowData] {
-    let mruBefore = workspace.mostRecentWindowRecursive
-    defer {
-        mruBefore?.markAsMostRecentChild()
-    }
+@MainActor private func makeFloatingWindowsSeenAsTiling(workspace: Workspace, _ orderOfUse: OrderOfUse) async -> [FloatingWindowData] {
+    defer { orderOfUse.restore(in: [workspace]) }
     var _floatingWindows: [FloatingWindowData] = []
     for window in workspace.floatingWindows {
         // The observed frame includes a frame that was sent but not applied yet
@@ -171,10 +169,11 @@ extension Workspace {
     return floatingWindows
 }
 
-@MainActor private func restoreFloatingWindows(floatingWindows: [FloatingWindowData], workspace: Workspace) {
-    let mruBefore = workspace.mostRecentWindowRecursive
+@MainActor private func restoreFloatingWindows(floatingWindows: [FloatingWindowData], workspace: Workspace, _ orderOfUse: OrderOfUse) {
+    let lastUsed = workspace.mostRecentWindowRecursive // The command may have focused it
     defer {
-        mruBefore?.markAsMostRecentChild()
+        orderOfUse.restore(in: [workspace])
+        lastUsed?.markAsMostRecentChild()
     }
     for floating in floatingWindows {
         floating.window.bind(to: workspace.floatingWindowsContainer, adaptiveWeight: floating.adaptiveWeight, index: INDEX_BIND_LAST)

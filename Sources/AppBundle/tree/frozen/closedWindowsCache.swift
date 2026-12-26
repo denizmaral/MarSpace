@@ -89,6 +89,9 @@ struct FrozenWindow {
     if !closedWindowsCache.windowIds.contains(newlyDetectedWindow.windowId) {
         return false
     }
+    // They all go to new places. A window that is back was a new one just now: the last one used of its workspace
+    let orderOfUse = OrderOfUse()
+    defer { orderOfUse.restore() }
 
     // On which monitor each one is follows from its home and from the monitors that there are now, not from where it was
     for frozenWorkspace in closedWindowsCache.monitors.flatMap(\.workspaces) {

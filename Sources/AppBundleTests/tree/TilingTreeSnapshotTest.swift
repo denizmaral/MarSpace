@@ -39,6 +39,40 @@ struct TilingTreeSnapshotTest {
         return container.children.map { $0.getWeight(container.orientation) } + container.children.flatMap(weights)
     }
 
+    /// The restore binds every window again, and a floating window goes through the tree
+    @Test func testTheOrderOfUseStays() throws {
+        let workspace = Workspace.get(byName: name), other = Workspace.get(byName: "other")
+        makeTree(workspace)
+        let floating = TestWindow.new(id: 5, parent: workspace.rootTilingContainer)
+        for id in [2, 4, 3, 1] as [OpaqueWindowId] { #expect(Window.get(byId: id)?.focusWindow() == true) }
+        floating.bindAsFloatingWindowRememberingTilingSlot(to: workspace)
+        #expect(Window.get(byId: 1)?.focusWindow() == true)
+        let snapshot = try #require(workspace.tilingTreeSnapshot(windowId: nativeId))
+        floating.bindAsFloatingWindow(to: other) // It forgets its place, and gets it back from the snapshot
+        for id in [6, 7, 8] as [OpaqueWindowId] { TestWindow.new(id: id, parent: other.floatingWindowsContainer) }
+        let before = [workspace, other].map { $0.windowsMostRecentFirst.map(\.windowId) }
+        assertEquals(before, [[1, 3, 4, 2], [8, 7, 6, 5]])
+
+        workspace.restoreTilingTree(snapshot, windowId: nativeId)
+        #expect(floating.tilingSlot != nil)
+        assertEquals([workspace, other].map { $0.windowsMostRecentFirst.map(\.windowId) }, before)
+    }
+
+    /// Another window came back, and the closed windows cache builds all trees again
+    @Test func testTheOrderOfUseStaysWhenAWindowComesBack() async throws {
+        resetClosedWindowsCache()
+        defer { resetClosedWindowsCache() }
+        let workspace = Workspace.get(byName: name)
+        #expect(workspace.focusWorkspace())
+        makeTree(workspace)
+        TestWindow.new(id: 5, parent: workspace.floatingWindowsContainer)
+        let back = TestWindow.new(id: 6, parent: Workspace.get(byName: "other").rootTilingContainer)
+        for id in [2, 4, 5, 3, 1] as [OpaqueWindowId] { #expect(Window.get(byId: id)?.focusWindow() == true) }
+        cacheClosedWindowIfNeeded()
+        #expect(try await restoreClosedWindowsCacheIfNeeded(newlyDetectedWindow: back))
+        assertEquals(workspace.windowsMostRecentFirst.map(\.windowId), [1, 3, 4, 2, 5])
+    }
+
     @Test func testWindowsReturnToTheirPlacesAndSizes() throws {
         let workspace = Workspace.get(byName: name)
         let original = makeTree(workspace)

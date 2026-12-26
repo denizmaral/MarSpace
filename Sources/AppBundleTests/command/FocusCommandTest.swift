@@ -123,6 +123,31 @@ struct FocusCommandTest {
         assertEquals(globalFocus.windowOrNil?.windowId, 3)
     }
 
+    /// h[1, v[2, 3]] with the floating window 4 over 3: a tile for the command only. That was a use of it, and of its container
+    @Test func testFloatingWindowsKeepTheirPlaceInTheOrderOfUse() async throws {
+        let workspace = Workspace.get(byName: name)
+        workspace.rootTilingContainer.apply {
+            TestWindow.new(id: 1, parent: $0)
+            TilingContainer.newVTiles(parent: $0, adaptiveWeight: 1).apply {
+                TestWindow.new(id: 2, parent: $0)
+                TestWindow.new(id: 3, parent: $0)
+            }
+        }
+        let floating = TestWindow.new(id: 4, parent: workspace.floatingWindowsContainer, rect: Rect(topLeftX: 1200, topLeftY: 800, width: 300, height: 100))
+        TestWindow.new(id: 5, parent: workspace.floatingWindowsContainer, rect: Rect(topLeftX: 1300, topLeftY: 850, width: 300, height: 100))
+        try await workspace.layoutWorkspace()
+        for id in [5, 4, 3, 2, 1] as [OpaqueWindowId] { #expect(Window.get(byId: id)?.focusWindow() == true) }
+        let order = { workspace.windowsMostRecentFirst.map(\.windowId) }
+        assertEquals(order(), [1, 2, 3, 4, 5])
+
+        await parseCommand("focus left").cmdOrDie.run(.defaultEnv, .emptyStdin) // Nothing is there
+        assertEquals(order(), [1, 2, 3, 4, 5])
+        await parseCommand("focus right").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        assertEquals(globalFocus.windowOrNil?.windowId, 2)
+        assertEquals(order(), [2, 3, 1, 4, 5])
+        assertEquals(floating.isFloating, true)
+    }
+
     @Test func testFocusAlongTheContainerOrientation() async {
         Workspace.get(byName: name).rootTilingContainer.apply {
             assertEquals(TestWindow.new(id: 1, parent: $0).focusWindow(), true)

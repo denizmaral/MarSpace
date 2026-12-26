@@ -75,6 +75,9 @@ extension Workspace {
     /// A floating window that lost its place in the tree (a restart of MarSpace) gets it back from the snapshot: made a
     /// tile, it comes back there (see ``TilingTreeSnapshot/Node/away(id:weight:)``). It stays floating where it is
     ///
+    /// The windows keep the order in which they were used, as far as MarSpace knows it. After a restart, it's the order in which they were registered: of the
+    /// previous run, the snapshot has only the window that was used last
+    ///
     /// - Parameter windowId: the id of a window in the snapshot
     @MainActor
     func restoreTilingTree<WindowId>(_ snapshot: TilingTreeSnapshot<WindowId>, windowId: (Window) -> WindowId?) {
@@ -86,21 +89,14 @@ extension Workspace {
         }
         guard snapshot.root.contains(anyOf: known) else { return } // Nothing to restore: the tree stays as it is
         var away: [WindowId: Window] = [:]
-        // They go back to the floating containers of their workspaces: they don't take the focus of the other ones
-        var mostRecentElsewhere: [Window] = []
-        for workspace in Workspace.all {
-            let floating = workspace.floatingWindowsIfAny.filter { $0.tilingSlot == nil && !$0.isFloatedByWorkspaceLayout }
-            for window in floating {
-                if let id = windowId(window) { away[id] = window }
-            }
-            if workspace !== self, !floating.isEmpty, let mostRecent = workspace.mostRecentWindowRecursive {
-                mostRecentElsewhere.append(mostRecent)
-            }
+        for window in Workspace.all.flatMap(\.floatingWindowsIfAny) where window.tilingSlot == nil && !window.isFloatedByWorkspaceLayout {
+            if let id = windowId(window) { away[id] = window }
         }
 
+        let orderOfUse = OrderOfUse()
         previousRoot.unbindFromParent() // A workspace has one root. The windows that aren't restored are still in it
         let restored = bindRoot(of: snapshot, tiles: known, away: away)
-        for window in mostRecentElsewhere { window.markAsMostRecentChild() }
+        orderOfUse.restore() // Of the other workspaces too: their floating windows went through the tree
         snapshot.mostRecentWindow.flatMap { known[$0] }?.markAsMostRecentChild()
         // Opened while MarSpace wasn't running: next to the window that was the most recent one, like any new window
         for window in tilingWindows where windowId(window).map(restored.contains) != true {

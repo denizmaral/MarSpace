@@ -217,6 +217,41 @@ extension TilingContainer {
     }
 }
 
+/// The order in which the windows of the workspaces were used, for a change that binds many of them again, to nodes that weren't there before
+/// (``TilingContainer/takeChildren(of:)`` and the others keep it from one node to another by themselves).
+///
+/// The tree has no order between the windows of two containers, only between the containers: each one was used when its last window was. So a nested tree can't
+/// have every order that a flat one has
+@MainActor
+struct OrderOfUse {
+    /// By window, in its workspace: 0 is the last one used
+    private let positions: [OpaqueWindowId: Int]
+
+    /// As it is now
+    init() {
+        positions = Workspace.all.reduce(into: [:]) { result, workspace in
+            for (position, window) in workspace.windowsMostRecentFirst.enumerated() { result[window.windowId] = position }
+        }
+    }
+
+    /// The windows have it again, wherever they are now. The ones that weren't in a workspace come last
+    func restore(in workspaces: [Workspace] = Workspace.all) {
+        for workspace in workspaces { workspace.orderChildrenByUse(positions) }
+    }
+}
+
+extension TreeNode {
+    /// - Returns: the position of its window that was used last
+    @MainActor
+    @discardableResult
+    fileprivate func orderChildrenByUse(_ positions: [OpaqueWindowId: Int]) -> Int {
+        if let window = self as? Window { return positions[window.windowId] ?? .max }
+        let children = _mruChildren.map { (node: $0, position: $0.orderChildrenByUse(positions)) }.sorted { $0.position < $1.position } // Stable
+        _mruChildren.replaceAll(with: children.map(\.node))
+        return children.first?.position ?? .max
+    }
+}
+
 // MARK: A change of the tree that is tried and taken back (see `tryOut`)
 
 extension TreeNode {

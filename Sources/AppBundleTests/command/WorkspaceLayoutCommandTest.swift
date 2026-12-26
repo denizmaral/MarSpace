@@ -84,6 +84,74 @@ struct WorkspaceLayoutCommandTest {
         assertEquals(workspace.rootTilingContainer.mostRecentWindowRecursive?.windowId, 2)
     }
 
+    /// h[1, v[2, 3, 4]], used in the order 4, 2, 3, 1
+    private func usedTiles(on workspace: Workspace) {
+        workspace.rootTilingContainer.apply {
+            TestWindow.new(id: 1, parent: $0)
+            TilingContainer.newVTiles(parent: $0, adaptiveWeight: 3).apply {
+                for id in 2 ... 4 { TestWindow.new(id: OpaqueWindowId(UInt64(id)), parent: $0) }
+            }
+        }
+        for id in [4, 2, 3, 1] as [OpaqueWindowId] { #expect(Window.get(byId: id)?.focusWindow() == true) }
+    }
+
+    /// Nobody used a window: only the last one kept its place in the order, so when it was closed, the focus went to another one than before
+    @Test(arguments: [["scrolling", "tiling"], ["floating", "tiling"], ["scrolling", "floating", "scrolling", "tiling"]])
+    func testTheOrderOfUseStays(_ layouts: [String]) async {
+        let workspace = Workspace.get(byName: name)
+        usedTiles(on: workspace)
+        let before = workspace.windowsMostRecentFirst.map(\.windowId)
+        assertEquals(before, [1, 3, 2, 4])
+        for layout in layouts {
+            await run("workspace-layout \(layout)")
+            assertEquals(workspace.windowsMostRecentFirst.map(\.windowId), before)
+        }
+        assertEquals(workspace.rootTilingContainer.layoutDescription, .h_tiles([.window(1), .v_tiles([.window(2), .window(3), .window(4)])]))
+        assertEquals(workspace.rootTilingContainer.children.map { $0.getWeight(.h) }, [1, 3])
+    }
+
+    /// The remembered tree doesn't know the one, and has the other one still
+    @Test func testTheOrderOfUseStaysWithAWindowThatOpenedAndOneThatClosed() async throws {
+        let workspace = Workspace.get(byName: name)
+        usedTiles(on: workspace)
+        await run("workspace-layout scrolling")
+        assertEquals(workspace.rootTilingContainer.children.map { $0.getWeight(.h) }, [1, 1, 1, 1])
+        let new = TestWindow.new(id: 5, parent: workspace.rootTilingContainer)
+        #expect(new.focusWindow())
+        #expect(Window.get(byId: 2)?.focusWindow() == true)
+        try #require(Window.get(byId: 3) as? TestWindow).closeForTest()
+        let before = workspace.windowsMostRecentFirst.map(\.windowId)
+        assertEquals(before, [2, 5, 1, 4])
+        await run("workspace-layout tiling")
+        assertEquals(workspace.rootTilingContainer.layoutDescription, .h_tiles([.window(1), .window(5), .v_tiles([.window(2), .window(4)])]))
+        assertEquals(workspace.windowsMostRecentFirst.map(\.windowId), [2, 4, 5, 1]) // A container was used when its last window was: 4 comes with 2
+        await run("workspace-layout scrolling")
+        assertEquals(workspace.windowsMostRecentFirst.map(\.windowId), [2, 4, 5, 1])
+    }
+
+    /// A floating window that has the focus isn't a part of the change: the focus doesn't come back to a tile
+    @Test func testAFloatingWindowThatWasUsedLastStaysThat() async {
+        let workspace = Workspace.get(byName: name)
+        usedTiles(on: workspace)
+        #expect(TestWindow.new(id: 5, parent: workspace.floatingWindowsContainer).focusWindow())
+        assertEquals(workspace.windowsMostRecentFirst.map(\.windowId), [5, 1, 3, 2, 4])
+        for layout in ["scrolling", "tiling", "floating", "tiling"] {
+            await run("workspace-layout \(layout)")
+            assertEquals(workspace.windowsMostRecentFirst.map(\.windowId), [5, 1, 3, 2, 4])
+        }
+    }
+
+    /// Not by the command, but by a refresh session
+    @Test func testTheOrderOfUseStaysWhenSeveralWindowsComeToAFloatingWorkspace() async {
+        let workspace = Workspace.get(byName: name)
+        #expect(TestWindow.new(id: 9, parent: workspace.rootTilingContainer).focusWindow())
+        await run("workspace-layout floating")
+        usedTiles(on: workspace)
+        session(workspace)
+        assertEquals(workspace.floatingWindows.count, 5)
+        assertEquals(workspace.windowsMostRecentFirst.map(\.windowId), [1, 3, 2, 4, 9])
+    }
+
     /// The columns as the user left them: a column that was moved stays there
     @Test func testTheColumnsComeBackAsTheyWere() async {
         let workspace = Workspace.get(byName: name)
