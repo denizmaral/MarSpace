@@ -346,8 +346,10 @@ open class Window: TreeNode, Hashable {
     /// ``maxRefits`` fittings in a row that asked it for other sizes in this tile: the first one learns what it makes of
     /// the tile, the next ones find the fit known and answer it right away. A window that answers the whole frame
     /// otherwise than the asks (Terminal answered 785 to a frame with a height of 777.5, and 771 to the same size alone)
-    /// would be asked again by every layout, and the asks move it, which lays it out again (its notifications). It's
-    /// placed for what it makes of the frame then, until its tile changes
+    /// is asked again whenever its frame is sent again in this tile: its app was activated, the Space or the screens
+    /// changed, somebody moved it. The asks themselves don't lay it out again (``followReport(_:at:)``), but a window that
+    /// still changes after its frame job does (an app that moves or resizes it late): without the limit, it would be asked
+    /// forever. It's placed for what it makes of the frame then, until its tile changes
     final func searchesFit(inTile tile: CGSize) -> Bool {
         guard let refits, refits.tile == tile else { return true }
         return refits.count < Self.maxRefits
