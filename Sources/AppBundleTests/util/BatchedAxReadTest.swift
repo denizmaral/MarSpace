@@ -20,6 +20,21 @@ struct BatchedAxReadTest {
         assertEquals(Ax.batchedValue(pointValue).flatMap(Ax.topLeftCornerAttr.getter), point)
     }
 
+    /// The app decides what it answers: MarSpace goes on without the frame
+    @Test func testAFrameOfAnotherTypeIsNoFrame() throws {
+        var size = CGSize(width: 30, height: 40)
+        var noNumbers = (point: CGPoint(x: CGFloat.nan, y: 0), size: CGSize(width: 30, height: CGFloat.infinity))
+        let sizeValue = try #require(unsafe AXValueCreate(.cgSize, &size))
+        for value in ["30", 30 as NSNumber, sizeValue, try #require(unsafe AXValueCreate(.cgPoint, &noNumbers.point))] as [AnyObject] {
+            assertEquals(Ax.topLeftCornerAttr.getter(value), nil)
+        }
+        for value in ["30", 30 as NSNumber, try #require(unsafe AXValueCreate(.cgSize, &noNumbers.size))] as [AnyObject] {
+            assertEquals(Ax.sizeAttr.getter(value), nil)
+        }
+        assertEquals(axRect(of: CountingAxElement([kAXPositionAttribute: "1 2", kAXSizeAttribute: size])), nil)
+        assertEquals(Ax.sizeAttr.getter(sizeValue), size)
+    }
+
     /// One value per attribute, or none: values that aren't one per attribute could land on the wrong attributes
     @Test func testTheValuesAreOnePerAttributeOrNone() throws {
         var error = AXError.noValue
