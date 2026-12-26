@@ -115,8 +115,14 @@ struct Repository {
         for rpath in nonPortableRpaths(try output(["xcrun", "objdump", "--macho", "--rpaths", "--no-leading-headers", "--arch", "all", bundledCli.path])) {
             try run(["install_name_tool", "-delete_rpath", rpath, bundledCli.path])
         }
+        try linkFormerCliName(in: app)
         try sign(app, plan.codesignIdentity, plan.signing, entitlements: root.appending(path: "resources/AeroSpace.entitlements"))
     }
+}
+
+/// Relative: the app can be anywhere
+func linkFormerCliName(in app: URL) throws {
+    try FileManager.default.createSymbolicLink(atPath: app.appending(path: formerCliPathInBundle).path, withDestinationPath: cliName)
 }
 
 /// Signs what is in the bundle before the bundle, which seals it

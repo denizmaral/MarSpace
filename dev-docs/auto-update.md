@@ -173,10 +173,11 @@ started anew, so one click while offline doesn't cost the wait that covers "Open
   reached, not polled.
 - After part 3 a relaunch still loses MarSpace fullscreen and the binding mode.
 
-## The `aerospace` CLI
+## The `marspace` CLI
 
-The release puts it into the bundle, `Contents/Helpers/aerospace`, sealed by the app's signature; an update replaces both
-at once. The user links it once: `ln -sf /Applications/MarSpace.app/Contents/Helpers/aerospace <where the copy is>`.
+The release puts it into the bundle, `Contents/Helpers/marspace`, sealed by the app's signature; an update replaces both
+at once. The user links it once: `ln -sf /Applications/MarSpace.app/Contents/Helpers/marspace <where the copy is>`.
+`Contents/Helpers/aerospace`, its former name, is a link to it (`formerCliPathInBundle`): the links that users made before lead there, and an update must not break them.
 
 Who keeps the copy that the release notes told them to make: it goes stale at the first update. While
 `SOCKET_PROTOCOL_VERSION` is equal, commands work, and the warning appears only with `--version` or when a command fails.

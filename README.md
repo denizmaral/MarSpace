@@ -7,7 +7,7 @@ them and between workspaces with the keyboard, or just by moving the mouse.
 
 MarSpace is built on [AeroSpace](https://github.com/nikitabobko/AeroSpace) by Nikita Bobko and its contributors
 (MIT license, see [LICENSE.txt](./LICENSE.txt)). It keeps AeroSpace's tree of windows, its emulated workspaces (no
-need to disable SIP) and its `aerospace` CLI, and replaces the config file with a window: a live map of your workspaces, with the settings beside it.
+need to disable SIP) and its `marspace` CLI, and replaces the config file with a window: a live map of your workspaces, with the settings beside it.
 
 ![MarSpace: three windows in a dwindle layout, the focused one with a gradient border, and the menu bar panel with the workspaces and their apps](./docs/screenshots/desktop.png)
 
@@ -19,7 +19,7 @@ need to disable SIP) and its `aerospace` CLI, and replaces the config file with 
   Changes apply right away, and invalid ones are shown where they are and left out until they're fixed.
 - **Shortcuts on a drawing of your keyboard.** Hold the modifier keys and see what each key does, with the labels of your
   keyboard layout (QWERTY, QWERTZ, AZERTY, Dvorak, …). Click a key to change it. What it does is picked in
-  a search over all actions; any `aerospace` command is still possible as a custom one.
+  a search over all actions; any `marspace` command is still possible as a custom one.
 - **One rule for all workspace shortcuts.** For example ⌃⌥ plus the workspace's key goes there, ⌃⌥⇧ moves the window
   there, for every workspace named with one key.
 - **Window rules with an app picker.** For example "Terminal opens a window: move it to workspace T", or "Zen opens a
@@ -56,11 +56,11 @@ MarSpace needs macOS 26 or later. It's built from source, with Xcode and Swift 6
 swift run -c release ReleaseTool build --codesign-identity <your code signing identity>
 ```
 
-This builds `.release/MarSpace.app`: move it to `/Applications`. The `aerospace` CLI is in the app; link it into a
+This builds `.release/MarSpace.app`: move it to `/Applications`. The `marspace` CLI is in the app; link it into a
 folder in your `PATH`, for example:
 
 ```
-ln -sf /Applications/MarSpace.app/Contents/Helpers/aerospace /usr/local/bin/aerospace
+ln -sf /Applications/MarSpace.app/Contents/Helpers/marspace /usr/local/bin/marspace
 ```
 
 On the first launch, MarSpace asks for the permission to move windows,
@@ -69,9 +69,9 @@ Override, for all apps. See [dev-docs/development.md](./dev-docs/development.md)
 
 ## Compatibility
 
-MarSpace has its own bundle id (`com.denizmaral.MarSpace`). Its CLI keeps AeroSpace's name and commands (`aerospace`),
-so scripts keep working with MarSpace's CLI (`Contents/Helpers/aerospace` in the app); AeroSpace's own CLI doesn't reach
-MarSpace. Every command is documented in [docs](./docs) (`aerospace-<command>.adoc`) and has `--help`. Don't run
+MarSpace has its own bundle id (`com.denizmaral.MarSpace`). Its CLI is `marspace`, with AeroSpace's commands. The app also has it under its
+former name, AeroSpace's: scripts that call `aerospace` keep working with `Contents/Helpers/aerospace`. AeroSpace's own CLI doesn't reach
+MarSpace. Every command is documented in [docs](./docs) (`marspace-<command>.adoc`) and has `--help`. Don't run
 MarSpace and AeroSpace at the same time.
 
 ## Contributing

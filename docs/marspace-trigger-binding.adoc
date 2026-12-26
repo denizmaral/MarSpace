@@ -1,0 +1,47 @@
+= marspace-trigger-binding(1)
+include::util/man-attributes.adoc[]
+:manname: marspace-trigger-binding
+// tag::purpose[]
+:manpurpose: Trigger AeroSpace binding as if it was pressed by user
+// end::purpose[]
+
+// =========================================================== Synopsis
+== Synopsis
+[verse]
+// tag::synopsis[]
+marspace trigger-binding [-h|--help] --mode <mode-id> [--] <binding>
+
+// end::synopsis[]
+
+// =========================================================== Description
+== Description
+
+// tag::body[]
+{manpurpose}
+
+You can use marspace-config command to inspect available bindings: +
+`marspace config --get mode.main.binding --keys`
+
+// =========================================================== Options
+include::util/conditional-options-header.adoc[]
+
+-h, --help:: Print help
+--mode <mode-id>:: Mode to search `<binding>` in
+
+// =========================================================== Arguments
+include::util/conditional-arguments-header.adoc[]
+
+<binding>:: Binding to trigger
+
+// =========================================================== Examples
+include::util/conditional-examples-header.adoc[]
+
+* Run alphabetically first binding of the settings (useless and synthetic example): +
+`marspace trigger-binding --mode main "$(marspace config --get mode.main.binding --keys | head -1)"`
+* Trigger `alt-tab` binding: +
+`marspace trigger-binding --mode main alt-tab`
+
+// end::body[]
+
+// =========================================================== Footer
+include::util/man-footer.adoc[]

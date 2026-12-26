@@ -200,7 +200,7 @@ enum Action: Codable, Sendable, Hashable {
     }
 
     /// The engine command. A typed action builds it from its values, nothing is parsed; its words are kept for what the
-    /// command prints (e.g. `aerospace config`, the logs). A custom command line is parsed
+    /// command prints (e.g. `marspace config`, the logs). A custom command line is parsed
     @MainActor var command: ParsedCmd<Shell<any Command>> {
         guard let first = attemptedFirst?.command else { return ownCommand }
         return first.flatMap { first in ownCommand.map { .or([first, $0]) } }

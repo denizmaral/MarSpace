@@ -41,6 +41,7 @@ struct BuildTest {
         let error = #expect(throws: ReleaseError.self) { try validateLayout(fixture.folder.appending(path: "MarSpace.app")) }
         let message = error.map(\.description) ?? ""
         #expect(message.contains("missing: \(cliPathInBundle)"))
+        #expect(message.contains("missing: \(formerCliPathInBundle)"))
         #expect(message.contains("unexpected: Contents/unexpected"))
     }
 }

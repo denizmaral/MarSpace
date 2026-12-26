@@ -1,7 +1,7 @@
 = Socket protocol
 
-This page documents the client-server socket protocol that the `aerospace` CLI uses to talk to the running MarSpace server.
-It is intended for people who want to integrate with MarSpace from a custom client (e.g. a status bar, an editor plugin, a script in a language without an `aerospace` wrapper).
+This page documents the client-server socket protocol that the `marspace` CLI uses to talk to the running MarSpace server.
+It is intended for people who want to integrate with MarSpace from a custom client (e.g. a status bar, an editor plugin, a script in a language without an `marspace` wrapper).
 
 [#socket-location]
 === Socket location
@@ -75,8 +75,8 @@ The request payload is a JSON object with the following fields:
 
 | `args`
 | array of strings
-| The CLI arguments as you would pass them to `aerospace`, *excluding* the program name itself.
-For example, `["workspace", "1"]` is the wire form of `aerospace workspace 1`.
+| The CLI arguments as you would pass them to `marspace`, *excluding* the program name itself.
+For example, `["workspace", "1"]` is the wire form of `marspace workspace 1`.
 To send the `subscribe` command, pass `["subscribe", ...]` here.
 
 | `stdin`
@@ -116,7 +116,7 @@ The reply to a one-shot command is a JSON object:
 
 | `exitCode`
 | signed 32-bit integer
-| `0` on success, non-zero on failure. Mirrors what the `aerospace` CLI would have exited with.
+| `0` on success, non-zero on failure. Mirrors what the `marspace` CLI would have exited with.
 
 | `stdout`
 | string
@@ -134,14 +134,14 @@ The reply to a one-shot command is a JSON object:
 [#socket-subscribe]
 === Subscribe mode
 
-When the client sends a request with `args` starting with `"subscribe"`, the server enters event-streaming mode. The remaining `args` follow the same syntax as the xref:./commands.adoc#subscribe[`aerospace subscribe`] CLI command (`--all`, `--no-send-initial`, or an explicit list of event types).
+When the client sends a request with `args` starting with `"subscribe"`, the server enters event-streaming mode. The remaining `args` follow the same syntax as the xref:./commands.adoc#subscribe[`marspace subscribe`] CLI command (`--all`, `--no-send-initial`, or an explicit list of event types).
 
 After accepting the subscription, the server writes framed JSON objects in the same length-prefixed format as `ServerAnswer`. The server keeps writing until the connection is closed.
 
 [#socket-example]
 === End-to-end example
 
-A minimal Python client that runs `aerospace list-workspaces --focused`:
+A minimal Python client that runs `marspace list-workspaces --focused`:
 
 [source,python]
 ----

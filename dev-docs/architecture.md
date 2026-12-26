@@ -5,7 +5,7 @@
 - `Sources/AppBundle`: the server, `MarSpace.app`. Nearly all the code, as an SPM library
 - `Sources/AeroSpaceApp`: the tiny entry point that `xcode/AeroSpace.xcodeproj` wraps into the app bundle (SPM can't
   build app bundles). The Xcode project is generated from `xcode/project.yml`
-- `Sources/Cli`: the `aerospace` CLI client, built with SPM only
+- `Sources/Cli`: the `marspace` CLI client, built with SPM only
 - `Sources/Common`: shared by the client and the server, mostly the parsing of command arguments
 - `Sources/PrivateApi`: the one private call, `_AXUIElementGetWindow`
 - `Sources/AppUpdate`: what the app and the release tool know about releases: where they are, versions, which code may
@@ -15,7 +15,7 @@
 
 ## Client and server
 
-`aerospace` is the client, `MarSpace.app` the server. They talk over a Unix socket (see
+`marspace` is the client, `MarSpace.app` the server. They talk over a Unix socket (see
 [socket-protocol.adoc](./socket-protocol.adoc)). For every CLI command:
 
 1. The client parses the arguments, reports errors, and prints `--help` itself
@@ -40,7 +40,7 @@ shortcut, a window rule or an automation does; `.custom` is the escape hatch for
 - `CmdKind` (`Common/cmdArgs/cmdArgsManifest.swift`) lists all commands. Their arguments are parsed in
   `Common/cmdArgs/impl/`, they run in `AppBundle/command/impl/`
 - Checklist for a new command:
-  - its documentation in `docs/aerospace-<command>.adoc` (the CLI help is generated from it: run `generate.sh`)
+  - its documentation in `docs/marspace-<command>.adoc` (the CLI help is generated from it: run `generate.sh`)
   - do `--window-id` and `--workspace` make sense for it?
   - an `Action` case, if it should be pickable in the window, else its reason in `ActionKindTest`
 

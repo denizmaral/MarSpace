@@ -37,18 +37,18 @@ if test $generate_cmd_help = 1; then
 fi
 
 entries() {
-    for file in docs/aerospace-*.adoc; do
+    for file in docs/marspace-*.adoc; do
         if grep -q 'exec-and-forget' <<< "$file"; then
             continue
         fi
-        subcommand=$(basename "$file" | sed 's/^aerospace-//' | sed 's/\.adoc$//')
+        subcommand=$(basename "$file" | sed 's/^marspace-//' | sed 's/\.adoc$//')
         desc="$(grep :manpurpose: "$file" | sed -E 's/:manpurpose: //')"
         echo "    [\"  $subcommand\", \"$desc\"],"
     done
 }
 
 cat <<EOF > ./Sources/Cli/subcommandDescriptionsGenerated.swift
-// FILE IS GENERATED FROM docs/aerospace-*.adoc files
+// FILE IS GENERATED FROM docs/marspace-*.adoc files
 // TO REGENERATE THE FILE RUN generate.sh
 
 let subcommandDescriptions = [

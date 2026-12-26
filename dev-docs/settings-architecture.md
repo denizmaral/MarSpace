@@ -67,7 +67,7 @@ after it stays, on purpose:
   commands are the one implementation of every action (the settings don't implement anything twice)
 - **`Config` as the snapshot that the engine reads**, with the engine's names (`onWindowDetected`, `persistentWorkspaces`):
   it holds only what the settings can express (phase 6), nothing of the TOML format
-- **The CLI for scripts**: `aerospace config --get mode…`, `list-modes`, `reload-config` print and do what AeroSpace's do,
+- **The CLI for scripts**: `marspace config --get mode…`, `list-modes`, `reload-config` print and do what AeroSpace's do,
   from the snapshot. The key names that they print are those of the CLI (`ctrl-alt-period`, a US keyboard); the settings
   window shows the keys of the keyboard layout of macOS
 

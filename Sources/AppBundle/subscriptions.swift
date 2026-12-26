@@ -2,7 +2,7 @@ import Common
 import Foundation
 import Network
 
-/// A client of `aerospace subscribe`
+/// A client of `marspace subscribe`
 @MainActor
 final class Subscriber {
     /// The events that the client didn't take yet. A client that stopped reading (e.g. a suspended process) is dropped

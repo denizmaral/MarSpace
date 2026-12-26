@@ -6,7 +6,7 @@ import OrderedCollections
 /// The configuration of the engine, compiled from the settings (``SettingsStore``). Until they are applied at startup:
 /// nothing bound, the defaults of the engine
 @MainActor var config = Config()
-/// `aerospace config --config-path`: the settings file
+/// `marspace config --config-path`: the settings file
 @MainActor let configUrl: URL = SettingsRepository.applicationSupport.fileUrl
 
 struct Config: Withable {
