@@ -1,0 +1,10 @@
+{
+  "repeat": 1,
+  "tests": [
+    {
+      "name": "MCP conformance",
+      "run": ["./test-mcp.sh"],
+      "timeout_minutes": 30
+    }
+  ]
+}
