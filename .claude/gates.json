@@ -4,7 +4,8 @@
     {
       "name": "MCP conformance",
       "run": ["./test-mcp.sh"],
-      "timeout_minutes": 30
+      "timeout_minutes": 30,
+      "timeout_reason": "Only against a hang. Each run is in a new worktree, so it builds from nothing: 67 s for the whole package with swift-syntax and all tests (2026-12-27, nice 19, load 15 to 21 on 15 cores, the packages from the cache of SwiftPM). At a load of 115, seen on that Mac the same night, a core has 8 times as much to do: about 9 minutes. That leaves 21 for the test, which talks to a process on the same Mac"
     }
   ]
 }

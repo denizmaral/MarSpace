@@ -55,7 +55,8 @@ The scripts in the repo root do the rest. They need [swiftly](https://github.com
 ```sh
 ./run-debug.sh       # run a debug build of the app (a running MarSpace is turned off meanwhile)
 ./run-cli.sh <args>  # talk to it with the CLI, e.g. ./run-cli.sh list-windows --all
-./test.sh            # everything a review checks: warnings as errors, tests, formatting, lint, unused code
+./test.sh            # warnings as errors, tests, formatting, lint, unused code
+./test-mcp.sh        # the conformance test of the MCP server, which a review checks too
 ```
 
 The first time, macOS asks for the Accessibility permission: MarSpace can't move windows without it. More details are
