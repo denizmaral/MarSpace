@@ -12,7 +12,6 @@ import Synchronization
         processRole = .server
         initServerArgs(arguments)
         if let version = serverArgs.failedUpdate { UpdateController.shared.cameBack(insteadOf: version) }
-        RestartClock.stop()
         await WindowControlPermission.shared.waitUntilGranted_nonCancellable()
         EngineState.shared.mayControlWindows = true
         if isDebug {
@@ -44,6 +43,7 @@ import Synchronization
                 layoutWorkspaces: false,
             )
         }
+        defer { RestartClock.stop() }
         try await runLightSession(.startup, .forceRun) {
             _ = await config.afterStartupCommand.run(.defaultEnv, .emptyStdin)
         }

@@ -35,6 +35,7 @@ enum UpdateState: Equatable {
         switch self {
             case .installing(let update): .swapAndRelaunch(update)
             case .ready(let update): .discard(update) // The user didn't ask for it yet
+            // What `.downloading` has on the disk by then is in a folder that macOS empties. An image that is mounted just then stays, unseen, until the Mac restarts
             case .idle, .checking, .available, .downloading, .failed: .nothing
         }
     }

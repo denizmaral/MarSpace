@@ -10,41 +10,47 @@ final class UpdateNotification: NSObject, UNUserNotificationCenterDelegate {
     /// What the user was told already. No setting: a state
     private static let told = "toldAboutVersion"
     private let defaults: UserDefaults
-    private let post: @MainActor (_ title: String, _ text: String) -> Void
+    private let post: Post
     private let open: @MainActor () -> Void
+
+    /// - Returns: whether the user allows notifications
+    typealias Post = @MainActor (_ title: String, _ text: String) async throws -> Bool
 
     init(
         defaults: UserDefaults = .standard,
-        post: @escaping @MainActor (_ title: String, _ text: String) -> Void = UpdateNotification.post,
+        post: @escaping Post = UpdateNotification.post,
         open: @escaping @MainActor () -> Void = { WindowController.shared.show(.updates) },
     ) {
         (self.defaults, self.post, self.open) = (defaults, post, open)
     }
 
-    func tell(_ release: Release) {
-        if defaults.string(forKey: Self.told) == release.version.description { return }
-        defaults.set(release.version.description, forKey: Self.told)
-        post("\(aeroSpaceAppName) \(release.version) is available", "Click to see it. Nothing is installed without you.")
+    func tell(_ release: Release) async {
+        let version = release.version.description
+        if defaults.string(forKey: Self.told) == version { return }
+        do {
+            // One that wasn't shown is told with the next check
+            guard try await post("\(aeroSpaceAppName) \(version) is available", "Click to see it. Nothing is installed without you.") else { return }
+            defaults.set(version, forKey: Self.told)
+        } catch {
+            updateLogger.error("no notification: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
     /// macOS asks the user for the permission here: when there is something to say for the first time
-    private static func post(_ title: String, _ text: String) {
+    private static func post(_ title: String, _ text: String) async throws -> Bool {
         let center = UNUserNotificationCenter.current()
-        center.delegate = shared
-        Task.startUnstructured { @MainActor in
-            do {
-                guard try await center.requestAuthorization(options: [.alert]) else { return }
-                let content = UNMutableNotificationContent()
-                (content.title, content.body) = (title, text)
-                try await center.add(UNNotificationRequest(identifier: told, content: content, trigger: nil))
-            } catch {
-                updateLogger.error("no notification: \(error.localizedDescription, privacy: .public)")
-            }
-        }
+        guard try await center.requestAuthorization(options: [.alert]) else { return false }
+        let content = UNMutableNotificationContent()
+        (content.title, content.body) = (title, text)
+        try await center.add(UNNotificationRequest(identifier: told, content: content, trigger: nil))
+        return true
     }
 
     /// A click on a notification of an earlier run: macOS tells it to who listens at the launch
     func listen() { if case .developmentBuild = UpdateSupport.ofThisCopy {} else { UNUserNotificationCenter.current().delegate = self } }
+
+    /// Otherwise macOS shows none while the window of MarSpace is in front
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions { [.banner, .list] }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async { await wasClicked() }
 

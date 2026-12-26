@@ -111,10 +111,15 @@ struct RelaunchTest {
     }
 
     /// launchd ends the process group of a MarSpace that was started at login together with it
-    @Test func testAProcessThatIsStartedHasItsOwnGroup() throws {
-        let process = Process()
-        process.executableURL = URL(filePath: "/bin/sleep")
-        process.arguments = ["60"]
+    @Test func testTheHelperHasAProcessGroupOfItsOwn() throws {
+        let apps = try Apps()
+        defer { apps.remove() }
+        let binaries = apps.update.oldApp.appending(path: "Contents/MacOS")
+        try FileManager.default.createDirectory(at: binaries, withIntermediateDirectories: true)
+        try Data("#!/bin/sh\nexec /bin/sleep 60\n".utf8).write(to: binaries.appending(path: "MarSpace"))
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binaries.appending(path: "MarSpace").path)
+        let request = RelaunchRequest(parent: myPid, app: apps.installed, options: LaunchOptions(), outcome: .swapped(apps.update))
+        let process = try request.process(from: apps.update.oldApp, executable: "MarSpace")
         try process.run()
         defer { process.terminate() }
         assertEquals(getpgid(process.processIdentifier), process.processIdentifier)

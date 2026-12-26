@@ -70,6 +70,7 @@ public enum DiskImage {
         (try? URL(filePath: folder.path).resourceValues(forKeys: [.isVolumeKey]))?.isVolume == true
     }
 
+    /// Deprecated in macOS 27. Why the app keeps it for now, and what a user would see without it: "Failure cases" in `dev-docs/auto-update.md`
     private static func hdiutil(_ command: String, _ arguments: String..., output: Pipe? = nil) async throws(DiskImageError) {
         // Quiet, it doesn't write the answer that is asked for either
         let end = await Process.run(URL(filePath: "/usr/bin/hdiutil"), [command] + (output == nil ? ["-quiet"] : []) + arguments, output: output, deadline: deadline)

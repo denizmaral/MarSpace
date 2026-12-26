@@ -52,13 +52,14 @@ struct PanelMouseTest {
 
     /// - Parameter change: of the desk that ``withPanelDesk(style:favorites:_:)`` sets up, before the panel opens
     private func withThePanel(
-        style: MenuBarStyle = .workspaceApps, page: PanelModel.Page = .workspaces, on change: () -> Void = {}, _ body: (Panel) async throws -> Void,
+        style: MenuBarStyle = .workspaceApps, page: PanelModel.Page = .workspaces, updates: UpdateController = .shared, on change: () -> Void = {},
+        _ body: (Panel) async throws -> Void,
     ) async throws {
         try await withPanelDesk(style: style) {
             change()
             Desk.shared.takePicture()
             let taken = ExitsForTest()
-            let model = PanelModel(page: page, exits: taken.exits)
+            let model = PanelModel(updates: updates, page: page, exits: taken.exits)
             let keyboard = BorrowedKeyboard { TestApp.shared.pid }
             let window = PanelWithoutTheKeyboard(model, maxHeight: 1029, keyboard: keyboard)
             taken.whenClosed = { [weak window] in window?.end($0) }
@@ -66,6 +67,44 @@ struct PanelMouseTest {
             window.setContentSize(try #require(window.contentView).fittingSize)
             try await body(Panel(window: window, model: model, mouse: try await WindowMouse(window), taken: taken, keyboard: keyboard))
         }
+    }
+
+    // MARK: - A new version
+
+    /// The row is there while there is something to do about a new version, and its button does it
+    @Test func testAClickUpdatesMarSpace() async throws {
+        let world = UpdateWorld()
+        let updates = world.updates()
+        try await withThePanel(updates: updates) { panel in
+            #expect(throws: (any Error).self) { try panel.mouse.frame(of: "Check Now") }
+        }
+        updates.checkNow()
+        await world.answer(.success(UpdateWorld.release("1.0.1")))
+        world.showsFullscreenSpace = true
+        try await withThePanel(updates: updates) { panel in
+            try await panel.mouse.click(try panel.mouse.middle(of: "Update and Restart"))
+            await world.settle()
+            assertEquals(world.staged, ["1.0.1"])
+            assertEquals(updates.state, .ready(UpdateWorld.update("1.0.1")))
+        }
+        world.showsFullscreenSpace = false
+        try await withThePanel(updates: updates) { panel in
+            try await panel.mouse.click(try panel.mouse.middle(of: "Restart"))
+            assertEquals(world.quits, 1)
+        }
+        await world.end(updates)
+    }
+
+    @Test func testAClickChecksAgainAfterAFailure() async throws {
+        let world = UpdateWorld()
+        let updates = world.updates()
+        updates.cameBack(insteadOf: "1.0.1")
+        try await withThePanel(updates: updates) { panel in
+            try await panel.mouse.click(try panel.mouse.middle(of: "Check Now"))
+            await world.settle()
+            assertEquals(world.checks, [.now])
+        }
+        await world.end(updates)
     }
 
     // MARK: - The workspaces
