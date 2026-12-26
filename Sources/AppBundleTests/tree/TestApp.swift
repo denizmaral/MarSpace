@@ -1,20 +1,22 @@
 @testable import AppBundle
 import Common
+import Foundation
 
 final class TestApp: AbstractApp {
     let pid: Int32
     let rawAppBundleId: String?
-    let name: String?
     let execPath: String? = nil
-    let bundlePath: String? = nil
+    let name: String?
+    let bundleUrl: URL?
     @MainActor
     static let shared = TestApp(pid: 0)
 
     /// Another app than ``shared``: every pid once at a time
-    init(pid: Int32) {
+    init(pid: Int32, name: String? = nil, bundleUrl: URL? = nil) {
         self.pid = pid
         self.rawAppBundleId = "com.denizmaral.MarSpace.test-app"
-        self.name = rawAppBundleId
+        self.name = name ?? rawAppBundleId
+        self.bundleUrl = bundleUrl
     }
 
     /// The apps that don't answer are those of this app, not of the engine that all tests share
@@ -52,6 +54,6 @@ final class TestApp: AbstractApp {
         guard let window = windows.first(where: { $0.windowId == windowId }) as? TestWindow else { return nil }
         window.titleReadsForTest += 1
         try await beforeATitleForTest?()
-        return window.description
+        return window.titleForTest ?? window.description
     }
 }

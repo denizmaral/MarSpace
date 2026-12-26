@@ -27,9 +27,8 @@ final class MacApp: AbstractApp {
 
     /// Asked when the app is registered, when it's activated and when it opens a window (see ``refreshName()``)
     /*conforms*/ private(set) var name: String?
-    let bundleUrl: URL?
+    /*conforms*/ let bundleUrl: URL?
     /*conforms*/ var execPath: String? { nsApp.executableURL?.path }
-    /*conforms*/ var bundlePath: String? { bundleUrl?.path }
 
     // todo think if it's possible to integrate this global mutable state to AeroSpace issue #1215
     //      and make deinitialization automatic in deinit

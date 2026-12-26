@@ -26,7 +26,7 @@ enum ScrollAnimation {
         let fitting: TileFitting?
     }
 
-    private static let duration: Duration = .milliseconds(220)
+    static let duration: Duration = .milliseconds(220)
     private static var slides: [OpaqueWindowId: Slide] = [:]
     private static var task: Task<Void, Never>? = nil
     /// The frames that are sent are the ones of the slides: they don't end them
@@ -60,7 +60,7 @@ enum ScrollAnimation {
                 if Task.isCancelled { return }
                 let progress = min(1, (ContinuousClock.now - start) / duration)
                 if progress >= 1 { break }
-                let eased = 1 - pow(1 - progress, 3) // Ease out
+                let eased = Self.eased(progress)
                 for slide in slides.values {
                     if slide.window.windowId == currentlyManipulatedWithMouseWindowId { // The user took it
                         stop(slide.window)
@@ -78,6 +78,9 @@ enum ScrollAnimation {
             }
         }
     }
+
+    /// The part of the way that a slide has gone after a part of its time: fast and then slower
+    static func eased(_ progress: Double) -> Double { 1 - pow(1 - progress, 3) }
 
     private static func write(_ body: () -> Void) {
         isWriting = true

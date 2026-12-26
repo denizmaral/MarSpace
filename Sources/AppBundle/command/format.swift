@@ -201,7 +201,7 @@ extension FormatVar {
                     case .appName: .success(.string(a.name ?? "NULL-APP-NAME"))
                     case .appPid: .success(.int(a.pid))
                     case .appExecPath: .success(.string(a.execPath ?? "NULL-APP-EXEC-PATH"))
-                    case .appBundlePath: .success(.string(a.bundlePath ?? "NULL-APP-BUNDLE-PATH"))
+                    case .appBundlePath: .success(.string(a.bundleUrl?.path ?? "NULL-APP-BUNDLE-PATH"))
                 }
             default: break
         }
