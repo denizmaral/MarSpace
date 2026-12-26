@@ -20,9 +20,11 @@ extension ReleaseAsset {
     /// Downloads the file of the release into the folder. One that has another size than the release says isn't kept, and one that gets larger
     /// is stopped on the way
     ///
+    /// - Parameter name: of the file, e.g. the one that the release gives it
     /// - Parameter progress: the part that has arrived, 0 to 1. Called for each percent, on a thread of the session
     public func download(
         into folder: URL,
+        as name: String,
         _ configuration: URLSessionConfiguration = ReleaseFeed.sessionConfiguration(.now),
         progress: @escaping @Sendable (Double) -> Void = { _ in },
     ) async throws(ReleaseDownloadError) -> URL {

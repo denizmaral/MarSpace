@@ -9,14 +9,32 @@ public enum ProcessEnd: Equatable, Sendable {
     case tookTooLong
 }
 
+/// What a process writes to its standard output, however much it is. A pipe holds 64 KB, then the process waits until somebody reads
+public struct ProcessOutput {
+    fileprivate let file: FileHandle
+
+    /// The file loses its name at once: it's gone when nobody has it open anymore
+    public init() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try Data().write(to: url, options: .withoutOverwriting)
+        file = try FileHandle(forUpdating: url)
+        try FileManager.default.removeItem(at: url)
+    }
+
+    public func read() throws -> Data {
+        try file.seek(toOffset: 0)
+        return try file.readToEnd() ?? Data()
+    }
+}
+
 extension Process {
-    /// - Parameter output: what the process writes to its standard output. It's read after the end: nothing that is longer than a pipe holds (64 KB)
+    /// - Parameter output: has what the process wrote after the end
     /// - Parameter deadline: the process is stopped after it
-    public static func run(_ executable: URL, _ arguments: [String], output: Pipe? = nil, deadline: Duration) async -> ProcessEnd {
+    public static func run(_ executable: URL, _ arguments: [String], output: ProcessOutput? = nil, deadline: Duration) async -> ProcessEnd {
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
-        if let output { process.standardOutput = output }
+        if let output { process.standardOutput = output.file }
         let start = ContinuousClock.now
         let watchdog = Task.startUnstructured {
             try await Task.sleep(for: deadline)

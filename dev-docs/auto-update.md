@@ -287,8 +287,9 @@ replaced by a new certificate of the team.
 | Signed differently, damaged, tampered with | nothing mounted or swapped; `.failed(.wrongSigner)` |
 | Version not the release's, or not newer | refused: a feed can't bring back an old release |
 | Disk full, mount or copy fails, staging folder purged | staging removed, installed app untouched |
-| MarSpace quits while it downloads or unpacks | nothing is installed. The folder stays until macOS empties the folder for temporary files, an image that was being copied (seconds) stays mounted, unseen and read only, until the Mac restarts |
+| MarSpace quits while it downloads or unpacks | nothing is installed. The folder stays until macOS empties the folder for temporary files, an image that was being copied (seconds) stays mounted, unseen and read only: the first update after macOS has removed its file gives it back, or a restart of the Mac |
 | Something reads the image when the app is copied (Spotlight, a virus scanner) | it's detached by force, by its device: the copy is complete. By its folder macOS doesn't find an image that is unmounted, but still attached |
+| A program has the device of the image open (seen once, on a busy Mac) | macOS refuses to detach it by force too. The update goes on, the copy is complete. The image stays attached, unseen, with the space of its file, and the next update gives it back: `DiskImage.withMounted` first looks for images of the user with the name of its own (`UpdateInstaller.imageName`, frozen) whose file is gone. The release tool has a name of its own too |
 | A later macOS has no `hdiutil` anymore: deprecated in 27, for `diskutil image attach` and `diskutil eject` | `.failed(.staging)`: "It couldn't be unpacked", with the link "Download It Yourself". The app keeps it for now, because the way to an update has to work on macOS 26 too. On 27.2 `diskutil image attach --plist --nobrowse --readOnly --mountPoint` works and names the devices otherwise (`disk10`, not `/dev/disk10`); on 26 nobody has tried it here. The change is due once it was tried there, or when 27 is the minimum |
 | App folder not writable, read-only volume (the disk image, or the copy that macOS runs of an app that was never moved) | `.byHand`, before any download |
 | The second verification (at exit) or the swap fails | old app stays; MarSpace comes back: the helper opens it with `--update-failed` |
@@ -304,7 +305,7 @@ how many, the check its HTTP status. An error above the limit of the step:
 | `UpdateStep.limit` | Value | Source |
 |---|---|---|
 | `.verification` | 1 s | 82 ms measured for the app of 0.0.7 |
-| `.staging` (mount, copy, detach) | 30 s | 0.8 to 3.4 s measured, 10.9 s for the first mount of an image |
+| `.staging` (give back what was left, mount, copy, detach) | 30 s | 0.8 to 9.8 s measured, the longest on a busy Mac; 10.9 s for the first mount of an image. In it: 80 ms for the list of 148 attached images, 1.1 to 1.6 s for a forced detach that is refused |
 | `.swap` | 100 ms | 0.4 to 0.6 ms measured |
 
 The relaunched app logs the time from the swap until the windows are arranged again (`RestartClock`, in the user defaults: a new version doesn't get to know it
@@ -339,12 +340,12 @@ given to the check.
 | 1 | `ReleaseCheckTest` | publish refuses a build the previous app's requirement refuses; only the override passes it; an identity without a Developer ID Application certificate is refused |
 | 1 | `NotarizationTest` | nothing is published unless the answer is `Accepted` and the ticket is stapled; a refusal prints the log; a stapled image that fails the requirement isn't published; `--dry-run` publishes nothing. The answers are written after `notarytool`'s format, none is recorded yet (live check 12) |
 | 1 | `SigningTest` | a release is signed with the hardened runtime, the app with the entitlements of the repository and without `get-task-allow` |
-| 2 | `UpdateInstallerTest`, `ReleaseDownloadTest` | stages from a disk image that a test server sends; an image or an app of somebody else is refused, the image before it's mounted; older or mismatching version refused; a bundle that needs a newer macOS is a typed failure; a file of another size isn't kept; an app that was changed or removed after its check isn't swapped; nothing is left of a refused release |
+| 2 | `UpdateInstallerTest`, `ReleaseDownloadTest` | stages from a disk image that a test server sends; an image or an app of somebody else is refused, the image before it's mounted; older or mismatching version refused; a bundle that needs a newer macOS is a typed failure; a file of another size isn't kept; an app that was changed or removed after its check isn't swapped; nothing is left of a refused release; the image that an earlier update left is given back |
 | 2 | `UpdateSupportTest` | each reason |
 | 2 | `UpdateControllerTest` | `.manual` never asks by itself; `.notify` downloads on a click only; `.byHand` never downloads; a release for a newer macOS isn't downloaded; a check by itself leaves the state as it is while it waits and until it answers; "Check now" is `.checking` and replaces it; a failed "Check now" leaves the check by itself waiting or scheduled; a failed check is in the state and is retried; a refused release isn't fetched again |
 | 2 | `UpdateNotificationTest` | one notification per version, also after a restart; one that macOS didn't take is told again |
 | 2 | `PanelMouseTest`, `WindowPagesTest` | the panel has the row only while there is something to do about a new version; clicks on its buttons check, install and restart; the window goes to the row, wherever it is on its page |
-| 2 | `DiskImageTest` | an image is unmounted while something reads it, and after a failure |
+| 2 | `DiskImageTest` | an image is unmounted while something reads it, and after a failure; one that macOS is busy with doesn't undo what was done with it, and is given back later |
 | 2 | `UpdateControllerTest`, `UpdateWordsTest` | a fullscreen Space blocks a click, the row says why, and nothing restarts later |
 | 2 | `UpdateControllerTest` | a quit while idle, available or ready doesn't swap; a failed swap brings the old app back |
 | 2 | `TerminationTest` | the exit action runs after `beforeTermination()`, once. No test ends its process with `die()`: that it swaps nothing is in `terminationHandler`, which it calls and which knows no updater |

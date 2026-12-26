@@ -72,7 +72,8 @@ extension Repository {
         let app = try await build(BuildPlan(codesignIdentity: options.codesignIdentity, version: version.description, signing: .release))
         try await withTemporaryFolder { folder in
             try await step("The signature of release \(latest.version)") {
-                let download = try await latest.asset.download(into: folder)
+                // A name of its own, see `DiskImage.withMounted`
+                let download = try await latest.asset.download(into: folder, as: "\(stableAeroSpaceAppId).latest-release")
                 say("    \(latest.asset.name): \(latest.asset.size) bytes")
                 try await withApp(in: download, latest.asset.kind) { previous in
                     try checkSigningIdentity(of: app, updating: previous, options.signingIdentityChange)

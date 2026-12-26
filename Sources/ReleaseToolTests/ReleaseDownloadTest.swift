@@ -16,7 +16,7 @@ struct ReleaseDownloadTest {
         var content: Data?
         var failure: ReleaseDownloadError?
         do throws(ReleaseDownloadError) {
-            let file = try await release.asset.download(into: fixture.folder, configuration, progress: progress)
+            let file = try await release.asset.download(into: fixture.folder, as: Self.name, configuration, progress: progress)
             content = try? Data(contentsOf: file)
         } catch {
             failure = error

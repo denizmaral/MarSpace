@@ -13,6 +13,13 @@ struct Fixture {
 
     func remove() { try? FileManager.default.removeItem(at: folder) }
 
+    /// An empty one, with a name that nothing else has
+    func newFolder() throws -> URL {
+        let new = folder.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: new, withIntermediateDirectories: false)
+        return new
+    }
+
     func write(_ content: String, _ path: String) throws {
         let file = folder.appending(path: path)
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)

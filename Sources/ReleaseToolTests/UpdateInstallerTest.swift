@@ -196,5 +196,21 @@ extension DiskImages {
             #expect(await desk.failure(try await desk.release("1.0.1")) == nil)
             #expect(left()?.count == 1)
         }
+
+        /// macOS was busy with it when that update was done, and has its file no more
+        @Test func theImageOfAnEarlierUpdateIsGivenBackWithTheNextOne() async throws {
+            let desk = try Desk()
+            defer { desk.fixture.remove() }
+            let earlier = try await desk.release("1.0.1")
+            let image = try await desk.installer.download(earlier.0.asset, into: desk.fixture.folder, earlier.1) { _ in }
+            #expect(image.lastPathComponent == "com.denizmaral.MarSpace.update.dmg") // Frozen: an older version gave it to its image
+            try await DiskImages.leaveAttached(image, in: desk.fixture).close()
+            try FileManager.default.removeItem(at: image)
+            #expect(try DiskImages.isAttached(image))
+
+            let next = try await desk.release("1.0.1")
+            _ = try await desk.installer.stage(next.0, next.1)
+            #expect(try !DiskImages.isAttached(image))
+        }
     }
 }

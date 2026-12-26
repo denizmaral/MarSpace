@@ -120,6 +120,14 @@ struct WindowControlPermissionTest {
         }
     }
 
+    /// More than a pipe holds: the process would wait for a reader until its deadline
+    @Test func testTheOutputOfAProcess() async throws {
+        let output = try ProcessOutput()
+        let bytes = 1_000_000
+        assertEquals(await Process.run(URL(filePath: "/usr/bin/head"), ["-c", "\(bytes)", "/dev/zero"], output: output, deadline: .seconds(30)), .exited(0))
+        assertEquals(try output.read().count, bytes)
+    }
+
     /// Never the question of the older macOS there: one allowed app would do
     @Test(arguments: [MacOs.Access.someApps, .allApps])
     func testAMacOsThatCanNotBeAskedAboutAllAppsGivesNoAnswer(access: MacOs.Access) {
