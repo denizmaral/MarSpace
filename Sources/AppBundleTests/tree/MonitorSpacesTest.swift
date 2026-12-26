@@ -38,6 +38,33 @@ struct MonitorSpacesTest {
         assertEquals(mainMonitorInfo.space, .desktop)
     }
 
+    /// Settings on the desktop of one monitor, and their window in fullscreen on the other one
+    @Test func testADialogOnAnotherMonitorThanItsWindowInMacosFullscreen() {
+        setTestMonitors([Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080), Rect(topLeftX: 1920, topLeftY: 0, width: 1920, height: 1080)])
+        gcMonitors()
+        let monitors = globalSortedMonitorInfos
+        let (workspace, elsewhere) = (Workspace.get(byName: name), Workspace.get(byName: "elsewhere"))
+        #expect(monitors[0].takeWorkspace(workspace) && monitors[1].takeWorkspace(elsewhere))
+        TestWindow.new(id: 1, parent: elsewhere.macOsNativeFullscreenWindowsContainer)
+        let dialog = TestWindow.new(id: 2, parent: workspace.floatingWindowsContainer)
+        dialog.dialogLink = DialogLink(of: 2, isModal: false, mainWindow: 1, lastFocused: nil)
+        #expect(dialog.focusWindow())
+        assertEquals(monitors[0].space, .desktop)
+        #expect(elsewhere.focusWorkspace())
+        assertEquals(monitors.map(\.space), [.desktop, .macosFullscreen(of: elsewhere)])
+    }
+
+    /// It has the focus on the desktop, and the Space of its window isn't shown
+    @Test func testADialogOnTheDesktopWhileItsWindowIsInMacosFullscreen() {
+        let workspace = Workspace.get(byName: name)
+        let window = TestWindow.new(id: 1, parent: workspace.macOsNativeFullscreenWindowsContainer)
+        let dialog = TestWindow.new(id: 2, parent: workspace.floatingWindowsContainer)
+        dialog.dialogLink = DialogLink(of: 2, isModal: false, mainWindow: 1, lastFocused: nil)
+        window.lifeStatus = .onHiddenSpace
+        #expect(dialog.focusWindow())
+        assertEquals(mainMonitorInfo.space, .desktop)
+    }
+
     /// What the tiles tell where the focus doesn't: those of the other workspaces too, and of this monitor only
     @Test func testTheTilesAreOnAHiddenSpace() {
         setTestMonitors([Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080), Rect(topLeftX: 1920, topLeftY: 0, width: 1920, height: 1080)])

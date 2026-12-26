@@ -53,11 +53,11 @@ private func endTakeover() {
 }
 
 extension Window {
-    /// It's on another workspace than the empty one. Not a window in macOS fullscreen on the same monitor: its Space is what the monitor still shows
+    /// It's on another workspace than the empty one. Not a window in macOS fullscreen on the same monitor, or a dialog over it: that Space is what the monitor still shows
     @MainActor
     fileprivate func hasTheKeyboardInsteadOf(_ empty: Workspace) -> Bool {
         guard let workspace = nodeWorkspace, workspace != empty else { return false }
-        return !(parent is MacosFullscreenWindowsContainer) || workspace.workspaceMonitorInfo.position != empty.workspaceMonitorInfo.position
+        return !isOnTheSpaceOfMacosFullscreen || workspace.workspaceMonitorInfo.position != empty.workspaceMonitorInfo.position
     }
 }
 

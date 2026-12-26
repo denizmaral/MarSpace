@@ -489,6 +489,34 @@ struct FocusFollowsMouseTrackerTest {
         assertEquals(moved(to: 104, at: 1000), .enter)
     }
 
+    /// The user keeps every tile on another Space, and only floating windows are here. That lasts, and the mouse goes from one to the other: a shortcut
+    /// that showed the workspace takes the first one as it is, and cmd-tab to another workspace does too
+    @Test func testTheMouseBetweenFloatingWindowsWhileEveryTileIsOnAnotherSpace() async throws {
+        let desktop = setUpTheDesktop()
+        func floating(_ id: OpaqueWindowId, on workspace: String, x: CGFloat) -> TestWindow {
+            TestWindow.new(id: id, parent: Workspace.get(byName: workspace).floatingWindowsContainer, rect: Rect(topLeftX: x, topLeftY: 100, width: 300, height: 800))
+        }
+        let (a, b) = (floating(7, on: name, x: 50), floating(8, on: name, x: 1000))
+        let (otherA, otherB) = (floating(9, on: "other", x: 50), floating(10, on: "other", x: 1000))
+        try await macOsFocusesInASession(b) { for window in desktop.all { window.lifeStatus = .onHiddenSpace } }
+        assertEquals(mainMonitorInfo.desktop, .withoutItsWindows)
+
+        resetFocusFollowsMouse(because: "a shortcut")
+        assertEquals(moved(to: 100, at: 0), .leave)
+        assertEquals(moved(to: 700, at: 100), .leave) // Between them
+        #expect(a.focusWindow())
+        assertEquals(moved(to: 1100, at: 200), .enter)
+        assertEquals(mouseTracker.checked(real: b, focused: a, focusChanges: focusChangesByOtherMeans, now: at(205)), b)
+
+        try await macOsFocusesInASession(otherA)
+        assertEquals(globalFocus.windowOrNil, otherA)
+        assertEquals(moved(to: 1101, at: 300), .leave) // The window that cmd-tab chose keeps the focus
+        assertEquals(moved(to: 1102, at: 800), .stay)
+        assertEquals(moved(to: 100, at: 900), .leave)
+        assertEquals(moved(to: 1100, at: 1000), .enter)
+        assertEquals(mouseTracker.checked(real: otherB, focused: otherA, focusChanges: focusChangesByOtherMeans, now: at(1005)), otherB)
+    }
+
     /// Two tiles on the workspace of the test, and two on another one
     private struct TwoWorkspaces {
         let left, right, otherLeft, otherRight: TestWindow

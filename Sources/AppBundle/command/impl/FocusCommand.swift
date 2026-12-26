@@ -105,7 +105,7 @@ extension Workspace {
     /// aren't all in sight (one of them fills the workspace, or the columns go on beside the screen), and where there are none
     @MainActor
     fileprivate func windowToEnter(_ direction: CardinalDirection) -> Window? {
-        let isOneInSight = rootTilingContainer.windowThatFillsTheWorkspace != nil || mostRecentWindowRecursive?.parent is MacosFullscreenWindowsContainer
+        let isOneInSight = rootTilingContainer.windowThatFillsTheWorkspace != nil || mostRecentWindowRecursive?.isOnTheSpaceOfMacosFullscreen == true
         if isOneInSight || rootTilingContainer.layout == .scrolling { return nil }
         return findInhabitedLeafWindowRecursive(snappedTo: direction.opposite)
     }

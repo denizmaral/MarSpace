@@ -47,6 +47,16 @@ struct NextMonitorTest {
         assertEquals(focused, 4)
     }
 
+    /// The Space of a window in macOS fullscreen covers the tiles, also while a dialog over that window was used last
+    @Test func testTheFocusComesToTheDialogOverAWindowInMacosFullscreen() async {
+        TestWindow.new(id: 5, parent: right.macOsNativeFullscreenWindowsContainer)
+        let dialog = TestWindow.new(id: 6, parent: right.floatingWindowsContainer)
+        dialog.dialogLink = DialogLink(of: 6, isModal: false, mainWindow: 5, lastFocused: nil)
+        dialog.markAsMostRecentChild()
+        await press(.focus(.right))
+        assertEquals(focused, 6)
+    }
+
     /// The first column can be far beside the screen: the strip stays where it is
     @Test func testTheFocusComesToTheLastUsedColumn() async {
         right.rootTilingContainer.layout = .scrolling

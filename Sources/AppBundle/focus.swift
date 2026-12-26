@@ -195,12 +195,14 @@ extension Window {
     if frozenFocus.workspaceName != _lastKnownFocus.workspaceName {
         _prevFocusedWorkspaceName = _lastKnownFocus.workspaceName
         hasFocusedWorkspaceChanged = true
-        let isBackFromAnotherSpace = wasLastKnownFocusInMacosFullscreen || focus.workspace.workspaceMonitorInfo.desktop == .withoutItsWindows
+        let isWindowComingBack = focus.windowOrNil?.lifeStatus == .onHiddenSpace && focus.workspace.workspaceMonitorInfo.desktop == .withoutItsWindows
+        let isBackFromAnotherSpace = wasLastKnownFocusInMacosFullscreen || isWindowComingBack
         if isBackFromAnotherSpace && isFocusMovedByMacOs {
             // The focus comes back from a window in macOS fullscreen, which may belong to another workspace: its Space was
             // shown (a swipe to it and back). The mouse was over that window, the one under it now is another window
             // like one that it enters. Taken as it is, it wasn't focused until the mouse left it or a click.
-            // The same where MarSpace doesn't know the window in fullscreen (a video): the windows of the desktop aren't back yet, after their focus.
+            // The same where MarSpace doesn't know the window in fullscreen (a video): the windows of the desktop aren't back yet, after their focus,
+            // and neither is the one that has it.
             // Not when a command of MarSpace left the window (a workspace shortcut): the keyboard chose the window, the
             // one under the resting mouse is taken as it is, like after any workspace switch with the keyboard
             focusLogger.info("ffm keeps what it knows: the focus comes back from a window in macOS fullscreen")
