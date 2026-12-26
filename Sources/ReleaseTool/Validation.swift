@@ -25,6 +25,7 @@ private let bundleLayout: Set<String> = [
 private let appLibraries: Set<String> = cliLibraries.union([
     "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
     "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon",
+    "/System/Library/Frameworks/ColorSync.framework/Versions/A/ColorSync",
     "/System/Library/Frameworks/Combine.framework/Versions/A/Combine",
     "/System/Library/Frameworks/CoreAudio.framework/Versions/A/CoreAudio",
     "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
@@ -33,8 +34,10 @@ private let appLibraries: Set<String> = cliLibraries.union([
     "/System/Library/Frameworks/CoreTransferable.framework/Versions/A/CoreTransferable",
     "/System/Library/Frameworks/CryptoKit.framework/Versions/A/CryptoKit",
     "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore",
+    "/System/Library/Frameworks/Security.framework/Versions/A/Security",
     "/System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement",
     "/System/Library/Frameworks/SwiftUI.framework/Versions/A/SwiftUI",
+    "/System/Library/Frameworks/UserNotifications.framework/Versions/A/UserNotifications",
 ])
 private let cliLibraries: Set<String> = [
     "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",

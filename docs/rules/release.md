@@ -15,5 +15,6 @@ paths:
   worked, and with the `TOOLCHAINS` that swiftly sets, `xcodebuild` couldn't read the package.
 - What a release contains depends on `MACOS_MIN_DEPLOYMENT_TARGET`: a change of it is tried with a whole release build. Evidence: with 26
   the compiler no longer adds `libswiftCompatibilitySpan.dylib`, and `Validation.swift` refused the app without it.
-- What the app links depends on the APIs that it uses, too: a change that removes or replaces a part of the UI is tried with a whole release build. Evidence: the last
-  `symbolEffect` went with the old panel, and `Validation.swift` refused the app without `Symbols.framework`. No debug build, test or linter shows it.
+- What the app links depends on the APIs that it uses, too: a change that uses a function of the system for the first time, or removes or replaces a part of the UI, is
+  tried with a whole release build. No debug build, test or linter shows it. Evidence: the last `symbolEffect` went with the old panel, and `Validation.swift` refused the
+  app without `Symbols.framework`; `CGDisplayCreateUUIDFromDisplayID` came with the way back of the workspaces, and it refused the app with `ColorSync.framework`.
