@@ -13,7 +13,7 @@ enum UpdateStep: String {
         switch self {
             case .download: nil
             case .verification: .seconds(1) // 82 ms measured for the app of 0.0.7
-            case .staging: .seconds(30) // Mount, copy, detach: 0.8 to 3.4 s measured, 10.9 s for the first mount of an image
+            case .staging: .seconds(30) // Give back what was left (the list of 148 images: 80 ms), mount, copy, detach: 0.8 to 9.8 s measured, 10.9 s for the first mount of an image
             case .swap: .milliseconds(100) // 0.4 to 0.6 ms measured
         }
     }

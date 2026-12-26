@@ -63,6 +63,9 @@ public struct UpdateInstaller: Equatable, Sendable {
     /// Where the releases wait. nil: where macOS wants it, on the volume of the installed app
     private let stagingArea: URL?
 
+    /// Of every release, frozen: by it a version finds the image that an older one left attached (``DiskImage/withMounted(_:at:_:)``)
+    private static let imageName = "\(stableAeroSpaceAppId).update.dmg"
+
     public init(installed: URL) { self.init(installed: installed, runningMacOS: .running) }
 
     init(installed: URL, runningMacOS: MacOSVersion, stagingArea: URL? = nil) {
@@ -71,7 +74,7 @@ public struct UpdateInstaller: Equatable, Sendable {
 
     /// Downloads the release, checks it, and puts its app on the volume of the installed one
     ///
-    /// - Parameter progress: of the download, see ``ReleaseAsset/download(into:_:progress:)``
+    /// - Parameter progress: of the download, see ``ReleaseAsset/download(into:as:_:progress:)``
     @concurrent
     public func stage(
         _ release: Release,
@@ -117,11 +120,11 @@ public struct UpdateInstaller: Equatable, Sendable {
         }
     }
 
-    private func download(
+    func download(
         _ asset: ReleaseAsset, into folder: URL, _ configuration: URLSessionConfiguration, _ progress: @escaping @Sendable (Double) -> Void,
     ) async throws(InstallFailure) -> URL {
         do throws(ReleaseDownloadError) {
-            return try await asset.download(into: folder, configuration, progress: progress)
+            return try await asset.download(into: folder, as: Self.imageName, configuration, progress: progress)
         } catch {
             throw .download(error)
         }

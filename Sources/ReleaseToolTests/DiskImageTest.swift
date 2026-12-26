@@ -6,7 +6,19 @@ import Testing
 
 /// The tests that make and mount disk images, one after the other: macOS has one queue for the disks of all programs, and each of them can refuse to let go of a
 /// new one while it looks at it (the service of Xcode's simulators does). Ten at once made some fail on a busy Mac
-@Suite(.serialized) enum DiskImages {}
+@Suite(.serialized) enum DiskImages {
+    /// macOS doesn't get the image back: a program reads its device
+    /// - Returns: the program. The image can be given back once it's closed
+    static func leaveAttached(_ image: URL, in fixture: Fixture) async throws -> FileHandle {
+        try await DiskImage.withMounted(image, at: try fixture.newFolder()) { volume in
+            struct Info: Decodable { let DeviceIdentifier: String }
+            let info = try PropertyListDecoder().decode(Info.self, from: Data(try output(["diskutil", "info", "-plist", volume.path]).utf8))
+            return try FileHandle(forReadingFrom: URL(filePath: "/dev/r\(info.DeviceIdentifier)"))
+        }
+    }
+
+    static func isAttached(_ image: URL) throws -> Bool { try output(["hdiutil", "info"]).contains(image.path) }
+}
 
 extension DiskImages {
     struct DiskImageTest {
@@ -30,8 +42,7 @@ extension DiskImages {
             defer { fixture.remove() }
             let app = try fixture.app("app", identifier: stableAeroSpaceAppId, requirement: Self.requirement)
             let image = try await makeDiskImage(of: app, version: try #require(ReleaseVersion("1.2.3")), "-", .local, into: fixture.folder)
-            let folder = fixture.folder.appending(path: "mounted")
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            let folder = try fixture.newFolder()
             var reader: FileHandle?
             defer { try? reader?.close() }
             do {
@@ -44,7 +55,7 @@ extension DiskImages {
                 #expect(bodyFails && (error as? CocoaError)?.code == .fileWriteOutOfSpace, "\(error)")
             }
             #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == [])
-            #expect(try !output(["hdiutil", "info"]).contains(image.path))
+            #expect(try !DiskImages.isAttached(image))
         }
 
         /// Another program unmounted it, or macOS did only the half of it
@@ -53,10 +64,29 @@ extension DiskImages {
             defer { fixture.remove() }
             let app = try fixture.app("app", identifier: stableAeroSpaceAppId, requirement: Self.requirement)
             let image = try await makeDiskImage(of: app, version: try #require(ReleaseVersion("1.2.3")), "-", .local, into: fixture.folder)
-            let folder = fixture.folder.appending(path: "mounted")
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            let folder = try fixture.newFolder()
             try await DiskImage.withMounted(image, at: folder) { _ = try output(["diskutil", "unmount", "force", $0.path]) }
-            #expect(try !output(["hdiutil", "info"]).contains(image.path))
+            #expect(try !DiskImages.isAttached(image))
+        }
+
+        /// A program that has the device open keeps the image, whatever is tried. What the body did counts all the same, and who mounts the next image with this
+        /// name gives it back, once its file is gone: until then it may be in use
+        @Test func anImageThatMacOSIsBusyWithIsGivenBackLater() async throws {
+            let fixture = try Fixture()
+            defer { fixture.remove() }
+            let app = try fixture.app("app", identifier: stableAeroSpaceAppId, requirement: Self.requirement)
+            let made = try await makeDiskImage(of: app, version: try #require(ReleaseVersion("1.2.3")), "-", .local, into: fixture.folder)
+            let name = "\(UUID().uuidString).dmg" // Another run of the tests has images too
+            let (image, next) = (try fixture.newFolder().appending(path: name), try fixture.newFolder().appending(path: name))
+            for copy in [image, next] { try FileManager.default.copyItem(at: made, to: copy) }
+            try await DiskImages.leaveAttached(image, in: fixture).close()
+            #expect(try DiskImages.isAttached(image))
+
+            try await DiskImage.withMounted(next, at: try fixture.newFolder()) { _ in }
+            #expect(try DiskImages.isAttached(image))
+            try FileManager.default.removeItem(at: image)
+            try await DiskImage.withMounted(next, at: try fixture.newFolder()) { _ in }
+            #expect(try !DiskImages.isAttached(image))
         }
 
         @Test func theAppInTheZipOfTheFirstReleases() async throws {
