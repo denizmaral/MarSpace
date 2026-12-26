@@ -9,7 +9,7 @@ MarSpace is built on [AeroSpace](https://github.com/nikitabobko/AeroSpace) by Ni
 (MIT license, see [LICENSE.txt](./LICENSE.txt)). It keeps AeroSpace's tree of windows, its emulated workspaces (no
 need to disable SIP) and its `marspace` CLI, and replaces the config file with a window: a live map of your workspaces, with the settings beside it.
 
-![MarSpace: three windows in a dwindle layout, the focused one with a gradient border, and the menu bar panel with the workspaces and their apps](./docs/screenshots/desktop.png)
+![MarSpace: three windows in a dwindle layout, the focused one with a gradient border, and the menu bar panel with the workspaces and their windows](./docs/screenshots/desktop.png)
 
 ## Highlights
 
@@ -25,6 +25,8 @@ need to disable SIP) and its `marspace` CLI, and replaces the config file with a
 - **Window rules with an app picker.** For example "Terminal opens a window: move it to workspace T", or "Zen opens a
   window: enter macOS fullscreen".
 - **Dwindle and balanced placement.** A new window splits the focused or the largest window, like Hyprland.
+- **Tiling, scrolling or floating**, for each workspace. Scrolling puts the windows into columns on a strip that is longer than the screen, and it
+  slides to the one that you go to, with the keyboard or with two fingers.
 - **Focus border.** A solid or gradient border around the focused window, following its real frame, also when an app
   refuses to shrink to its tile.
 - **Focus follows the mouse.** It also works where windows overlap and when the focus changed by the keyboard, and it
@@ -34,6 +36,8 @@ need to disable SIP) and its `marspace` CLI, and replaces the config file with a
 - **Menu bar panel** with every workspace and its windows where they are: click one to go there, drag a window to move it.
 - **Fast and light.** Only changed window frames are sent to apps, the window gives most of its memory back when it's closed, and
   the settings file is checksummed, written atomically and backed up.
+
+![Windows open and find their places, the keyboard goes to them and moves them, shows other workspaces, and slides along columns that are wider than the screen](./docs/screenshots/desktop.gif)
 
 ## The window
 
@@ -45,6 +49,8 @@ Open it from the menu bar panel, or open MarSpace again while it runs.
 | **Workspaces**, with their windows as they are now | **Shortcuts**, on a drawing of your keyboard |
 | ![Rules: what happens when a window of an app opens, and when something changes](./docs/screenshots/window-rules.png) | ![Look: a workspace from close by, with the sliders for the gaps and the border of the focused window](./docs/screenshots/window-look.png) |
 | **Rules**, for the windows of an app and for what happens by itself | **Look**: gaps and the focus border, on your own windows |
+| ![A workspace from close by: columns that go on beyond the edges of the screen, with its layout, its monitor and its shortcuts](./docs/screenshots/window-scrolling.png) | ![The search: "terminla" finds two windows of Terminal, the rule of the app and the workspace that it's on](./docs/screenshots/window-search.png) |
+| **A workspace from close by**: tiling, scrolling or floating | **Search** with ⌘K, also with a typo |
 
 [How MarSpace works](./docs/guide.md) explains the tree of windows, the layouts, the workspaces and multiple monitors.
 
