@@ -58,7 +58,7 @@ private func prettyValue(_ value: Any?, recursionDepth: Int) -> Json {
         return .bool(value)
     }
     if let value {
-        let ax = value as! AXUIElement
+        guard let ax = axElementOrNil(value as AnyObject) else { return .string(String(describing: value)) }
         if ax.get(Ax.roleAttr) == kAXButtonRole {
             return .dict(dumpAxRecursive(ax, .button, recursionDepth: recursionDepth))
         }

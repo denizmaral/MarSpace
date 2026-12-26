@@ -35,6 +35,18 @@ struct BatchedAxReadTest {
         assertEquals(Ax.sizeAttr.getter(sizeValue), size)
     }
 
+    @Test func testAnotherTypeIsNoElement() {
+        let element = AXUIElementCreateSystemWide()
+        assertEquals(Ax.parentWindowRecursive.getter(element), element)
+        assertEquals(Ax.closeButtonAttr.getter(element)?.cast, element)
+        assertEquals(Ax.childrenAttr.getter(["a button", 30, element] as NSArray)?.count, 1)
+        for value in ["a button", 30 as NSNumber, true as NSNumber] as [AnyObject] {
+            assertEquals(Ax.parentWindowRecursive.getter(value), nil)
+            assertEquals(Ax.closeButtonAttr.getter(value) == nil, true)
+            assertEquals(Ax.focusedWindowAttr.getter(value) == nil, true)
+        }
+    }
+
     /// One value per attribute, or none: values that aren't one per attribute could land on the wrong attributes
     @Test func testTheValuesAreOnePerAttributeOrNone() throws {
         var error = AXError.noValue
