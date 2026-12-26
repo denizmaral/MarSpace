@@ -212,9 +212,7 @@ struct WindowPlacementSnapshot: Sendable {
 /// only when the placement of some window changes.
 @MainActor
 enum WindowPlacementStore {
-    private static let url: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
-        .appending(path: aeroSpaceAppId, directoryHint: .isDirectory)
-        .appending(path: "window-placement.bin")
+    private static let url = cachesFolder.appending(path: "window-placement.bin")
 
     /// Identifies the macOS boot session. Window ids and pids are reused after a reboot, the placements of another boot
     /// are useless. Unlike kern.boottime, the boot session uuid doesn't shift when the clock is adjusted
