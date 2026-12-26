@@ -56,7 +56,9 @@ struct UpdateWords: Equatable {
                 switch last {
                     case .never: title = itself
                     case .upToDate(let date): (title, note) = ("\(itself) is up to date", "Checked \(Self.ago(date, now))")
-                    case .failed(let error, let date): (title, note) = (itself, "The last check failed \(Self.ago(date, now)): \(error)")
+                    case .failed(let error, let date):
+                        (title, note) = (itself, "The last check failed \(Self.ago(date, now)): \(error)")
+                        if case .noAsset = error { link = ReleaseLink(title: "See the Release", page: ReleaseFeed.page) }
                     case .needsNewerMacOS(let version, let macOS): (title, note) = ("\(aeroSpaceAppName) \(version) needs macOS \(macOS)", "You have \(current), which goes on working")
                 }
             case .checking: title = "Checking for a new version…"

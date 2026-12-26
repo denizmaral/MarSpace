@@ -22,6 +22,8 @@ final class UpdateController {
     private static let pauseAfterAnswer: Duration = .seconds(24 * 60 * 60)
     /// Shorter than a day's session. GitHub answers 60 questions an hour
     private static let pauseAfterFailure: Duration = .seconds(60 * 60)
+    /// macOS may do a check together with other things: a minute is nothing to an hour
+    fileprivate static let toleranceOfPauses: Duration = .seconds(60)
 
     /// What the updater does outside of itself
     @MainActor
@@ -91,8 +93,12 @@ final class UpdateController {
 
     private func ask(_ check: ReleaseFeed.Check) async -> Result<Release, ReleaseFeedError> {
         do throws(ReleaseFeedError) {
-            return .success(try await system.latest(check))
+            let latest = try await system.latest(check)
+            updateLogger.notice("check: running=\(self.support.current?.description ?? "", privacy: .public) latest=\(latest.version, privacy: .public)")
+            return .success(latest)
         } catch {
+            // Also one that the state doesn't show. A check that the user replaced didn't fail
+            if !Task.isCancelled { updateLogger.error("check: \(error, privacy: .public)") }
             return .failure(error)
         }
     }
@@ -112,9 +118,7 @@ final class UpdateController {
     private func take(_ answer: Result<Release, ReleaseFeedError>) {
         guard let current = support.current else { return }
         switch answer {
-            case .failure(let error):
-                state = .idle(.failed(error, system.now()))
-                return updateLogger.error("check: \(error, privacy: .public)")
+            case .failure(let error): state = .idle(.failed(error, system.now()))
             case .success(let release) where release.version <= current: state = .idle(.upToDate(system.now()))
             case .success(let release):
                 switch release.asset.kind {
@@ -123,7 +127,6 @@ final class UpdateController {
                     case .diskImage: state = .available(release)
                 }
         }
-        updateLogger.notice("check: running=\(current, privacy: .public) latest=\((try? answer.get())?.version.description ?? "", privacy: .public)")
     }
 
     // MARK: - Installing it
@@ -137,7 +140,7 @@ final class UpdateController {
                 let update = try await self.system.stage(installer, release) { progress in
                     Task.startUnstructured { @MainActor in self.downloaded(progress, of: release) }
                 }
-                updateLogger.notice("ready: \(release.version, privacy: .public) footprintMB=\(MemoryFootprint.megabytes ?? -1)")
+                updateLogger.notice("ready: \(release.version, privacy: .public)")
                 self.state = .ready(update)
                 self.restart()
             } catch {
@@ -207,16 +210,15 @@ extension UpdateController.System {
         discard: { $0.discard($1) },
         relaunch: { try $0.start(from: $1) },
         quit: { NSApplication.shared.terminate(nil) },
-        notify: { UpdateNotification.shared.tell($0) },
+        notify: { release in Task.startUnstructured { @MainActor in await UpdateNotification.shared.tell(release) } },
         showsFullscreenSpace: { globalUnsortedMonitorInfos.contains { $0.space != .desktop } },
         now: { .now },
-        // macOS may do it together with other things
-        pause: { try await Task.sleep(for: $0, tolerance: .seconds(60)) },
+        pause: { try await Task.sleep(for: $0, tolerance: UpdateController.toleranceOfPauses) },
     )
 }
 
-/// How long the user was without MarSpace. The new version is another process, and doesn't get to know it from its arguments: what an old version
-/// says to a new one is frozen
+/// How long the user was without MarSpace, until the windows are arranged again. The new version is another process, and doesn't get to know it from
+/// its arguments: what an old version says to a new one is frozen. So is the key, which one version writes and the next one reads
 enum RestartClock {
     private static let key = "swappedForUpdateAt"
 

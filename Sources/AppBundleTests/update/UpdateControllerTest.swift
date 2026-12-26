@@ -351,16 +351,25 @@ struct UpdateSupportTest {
 @MainActor
 @Suite(.serializedGlobally)
 struct UpdateNotificationTest {
-    @Test func testAVersionIsToldOnceAlsoAfterARestart() throws {
+    @Test func testAVersionIsToldOnceAlsoAfterARestart() async throws {
         let name = "UpdateNotificationTest-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         var titles: [String] = []
         var opened = 0
-        func run() -> UpdateNotification { UpdateNotification(defaults: defaults, post: { title, _ in titles.append(title) }, open: { opened += 1 }) }
-        run().tell(UpdateWorld.release("1.0.1"))
-        run().tell(UpdateWorld.release("1.0.1"))
-        run().tell(UpdateWorld.release("1.0.2"))
+        func run(_ answer: Result<Bool, any Error> = .success(true)) -> UpdateNotification {
+            UpdateNotification(defaults: defaults, post: { title, _ in
+                if try answer.get() { titles.append(title) }
+                return try answer.get()
+            }, open: { opened += 1 })
+        }
+        // macOS shows none, or the user doesn't allow it yet: it wasn't told
+        await run(.failure(CocoaError(.featureUnsupported))).tell(UpdateWorld.release("1.0.1"))
+        await run(.success(false)).tell(UpdateWorld.release("1.0.1"))
+        assertEquals(titles, [])
+        await run().tell(UpdateWorld.release("1.0.1"))
+        await run().tell(UpdateWorld.release("1.0.1"))
+        await run().tell(UpdateWorld.release("1.0.2"))
         assertEquals(titles, ["\(aeroSpaceAppName) 1.0.1 is available", "\(aeroSpaceAppName) 1.0.2 is available"])
         assertEquals(opened, 0)
         run().wasClicked()
@@ -391,6 +400,11 @@ struct UpdateWordsTest {
         assertEquals(words(.available(release), .byHand(.readOnlyVolume, current: "1.0.0")).step, nil)
         assertEquals(words(.available(release), .byHand(.readOnlyVolume, current: "1.0.0")).link?.page, release.page)
         assertEquals(words(.idle(.never), .developmentBuild).step, nil)
+    }
+
+    @Test func testAReleaseWithoutAnAppLeadsToItsPage() {
+        assertEquals(words(.idle(.failed(.noAsset("1.0.1"), now))).link?.page, ReleaseFeed.page)
+        assertEquals(words(.idle(.failed(.httpStatus(403), now))).link, nil)
     }
 
     @Test func testWhenItWasChecked() {
