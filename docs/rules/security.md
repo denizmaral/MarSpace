@@ -21,4 +21,5 @@ paths:
 - A protection is there before what it protects can be reached, not a moment later, and without it nothing is reachable. Evidence: the socket got its permissions when it already listened at its
   path (`ClientServerTest.testOnlyTheUserMayConnectFromTheBeginning`).
 - What runs while MarSpace ends because of an error has no error that ends it again: the windows aren't back on the screen yet. Evidence: `ReportTest.testOneThatCantBeWrittenEndsNothing`.
-- The title of a window is written by any app, and by any web page. It goes to a terminal only with its control characters made visible, and never into a command line. Evidence: `ControlCharactersTest`.
+- The title of a window is written by any app, and by any web page. It goes to a terminal only with its control characters made visible, never into a command line, and into an output of lines
+  only without line breaks. Evidence: `ControlCharactersTest`, `FormatTest.testAValueIsOnOneLine`.

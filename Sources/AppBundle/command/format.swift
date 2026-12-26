@@ -62,7 +62,16 @@ enum AeroObj {
     }
 }
 
+extension String {
+    /// With a space for each end of a line, also those that only some readers take for one (U+2028, and U+001C to U+001E: `splitlines` of Python)
+    fileprivate var onOneLine: String {
+        String(map { $0.isNewline || ("\u{1C}" ... "\u{1E}").contains($0) ? " " : $0 })
+    }
+}
+
 extension [AeroObj] {
+    /// A line for each, unless the format has `%{newline}`: the title of a window is whatever its app says, and a web page gives its own to the browser. A line
+    /// break in it would look like another window to a script. `formatToJson` has the values as they are
     @MainActor
     func format(_ format: [InterToken<InterVar>]) -> Result<[String], [InterVarExpansionError]> {
         var cellTable: [[Cell<String>]] = []
@@ -77,9 +86,13 @@ extension [AeroObj] {
                         curCell = ""
                     case .literal(let literal):
                         curCell += literal
-                    case .interVar(let value):
-                        switch value.expandFormatVar(obj: obj) {
-                            case .success(let expanded): curCell += expanded.toString()
+                    case .interVar(let interVar):
+                        switch interVar.expandFormatVar(obj: obj) {
+                            case .success(let expanded):
+                                switch interVar {
+                                    case .formatVar: curCell += expanded.toString().onOneLine
+                                    case .plainInterVar: curCell += expanded.toString() // The format asks for it
+                                }
                             case .failure(let error): errors.append(error)
                         }
                 }

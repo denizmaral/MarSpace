@@ -70,6 +70,25 @@ struct FormatTest {
         assertSucc(result, ["42\tX\nend"])
     }
 
+    /// A page could name itself so that a script finds a window, or an app, that isn't there
+    @Test(arguments: ["\n", "\r", "\r\n", "\u{0B}", "\u{0C}", "\u{1C}", "\u{1D}", "\u{1E}", "\u{85}", "\u{2028}", "\u{2029}"])
+    func testAValueIsOnOneLine(_ lineBreak: String) {
+        let app = TestApp(pid: 7, name: "app\(lineBreak)8", bundleUrl: URL(filePath: "/Applications/a\(lineBreak)b.app"))
+        let window = TestWindow.new(id: 42, parent: Workspace.get(byName: name).rootTilingContainer, app: app)
+        let objs: [AeroObj] = [.window(.forTest(window: window, title: "title\(lineBreak)43 | another"))]
+        let format: [InterToken<InterVar>] = [
+            .interVar(.formatVar(.window(.windowTitle))),
+            .interVar(.plainInterVar(.rightPadding)),
+            .interVar(.plainInterVar(.newline)),
+            .interVar(.formatVar(.app(.appName))),
+            .interVar(.plainInterVar(.tab)),
+            .interVar(.formatVar(.app(.appBundlePath))),
+        ]
+        assertSucc(objs.format(format), ["title 43 | another\napp 8\t/Applications/a b.app"])
+        assertSucc(objs.formatToJson([.interVar(.formatVar(.window(.windowTitle)))], ignoreRightPaddingVar: true),
+                   JSONEncoder.aeroSpaceDefault.encodeToString([["window-title": "title\(lineBreak)43 | another"]]).orDie())
+    }
+
     @Test func testFormatMultipleRightPaddingColumns() {
         Workspace.get(byName: name).rootTilingContainer.apply {
             let windows: [AeroObj] = [

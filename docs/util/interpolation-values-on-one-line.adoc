@@ -1,0 +1,2 @@
+A line break in a value is printed as a space, because apps and web pages choose their names and titles. So every line is an entry of the list, unless the format has `%{newline}`.
+With `--json` the values are as they are.
