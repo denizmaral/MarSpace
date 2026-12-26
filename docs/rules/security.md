@@ -13,5 +13,9 @@ paths:
   every app could end MarSpace with a size that is a string (`BatchedAxReadTest.testAFrameOfAnotherTypeIsNoFrame`).
 - Every user of the Mac can make a file in `/tmp`, before MarSpace does. Files are in a folder of the user, and what has to be in `/tmp` (the socket, which other clients know) is
   asked for its owner. Evidence: `ClientServerTest.testTheClientSendsNothingToTheServerOfAnotherUser`, `ReportTest`.
+- A look that failed isn't one that found nothing: "couldn't find out" is a refusal, with its reason. Evidence: `try?` made "no file" of the owner of the socket, and the client went on
+  to connect, also to a file that another user made a moment later (`ClientServerTest.testTheClientDoesntConnectWhereNoFileIs`).
+- A protection is there before what it protects can be reached, not a moment later, and without it nothing is reachable. Evidence: the socket got its permissions when it already listened at its
+  path (`ClientServerTest.testOnlyTheUserMayConnectFromTheBeginning`).
 - What runs while MarSpace ends because of an error has no error that ends it again: the windows aren't back on the screen yet. Evidence: `ReportTest.testOneThatCantBeWrittenEndsNothing`.
 - The title of a window is written by any app, and by any web page. It goes to a terminal only with its control characters made visible, and never into a command line. Evidence: `ControlCharactersTest`.

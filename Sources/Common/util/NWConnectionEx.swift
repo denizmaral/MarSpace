@@ -16,13 +16,17 @@ extension NWConnection {
         send(content: data, completion: .contentProcessed(completion))
     }
 
-    /// - Parameter user: whose server it has to be. The path of the socket is in /tmp, where every user of the Mac can make a file, also before the
-    ///   server does. Who has the socket reads the commands and writes the answers, and the scripts of the user go on with them. A file of the user
-    ///   can't be replaced there by another one
+    /// Connects only to a socket that is known to be the user's. The path is in /tmp, where every user of the Mac can make a file, also before the server
+    /// does. Who has the socket reads the commands and writes the answers, and the scripts of the user go on with them.
+    ///
+    /// Between the look at the file and the connection, no other user can put theirs in its place: in /tmp only its owner and root remove or replace a file.
+    /// MarSpace replaces its own in one step, and never removes it (`startUnixSocketServer`). What is left is that root removes it just then, e.g. to
+    /// clean up /tmp. Network.framework has no way to ask who the other end is
+    ///
+    /// - Parameter user: whose server it has to be
     public func initConnection(toServerOf user: uid_t = getuid()) async -> ((), error: InitConnectionError?) {
-        if case .unix(let path) = endpoint, let owner = ownerOfFile(path), owner != user {
-            return ((), .customError("\(path) belongs to another user of this Mac (\(owner)): it isn't the socket of your MarSpace. Nothing was sent to it"))
-        }
+        guard case .unix(let path) = endpoint else { die("The server has a Unix socket, not \(endpoint)") }
+        if let refusal = refusal(of: path, toServerOf: user) { return ((), refusal) }
         let error1 = await withCheckedContinuation { cont in
             let isDone = IsDone()
             stateUpdateHandler = { state in
@@ -131,9 +135,13 @@ extension UInt32 {
     }
 }
 
-/// Of a link itself, not of what it leads to. nil: there is none
-private func ownerOfFile(_ path: String) -> uid_t? {
-    ((try? FileManager.default.attributesOfItem(atPath: path))?[.ownerAccountID] as? NSNumber)?.uint32Value
+/// nil: the file is there, and it's the user's. Of a link, the link itself is meant, not what it leads to. A file whose owner can't be told is refused with the
+/// reason, also one that isn't there: another user can make it a moment later
+private func refusal(of path: String, toServerOf user: uid_t) -> NWConnection.InitConnectionError? {
+    var status = stat()
+    guard unsafe lstat(path, &status) == 0 else { return .nwError(.posix(POSIXErrorCode(rawValue: errno) ?? .EIO)) }
+    if status.st_uid == user { return nil }
+    return .customError("\(path) belongs to another user of this Mac (\(status.st_uid)): it isn't the socket of your MarSpace. Nothing was sent to it")
 }
 
 private actor IsDone {

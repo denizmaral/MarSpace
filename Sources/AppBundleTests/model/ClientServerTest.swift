@@ -120,50 +120,157 @@ struct ClientServerTest {
         }
     }
 
-    /// A server at a path of its own, and what stops it
-    private func server() -> (path: String, stop: () -> Void) {
-        let path = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString.prefix(8)).sock").path
-        let listener = startUnixSocketServer(at: path)
-        return (path, {
-            listener.cancel()
-            try? FileManager.default.removeItem(atPath: path)
-        })
+    /// A folder with the paths of servers, like /tmp
+    @MainActor
+    private final class Place {
+        let folder = FileManager.default.temporaryDirectory.appending(path: String(UUID().uuidString.prefix(8)))
+        var path: String { folder.appending(path: "m.sock").path }
+        private var listeners: [NWListener] = []
+
+        init() throws { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false) }
+
+        func remove() {
+            for listener in listeners { listener.cancel() }
+            try? FileManager.default.removeItem(at: folder)
+        }
+
+        @discardableResult
+        func start() -> NWListener {
+            let listener = startUnixSocketServer(at: path)
+            listeners.append(listener)
+            return listener
+        }
+
+        /// It listens at its path, and the folder that it began in is gone
+        func startAndWait() async throws -> NWListener {
+            let before = Self.inode(path)
+            let listener = start()
+            try await ClientServerTest.wait { Self.inode(path) != before && files == ["m.sock"] }
+            return listener
+        }
+
+        var files: [String] { (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] }
+
+        nonisolated static func inode(_ path: String) -> Int? { attribute(.systemFileNumber, path) }
+        /// nil: there is no file
+        nonisolated static func permissions(_ path: String) -> Int? { attribute(.posixPermissions, path) }
+
+        private nonisolated static func attribute(_ key: FileAttributeKey, _ path: String) -> Int? {
+            ((try? FileManager.default.attributesOfItem(atPath: path))?[key] as? NSNumber)?.intValue
+        }
     }
 
-    /// 0: it isn't there
-    private func permissions(_ path: String) -> Int {
-        ((try? FileManager.default.attributesOfItem(atPath: path))?[.posixPermissions] as? NSNumber)?.intValue ?? 0
-    }
-
-    /// The umask of who starts MarSpace doesn't decide who may send commands to it
-    @Test func testOnlyTheUserMayConnect() async throws {
-        let (path, stop) = server()
-        defer { stop() }
+    fileprivate static func wait(_ condition: () -> Bool) async throws {
         let deadline = ContinuousClock.now + .seconds(10)
-        while permissions(path) != 0o600, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
-        #expect(permissions(path) == 0o600)
+        while !condition() {
+            try #require(ContinuousClock.now < deadline)
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    private func connect(_ path: String, toServerOf user: uid_t = getuid()) async -> (NWConnection, NWConnection.InitConnectionError?) {
+        let connection = NWConnection(to: .unix(path: path), using: .tcp)
+        return (connection, await connection.initConnection(toServerOf: user).error)
+    }
+
+    /// The umask of who starts MarSpace doesn't decide who may send commands to it, not even for a moment
+    @Test func testOnlyTheUserMayConnectFromTheBeginning() async throws {
+        for _ in 0 ..< 20 {
+            let place = try Place()
+            defer { place.remove() }
+            let path = place.path
+            let first = Task.detached { () -> Int? in // Looks without a pause
+                let deadline = ContinuousClock.now + .seconds(10)
+                while ContinuousClock.now < deadline { if let permissions = Place.permissions(path) { return permissions } }
+                return nil
+            }
+            place.start()
+            let permissions = await first.value
+            #expect(permissions == 0o600)
+        }
+    }
+
+    /// An update starts the new version while the old one may still be ending
+    @Test func testTheNextServerTakesThePlaceOfTheOneBefore() async throws {
+        let place = try Place()
+        defer { place.remove() }
+        let path = place.path
+        let old = try await place.startAndWait()
+        let gaps = Task.detached { () -> Int in
+            var gaps = 0
+            while !Task.isCancelled { if Place.inode(path) == nil { gaps += 1 } }
+            return gaps
+        }
+        try await Task.sleep(for: .milliseconds(20))
+        _ = try await place.startAndWait()
+        gaps.cancel()
+        let count = await gaps.value
+        #expect(count == 0) // Somebody else could make the file then
+
+        old.cancel()
+        try await Self.wait { old.state == .cancelled }
+        let (connection, error) = await connect(path)
+        defer { connection.cancel() }
+        #expect(error == nil)
+        #expect(place.files == ["m.sock"])
+    }
+
+    /// As with a file of another user in /tmp. A folder can't be replaced by a file either
+    @Test func testNothingListensWithoutThePath() async throws {
+        let place = try Place()
+        defer { place.remove() }
+        try FileManager.default.createDirectory(atPath: place.path, withIntermediateDirectories: false)
+        let listener = place.start()
+        try await Self.wait { listener.state == .cancelled && place.files == ["m.sock"] }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: place.path).isEmpty)
     }
 
     /// Another user can be the first to make a file at the path in /tmp
     @Test func testTheClientSendsNothingToTheServerOfAnotherUser() async throws {
-        let (path, stop) = server()
-        defer { stop() }
-        let deadline = ContinuousClock.now + .seconds(10)
-        while permissions(path) == 0, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+        let place = try Place()
+        defer { place.remove() }
+        _ = try await place.startAndWait()
 
-        let refused = NWConnection(to: .unix(path: path), using: .tcp)
+        let (refused, error) = await connect(place.path, toServerOf: getuid() + 1) // For somebody else, the server here is the one of another user
         defer { refused.cancel() }
-        let error = await refused.initConnection(toServerOf: getuid() + 1).error // For somebody else, the server here is the one of another user
         guard case .customError(let message) = error else {
             Issue.record("not refused: \(String(describing: error))")
             return
         }
-        #expect(message.contains(path))
+        #expect(message.contains(place.path))
         #expect(refused.state == .setup) // Never started
 
-        let own = NWConnection(to: .unix(path: path), using: .tcp)
+        let (own, ownError) = await connect(place.path)
         defer { own.cancel() }
-        let ownError = await own.initConnection().error
         #expect(ownError == nil)
+    }
+
+    /// Another user can make it a moment after the look. The error is the one of macOS: it's what `marspace` says while MarSpace isn't running
+    @Test func testTheClientDoesntConnectWhereNoFileIs() async throws {
+        let place = try Place()
+        defer { place.remove() }
+        let (connection, error) = await connect(place.path)
+        defer { connection.cancel() }
+        guard case .nwError(.posix(.ENOENT)) = error else {
+            Issue.record("not refused: \(String(describing: error))")
+            return
+        }
+        #expect(connection.state == .setup)
+    }
+
+    /// Who its owner is can't be told: the folder can't be opened
+    @Test func testTheClientDoesntConnectToAnUnknownOwner() async throws {
+        let place = try Place()
+        defer { place.remove() }
+        _ = try await place.startAndWait()
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: place.folder.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: place.folder.path) }
+        let (connection, error) = await connect(place.path)
+        defer { connection.cancel() }
+        guard case .nwError(.posix(.EACCES)) = error else {
+            Issue.record("not refused: \(String(describing: error))")
+            return
+        }
+        #expect(connection.state == .setup)
     }
 }
