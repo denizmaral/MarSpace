@@ -293,9 +293,9 @@ replaced by a new certificate of the team.
 |---|---|
 | Offline at a check | a check by itself waits; "Check now" shows the failure |
 | HTTP error, rate limit, unknown JSON | `LastCheck.failed`: Settings shows it, the panel stays quiet |
-| Identity isn't Developer ID Application | `publish` stops before the build |
-| Notarization refused or unreadable answer | `publish` prints Apple's log (if there is a submission), nothing is published |
-| Stapling fails, or the stapled image fails the requirement | nothing is published |
+| Identity isn't Developer ID Application | without `--not-notarized`: `publish` stops before the build |
+| Notarization refused or unreadable answer | without `--not-notarized`, which asks Apple nothing: `publish` prints Apple's log (if there is a submission), nothing is published |
+| Stapling fails, or the image fails the requirement | nothing is published. With `--not-notarized` nothing is stapled, the image is checked all the same |
 | No DMG in the release | `LastCheck.failed`, with a link to the releases |
 | Newer release needs a newer macOS | `LastCheck.needsNewerMacOS`, no download |
 | The old app doesn't get its place back | it's opened from the staging folder: better than no MarSpace. Install a release by hand |
@@ -353,9 +353,10 @@ given to the check.
 | 1 | `ReleaseVersionTest` | 0.0.10 is newer than 0.0.9; `0.0.0-SNAPSHOT`, `v1`, empty don't parse |
 | 1 | `ReleaseFeedTest` | version, asset and minimum macOS from an answer in the API's format; no DMG and broken answers are typed failures; exactly the three headers; only a check by itself waits for connectivity |
 | 1 | `CodeIdentityTest` | a signed bundle passes; other identifier, changed resource, changed helper, unsigned fail |
-| 1 | `ReleaseCheckTest` | publish refuses a build the previous app's requirement refuses; only the override passes it; an identity without a Developer ID Application certificate is refused |
-| 1 | `NotarizationTest` | nothing is published unless the answer is `Accepted` and the ticket is stapled; a refusal prints the log; a stapled image that fails the requirement isn't published; `--dry-run` publishes nothing. The answers are written after `notarytool`'s format, none is recorded yet (live check 12) |
+| 1 | `ReleaseCheckTest` | publish refuses a build the previous app's requirement refuses; only the override passes it; a release without the hardened runtime accepts one that has it; only a prerelease is hidden from the installed copies |
+| 1 | `NotarizationTest` | without `--not-notarized` an identity without a Developer ID Application certificate is refused, and nothing is published unless the answer is `Accepted` and the ticket is stapled; a refusal prints the log; a stapled image that fails the requirement isn't published. With `--not-notarized` Apple isn't asked, and the image is checked against the requirement all the same. `--dry-run` publishes nothing either way, `--prerelease` creates one. The answers are written after `notarytool`'s format, none is recorded yet (live check 12) |
 | 1 | `SigningTest` | every build is signed with the hardened runtime, the app with the entitlements of the repository and without `get-task-allow`; only a release asks for a timestamp |
+| 1 | `ToolCommandTest` | `publish` needs either `--notary-profile` or `--not-notarized`, `--dry-run` and `--prerelease` exclude each other, and `build` takes no option of `publish` |
 | 2 | `UpdateInstallerTest`, `ReleaseDownloadTest` | stages from a disk image that a test server sends; an image or an app of somebody else is refused, the image before it's mounted; older or mismatching version refused; a bundle that needs a newer macOS is a typed failure; a file of another size isn't kept; an app that was changed or removed after its check isn't swapped; nothing is left of a refused release; the image that an earlier update left is given back |
 | 2 | `UpdateSupportTest` | each reason |
 | 2 | `UpdateControllerTest` | `.manual` never asks by itself; `.notify` downloads on a click only; `.byHand` never downloads; a release for a newer macOS isn't downloaded; a check by itself leaves the state as it is while it waits and until it answers; "Check now" is `.checking` and replaces it; a failed "Check now" leaves the check by itself waiting or scheduled; a failed check is in the state and is retried; a refused release isn't fetched again |
@@ -387,9 +388,9 @@ new app with `--read-only` and removed the old one; with the new app gone it ope
 
 ## To check live, before the first release with the updater
 
-0.0.8 is that release. None of these was run with the real certificate while the updater was built, so 0.0.8 doesn't become the latest release before they are:
+0.0.8 is that release. None of these was run with the real certificate while the updater was built, so 0.0.8 became the latest release only after them (the results are below):
 
-- 1, 3, 4 and 8 by themselves, in the background, before the merge.
+- 1, 4 and 8 by themselves, in the background, before the merge.
 - 0.0.8 is published with `--prerelease`, from `origin/main`. A throwaway build (never released) that calls itself 0.0.7 and asks for the tag `v0.0.8` instead of the latest
   release takes the place of the installed app, and the user clicks **Update and Restart**: 1 to 4, 6 and 7 with the file that everybody gets. Only then it becomes the latest
   release. The throwaway is built from the commit of 0.0.8, so it's the updater of 0.0.8 that is tried, and a copy of the app that was installed is kept: the helper removes what
@@ -403,6 +404,20 @@ Results on macOS 27.2.1, 2026-12-26, with a windowless app of another id that ha
 - **4 passed** for the update: the download of 0.0.7 from GitHub and the staged app have no quarantine, and the helper opened the staged app without a dialog. The first launch after
   a download in a browser is blocked, as it must be without notarization (decision 4).
 - **8 passed** for the decision: a folder or an app that isn't writable and an app on a mounted image get `.byHand`. A second account without admin rights wasn't tried.
+
+Results of the update with the published file, macOS 27.2.1, 2026-12-27 00:39, with the real certificate: the throwaway of the commit of 0.0.8 (`f5cb80d1`) that called itself 0.0.7, in
+`/Applications`, and the owner clicked **Update and Restart**. After that 0.0.8 became the latest release.
+
+- **1 passed** for the published image, without a ticket: it was checked in 14 ms, the app in it in 96 ms and again before the swap in 87 ms.
+- **2 passed** on this Mac: the permission is still granted, and no dialog of macOS was on the screen.
+- **3 passed:** the swap took less than 1 ms, nothing refused it.
+- **4 passed** for the update: the new app has no quarantine and a valid signature, and it opened without a dialog. The first Developer ID release is open.
+- **6 passed in part:** the notification about 0.0.8 appeared, as the owner reported. Open: whether it also does while the window of MarSpace is in front, and the line in the log of a check
+  without a network.
+- **7 passed:** the 9 windows with their workspaces and layouts, the visible and the focused workspace, the compiled settings and the settings file were the same before and after. The windows
+  were arranged 825 ms after the swap.
+- Besides: the download of 10,771,654 bytes took 1.1 s, the staging 2.4 s. No image stayed mounted, and nothing of the update was left in the caches or in `/Applications`.
+- **5, 9 and 2 on macOS 27.3 and 26 are open.**
 
 The list, signed with the real certificate:
 
