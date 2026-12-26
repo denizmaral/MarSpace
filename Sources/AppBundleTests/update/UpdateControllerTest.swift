@@ -14,6 +14,7 @@ final class UpdateWorld {
     var told: [ReleaseVersion] = []
     var discarded: [StagedUpdate] = []
     var relaunches: [(request: RelaunchRequest, from: URL)] = []
+    var beforeRelaunch: () -> Void = {}
     var quits = 0
     var showsFullscreenSpace = false
     /// nil: it goes on
@@ -41,7 +42,10 @@ final class UpdateWorld {
                 return SwappedUpdate(update, installer.installed)
             },
             discard: { self.discarded.append($1) },
-            relaunch: { self.relaunches.append(($0, $1)) },
+            relaunch: {
+                self.beforeRelaunch()
+                self.relaunches.append(($0, $1))
+            },
             quit: { self.quits += 1 },
             notify: { self.told.append($0.version) },
             showsFullscreenSpace: { self.showsFullscreenSpace },

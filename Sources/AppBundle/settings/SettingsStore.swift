@@ -1,6 +1,9 @@
 import AppKit
 import Common
 import Observation
+import os
+
+private let settingsLogger = Logger(subsystem: aeroSpaceAppId, category: "settings")
 
 /// The one owner of the settings (dev-docs/settings-architecture.md). Nothing else holds or writes them: the window
 /// of MarSpace, `reload-config`, the startup and a change of the keyboard layout all go through it.
@@ -223,6 +226,20 @@ final class SettingsStore {
             if problem != fileProblem { MessageModel.shared.message = Message(description: "\(aeroSpaceAppName) Settings", body: problem.message) }
             fileProblem = problem
             return false
+        }
+    }
+
+    /// MarSpace quits: a change that waits for its save doesn't wait any longer, and one that couldn't be saved is tried once more. It isn't applied, the engine
+    /// ends too. If it can't be saved, it's lost, and MarSpace quits all the same: only the log tells it
+    func saveBeforeQuit() {
+        guard hasUnsavedChange else { return }
+        let start = ContinuousClock.now
+        let isSaved = save()
+        let message = "settings before the quit: saved=\(isSaved) ms=\((ContinuousClock.now - start).milliseconds)"
+        if isSaved {
+            settingsLogger.notice("\(message, privacy: .public)")
+        } else {
+            settingsLogger.error("\(message, privacy: .public): the last change is lost. \(self.fileProblem?.message ?? "", privacy: .public)")
         }
     }
 
