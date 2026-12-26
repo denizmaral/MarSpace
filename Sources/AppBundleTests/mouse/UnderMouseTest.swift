@@ -56,8 +56,11 @@ struct UnderMouseTest {
     /// The mouse moves to the location, the app whose tile is there says that its window is there
     /// - Returns: the window that gets the focus
     private func move(to location: CGPoint, at milliseconds: Int, _ windows: [CGWindowID: TestWindow], onTheScreen: [WindowOnTheScreen], element: UnderMouse.Element? = nil) async throws -> Window? {
-        let underMouse = Workspace.get(byName: name).windowsThatTheMouseMayFocus(location)
-        switch mouseTracker.mouseMoved(over: underMouse, focused: globalFocus.windowOrNil, focusChanges: focusChangesByOtherMeans, now: at(milliseconds), frontmost: { nil }) {
+        let move = mouseTracker.mouseMoved(
+            to: location, focused: globalFocus.windowOrNil, focusChanges: focusChangesByOtherMeans, now: at(milliseconds),
+            windowsAt: { Workspace.get(byName: name).windowsThatTheMouseMayFocus($0) }, frontmost: { _ in nil },
+        )
+        switch move {
             case .stay, .leave: return nil
             case .enter, .recheck: break
         }
@@ -100,8 +103,11 @@ struct UnderMouseTest {
         #expect(fullscreen.focusWindow())
         await checkOnFocusChangedCallbacks_nonCancellable()
         let location = CGPoint(x: 400, y: 400)
+        let onTheDesktop = windows.values.filter { $0 != fullscreen }
+        for window in onTheDesktop { window.lifeStatus = .onHiddenSpace }
         let itsSpace = [WindowOnTheScreen(id: 7, pid: 7, layer: 0, bounds: Self.cover.bounds)]
         assertEquals(try await move(to: location, at: 0, windows, onTheScreen: itsSpace, element: .window(nativeWindowId: 7)), nil)
+        for window in onTheDesktop { window.lifeStatus = .alive }
         #expect(windows[6]?.focusWindow() == true)
         await checkOnFocusChangedCallbacks_nonCancellable()
         assertEquals(try await move(to: location, at: 200, windows, onTheScreen: Self.onTheScreen()), windows[1])

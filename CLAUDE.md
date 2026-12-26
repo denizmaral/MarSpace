@@ -130,7 +130,7 @@ Like a tiled window of Hyprland, a window doesn't reach into the gaps more than 
 
 A floating window gets a `FloatingFrame` (`layout/FloatingFrame.swift`) from the next layout (`Window.floatingFrameToApply`): the same kind of job places it around the middle of that frame by the size that its app makes of it. A window that can't be resized fails the size, and is moved all the same.
 
-A scrolling workspace shows a part of its strip (`ScrollingStrip`, `scrollOffset`): the nearest offset that shows the focused column whole, or the one with it in the middle (`Config.centersFocusedColumn`). `Config.columnsFillTheScreen` off leaves a part of the screen empty; only `childLengths` and `ScrollingStrip.limited` know it. A column that got the focus by hovering doesn't move the strip until the user does something else (`windowsFocusedByTheMouse`).
+A scrolling workspace shows a part of its strip (`ScrollingStrip`, `scrollOffset`): the nearest offset that shows the focused column whole, or the one with it in the middle (`Config.centersFocusedColumn`). `Config.columnsFillTheScreen` off leaves a part of the screen empty; `childLengths` (the lengths), `ScrollingStrip.limited` (how far the strip goes) and `tilingRectPaddedByOuterGaps` (a single column keeps its gaps) know it. A column that got the focus by hovering doesn't move the strip until the user does something else (`Window.isHoveredOnly`).
 
 Mouse resize decides which edges are dragged by `observedFrame`, not by the tile (`RefusedTileSizeTest`, `SizeFitTest`).
 

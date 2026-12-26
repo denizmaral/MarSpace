@@ -43,6 +43,8 @@ paths:
 - A test asks nothing of the Mac that it runs on: no mouse, no keyboard, no screens. The exception is a test of the agreement with
   macOS (`RunningAppsTest`), which takes both answers at the same moment. Evidence: `isLeftMouseButtonDown` asked the real
   mouse, and `WindowDragTest` failed while somebody held the button.
+- While a window in macOS fullscreen is shown, the windows of the desktop are `.onHiddenSpace`, and they come back in a session after the focus. A test of such a
+  visit runs those sessions (`heavySteps`): with windows that stay alive it was green while the mouse didn't get the focus back.
 - What macOS or an app does later, a test double can do later too. One that answers at once hides what happens in between: the user has gone
   on, and the answer to the request before arrives. Evidence: `TestWindow.nativeFocusForTest`, an app that came to the front late took
   the user off an empty workspace.

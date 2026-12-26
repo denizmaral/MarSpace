@@ -56,6 +56,15 @@ struct ColumnsAndTheMouseTest {
     /// A complete session of something that has nothing to do with it, e.g. a new title in another app
     private func anotherApp() async throws { try await heavySteps(.layout, missed: MissedChanges.notCollected) {} }
 
+    /// The session that finds that the windows are closed: after it looked at the focus
+    private func theAppsClose(_ windows: [TestWindow]) async throws {
+        config.automaticallyUnhideMacosHiddenApps = true // The hidden app check needs MacApp
+        try await heavySteps(.everything, missed: MissedChanges.notCollected) {
+            TestApp.shared.focusedWindow = nil // Until macOS focuses the next one
+            for window in windows { window.unbindAsClosed() }
+        }
+    }
+
     // MARK: No window enters the mouse
 
     @Test func testTheColumnsMoveUnderTheMouse() async throws {
@@ -153,10 +162,36 @@ struct ColumnsAndTheMouseTest {
         try await focusWithTheKeyboard(windows[4])
         try await focusWithTheKeyboard(windows[0])
         try await hover(windows[1])
-        for window in windows[...1] { window.unbindAsClosed() }
-        try await anotherApp()
+        try await theAppsClose(Array(windows[...1]))
         assertEquals(globalFocus.windowOrNil, windows[4])
         assertEquals(windows[4].axRectForTest?.maxX, 1920)
+    }
+
+    /// The focus falls to a column that was hovered before the closed one: that isn't the mouse's doing either. The same session shows it whole, no later one
+    @Test func testTheFocusFallsToAColumnThatWasHoveredBefore() async throws {
+        let windows = try await columns(0.6, 0.5, 0.5)
+        try await focusWithTheKeyboard(windows[1])
+        assertEquals(offset, 192) // The first one is cut
+        _ = move(to: 1900)
+        try await hover(windows[0])
+        try await hover(windows[1])
+        assertEquals(offset, 192)
+        try await theAppsClose([windows[1]])
+        assertEquals(globalFocus.windowOrNil, windows[0])
+        assertEquals(offset, 0)
+        try await anotherApp()
+        assertEquals(offset, 0)
+    }
+
+    /// On its way the mouse also goes over a floating window: the column that it was in before stays where it is
+    @Test func testAFloatingWindowIsHoveredAfterTheColumn() async throws {
+        let windows = try await columns(0.6, 0.5, 0.5)
+        let floating = TestWindow.new(id: 4, parent: workspace.floatingWindowsContainer, rect: Rect(topLeftX: 1500, topLeftY: 100, width: 300, height: 200))
+        try await hover(windows[1])
+        try await runLightSession(.focusFollowsMouse, .forceRun) { focusFollowsMouse(to: floating, ifNothingChangedSince: .now) }
+        assertEquals(globalFocus.windowOrNil, floating)
+        try await anotherApp()
+        assertEquals(offset, 0)
     }
 
     /// The column before the hovered one is closed: with the same offset it would be off the screen
@@ -215,6 +250,19 @@ struct ColumnsAndTheMouseTest {
         windows[1].landNativeFocusForTest()
         try await runLightSession(.focusFollowsMouse, .forceRun) {}
         assertEquals(globalFocus.windowOrNil, windows[1])
+        try await anotherApp()
+        assertEquals(offset, 192)
+    }
+
+    /// The user hovers a column, and goes away and back with cmd-tab: the second time it wasn't the mouse
+    @Test func testMacOsFocusesTheHoveredColumnAgain() async throws {
+        let windows = try await columns(0.6, 0.5, 0.5)
+        try await hover(windows[1])
+        for window in [windows[1], windows[0], windows[1]] { // MarSpace sees that the first one arrived
+            window.landNativeFocusForTest()
+            try await runLightSession(.focusFollowsMouse, .forceRun) {}
+            assertEquals(globalFocus.windowOrNil, window)
+        }
         try await anotherApp()
         assertEquals(offset, 192)
     }

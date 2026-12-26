@@ -564,7 +564,7 @@ extension TilingContainer {
         }
         // The user only moved the mouse into the column: the columns stay where they are, or the mouse would be over another one. Not if another column was
         // closed or resized meanwhile, and took this one off the screen
-        let isHovered = columns[focused].mostRecentWindowRecursive.map { windowsFocusedByTheMouse.contains($0.windowId) } == true
+        let isHovered = columns[focused].mostRecentWindowRecursive?.isHoveredOnly == true
         let keptOffset = strip.limited(previousOffset)
         if isHovered && !placements(keptOffset)[focused].span.isParked {
             scrollOffset = keptOffset

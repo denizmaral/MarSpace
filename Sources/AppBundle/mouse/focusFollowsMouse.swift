@@ -96,6 +96,7 @@ struct FocusFollowsMouseCheckpoint {
     // A layout since the check (e.g. a resize) may have moved its column off the screen, another workspace is shown, or
     // the workspace floats now
     guard !window.isWaitingInACorner, window.nodeWorkspace?.letsTheFocusFollowTheMouse != false else { return }
+    theMouseFocuses(window)
     _ = window.focusWindow()
     window.nativeFocus()
 }
@@ -163,8 +164,10 @@ struct FocusFollowsMouseTracker {
     private var isOverAnotherWindow = false
     /// See ``takeTheNextWindowsAsTheyAre()``
     private var isBaselineNeeded = false
-    /// See ``takeTheNextWindowsAsEntered()``
-    private var areTheNextWindowsEntered = false
+    /// The mouse was moved while the Space of a window in macOS fullscreen was shown, and has been over no window since then: that Space covers the windows of
+    /// the desktop, which aren't there meanwhile. The next window under the mouse is one that it enters, wherever the mouse was at its previous move: the
+    /// windows come back, they didn't move. Until then, however long it takes: the focus is back before the windows are
+    private var isBackFromAFullscreenSpace = false
 
     /// - Parameter windows: the windows under the mouse right now. The one on top (`top`, if known) is not focused until
     ///   the mouse enters another window
@@ -178,13 +181,8 @@ struct FocusFollowsMouseTracker {
     /// crossing a window border (e.g. another workspace is shown while the mouse rests)
     mutating func takeTheNextWindowsAsTheyAre() {
         isBaselineNeeded = true
+        isBackFromAFullscreenSpace = false
         recheckAt = nil
-    }
-
-    /// The windows under the mouse at the next move count as entered, wherever the mouse was: it was over a window in macOS fullscreen, whose Space covered
-    /// them. ``takeTheNextWindowsAsTheyAre()`` wins, if no move came since then: the mouse has never been over the other window
-    mutating func takeTheNextWindowsAsEntered() {
-        areTheNextWindowsEntered = true
     }
 
     /// - Parameter windowsAt: the windows whose observed frames contain a location. In memory
@@ -209,14 +207,14 @@ struct FocusFollowsMouseTracker {
     mutating func mouseMoved(
         over windows: [Window], before: () -> [Window]?, focused: Window?, focusChanges: UInt, now: ContinuousClock.Instant, frontmost: ([Window]) -> Window?,
     ) -> MouseMove {
-        let areEntered = areTheNextWindowsEntered
-        areTheNextWindowsEntered = false
+        let areBack = isBackFromAFullscreenSpace
+        isBackFromAFullscreenSpace = windows.isEmpty && (areBack || focused?.parent is MacosFullscreenWindowsContainer)
         if isBaselineNeeded {
             isBaselineNeeded = false
             take(windows, frontmost)
             return .leave
         }
-        if !isOver(windows), !areEntered, let before = before(), !isOver(before) {
+        if !isOver(windows), !areBack, let before = before(), !isOver(before) {
             take(before, frontmost)
             if isOver(windows) { return .leave }
         }

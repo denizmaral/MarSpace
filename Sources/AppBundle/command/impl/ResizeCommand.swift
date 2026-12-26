@@ -108,7 +108,7 @@ struct ResizeCommand: Command {
                 // Of both sides the width tells which share it has. An app can make another size of it than it was asked for: Terminal takes whole
                 // characters, so a half ends below the half, and would be the next wider one again and again
                 shares.next(after: frame.getDimension(sides[0])) { share in
-                    window.expectedSize(of: size { share.of(screen.getDimension($0)) }).along(sides[0])
+                    window.expectedFloatingSize(of: size { share.of(screen.getDimension($0)) }).along(sides[0])
                 }.of(screen.getDimension(side))
             }
         }
