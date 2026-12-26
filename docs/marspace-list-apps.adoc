@@ -53,6 +53,8 @@ The following variables can be used inside `<output-format>`:
 
 include::util/interpolation-vars-app.adoc[]
 
+include::util/interpolation-values-on-one-line.adoc[]
+
 %{right-padding}:: A special variable which expands with a minimum number of spaces required to form a right padding in the appropriate column
 %{newline}:: Unicode U+000A newline symbol `\n`
 %{tab}:: Unicode U+0009 tab symbol `\t`

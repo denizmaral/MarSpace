@@ -73,6 +73,8 @@ include::util/interpolation-vars-workspace.adoc[]
 
 include::util/interpolation-vars-monitor.adoc[]
 
+include::util/interpolation-values-on-one-line.adoc[]
+
 %{right-padding}:: A special variable which expands with a minimum number of spaces required to form a right padding in the appropriate column
 %{newline}:: Unicode U+000A newline symbol `\n`
 %{tab}:: Unicode U+0009 tab symbol `\t`
