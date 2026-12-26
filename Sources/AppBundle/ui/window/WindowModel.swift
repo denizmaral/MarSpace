@@ -20,6 +20,8 @@ final class WindowModel {
     /// ⌘K, or what a shortcut or a rule is to do. nil: it isn't open
     private(set) var search: SearchModel? = nil
     private(set) var isHealthShown = false
+    /// The setting that the user came for, until its page has scrolled to it
+    private(set) var sought: SettingItem? = nil
     let store: SettingsStore
     let updates: UpdateController
     let keyboard: KeyboardModel
@@ -70,6 +72,7 @@ final class WindowModel {
     }
 
     func go(to place: WindowPlace) {
+        sought = nil
         if place == self.place, opened == nil { return }
         closeWhatIsOpen?()
         (place == .look ? Motion.travel : .back).run {
@@ -78,6 +81,14 @@ final class WindowModel {
             requests.forgetTheRefusal()
         }
     }
+
+    /// Its place can be higher than the window
+    func go(toSetting item: SettingItem) {
+        go(to: item.section.place)
+        sought = item
+    }
+
+    func hasFoundTheSetting() { sought = nil }
 
     func comeCloser(to workspace: String) {
         Motion.travel.run {
@@ -125,7 +136,7 @@ final class WindowModel {
     func show(_ place: SettingsPlace) {
         isHealthShown = false
         switch place {
-            case .workspace: go(to: SettingItem.persistentWorkspaces.section.place)
+            case .workspace: go(toSetting: .persistentWorkspaces)
             case .workspaceShortcuts:
                 go(to: .shortcuts)
                 keyboard.show(.workspaces)
@@ -147,7 +158,7 @@ final class WindowModel {
         switch found {
             case .window(let id): run(.goToWindow(id))
             case .workspace(let name): run(.goToWorkspace(name))
-            case .setting(let item): go(to: item.section.place)
+            case .setting(let item): go(toSetting: item)
             case .shortcut(let id): show(.shortcut(id))
             case .rule(let id): show(rule: id)
             case .action: break // Only `chooseAction` offers them

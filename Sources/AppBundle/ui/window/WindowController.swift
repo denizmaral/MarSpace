@@ -13,6 +13,7 @@ final class WindowController: NSObject, NSWindowDelegate {
     private(set) var window: NSWindow? = nil
     private(set) var model: WindowModel? = nil
     private let store: SettingsStore
+    private let updates: UpdateController
     private let defaults: UserDefaults
     private let keyboard: BorrowedKeyboard
     /// The window opens where it was closed
@@ -23,13 +24,13 @@ final class WindowController: NSObject, NSWindowDelegate {
     /// The size from which on everything has its room: a workspace from close by, or the keyboard, beside its column
     nonisolated static let smallest = CGSize(width: 1040, height: 700)
 
-    init(store: SettingsStore = .shared, defaults: UserDefaults = .standard, keyboard: BorrowedKeyboard = .shared) {
-        (self.store, self.defaults, self.keyboard) = (store, defaults, keyboard)
+    init(store: SettingsStore = .shared, updates: UpdateController = .shared, defaults: UserDefaults = .standard, keyboard: BorrowedKeyboard = .shared) {
+        (self.store, self.updates, self.defaults, self.keyboard) = (store, updates, defaults, keyboard)
     }
 
-    /// - Parameter place: nil: the one where it was closed
+    /// - Parameter setting: that the user came for. nil: the window is where it was closed
     /// - Parameter showsHealth: with the list of what is wrong
-    func show(_ place: WindowPlace? = nil, showsHealth: Bool = false) {
+    func show(_ setting: SettingItem? = nil, showsHealth: Bool = false) {
         let start = ContinuousClock.now
         let window = window ?? makeWindow()
         // The Dock keeps the tile image of a bundle id: AeroSpace's (the same id) would come back. The icon of the bundle
@@ -39,14 +40,14 @@ final class WindowController: NSObject, NSWindowDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
-        if let place { model?.go(to: place) }
+        if let setting { model?.go(toSetting: setting) }
         if showsHealth { model?.showHealth() }
         logOpening("window", since: start, limit: Self.slowOpening)
     }
 
     @discardableResult
     func makeWindow() -> NSWindow {
-        let model = WindowModel(store: store, place: defaults.string(forKey: Self.lastPlace).flatMap(WindowPlace.init) ?? .workspaces)
+        let model = WindowModel(store: store, updates: updates, place: defaults.string(forKey: Self.lastPlace).flatMap(WindowPlace.init) ?? .workspaces)
         self.model = model
         let window = KeyedWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1280, height: 860),

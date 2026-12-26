@@ -21,10 +21,10 @@ struct WindowPagesTest {
     }
 
     private func withTheWindow(
-        _ settings: AppBundle.Settings = .defaults, at place: WindowPlace, size: CGSize = CGSize(width: 1280, height: 860),
+        _ settings: AppBundle.Settings = .defaults, updates: UpdateController = .shared, at place: WindowPlace, size: CGSize = CGSize(width: 1280, height: 860),
         _ body: (WindowModel, WindowMouse) async throws -> Void,
     ) async throws {
-        let controller = WindowController(store: SettingsStore(settings: settings, repository: nil, applyToEngine: { _ in }), defaults: defaults)
+        let controller = WindowController(store: SettingsStore(settings: settings, repository: nil, applyToEngine: { _ in }), updates: updates, defaults: defaults)
         let window = controller.makeWindow()
         defer { window.close() }
         window.setContentSize(size)
@@ -52,6 +52,20 @@ struct WindowPagesTest {
             try await mouse.click(try mouse.middle(of: apps[2]))
             assertEquals(model.rules.open, model.store.settings.windowRules.lastId.map { .rule($0) })
         }
+    }
+
+    /// The way of a click on the notification: from another page to the row, which is far down, and that it's there says that it can be clicked
+    @Test func testAClickChecksForANewVersion() async throws {
+        let world = UpdateWorld()
+        let updates = world.updates()
+        try await withTheWindow(updates: updates, at: .rules) { model, mouse in
+            model.go(toSetting: .updates)
+            try await Task.sleep(for: .milliseconds(400)) // The page has come in
+            try await mouse.click(try mouse.middle(of: "Check Now"))
+            await world.settle()
+            assertEquals(world.checks, [.now])
+        }
+        await world.end(updates)
     }
 
     /// A free key and one that does something, with the modifier keys that are chosen: first ⌃⌥, then ⇧ is clicked too
