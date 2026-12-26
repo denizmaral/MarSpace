@@ -380,26 +380,19 @@ struct FocusFollowsMouseTrackerTest {
     /// workspace: for MarSpace the focus went to that workspace and came back. The mouse was moved over the window in
     /// fullscreen, on the way back it's over another window than the one that macOS focuses again: the first move focuses
     /// it. It was taken as it is (another workspace is shown), and not focused until the mouse left it, or a click
-    @Test func testTheMouseComesBackFromAFullscreenSpaceOverAnotherWindow() async {
+    @Test(arguments: [false, true]) func testTheMouseComesBackFromAFullscreenSpaceOverAnotherWindow(didItsAppQuit: Bool) async throws {
         let (left, right, fullscreen) = await setUpTheMouseOverTheRightWindow()
+        try await Workspace.get(byName: name).layoutWorkspace()
+        assertEquals(moved(to: 1500, at: 0), .stay) // Over the right one
         await macOsFocuses(fullscreen)
-        assertEquals(moved(over: [], focused: fullscreen, at: 0), .leave) // No window of its workspace is there
+        assertEquals(moved(to: 100, at: 100), .leave) // No window of its workspace is there
+        assertEquals(moved(to: 110, at: 200), .stay)
+        if didItsAppQuit { _ = fullscreen.unbindAsClosed() } // Its window is gone when the focus comes back
         await macOsFocuses(right) // The window that had the focus on the desktop
 
-        assertEquals(moved(over: [left], focused: right, at: 100), .enter)
-        assertEquals(mouseTracker.checked(real: left, focused: right, focusChanges: focusChangesByOtherMeans, now: at(105)), left)
-    }
-
-    /// The app in fullscreen quit: its window is gone when the focus comes back
-    @Test func testTheMouseComesBackFromAFullscreenAppThatQuit() async {
-        let (left, right, fullscreen) = await setUpTheMouseOverTheRightWindow()
-        await macOsFocuses(fullscreen)
-        assertEquals(moved(over: [], focused: fullscreen, at: 0), .leave)
-        _ = fullscreen.unbindAsClosed()
-        await macOsFocuses(right)
-
-        assertEquals(moved(over: [left], focused: right, at: 100), .enter)
-        assertEquals(mouseTracker.checked(real: left, focused: right, focusChanges: focusChangesByOtherMeans, now: at(105)), left)
+        assertEquals(moved(to: 111, at: 300), .enter)
+        assertEquals(mouseTracker.checked(real: left, focused: right, focusChanges: focusChangesByOtherMeans, now: at(305)), left)
+        assertEquals(moved(to: 112, at: 400), .stay)
     }
 
     /// The mouse rested over the right window, the keyboard focused the left one. A visit of the fullscreen Space without
@@ -469,6 +462,14 @@ struct FocusFollowsMouseTrackerTest {
         mouseTracker.mouseMoved(over: windows, focused: focused, focusChanges: focusChangesByOtherMeans, now: at(milliseconds), frontmost: { nil })
     }
 
+    /// Like the event of the mouse, with the windows that are there now
+    private func moved(to x: CGFloat, at milliseconds: Int) -> FocusFollowsMouseTracker.MouseMove {
+        mouseTracker.mouseMoved(
+            to: CGPoint(x: x, y: 500), focused: globalFocus.windowOrNil, focusChanges: focusChangesByOtherMeans, now: at(milliseconds),
+            windowsAt: { globalFocus.workspace.windowsThatTheMouseMayFocus($0) }, frontmost: { _ in nil },
+        )
+    }
+
     /// The hit test sees what the user sees, not the tiles: App Store (left) is 1000 wide in its 960 wide tile
     @Test func testWindowsUnderTheMouseAreFoundByTheirObservedFrames() async throws {
         let workspace = Workspace.get(byName: name)
@@ -490,5 +491,12 @@ struct FocusFollowsMouseTrackerTest {
             TestWindow.new(id: 2, parent: workspace.rootTilingContainer),
             TestWindow.new(id: 3, parent: workspace.rootTilingContainer),
         )
+    }
+}
+
+extension FocusFollowsMouseTracker {
+    /// Where the windows didn't move since the previous event: only the mouse did
+    mutating func mouseMoved(over windows: [Window], focused: Window?, focusChanges: UInt, now: ContinuousClock.Instant, frontmost: () -> Window?) -> MouseMove {
+        mouseMoved(over: windows, before: { nil }, focused: focused, focusChanges: focusChanges, now: now, frontmost: { _ in frontmost() })
     }
 }

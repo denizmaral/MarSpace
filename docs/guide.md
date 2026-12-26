@@ -86,7 +86,7 @@ the focus border (also while the border is off) shows where the window goes when
   nearest to, and takes half of its tile: the other windows keep theirs. Near an edge of the screen (its outer twelfth), the
   window takes the whole edge of the workspace: a column at the left or the right, a row at the top or the bottom. On a
   scrolling workspace, the left and the right side of a window make a column of its own, the top and the bottom stack
-  the window in the column.
+  the window in the column, and where the columns leave the screen empty it becomes the first or the last column.
 - Let go over the window's own place, or outside of the workspaces, and it goes back.
 
 macOS tiles windows itself when you drag them to an edge of the screen or onto the menu bar, or hold Option while
@@ -150,7 +150,8 @@ container that holds its center.
 
 The shortcuts for tiles work for them too. **Move** takes a floating window a step in that direction, again and again
 while the keys are held. It stops at the edge of the screen, and goes on to the next monitor from there. **Resize**
-makes it wider and higher, or smaller, around its middle.
+makes it wider and higher, or smaller, around its middle, and **Switch through sizes** gives it the next of the parts of the
+screen that you chose.
 
 A floating window can be **pinned** (the action "Pin the floating window", or `aerospace pin`): it stays on the screen
 when you go to another workspace, like a small video or a note that you want everywhere. It comes along without taking
@@ -183,10 +184,12 @@ command line: `aerospace workspace-layout tiling scrolling floating`.
 - **Tiling**: the tree described above
 - **Scrolling**: every window is a column, side by side on a strip that can be longer than the screen (like Hyprland's
   and niri's scrolling layout). A column is half of the screen (Behavior › Width of a column); columns
-  that fit share the screen, and a single one fills it. The screen shows the focused column: Focus left and right
+  that fit share the screen, and a single one fills it. Turn off Behavior › Columns fill the screen, and each keeps its
+  width: the rest of the screen stays empty. The screen shows the focused column: Focus left and right
   scroll, a new window opens as a column after the focused one. **Join with** stacks windows in a column, **Move**
   moves a window along the strip, into a stacked column and out of it again, **Resize** makes a column wider or
-  narrower and leaves the others as they are. A column that is off the screen waits in a corner of it, like the windows of hidden workspaces; a column
+  narrower and leaves the others as they are, and **Switch through sizes** goes through the widths that you choose with one
+  shortcut (a third, a half, two thirds; a half and the full width). A column that is off the screen waits in a corner of it, like the windows of hidden workspaces; a column
   that is partly off the screen reaches beyond the edge, or is squeezed into the screen where another monitor is
   behind that edge
 - **Floating**: every window floats. The tiles go to the middle of the screen, a bit apart from each other; windows that
@@ -197,6 +200,14 @@ command line: `aerospace workspace-layout tiling scrolling floating`.
   Click a window to focus it
 
 After a switch, a small hint on the screen shows which layout the workspace is in.
+
+With Behavior › Focused column in the middle, the columns move so that the focused one is in the middle of the screen. The
+first and the last column stay at the edges of the screen, unless the columns don't have to fill it.
+
+With focus follows the mouse, moving the mouse into a column that reaches beyond the edge of the screen focuses it, but doesn't move
+the columns: they would slide away under the mouse. Click it, swipe or press a shortcut to see all of it. And when the
+columns move by themselves, the window that arrives under the resting mouse doesn't get the focus: the mouse has to enter another
+window first. That holds for tiles too, e.g. when a window is closed and the next one takes its place.
 
 When the screen of a scrolling workspace moves along the columns, they slide (Behavior › Slide the columns).
 The windows only move while they slide, they aren't resized, so even a busy app keeps up. There is no slide where another

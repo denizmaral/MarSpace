@@ -109,5 +109,6 @@ new window placement: dwindle
 new dialog on hidden workspace: goToIt
 root: tiles auto
 normalization: true true
+columns: 0.5 of the screen, filling it true, focused in the middle false
 accordion padding: 30
 unhide hidden apps: false

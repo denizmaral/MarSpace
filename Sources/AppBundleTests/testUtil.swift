@@ -60,6 +60,7 @@ func setUpWorkspacesForTests() {
     workspaceLayoutMemories = [:]
     resetClosedWindowsCache() // The windows of another test have the same ids
     mouseLocationForTest = .zero
+    theUserDidMoreThanMovingTheMouse()
 
     // Don't create any bindings and workspaces for tests
     config.modes = [mainModeId: Mode(bindings: [:])]

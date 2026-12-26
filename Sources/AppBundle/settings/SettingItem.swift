@@ -10,7 +10,7 @@ enum SettingItem: CaseIterable {
     case focusFollowsMouse, dialogs
     case holdToRearrange
     case workspaceLayout, orientation, accordionPadding, mergeContainers, alternateOrientation, persistentWorkspaces
-    case columnWidth, animateScrolling, trackpad, trackpadModifier, trackpadDirection
+    case columnWidth, columnsFillTheScreen, centersFocusedColumn, animateScrolling, trackpad, trackpadModifier, trackpadDirection
     case monitorAssignments
     case startAtLogin, unhideApps
     case shortcuts, workspaceShortcuts
@@ -36,6 +36,8 @@ enum SettingItem: CaseIterable {
             case .alternateOrientation: "Alternate the direction of nested containers"
             case .persistentWorkspaces: "Always there"
             case .columnWidth: "Width of a column"
+            case .columnsFillTheScreen: "Columns fill the screen"
+            case .centersFocusedColumn: "Focused column in the middle"
             case .animateScrolling: "Slide the columns"
             case .trackpad: "Two fingers move through the columns"
             case .trackpadModifier: "While holding"
@@ -60,6 +62,8 @@ enum SettingItem: CaseIterable {
             case .orientation: "Automatic: beside each other on a wide monitor, above each other on a tall one"
             case .accordionPadding: "How much is seen of the windows behind"
             case .persistentWorkspaces: "In this order, also while they are empty. Others come and go with their windows"
+            case .columnsFillTheScreen: "If they all fit on it. Otherwise each keeps its width, and the rest stays empty"
+            case .centersFocusedColumn: "At the ends only if the columns don't have to fill the screen"
             case .trackpad: "Sideways on the trackpad. Up and down stays with the apps"
             case .trackpadModifier: "Without the key, the apps get the two fingers"
             case .unhideApps: "Apps hidden with ⌘H come back right away"
@@ -94,6 +98,8 @@ enum SettingItem: CaseIterable {
             case .alternateOrientation: .toggle(\.general.oppositeOrientationForNestedContainers)
             case .persistentWorkspaces: .persistentWorkspaces
             case .columnWidth: .number(\.general.scrollingColumnWidth, General.scrollingColumnWidthLimits)
+            case .columnsFillTheScreen: .toggle(\.general.columnsFillTheScreen)
+            case .centersFocusedColumn: .toggle(\.general.centersFocusedColumn)
             case .animateScrolling: .toggle(\.general.animateScrolling)
             case .trackpad: .toggle(\.general.trackpadScrollsColumns)
             case .trackpadModifier:
@@ -114,7 +120,7 @@ enum SettingItem: CaseIterable {
             case .focusFollowsMouse, .dialogs: .focus
             case .holdToRearrange: .dragging
             case .workspaceLayout, .orientation, .accordionPadding, .mergeContainers, .alternateOrientation, .persistentWorkspaces: .workspaces
-            case .columnWidth, .animateScrolling, .trackpad, .trackpadModifier, .trackpadDirection: .scrolling
+            case .columnWidth, .columnsFillTheScreen, .centersFocusedColumn, .animateScrolling, .trackpad, .trackpadModifier, .trackpadDirection: .scrolling
             case .monitorAssignments: .monitors
             case .startAtLogin, .unhideApps: .marSpace
             case .shortcuts, .workspaceShortcuts: .shortcuts

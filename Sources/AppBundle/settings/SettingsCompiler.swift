@@ -22,6 +22,8 @@ extension Settings {
         config.defaultWorkspaceLayout = general.defaultWorkspaceLayout
         config.defaultRootContainerLayout = general.defaultRootLayout == .scrolling ? .tiles : general.defaultRootLayout
         config.scrollingColumnWidth = CGFloat(general.scrollingColumnWidth.coerce(in: General.scrollingColumnWidthLimits.range)) / 100
+        config.columnsFillTheScreen = general.columnsFillTheScreen
+        config.centersFocusedColumn = general.centersFocusedColumn
         config.animatesScrolling = general.animateScrolling
         config.trackpadScrollsColumns = general.trackpadScrollsColumns
         config.trackpadScrollModifiers = switch general.trackpadScrollModifier {

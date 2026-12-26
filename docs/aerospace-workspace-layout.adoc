@@ -22,10 +22,11 @@ aerospace workspace-layout [-h|--help] [--workspace <workspace>] [--fail-if-noop
 
 * `tiling`: the windows are tiles of the tiling tree, new windows are placed by the "New windows" setting.
 * `scrolling`: every window is a column, on a strip that can be longer than the screen.
-A column is half of the screen ("Column width" in the settings), columns that fit share the screen, one column fills it.
+A column is half of the screen ("Width of a column" in the settings), columns that fit share the screen, one column fills it (unless "Columns fill the screen" is off).
 The screen shows the part of the strip with the focused column: `focus left` and `focus right` scroll.
+With "Focused column in the middle" in the settings, the focused column is in the middle of the screen.
 A new window is a column after the focused one.
-`join-with` stacks windows in a column, `resize width` makes a column longer or shorter (the others stay as they are).
+`join-with` stacks windows in a column, `resize width` makes a column longer or shorter (the others stay as they are), and `resize width 1/3 1/2 2/3` goes through three widths.
 A column that is off the screen waits in a corner of the screen, like the windows of the workspaces that aren't shown.
 * `floating`: every window floats, a window that was a tile is put in the middle of the screen at a comfortable size.
 Windows that are opened on the workspace or moved to it float too.

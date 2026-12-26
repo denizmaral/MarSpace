@@ -132,6 +132,16 @@ extension Workspace {
     hasMacOsMovedTheFocus = true
 }
 
+/// The windows that got the focus because the mouse went into them, since the user did anything else. Hovering doesn't move the columns of a scrolling
+/// workspace: the layout of a session that comes along would do it at a moment that nobody chose, and the mouse would be over another column. The
+/// windows and not only that there was one: another window can get the focus without the user (this one was closed), or on another monitor, where the
+/// mouse went on to
+@MainActor private(set) var windowsFocusedByTheMouse: Set<OpaqueWindowId> = []
+
+/// The user clicked, pressed a shortcut or ran a command: the columns show the focused one from now on. A click says it itself, before it asks for a
+/// session: its session can be one with that of an app, which knows nothing of the click
+@MainActor func theUserDidMoreThanMovingTheMouse() { windowsFocusedByTheMouse = [] }
+
 /// macOS moved the focus since the last check (``checkOnFocusChangedCallbacks_nonCancellable()``), not a command of MarSpace
 @MainActor private var hasMacOsMovedTheFocus = false
 
@@ -164,7 +174,14 @@ extension Workspace {
     if frozenFocus != _lastKnownFocus {
         _prevFocus = _lastKnownFocus
         hasFocusChanged = true
-        if refreshSessionEvent?.isFocusFollowsMouse != true { focusChangesByOtherMeans &+= 1 }
+        let isOfTheMouse = refreshSessionEvent?.isFocusFollowsMouse == true
+        if !isOfTheMouse { focusChangesByOtherMeans &+= 1 }
+        // A session of the mouse can also find that macOS has moved the focus
+        if isOfTheMouse, !isFocusMovedByMacOs, let window = focus.windowOrNil {
+            windowsFocusedByTheMouse.insert(window.windowId)
+        } else {
+            windowsFocusedByTheMouse = []
+        }
     }
     if frozenFocus.workspaceName != _lastKnownFocus.workspaceName {
         _prevFocusedWorkspaceName = _lastKnownFocus.workspaceName
@@ -175,7 +192,8 @@ extension Workspace {
             // like one that it enters. Taken as it is, it wasn't focused until the mouse left it or a click.
             // Not when a command of MarSpace left the window (a workspace shortcut): the keyboard chose the window, the
             // one under the resting mouse is taken as it is, like after any workspace switch with the keyboard
-            focusLogger.info("ffm keeps what it knows: the focus comes back from a window in macOS fullscreen")
+            focusLogger.info("ffm takes the next windows as entered: the focus comes back from a window in macOS fullscreen")
+            mouseTracker.takeTheNextWindowsAsEntered()
         } else {
             resetFocusFollowsMouse(because: "another workspace is shown") // Other windows under the mouse, the mouse didn't move
         }
