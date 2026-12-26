@@ -10,29 +10,11 @@ let dragLogger = Logger(subsystem: aeroSpaceAppId, category: "drag")
 private var moveWithMouseTask: Task<(), any Error>? = nil
 
 func movedObs(_: AXObserver, ax: AXUIElement, notif: CFString, _: UnsafeMutableRawPointer?) {
-    let nativeWindowId = ax.containingNativeWindowId()
-    let notif = notif as String
-    let pid = ax.pid
-    Task.startUnstructured { @MainActor in
-        FocusBorderController.shared.stackingMayHaveChanged()
-        guard let token: RunSessionGuard = .isServerEnabled else { return }
-        if let nativeWindowId, let pid {
-            // The window may be moved or resized by somebody else (the user, the app). See Window.setAxFrame
-            Window.get(byNativeId: nativeWindowId, pid: pid)?.invalidateSentFrame()
-        }
-        guard let nativeWindowId,
-              let pid,
-              let window = Window.get(byNativeId: nativeWindowId, pid: pid),
-              try await isManipulatedWithMouse(window)
-        else {
-            scheduleCancellableCompleteRefreshSession(.ax(notif), scope: .app(pid))
-            return
-        }
-        FocusBorderController.shared.hideForMouseDrag()
+    frameWasReported(ax, notif) { window, event, token in
         moveWithMouseTask?.cancel()
         moveWithMouseTask = Task.startUnstructured {
             try checkCancellation()
-            try await runLightSession(.ax(notif), token) {
+            try await runLightSession(event, token) {
                 try await moveWithMouse(window)
             }
         }

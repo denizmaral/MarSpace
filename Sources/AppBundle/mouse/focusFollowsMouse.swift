@@ -395,7 +395,7 @@ struct UnderMouse {
     @MainActor
     func window(managed: (WindowOnTheScreen) -> Window?) async throws -> Window? {
         guard let top, let window = managed(top), let frame = try await window.getAxRect(.cancellable) else { return nil }
-        if frame.isAt(top.bounds) { return window }
+        if frame.isAt(Rect(topLeft: top.bounds.origin, size: top.bounds.size)) { return window }
         focusLogger.info("window \(window.windowId, privacy: .public) isn't where its app says: \(String(describing: frame), privacy: .public), on the screen \(String(describing: top.bounds), privacy: .public)")
         return nil
     }
@@ -409,13 +409,6 @@ extension UnderMouse.Element {
         // The mouse over a sheet is over the window that the sheet is attached to. A sheet that its app draws: the file picker
         // of a sandboxed app is drawn by another process (see above), its window isn't known here
         return (window.windowOfSheet?.windowId ?? window.containingNativeWindowId()).map(Self.window) ?? .unknown
-    }
-}
-
-extension Rect {
-    /// The app and the window server may round a frame differently, by less than a point
-    fileprivate func isAt(_ bounds: CGRect) -> Bool {
-        abs(minX - bounds.minX) < 1 && abs(minY - bounds.minY) < 1 && abs(width - bounds.width) < 1 && abs(height - bounds.height) < 1
     }
 }
 

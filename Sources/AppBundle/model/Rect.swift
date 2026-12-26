@@ -32,6 +32,15 @@ extension CGRect {
 }
 
 extension Rect {
+    init(topLeft: CGPoint, size: CGSize) {
+        self.init(topLeftX: topLeft.x, topLeftY: topLeft.y, width: size.width, height: size.height)
+    }
+
+    /// The same frame: an app and the window server may round it differently, by less than a point
+    func isAt(_ other: Rect) -> Bool {
+        abs(minX - other.minX) < 1 && abs(minY - other.minY) < 1 && abs(width - other.width) < 1 && abs(height - other.height) < 1
+    }
+
     func contains(_ point: CGPoint) -> Bool {
         minX.until(excl: maxX)?.contains(point.x) == true && minY.until(excl: maxY)?.contains(point.y) == true
     }

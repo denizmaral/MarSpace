@@ -5,24 +5,11 @@ import Common
 private var resizeWithMouseTask: Task<(), any Error>? = nil
 
 func resizedObs(_: AXObserver, ax: AXUIElement, notif: CFString, _: UnsafeMutableRawPointer?) {
-    let notif = notif as String
-    let nativeWindowId = ax.containingNativeWindowId()
-    let pid = ax.pid
-    Task.startUnstructured { @MainActor in
-        FocusBorderController.shared.stackingMayHaveChanged()
-        guard let token: RunSessionGuard = .isServerEnabled else { return }
-        let window = nativeWindowId.flatMap { nativeWindowId in pid.flatMap { Window.get(byNativeId: nativeWindowId, pid: $0) } }
-        // The window may be moved or resized by somebody else (the user, the app). See Window.setAxFrame
-        window?.invalidateSentFrame()
-        guard let window, try await isManipulatedWithMouse(window) else {
-            scheduleCancellableCompleteRefreshSession(.ax(notif), scope: .app(pid))
-            return
-        }
-        FocusBorderController.shared.hideForMouseDrag()
+    frameWasReported(ax, notif) { window, event, token in
         resizeWithMouseTask?.cancel()
         resizeWithMouseTask = Task.startUnstructured {
             try checkCancellation()
-            try await runLightSession(.ax(notif), token) {
+            try await runLightSession(event, token) {
                 try await resizeWithMouse(window)
             }
         }

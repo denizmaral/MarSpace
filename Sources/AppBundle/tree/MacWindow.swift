@@ -177,12 +177,12 @@ final class MacWindow: Window {
         try await macApp.getAxSize(windowId, cm)
     }
 
-    override func sendAxFrame(_ topLeft: CGPoint?, _ size: CGSize?, readBack: UInt?, fitting: TileFitting?) {
-        macApp.setAxFrame(windowId, topLeft, size, readBack: readBack, fitting: fitting)
+    override func sendAxFrame(_ topLeft: CGPoint?, _ size: CGSize?, generation: UInt, readBack: Bool, fitting: TileFitting?) {
+        macApp.setAxFrame(windowId, topLeft, size, generation: generation, readBack: readBack, fitting: fitting)
     }
 
-    override func sendFloatingFrame(_ frame: FloatingFrame, readBack: UInt) {
-        macApp.setFloatingFrame(windowId, frame, readBack: readBack)
+    override func sendFloatingFrame(_ frame: FloatingFrame, generation: UInt) {
+        macApp.setFloatingFrame(windowId, frame, generation: generation)
     }
 
     override func sendPlaceAtQuit(_ place: PlaceAtQuit, _ monitors: [MonitorRects], _ done: DispatchGroup) {

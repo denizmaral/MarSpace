@@ -60,6 +60,7 @@ func setUpWorkspacesForTests() {
     workspaceLayoutMemories = [:]
     resetClosedWindowsCache() // The windows of another test have the same ids
     mouseLocationForTest = .zero
+    isLeftMouseButtonDownForTest.store(false, ordering: .relaxed)
     theUserDidMoreThanMovingTheMouse()
     allAppsWereAsked(isScreenLocked: false)
 

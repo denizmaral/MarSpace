@@ -211,21 +211,21 @@ final class MacApp: AbstractApp {
         nsApp.activate(options: []) // .activateIgnoringOtherApps has no effect since macOS 14
     }
 
-    /// - Parameter readBack: see ``Window/sendAxFrame(_:_:readBack:fitting:)``
+    /// See ``Window/sendAxFrame(_:_:generation:readBack:fitting:)``
     /// - Parameter fitting: the window is fitted into its tile here, on the thread of the app (see ``TileFitting``)
-    func setAxFrame(_ windowId: OpaqueWindowId, _ topLeft: CGPoint?, _ size: CGSize?, readBack generation: UInt?, fitting: TileFitting?) {
-        startFrameJob(windowId, readBack: generation) { window, job in
+    func setAxFrame(_ windowId: OpaqueWindowId, _ topLeft: CGPoint?, _ size: CGSize?, generation: UInt, readBack: Bool, fitting: TileFitting?) {
+        startFrameJob(windowId, generation: generation) { window, job in
             guard try setFrame(window, topLeft, size, job) else { return .notApplied }
             // What the app made of it, in the same job: it may refuse the size, or round it
-            guard generation != nil, let frame = try AppBundle::getAxRect(window: window, job: job) else { return .applied }
+            guard readBack, let frame = try AppBundle::getAxRect(window: window, job: job) else { return .applied }
             guard let fitting, let size else { return .readBack(frame, nil) }
             return try fit(window, into: fitting, sent: size, at: topLeft, frame, job)
         }
     }
 
-    /// - Parameter readBack: see ``Window/sendAxFrame(_:_:readBack:fitting:)``
-    func setFloatingFrame(_ windowId: OpaqueWindowId, _ frame: FloatingFrame, readBack generation: UInt) {
-        startFrameJob(windowId, readBack: generation) { window, job in
+    /// See ``Window/sendAxFrame(_:_:generation:readBack:fitting:)``
+    func setFloatingFrame(_ windowId: OpaqueWindowId, _ frame: FloatingFrame, generation: UInt) {
+        startFrameJob(windowId, generation: generation) { window, job in
             let start = ContinuousClock.now
             let asks = try setFrame(window, frame, job)
             let duration = ContinuousClock.now - start
@@ -238,25 +238,29 @@ final class MacApp: AbstractApp {
             if asks > 1 {
                 layoutLogger.debug("floating window \(windowId, privacy: .public) had no room to grow where it was: asked again at its new place")
             }
-            return try AppBundle::getAxRect(window: window, job: job).map { .readBack($0, floating: frame.rect.size) } ?? .applied
+            return try AppBundle::getAxRect(window: window, job: job).map { .readBack($0, floating: frame) } ?? .applied
         }
     }
 
-    /// One at a time for a window: the last frame counts
+    /// One at a time for a window: the last frame counts. The window is told how it ended, whatever happened: until then, the reports of
+    /// macOS about it aren't followed (see `Window.wasMovedBySomebodyElse(to:)`)
     private func startFrameJob(
-        _ windowId: OpaqueWindowId, readBack generation: UInt?, _ body: @escaping @Sendable (AXUIElement, RunLoopJob) throws -> FrameJobResult,
+        _ windowId: OpaqueWindowId, generation: UInt, _ body: @escaping @Sendable (AXUIElement, RunLoopJob) throws -> FrameJobResult,
     ) {
         setFrameJobs.removeValue(forKey: windowId)?.cancel()
-        setFrameJobs[windowId] = withWindowAsync(windowId, .cancellable) { [axApp] window, job in
-            let result = try disableAnimations(app: axApp.threadGuarded, job) { try body(window, job) }
-            switch result {
-                case .notApplied: // E.g. the app is busy. Make the next layout send the frame again
-                    Task.startUnstructured { @MainActor in Window.get(byId: windowId)?.invalidateSentFrame() }
-                case .applied: break
-                case .readBack(let frame, let fitted, let floating):
-                    guard let generation else { return }
-                    Task.startUnstructured { @MainActor in Window.get(byId: windowId)?.frameWasReadBack(frame, generation: generation, fitted: fitted, floating: floating) }
+        let didEnd = { @Sendable (result: FrameJobResult) in
+            _ = Task.startUnstructured { @MainActor in
+                guard let window = Window.get(byId: windowId) else { return }
+                switch result {
+                    case .notApplied: window.frameWasNotApplied(generation: generation)
+                    case .applied: window.frameWasApplied(generation: generation)
+                    case .readBack(let frame, let fitted, let floating):
+                        window.frameWasReadBack(frame, generation: generation, fitted: fitted, floating: floating)
+                }
             }
+        }
+        setFrameJobs[windowId] = withWindowAsync(windowId, .cancellable, orElse: { didEnd(.notApplied) }) { [axApp] window, job in
+            didEnd(try disableAnimations(app: axApp.threadGuarded, job) { try body(window, job) })
         }
     }
 
@@ -638,12 +642,19 @@ final class MacApp: AbstractApp {
         }
     }
 
-    private func withWindowAsync(_ windowId: OpaqueWindowId, _ cm: CancellationMode, _ body: @Sendable @escaping (AXUIElement, RunLoopJob) throws -> ()) -> RunLoopJob {
-        guard let nativeWindowId = nativeWindows.nativeId(of: windowId) else { return .cancelled }
-        return thread?.runInLoopAsync(job: RunLoopJob(cm)) { [windows] job in
-            guard let window = windows.threadGuarded[nativeWindowId] else { return }
+    /// - Parameter gone: the app doesn't have the window anymore, `body` doesn't run
+    private func withWindowAsync(
+        _ windowId: OpaqueWindowId, _ cm: CancellationMode, orElse gone: @Sendable @escaping () -> Void = {},
+        _ body: @Sendable @escaping (AXUIElement, RunLoopJob) throws -> (),
+    ) -> RunLoopJob {
+        guard let nativeWindowId = nativeWindows.nativeId(of: windowId), let thread else {
+            gone()
+            return .cancelled
+        }
+        return thread.runInLoopAsync(job: RunLoopJob(cm)) { [windows] job in
+            guard let window = windows.threadGuarded[nativeWindowId] else { return gone() }
             try? body(window.ax, job)
-        } ?? .cancelled
+        }
     }
 }
 
@@ -762,12 +773,12 @@ func nativeState(of window: some AxUiElementMock) -> MacosWindowNativeState {
 }
 
 private enum FrameJobResult: Sendable {
-    /// An AX write failed
+    /// An AX write failed (e.g. the app is busy), or the window is gone
     case notApplied
     /// Nothing was read back
     case applied
-    /// - Parameter floating: what a floating window was asked for
-    case readBack(Rect, FittedFrame? = nil, floating: CGSize? = nil)
+    /// - Parameter floating: the frame that a floating window was given
+    case readBack(Rect, FittedFrame? = nil, floating: FloatingFrame? = nil)
 }
 
 /// Asks the window for less while it rounds its tile up (see ``TileFitting/negotiate(sent:got:_:)``), and moves it to
