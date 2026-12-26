@@ -19,7 +19,7 @@ final class TestWindow: Window, CustomStringConvertible {
     /// 777.5, and 771 to the size)
     var frameAnswersALineMoreForTest = false
     /// The frames read back after sends, delivered by ``deliverReadBacksForTest()``. nil: delivered right away
-    var heldReadBacksForTest: [(frame: Rect, generation: UInt, fitted: FittedFrame?)]? = nil
+    var heldReadBacksForTest: [(frame: Rect, generation: UInt, fitted: FittedFrame?, floating: CGSize?)]? = nil
     /// When the frames are read back. nil: now
     var readBackInstantForTest: ContinuousClock.Instant? = nil
     var isMacosFullscreenForTest = false
@@ -112,11 +112,14 @@ final class TestWindow: Window, CustomStringConvertible {
             fitted = FittedFrame(negotiation: negotiation, topLeft: placed, duration: .zero)
         }
         axRectForTest = frame
-        guard let readBack else { return }
+        if let readBack { wasReadBack((frame, readBack, fitted, nil)) }
+    }
+
+    @MainActor private func wasReadBack(_ answer: (frame: Rect, generation: UInt, fitted: FittedFrame?, floating: CGSize?)) {
         if heldReadBacksForTest != nil {
-            heldReadBacksForTest?.append((frame, readBack, fitted))
+            heldReadBacksForTest?.append(answer)
         } else {
-            frameWasReadBack(frame, generation: readBack, fitted: fitted, at: readBackInstantForTest ?? .now)
+            frameWasReadBack(answer.frame, generation: answer.generation, fitted: answer.fitted, floating: answer.floating, at: readBackInstantForTest ?? .now)
         }
     }
 
@@ -147,7 +150,7 @@ final class TestWindow: Window, CustomStringConvertible {
         )
         check(asks != nil)
         axRectForTest = now
-        frameWasReadBack(now, generation: readBack, at: readBackInstantForTest ?? .now)
+        wasReadBack((now, readBack, nil, frame.rect.size))
     }
 
     /// Every place that the frames of the floating window put it at, one after the other
@@ -178,7 +181,9 @@ final class TestWindow: Window, CustomStringConvertible {
     func deliverReadBacksForTest() {
         let readBacks = heldReadBacksForTest ?? []
         heldReadBacksForTest = []
-        for (frame, generation, fitted) in readBacks { frameWasReadBack(frame, generation: generation, fitted: fitted, at: readBackInstantForTest ?? .now) }
+        for (frame, generation, fitted, floating) in readBacks {
+            frameWasReadBack(frame, generation: generation, fitted: fitted, floating: floating, at: readBackInstantForTest ?? .now)
+        }
     }
 
     override func closeAxWindow() {

@@ -100,6 +100,9 @@ private struct ActionParameters: View {
             case .joinWith(let direction): directions(direction) { .joinWith($0) }
             case .cycleFocus(let step): segments("Which window", [(.next, "Next"), (.previous, "Previous")], step) { .cycleFocus($0) }
             case .resize(let dimension, let amount): resize(dimension, amount)
+            case .resizeThrough(let dimension, let shares):
+                cycle(shares, title: \.title) { .resizeThrough(dimension, $0) }
+                side(dimension) { .resizeThrough($0, shares) }
             case .focusMonitor(let step): monitors(step) { .focusMonitor($0) }
             case .moveWindowToMonitor(let step, let follows):
                 monitors(step) { .moveWindowToMonitor($0, follows: follows) }
@@ -217,10 +220,14 @@ private struct ActionParameters: View {
                 .frame(width: 64)
                 .inWell(.body14)
         }
+        side(dimension) { .resize($0, amount) }
+    }
+
+    private func side(_ dimension: ResizeCmdArgs.Dimension, _ make: @escaping (ResizeCmdArgs.Dimension) -> Action) -> some View {
         line("Side") {
             Choice(
                 title: "Side", options: [(.smart, "Along its neighbors"), (.smartOpposite, "Across them"), (.width, "Width"), (.height, "Height")],
-                selection: binding(dimension) { .resize($0, amount) },
+                selection: binding(dimension, make),
             )
         }
     }

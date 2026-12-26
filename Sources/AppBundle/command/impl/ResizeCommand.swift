@@ -46,12 +46,17 @@ struct ResizeCommand: Command {
         }
         guard let orientation else { return .fail }
         guard let node else { return .fail }
-        // The units are pixels, the weights are proportions (see TilingContainer.pixelsToWeight)
+        // The lengths are in pixels, the weights are proportions (see TilingContainer.pixelsToWeight)
         let length = parent.length(of: node) ?? node.getWeight(orientation)
-        let pixels = args.units.val.change(of: length)
         if parent.layout == .scrolling { // A column is resized alone, the others keep their lengths
-            guard let unit = parent.scrollingColumnLength, unit > 0, let strip = parent.sharedLength else { return .fail }
-            node.setWeight(orientation, (length + pixels).coerce(in: lengths(on: strip)) / unit)
+            guard let strip = parent.sharedLength, strip > 0 else { return .fail }
+            let limits = lengths(on: strip)
+            let resized = args.units.val.length(after: length) { shares in
+                // Its own length: while the columns share the screen it's longer than that, a single one would always have all of the screen
+                let own = parent.columnLength(weight: node.getWeight(orientation), total: strip)
+                return shares.next(after: own) { $0.of(strip).coerce(in: limits) }.of(strip)
+            }
+            node.setWeight(orientation, parent.columnWeight(length: resized.coerce(in: limits), total: strip))
             return .succ
         }
         let inhabitedSiblings = parent.inhabitedChildren.filter { $0 != node }
@@ -61,7 +66,11 @@ struct ResizeCommand: Command {
         let minimum = weights.reduce(0, +) * min(0.05, 0.5 / CGFloat(weights.count))
         let maxGrowth = max((weights.dropLast().min() ?? 0) - minimum, 0) * CGFloat(inhabitedSiblings.count)
         let maxShrinkage = max(node.getWeight(orientation) - minimum, 0)
-        let diff = min(max(parent.pixelsToWeight(pixels), -maxShrinkage), maxGrowth)
+        func limitedDiff(to newLength: CGFloat) -> CGFloat { min(max(parent.pixelsToWeight(newLength - length), -maxShrinkage), maxGrowth) }
+        let whole = parent.sharedLength ?? weights.reduce(0, +)
+        let diff = limitedDiff(to: args.units.val.length(after: length) { shares in
+            shares.next(after: length) { length + limitedDiff(to: $0.of(whole)) / parent.pixelsToWeight(1) }.of(whole)
+        })
 
         guard let childDiff = diff.div(inhabitedSiblings.count) else { return .fail(io.err(noNeighbor)) }
         for sibling in inhabitedSiblings {
@@ -79,17 +88,31 @@ struct ResizeCommand: Command {
         guard let frame = window.floatingFrameWhenShown, let screen = window.nodeMonitorInfo?.visibleRect else {
             return .fail(io.err(unknownFrame(window)))
         }
-        func resized(_ orientation: Orientation) -> CGFloat {
-            let length = frame.getDimension(orientation)
-            let lengths = lengths(on: screen.getDimension(orientation))
-            return (length + args.units.val.change(of: length)).coerce(in: min(lengths.lowerBound, length) ... max(lengths.upperBound, length))
+        let sides: [Orientation] = switch args.dimension.val {
+            case .width: [.h]
+            case .height: [.v]
+            case .smart, .smartOpposite: [.h, .v]
         }
-        let size = switch args.dimension.val {
-            case .width: CGSize(width: resized(.h), height: frame.height)
-            case .height: CGSize(width: frame.width, height: resized(.v))
-            case .smart, .smartOpposite: CGSize(width: resized(.h), height: resized(.v))
+        // The size that the window is asked for, with this length of each side that changes
+        func size(_ length: (Orientation) -> CGFloat) -> CGSize {
+            func resized(_ side: Orientation) -> CGFloat {
+                let now = frame.getDimension(side)
+                if !sides.contains(side) { return now }
+                let limits = lengths(on: screen.getDimension(side))
+                return length(side).coerce(in: min(limits.lowerBound, now) ... max(limits.upperBound, now))
+            }
+            return CGSize(width: resized(.h), height: resized(.v))
         }
-        window.floatingFrameToApply = FloatingFrame(frame, resizedTo: size, on: screen)
+        let newSize = size { side in
+            args.units.val.length(after: frame.getDimension(side)) { shares in
+                // Of both sides the width tells which share it has. An app can make another size of it than it was asked for: Terminal takes whole
+                // characters, so a half ends below the half, and would be the next wider one again and again
+                shares.next(after: frame.getDimension(sides[0])) { share in
+                    window.expectedSize(of: size { share.of(screen.getDimension($0)) }).along(sides[0])
+                }.of(screen.getDimension(side))
+            }
+        }
+        window.floatingFrameToApply = FloatingFrame(frame, resizedTo: newSize, on: screen)
         return .succ
     }
 }
@@ -100,11 +123,28 @@ private let noNeighbor = "The window has no neighbor that could give or take the
 private func lengths(on screen: CGFloat) -> ClosedRange<CGFloat> { screen * 0.05 ... screen }
 
 extension ResizeCmdArgs.Units {
-    fileprivate func change(of length: CGFloat) -> CGFloat {
+    /// The length to ask for, before the limits
+    /// - Parameter length: the present one
+    /// - Parameter nextShare: the length of the next one of the shares
+    fileprivate func length(after length: CGFloat, nextShare: ([ResizeCmdArgs.Share]) -> CGFloat) -> CGFloat {
         switch self {
-            case .set(let unit): CGFloat(unit) - length
-            case .add(let unit): CGFloat(unit)
-            case .subtract(let unit): -CGFloat(unit)
+            case .set(let unit): CGFloat(unit)
+            case .add(let unit): length + CGFloat(unit)
+            case .subtract(let unit): length - CGFloat(unit)
+            case .shares(let shares): nextShare(shares)
         }
+    }
+}
+
+extension [ResizeCmdArgs.Share] {
+    /// The next wider one that can be had, after the widest the narrowest. Nothing is remembered between two presses: a window that can't be as long as
+    /// a share of them, or that was resized by other means meanwhile, goes on from the length that it has
+    /// - Parameter length: the present one
+    /// - Parameter outcome: the length that comes out if a share is asked for, after all limits
+    fileprivate func next(after length: CGFloat, _ outcome: (Element) -> CGFloat) -> Element {
+        let outcomes = sorted { $0.of(1) < $1.of(1) }.map { (share: $0, length: outcome($0)) }
+        // Frames are in pixels: less than one more is the same length
+        let wider = outcomes.filter { $0.length >= length + 1 }
+        return (wider.isEmpty ? outcomes : wider).minByOrDie(\.length).share
     }
 }

@@ -33,9 +33,12 @@ open class Window: TreeNode, Hashable {
     /// app can refuse a size (App Store is at least 1000 wide, System Settings at most 740), or round it (Terminal). The
     /// same tile gets the same answer again, wherever the window is (e.g. after a workspace switch hid it in a corner of
     /// the screen). A few: the size of its tile comes back after macOS fullscreen, or after a window was opened next to
-    /// it and closed again. The most recent first
+    /// it and closed again. The most recent first.
+    ///
+    /// More than the shares that a shortcut can switch a floating window through (``Action/SizeShare``): one that takes none of the longer ones
+    /// must know that of each of them, or it's asked for the forgotten one again and never gets to the shortest one
     private var fits: [SizeFit] = []
-    private static let rememberedFits = 4
+    static let rememberedFits = 8
     /// The fittings in a row that asked the window for other sizes in the same tile: it answers the whole frame otherwise
     /// than the asks. See ``searchesFit(inTile:)``
     private var refits: (tile: CGSize, count: Int)? = nil
@@ -281,7 +284,7 @@ open class Window: TreeNode, Hashable {
 
     /// What the window makes of `request`, as far as it's known: its answer the last time, otherwise `request` itself
     /// (most windows accept it)
-    private func expectedSize(of request: CGSize) -> CGSize {
+    func expectedSize(of request: CGSize) -> CGSize {
         fits.first(where: { $0.request == request })?.got ?? request
     }
 
@@ -356,8 +359,9 @@ open class Window: TreeNode, Hashable {
 
     /// - Parameter generation: the send that the frame was read back for
     /// - Parameter fitted: the job of the app fitted the window into its tile (see ``TileFitting``)
+    /// - Parameter floating: the window floats, and the job of the app asked it for this size (see ``FloatingFrame``)
     @MainActor
-    final func frameWasReadBack(_ frame: Rect, generation: UInt, fitted: FittedFrame? = nil, at now: ContinuousClock.Instant = .now) {
+    final func frameWasReadBack(_ frame: Rect, generation: UInt, fitted: FittedFrame? = nil, floating asked: CGSize? = nil, at now: ContinuousClock.Instant = .now) {
         // What the window makes of its tile is the app's: learned also if the window was sent another frame or moved
         // meanwhile (the asks for less move it, macOS reports that)
         if let fitted {
@@ -365,10 +369,12 @@ open class Window: TreeNode, Hashable {
             countRefit(fitted.negotiation)
             learn(fitted.negotiation.fit, at: now)
         }
+        // Also if it answers otherwise than the last time (e.g. Terminal with another font): what it's asked for next depends on it
+        if let asked { learn(.firstAnswer(tile: asked, got: frame.size, gaps: config.gaps.inner.size), at: now) }
         guard generation == frameGeneration else { return } // Sent again or moved meanwhile: a newer read back follows
         if let fitted { // Where the job put it: the next layout with the same fit sends nothing
             sentFrame = SentFrame(topLeft: fitted.topLeft, size: fitted.negotiation.fit.request)
-        } else if let asked = sentFrame?.size, !fits.contains(where: { $0.isSettled && $0.request == asked }) {
+        } else if asked == nil, let asked = sentFrame?.size, !fits.contains(where: { $0.isSettled && $0.request == asked }) {
             // E.g. in a corner of the screen: what it made of the size of its tile, the first time. A fit found on the
             // screen stays what it is: the window is asked again when it's shown, if it answers otherwise there
             learn(.firstAnswer(tile: asked, got: frame.size, gaps: config.gaps.inner.size), at: now)

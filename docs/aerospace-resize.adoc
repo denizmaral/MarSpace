@@ -10,6 +10,7 @@ include::util/man-attributes.adoc[]
 [verse]
 // tag::synopsis[]
 aerospace resize [-h|--help] [--window-id <window-id>] (smart|smart-opposite|width|height) [+|-]<number>
+aerospace resize [-h|--help] [--window-id <window-id>] (smart|smart-opposite|width|height) <share>...
 
 // end::synopsis[]
 
@@ -39,6 +40,13 @@ Second argument controls how much the size changes
 The `<number>` is in pixels. The windows next to the resized one give or take the space in equal parts. No window is
 resized to nothing: every window keeps a twentieth of its container
 
+A `<share>` is a part of the screen, written like `1/3` or `33%`: of its width or height without the outer gaps. Tiles have the
+share of the container that they divide among each other. With several shares, the window takes the next wider (or higher) one than it is, and
+after the widest the narrowest: the same shortcut goes through all of them. Their order doesn't matter. A share that
+the window doesn't take (its app has a minimum or a maximum size, the other tiles need the space) is left out
+
+On a scrolling workspace `width` is the width of the column. `1/1` is a column as wide as the screen
+
 // =========================================================== Options
 include::./util/conditional-options-header.adoc[]
 
@@ -46,6 +54,14 @@ include::./util/conditional-options-header.adoc[]
 
 --window-id <window-id>::
 include::./util/window-id-flag-desc.adoc[]
+
+// =========================================================== Examples
+include::util/conditional-examples-header.adoc[]
+
+* Go through three widths with one shortcut, like niri does: +
+`aerospace resize width 1/3 1/2 2/3`
+* The full width and back to a half: +
+`aerospace resize width 1/2 1/1`
 
 // end::body[]
 

@@ -231,7 +231,7 @@ final class MacApp: AbstractApp {
             if asks > 1 {
                 layoutLogger.debug("floating window \(windowId, privacy: .public) had no room to grow where it was: asked again at its new place")
             }
-            return try AppBundle::getAxRect(window: window, job: job).map { .readBack($0, nil) } ?? .applied
+            return try AppBundle::getAxRect(window: window, job: job).map { .readBack($0, floating: frame.rect.size) } ?? .applied
         }
     }
 
@@ -246,9 +246,9 @@ final class MacApp: AbstractApp {
                 case .notApplied: // E.g. the app is busy. Make the next layout send the frame again
                     Task.startUnstructured { @MainActor in Window.get(byId: windowId)?.invalidateSentFrame() }
                 case .applied: break
-                case .readBack(let frame, let fitted):
+                case .readBack(let frame, let fitted, let floating):
                     guard let generation else { return }
-                    Task.startUnstructured { @MainActor in Window.get(byId: windowId)?.frameWasReadBack(frame, generation: generation, fitted: fitted) }
+                    Task.startUnstructured { @MainActor in Window.get(byId: windowId)?.frameWasReadBack(frame, generation: generation, fitted: fitted, floating: floating) }
             }
         }
     }
@@ -759,7 +759,8 @@ private enum FrameJobResult: Sendable {
     case notApplied
     /// Nothing was read back
     case applied
-    case readBack(Rect, FittedFrame?)
+    /// - Parameter floating: what a floating window was asked for
+    case readBack(Rect, FittedFrame? = nil, floating: CGSize? = nil)
 }
 
 /// Asks the window for less while it rounds its tile up (see ``TileFitting/negotiate(sent:got:_:)``), and moves it to
