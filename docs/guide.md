@@ -389,6 +389,14 @@ while held**.
 Another app may take the same keys first: check tools that listen to global keys, like Karabiner-Elements, skhd or
 Raycast.
 
+## New versions
+
+MarSpace asks GitHub for a new version after it starts and then once a day, and tells you once when there is one. In the panel of the menu bar
+item, and under **Behavior** in the window, **Update and Restart** downloads it, checks that it's signed like the version you have, and starts MarSpace again as the
+new one. Your windows, workspaces and layouts stay. Nothing is installed without your click, and if anything goes wrong, you keep the version you have.
+
+The question says nothing about you or your Mac. Choose **Only when I ask** there if MarSpace shall not ask by itself.
+
 ## The command line
 
 `aerospace` controls MarSpace from scripts, with AeroSpace's commands: each one is documented in this folder

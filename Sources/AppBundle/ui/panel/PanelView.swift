@@ -20,6 +20,14 @@ struct PanelView: View {
             VStack(spacing: 0) {
                 PanelHead()
                     .overlay(alignment: .bottom) { Rectangle().fill(.line).frame(height: Line.thin).opacity(isScrolled ? 1 : 0) }
+                if model.updates.state.isAboutANewVersion {
+                    UpdateRow()
+                        .padding(.vertical, 10)
+                        .padding(.horizontal, 14)
+                        .background(.well, in: .rect(cornerRadius: Corner.highlight, style: .continuous))
+                        .padding(.horizontal, Self.margin)
+                        .padding(.top, 8)
+                }
                 ScrollView(.vertical) { content.frame(width: Self.width) }
                     .scrollBounceBehavior(.basedOnSize)
                     .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y > 0.5 } action: { isScrolled = $1 }
@@ -35,6 +43,7 @@ struct PanelView: View {
         .clipShape(shape)
         .overlay { shape.strokeBorder(.lineStrong, lineWidth: Line.thin).allowsHitTesting(false) }
         .tint(.colorOfTheUser)
+        .environment(model.updates)
         .allowsWindowActivationEvents() // The first click already does something: MarSpace may not be the active app yet
     }
 

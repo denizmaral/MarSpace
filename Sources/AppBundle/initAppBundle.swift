@@ -1,14 +1,18 @@
 import AppKit
+import AppUpdate
 import Common
 import Foundation
 import Synchronization
 
 @MainActor public func initAppBundle() {
-    WindowControlPermission.answerIfThisProcessIsOnlyAsked()
+    let arguments = Array(CommandLine.arguments.dropFirst())
+    SingleJob(arguments: arguments)?.run()
     Task.startUnstructured {
         initTerminationHandler()
         processRole = .server
-        initServerArgs()
+        initServerArgs(arguments)
+        if let version = serverArgs.failedUpdate { UpdateController.shared.cameBack(insteadOf: version) }
+        RestartClock.stop()
         await WindowControlPermission.shared.waitUntilGranted_nonCancellable()
         EngineState.shared.mayControlWindows = true
         if isDebug {
@@ -48,8 +52,43 @@ import Synchronization
 
 var isStartup: Bool { refreshSessionEvent?.isStartup == true }
 
-struct ServerArgs: Sendable {
-    var isReadOnly: Bool = false
+struct ServerArgs: Equatable, Sendable {
+    var options = LaunchOptions()
+    /// The version that MarSpace should have come back as, see ``RelaunchRequest``. The user can't start it with this, only the version that is
+    /// started with it does
+    var failedUpdate: ReleaseVersion? = nil
+
+    static let failedUpdateFlag = "--update-failed"
+
+    enum Parsed: Equatable {
+        case run(ServerArgs)
+        case print(String)
+        case refused(String)
+    }
+
+    static func parse(_ args: [String]) -> Parsed {
+        if args.contains(where: { $0 == "-h" || $0 == "--help" }) { return .print(serverHelp) }
+        var result = ServerArgs()
+        var index = 0
+        while index < args.count {
+            let current = args[index]
+            index += 1
+            switch current {
+                case "--version", "-v": return .print("\(aeroSpaceAppVersion) \(gitHash)")
+                case LaunchOptions.readOnlyFlag: result.options.isReadOnly = true
+                case failedUpdateFlag:
+                    guard let version = args.getOrNil(atIndex: index).flatMap({ ReleaseVersion($0) }) else { return .refused("\(failedUpdateFlag) needs a version") }
+                    result.failedUpdate = version
+                    index += 1
+                case "-NSDocumentRevisionsDebugMode" where isDebug:
+                    // Skip Xcode CLI args.
+                    // Usually it's '-NSDocumentRevisionsDebugMode NO'/'-NSDocumentRevisionsDebugMode YES'
+                    while args.getOrNil(atIndex: index)?.starts(with: "-") == false { index += 1 }
+                default: return .refused("Unrecognized flag \(current.singleQuoted)")
+            }
+        }
+        return .run(result)
+    }
 }
 
 private let serverHelp = """
@@ -66,26 +105,10 @@ private let serverHelp = """
 /// Set once at the start, read on the threads of the apps too
 private let _serverArgs = Mutex(ServerArgs())
 var serverArgs: ServerArgs { _serverArgs.withLock { $0 } }
-private func initServerArgs() {
-    let args = CommandLine.arguments.slice(1...) ?? []
-    if args.contains(where: { $0 == "-h" || $0 == "--help" }) {
-        exit(EXIT_CODE_ZERO, out: serverHelp)
-    }
-    var index = 0
-    while index < args.count {
-        let current = args[index]
-        index += 1
-        switch current {
-            case "--version", "-v":
-                exit(EXIT_CODE_ZERO, out: "\(aeroSpaceAppVersion) \(gitHash)")
-            case "--read-only": // todo rename to '--disabled' and unite with disabled feature
-                _serverArgs.withLock { $0.isReadOnly = true }
-            case "-NSDocumentRevisionsDebugMode" where isDebug:
-                // Skip Xcode CLI args.
-                // Usually it's '-NSDocumentRevisionsDebugMode NO'/'-NSDocumentRevisionsDebugMode YES'
-                while args.getOrNil(atIndex: index)?.starts(with: "-") == false { index += 1 }
-            default:
-                exit(EXIT_CODE_TWO, err: "Unrecognized flag \(args.first.orDie().singleQuoted)")
-        }
+private func initServerArgs(_ args: [String]) {
+    switch ServerArgs.parse(args) {
+        case .run(let args): _serverArgs.withLock { $0 = args }
+        case .print(let text): exit(EXIT_CODE_ZERO, out: text)
+        case .refused(let reason): exit(EXIT_CODE_TWO, err: reason)
     }
 }

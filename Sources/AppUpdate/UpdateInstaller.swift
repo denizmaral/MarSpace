@@ -44,7 +44,7 @@ public struct SwappedUpdate: Codable, Equatable, Sendable {
     public let oldApp: URL
     private let folder: URL
 
-    fileprivate init(_ staged: StagedUpdate, _ installed: URL) {
+    init(_ staged: StagedUpdate, _ installed: URL) {
         (version, self.installed, oldApp, folder) = (staged.version, installed, staged.app, staged.folder)
     }
 

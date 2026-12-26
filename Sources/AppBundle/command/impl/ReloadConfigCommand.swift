@@ -62,6 +62,7 @@ struct ReloadConfigResult: Equatable {
         syncStartAtLogin()
     }
     syncFocusFollowsMouse(config)
+    UpdateController.shared.follow(newConfig.updatePolicy)
 }
 
 /// The login item is synced with the first config of the run (the settings may have changed while MarSpace wasn't running)

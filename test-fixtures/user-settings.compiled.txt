@@ -104,6 +104,7 @@ focus border: FocusBorder(enabled: true, color: AppBundle.FocusBorderColor.gradi
 persistent workspaces: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "C", "D", "E", "F", "G", "I", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"]
 monitors: []
 start at login: true
+new versions: notify
 focus follows mouse: true
 new window placement: dwindle
 new dialog on hidden workspace: goToIt

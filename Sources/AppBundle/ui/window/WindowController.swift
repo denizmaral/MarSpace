@@ -27,8 +27,9 @@ final class WindowController: NSObject, NSWindowDelegate {
         (self.store, self.defaults, self.keyboard) = (store, defaults, keyboard)
     }
 
+    /// - Parameter place: nil: the one where it was closed
     /// - Parameter showsHealth: with the list of what is wrong
-    func show(showsHealth: Bool = false) {
+    func show(_ place: WindowPlace? = nil, showsHealth: Bool = false) {
         let start = ContinuousClock.now
         let window = window ?? makeWindow()
         // The Dock keeps the tile image of a bundle id: AeroSpace's (the same id) would come back. The icon of the bundle
@@ -38,6 +39,7 @@ final class WindowController: NSObject, NSWindowDelegate {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
+        if let place { model?.go(to: place) }
         if showsHealth { model?.showHealth() }
         logOpening("window", since: start, limit: Self.slowOpening)
     }

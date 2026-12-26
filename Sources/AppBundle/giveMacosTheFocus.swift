@@ -74,7 +74,7 @@ private func takeTheKeyboard() -> Bool {
         appForTests = nil // What `focusedApp` says while MarSpace is in front
         return true
     }
-    return serverArgs.isReadOnly || AXUIElementCreateApplication(myPid).set(Ax.frontmostAttr, true)
+    return serverArgs.options.isReadOnly || AXUIElementCreateApplication(myPid).set(Ax.frontmostAttr, true)
 }
 
 /// The keys are for nobody while MarSpace is in front without a window. Its menu would take them, and ⌘Q quit MarSpace

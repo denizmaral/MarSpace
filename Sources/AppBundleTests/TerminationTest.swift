@@ -31,6 +31,35 @@ struct TerminationTest {
         MarSpaceAppDelegate().applicationWillTerminate(Notification(name: .init("test")))
         assertEquals(handler.count, 1)
     }
+
+    /// The windows are back on the screen before the new version takes its place, and that happens once
+    @Test func testTheNewVersionTakesItsPlaceAfterTheWindowsAreBack() async {
+        final class Handler: TerminationHandler {
+            @MainActor var relaunchesBefore: [Int] = []
+            let world: UpdateWorld
+            init(_ world: UpdateWorld) { self.world = world }
+            @MainActor func beforeTermination() { relaunchesBefore.append(world.relaunches.count) }
+        }
+        let world = UpdateWorld()
+        let handler = Handler(world)
+        let previous = terminationHandler
+        terminationHandler = handler
+        didRunTerminationHandler = false
+        defer {
+            terminationHandler = previous
+            didRunTerminationHandler = false
+        }
+        let updates = world.updates()
+        updates.checkNow()
+        await world.answer(.success(UpdateWorld.release("1.0.1")))
+        updates.install()
+        await world.settle()
+
+        runTerminationHandlerOnce(updates)
+        runTerminationHandlerOnce(updates)
+        assertEquals(handler.relaunchesBefore, [0])
+        assertEquals(world.relaunches.count, 1)
+    }
 }
 
 struct PlaceAtQuitTest {

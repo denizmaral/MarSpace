@@ -21,6 +21,7 @@ final class WindowModel {
     private(set) var search: SearchModel? = nil
     private(set) var isHealthShown = false
     let store: SettingsStore
+    let updates: UpdateController
     let keyboard: KeyboardModel
     let rules: RulesModel
     /// Carries the windows from one place to another
@@ -28,9 +29,10 @@ final class WindowModel {
     @ObservationIgnored private let desk: Desk
     @ObservationIgnored private let watch: DeskWatch
 
-    init(desk: Desk = .shared, store: SettingsStore = .shared, place: WindowPlace = .workspaces) {
+    init(desk: Desk = .shared, store: SettingsStore = .shared, updates: UpdateController = .shared, place: WindowPlace = .workspaces) {
         self.place = place
         self.store = store
+        self.updates = updates
         self.desk = desk
         hand = Hand(desk: desk) { [requests] in try await requests.perform($0) }
         keyboard = KeyboardModel(store: store, pauseHotkeys: setHotkeysPaused)

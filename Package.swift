@@ -74,6 +74,7 @@ let package = Package(
                 .product(name: "OrderedCollections", package: "swift-collections"),
                 .product(name: "HotKey", package: "HotKey"),
                 .product(name: "ISSoundAdditions", package: "ISSoundAdditions"),
+                .target(name: "AppUpdate"),
                 .target(name: "Common"),
                 .target(name: "Macros"),
                 .target(name: "PrivateApi"),

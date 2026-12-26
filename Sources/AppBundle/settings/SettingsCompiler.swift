@@ -16,6 +16,7 @@ extension Settings {
         var config = Config()
 
         config.startAtLogin = general.startAtLogin
+        config.updatePolicy = general.updates
         config.focusFollowsMouse = general.focusFollowsMouse
         config.newWindowPlacement = general.newWindowPlacement
         config.newDialogOnHiddenWorkspace = general.newDialogOnHiddenWorkspace

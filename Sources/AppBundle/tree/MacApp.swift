@@ -126,7 +126,7 @@ final class MacApp: AbstractApp {
     func opaqueWindowId(of nativeWindowId: UInt32) -> OpaqueWindowId? { nativeWindows.window(of: nativeWindowId) }
 
     func closeAndUnregisterAxWindow(_ windowId: OpaqueWindowId) {
-        if serverArgs.isReadOnly { return }
+        if serverArgs.options.isReadOnly { return }
         setFrameJobs.removeValue(forKey: windowId)?.cancel()
         guard let nativeWindowId = nativeWindows.nativeId(of: windowId) else { return }
         _ = withWindowAsync(windowId, .cancellable) { [windows] window, job in
@@ -176,7 +176,7 @@ final class MacApp: AbstractApp {
     }
 
     @MainActor func nativeFocus(_ windowId: OpaqueWindowId) {
-        if serverArgs.isReadOnly { return }
+        if serverArgs.options.isReadOnly { return }
         MacApp.focusJob?.cancel()
         // Performance optimization. If possible avoid doing AX requests
         // (important for apps which are slow at responding even such basic AX requests. E.g. Godot)

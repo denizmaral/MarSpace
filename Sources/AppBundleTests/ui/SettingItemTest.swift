@@ -40,7 +40,11 @@ struct SettingItemTest {
     /// What was chosen is shown as chosen, also what two fields say together
     @Test func testAChoiceShowsWhatWasChosen() {
         for item in SettingItem.allCases {
-            guard case .choice(let choice) = item.control else { continue }
+            let choice: SettingChoice
+            switch item.control {
+                case .choice(let offered), .updates(let offered): choice = offered
+                default: continue
+            }
             #expect(choice.chosen(settings) != nil, "\(item)")
             for index in choice.titles.indices {
                 var changed = settings
@@ -66,7 +70,7 @@ struct SettingItemTest {
             case .toggle(let isOn): [{ $0[keyPath: isOn].toggle() }]
             case .number(let value, let limits): [{ $0[keyPath: value] = another(limits, than: $0[keyPath: value]) }]
             case .sides(let sides, let limits): sides.map { side in { $0[keyPath: side.value] = another(limits, than: $0[keyPath: side.value]) } }
-            case .choice(let choice): choice.titles.indices.filter { $0 != choice.chosen(settings) }.map { index in { choice.choose(index, &$0) } }
+            case .choice(let choice), .updates(let choice): choice.titles.indices.filter { $0 != choice.chosen(settings) }.map { index in { choice.choose(index, &$0) } }
             case .placement(let placement): [{ settings in settings[keyPath: placement] = NewWindowPlacement.allCases.first { $0 != settings[keyPath: placement] }.orDie() }]
             case .color(let color): [{ $0[keyPath: color] = .solid(ARGB(0xFF01_0203)) }]
             case .persistentWorkspaces: [{ $0.workspaces.persistent.append("Mail") }]
