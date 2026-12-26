@@ -1,13 +1,16 @@
 import Common
 
 extension CmdArgs {
+    /// - Parameter isReadOnly: ``Command/isReadOnly``. The workspace is only looked up then, otherwise it's made if it isn't there
     @MainActor
-    var workspace: Workspace? {
-        if let workspaceName { Workspace.get(byName: workspaceName.raw) } else { nil }
-    }
-
-    @MainActor
-    func resolveTargetOrReportError(_ env: CmdEnv, _ io: CmdIo) -> LiveFocus? {
+    func resolveTargetOrReportError(_ env: CmdEnv, _ io: CmdIo, isReadOnly: Bool = false) -> LiveFocus? {
+        func focus(ofWorkspace name: String, _ source: String) -> LiveFocus? {
+            guard let workspace = isReadOnly ? Workspace.existing(byName: name) : Workspace.get(byName: name) else {
+                io.err("The workspace '\(name)' \(source) doesn't exist")
+                return nil
+            }
+            return workspace.toLiveFocus()
+        }
         // Flags
         if let windowId {
             if let wi = Window.get(byId: windowId) {
@@ -17,9 +20,7 @@ extension CmdArgs {
                 return nil
             }
         }
-        if let workspace {
-            return workspace.toLiveFocus()
-        }
+        if let workspaceName { return focus(ofWorkspace: workspaceName.raw, "passed to --workspace") }
         // Env
         if let windowId = env.windowId {
             if let wi = Window.get(byId: windowId) {
@@ -29,9 +30,7 @@ extension CmdArgs {
                 return nil
             }
         }
-        if let wsName = env.workspaceName {
-            return Workspace.get(byName: wsName).toLiveFocus()
-        }
+        if let name = env.workspaceName { return focus(ofWorkspace: name, "specified in \(AEROSPACE_WORKSPACE) env variable") }
         // Real Focus
         return globalFocus
     }

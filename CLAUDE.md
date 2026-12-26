@@ -181,7 +181,7 @@ Read the file of the area before working in it:
 - `docs/rules/testing.md`: `Sources/AppBundleTests`, `Sources/ReleaseToolTests`.
 - `docs/rules/release.md`: `Sources/ReleaseTool`, `Sources/AppUpdate`, `generate.sh`, messages that tell the user what to run.
 - `docs/rules/performance.md`: new code paths in `Sources/AppBundle`.
-- `docs/rules/tree.md`: `Sources/AppBundle/tree` and the commands.
+- `docs/rules/tree.md`: `Sources/AppBundle/tree`, the commands and the refresh sessions.
 - `docs/rules/mouse.md`: `Sources/AppBundle/mouse` and `MissionControl.swift`.
 - `docs/rules/security.md`: files, the socket, what other apps answer, what a terminal or a shell gets.
 - `docs/rules/window.md`: `Sources/AppBundle/ui` and `Sources/AppBundle/settings`.

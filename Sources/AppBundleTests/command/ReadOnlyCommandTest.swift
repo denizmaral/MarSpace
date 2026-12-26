@@ -82,6 +82,36 @@ struct ReadOnlyCommandTest {
         assertEquals(result.stdout, ["0"])
     }
 
+    /// `exec-and-forget` gives a script the workspace that was shown. An empty one is gone when the user leaves it, and the script still asks for it
+    @Test(arguments: [
+        "echo -- hi", "echo -- %{workspace}", "test %{workspace} = nobody", "test-not %{workspace} = nobody", "true", "false",
+        "list-windows --all", "list-workspaces --all", "list-workspaces --focused", "list-apps", "list-monitors", "list-modes", "list-exec-env-vars",
+    ])
+    func testAQueryMakesNoWorkspaceForItsEnvironment(_ command: String) async throws {
+        let before = Workspace.all
+        let command = try #require(parseCliArgs(command))
+        #expect(command.isReadOnly)
+        _ = await command.run(CmdEnv().withWorkspaceName("nobody"), .emptyStdin)
+        #expect(Workspace.all == before)
+    }
+
+    @Test func testAWorkspaceOfTheEnvironmentThatIsGone() async {
+        let env = CmdEnv().withWorkspaceName("nobody")
+        for command in ["echo -- %{workspace}", "test %{workspace} = nobody", "test-not %{workspace} = nobody"] {
+            let result = await parseCommand(command).cmdOrDie.run(env, .emptyStdin)
+            assertEquals(result.exitCode.rawValue, 2) // Neither true nor false
+            assertEquals(result.stdout, [])
+            assertEquals(result.stderr, ["The workspace 'nobody' specified in AEROSPACE_WORKSPACE env variable doesn't exist"])
+        }
+        let text = await parseCommand("echo -- done").cmdOrDie.run(env, .emptyStdin) // It asks for nothing
+        assertEquals(text.exitCode.rawValue, 0)
+        assertEquals(text.stdout, ["done"])
+
+        TestWindow.new(id: 1, parent: Workspace.get(byName: "nobody").rootTilingContainer)
+        assertEquals(await parseCommand("echo -- %{workspace}").cmdOrDie.run(env, .emptyStdin).stdout, ["nobody"])
+        assertEquals(await parseCommand("test %{workspace} = nobody").cmdOrDie.run(env, .emptyStdin).exitCode.rawValue, 0)
+    }
+
     /// Every command of a shell decides for itself: what follows one that changes the model sees it settled, a query settles nothing
     @Test(arguments: [
         ("true && balance-sizes", true), ("balance-sizes && list-windows --all", true), ("true && list-windows --all", false),
