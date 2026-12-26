@@ -14,7 +14,7 @@ public struct LayoutCmdArgs: CmdArgs {
         ],
         rules: [
             .atMostOne([.windowId, .workspace]),
-            .excludes(.forNextDetectedWindow, [.windowId, .workspace, .root, .failIfNoop]),
+            .alone(.forNextDetectedWindow, except: [.layouts]),
             .needs(.forNextDetectedWindow, .layouts, in: LayoutDescription.ofOneWindow),
             .single(.forNextDetectedWindow, .layouts),
             .excludes(.root, .layouts, in: LayoutDescription.ofOneWindow),

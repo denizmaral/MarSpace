@@ -38,11 +38,15 @@ shortcut, a window rule or an automation does; `.custom` is the escape hatch for
 ## Commands
 
 - `CmdKind` (`Common/cmdArgs/cmdArgsManifest.swift`) lists all commands. They run in `AppBundle/command/impl/`
-- The arguments of a command declare themselves in `Common/cmdArgs/impl/`, there is no other place that knows them:
+- The arguments of a command declare themselves in `Common/cmdArgs/impl/`, and the parser goes by the declarations alone:
   - an `Argument` has a name (`ArgName`) and is a `flag`, a `flagOrNo` (`--visible [no]`), an `option` with a value, or a
     `position` with one or more kinds of value. `Dashes` says whether such a value is written behind `--`
-  - an `ArgValue` reads the words and says what can be written, so the two can't differ
-  - what the arguments need of each other are `ArgRule`s, not code: `atLeastOne`, `atMostOne`, `needs`, `excludes`, `single`
+  - an `ArgValue` reads the words and says what can be written. Words have one list for both: `word` takes them from an enum,
+    `oneOf` puts them before another value (`focused`, `all` or a `<monitor-id>`)
+  - what the arguments need of each other are `ArgRule`s, not code: `atLeastOne`, `atMostOne`, `needs`, `excludes`, `single`, and
+    `alone`: nothing else goes with it, also no argument that comes later
+  - what remains, e.g. an alias that is spelled out, is the function that the command gives its `SubCommandParser`. A former name of a
+    command that does without one of the rules names it there
   - `parseSpecificCmdArgs` reads all commands by these declarations, checks the rules and writes the texts of the refusals
   - `ParsedArgumentsRecordingTest` compares the answers to several thousand command lines with
     `test-fixtures/parsed-arguments.txt`

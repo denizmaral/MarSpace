@@ -34,9 +34,12 @@ extension ListAppsCmdArgs {
     }
 }
 
-func parseListAppsCmdArgs(_ args: StrArrSlice) -> ParsedCmd<ListAppsCmdArgs> {
-    parseSpecificCmdArgs(ListAppsCmdArgs(rawArgs: args), args)
-        .flatMap { if $0.json, let msg = getErrorIfFormatIsIncompatibleWithJson($0._format) { .failure([msg]) } else { .cmd($0) } }
+extension SubCommandParser<ListAppsCmdArgs> {
+    static var listApps: Self {
+        .init(ListAppsCmdArgs.init) { raw in
+            if raw.json, let msg = getErrorIfFormatIsIncompatibleWithJson(raw._format) { .failure([msg]) } else { .cmd(raw) }
+        }
+    }
 }
 
 func getErrorIfFormatIsIncompatibleWithJson(_ format: [InterToken<InterVar>]) -> String? {

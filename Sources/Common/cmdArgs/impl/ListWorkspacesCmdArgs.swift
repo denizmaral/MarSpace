@@ -15,8 +15,8 @@ public struct ListWorkspacesCmdArgs: CmdArgs {
         ],
         rules: [
             .atLeastOne([.all, .focused, .monitor]),
-            .excludes(.all, [.focused, .monitor, .visible, .empty]),
-            .excludes(.focused, [.monitor, .visible, .empty]),
+            .alone(.all, except: .ofTheOutput),
+            .alone(.focused, except: .ofTheOutput),
             .atMostOne([.count, .format]),
             .atMostOne([.count, .json]),
         ],
@@ -41,19 +41,16 @@ extension ListWorkspacesCmdArgs {
     public var format: [InterToken<InterVar>] { _format.isEmpty ? [.interVar(.formatVar(.workspace(.workspaceName)))] : _format }
 }
 
-func parseListWorkspacesCmdArgs(_ args: StrArrSlice) -> ParsedCmd<ListWorkspacesCmdArgs> {
-    parseSpecificCmdArgs(ListWorkspacesCmdArgs(commonState: .init(args)), args)
-        .map { raw in
-            raw.all ? raw.with(\.filteringFlags.onMonitors, [.all]).with(\.all, false) : raw
+extension SubCommandParser<ListWorkspacesCmdArgs> {
+    static var listWorkspaces: Self {
+        .init({ .init(commonState: .init($0)) }) { raw in
+            if raw.json, let msg = getErrorIfFormatIsIncompatibleWithJson(raw._format) { return .failure([msg]) }
+            // Expand the aliases. Only one of them is given
+            if raw.all { return .cmd(raw.with(\.filteringFlags.onMonitors, [.all]).with(\.all, false)) }
+            if raw.focused { return .cmd(raw.with(\.filteringFlags.onMonitors, [.focused]).with(\.filteringFlags.visible, true).with(\.focused, false)) }
+            return .cmd(raw)
         }
-        .map { raw in // Expand alias
-            raw.focused
-                ? raw.with(\.filteringFlags.onMonitors, [.focused])
-                    .with(\.filteringFlags.visible, true)
-                    .with(\.focused, false)
-                : raw
-        }
-        .flatMap { if $0.json, let msg = getErrorIfFormatIsIncompatibleWithJson($0._format) { .failure([msg]) } else { .cmd($0) } }
+    }
 }
 
 public enum MonitorId: Equatable, Sendable {
@@ -65,13 +62,6 @@ public enum MonitorId: Equatable, Sendable {
 
 extension ArgValue<MonitorId> {
     static var monitorId: Self {
-        .init(forms: ["<monitor-id>", "focused", "mouse", "all"]) { words in
-            switch words[0] {
-                case "focused": .succ(.focused, advanceBy: 1)
-                case "mouse": .succ(.mouse, advanceBy: 1)
-                case "all": .succ(.all, advanceBy: 1)
-                default: ArgValue<Int>.integer("<monitor-id>").map { .index($0 - 1) }.read(words)
-            }
-        }
+        .oneOf(["focused": .focused, "mouse": .mouse, "all": .all], orElse: ArgValue<Int>.integer("<monitor-id>").map { .index($0 - 1) })
     }
 }

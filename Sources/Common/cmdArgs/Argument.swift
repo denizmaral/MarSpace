@@ -53,10 +53,14 @@ struct PositionValue<Value>: Sendable {
     fileprivate let dashes: Dashes
     fileprivate let value: ArgValue<Value>
 
+    fileprivate func map<Result>(_ transform: @escaping @Sendable (Value) -> Result) -> PositionValue<Result> {
+        .init(name: name, dashes: dashes, value: value.map(transform))
+    }
+
     static func value(_ name: ArgName, _ value: ArgValue<Value>, dashes: Dashes = .none) -> Self { .init(name: name, dashes: dashes, value: value) }
 
     static func value<Read>(_ name: ArgName, _ value: ArgValue<Read>, dashes: Dashes = .none, _ transform: @escaping @Sendable (Read) -> Value) -> Self {
-        .init(name: name, dashes: dashes, value: value.map(transform))
+        PositionValue<Read>.value(name, value, dashes: dashes).map(transform)
     }
 }
 
@@ -95,11 +99,15 @@ extension Argument {
 
     /// The command can't do without
     static func position<Value>(_ keyPath: SendableWritableKeyPath<Root, Lateinit<Value>>, _ values: PositionValue<Value>...) -> Self {
-        position(keyPath, values.map { .init(name: $0.name, dashes: $0.dashes, value: $0.value.map(Lateinit.initialized)) }, isRequired: true)
+        position(keyPath, values.map { $0.map(Lateinit.initialized) }, isRequired: true)
     }
 
     static func optionalPosition<Value>(_ keyPath: SendableWritableKeyPath<Root, Value>, _ values: PositionValue<Value>...) -> Self {
         position(keyPath, values, isRequired: false)
+    }
+
+    static func optionalPosition<Value>(_ keyPath: SendableWritableKeyPath<Root, Value?>, _ values: PositionValue<Value>...) -> Self {
+        position(keyPath, values.map { $0.map(Optional.init) }, isRequired: false)
     }
 
     private static func position<Value>(_ keyPath: SendableWritableKeyPath<Root, Value>, _ values: [PositionValue<Value>], isRequired: Bool) -> Self {
@@ -109,6 +117,22 @@ extension Argument {
             },
             isRequired: isRequired,
         ))
+    }
+}
+
+extension Argument {
+    /// The same argument of a command that has the values of this one in a field
+    func at<Outer>(_ keyPath: SendableWritableKeyPath<Outer, Root>) -> Argument<Outer> {
+        func reader(_ read: @escaping ArgReader<Root>) -> ArgReader<Outer> { { outer, words in read(&outer[keyPath: keyPath], words) } }
+        return switch self {
+            case .named(let argument):
+                .named(.init(name: argument.name, otherSpelling: argument.otherSpelling, isRequired: argument.isRequired, read: reader(argument.read)))
+            case .position(let position):
+                .position(.init(
+                    alternatives: position.alternatives.map { .init(name: $0.name, dashes: $0.dashes, value: $0.value, read: reader($0.read)) },
+                    isRequired: position.isRequired,
+                ))
+        }
     }
 }
 

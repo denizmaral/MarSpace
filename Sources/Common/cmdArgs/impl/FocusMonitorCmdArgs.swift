@@ -9,7 +9,7 @@ public struct FocusMonitorCmdArgs: CmdArgs {
             .flag(.wrapAround, \.wrapAround),
         ],
         rules: [
-            .atMostOne([.wrapAround, .monitorPatterns]),
+            .patternsDontWrapAround,
         ],
     )
 
@@ -33,6 +33,10 @@ public enum MonitorTarget: Equatable, Sendable {
             default: nil
         }
     }
+}
+
+extension ArgRule {
+    static let patternsDontWrapAround: Self = .atMostOne([.wrapAround, .monitorPatterns])
 }
 
 extension PositionValue<MonitorTarget> {

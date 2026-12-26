@@ -1,5 +1,5 @@
-/// - Parameter rules: those of the command, unless a former name of it did without them
-func parseSpecificCmdArgs<T: CmdArgs>(_ raw: T, _ args: StrArrSlice, rules: [ArgRule] = T.parser.rules) -> ParsedCmd<T> {
+/// - Parameter rules: `SubCommandParser` knows them
+func parseSpecificCmdArgs<T: CmdArgs>(_ raw: T, _ args: StrArrSlice, rules: [ArgRule]) -> ParsedCmd<T> {
     let parser = T.parser
     var raw = raw
     var errors: [String] = []
@@ -54,7 +54,7 @@ func parseSpecificCmdArgs<T: CmdArgs>(_ raw: T, _ args: StrArrSlice, rules: [Arg
     errors += positions.filter(\.isRequired).map { "Argument \($0.placeholder.singleQuoted) is mandatory" }
     errors += parser.requiredNames.filter { given[$0] == nil }.map { "\($0.rawValue) is mandatory" }
     // What a rule says about arguments that are wrong or missing would only confuse
-    if errors.isEmpty, let violation = rules.lazy.compactMap({ $0.violation(by: given, label: parser.label) }).first {
+    if errors.isEmpty, let violation = rules.lazy.compactMap({ $0.violation(by: given, declared: parser.names, label: parser.label) }).first {
         errors.append(violation)
     }
     return errors.isEmpty ? .cmd(raw) : .failure(errors)

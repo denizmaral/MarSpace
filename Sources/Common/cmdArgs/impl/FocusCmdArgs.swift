@@ -2,20 +2,11 @@ public struct FocusCmdArgs: CmdArgs {
     /*conforms*/ public var commonState: CmdArgsCommonState
     init(rawArgs: StrArrSlice) { self.commonState = .init(rawArgs) }
 
-    /// What a window that is named, or counted, doesn't go with
-    private static let ofNoSingleWindow: [ArgName] = [
-        .direction, .dfsStep, .ignoreFloating, .boundaries, .boundariesAction, .failIfFullscreen, .failIfMacosNativeFullscreen, .wrapAround,
-    ]
-
     public static let parser: CmdParser<Self> = .init(
         kind: .focus,
         help: focus_help_generated,
         arguments: [
-            .optionalPosition(
-                \.cardinalOrDfsDirection,
-                .value(.direction, .word(CardinalDirection.self)) { .direction($0) },
-                .value(.dfsStep, .word(DfsNextPrev.self)) { .dfsNextPrev($0) },
-            ),
+            .optionalPosition(\.cardinalOrDfsDirection, .direction, .dfsStep),
             .windowId,
             .option(.dfsIndex, \.dfsIndex, .integer("<dfs-index>")),
             .flag(.ignoreFloating, \.floatingAsTiling, sets: false),
@@ -27,8 +18,8 @@ public struct FocusCmdArgs: CmdArgs {
         ],
         rules: [
             .atLeastOne([.direction, .dfsStep, .windowId, .dfsIndex]),
-            .excludes(.windowId, ofNoSingleWindow + [.dfsIndex]),
-            .excludes(.dfsIndex, ofNoSingleWindow),
+            .alone(.windowId),
+            .alone(.dfsIndex),
             .atMostOne([.wrapAround, .boundariesAction]),
             .atMostOne([.wrapAround, .boundaries]),
             .needs(.init(.boundariesAction, [WhenBoundariesCrossed.wrapAroundAllMonitors]), .init(.boundaries, [Boundaries.allMonitorsOuterFrame])),
@@ -67,6 +58,11 @@ public struct FocusCmdArgs: CmdArgs {
         case wrapAroundTheWorkspace = "wrap-around-the-workspace"
         case wrapAroundAllMonitors = "wrap-around-all-monitors"
     }
+}
+
+extension PositionValue<CardinalOrDfsDirection> {
+    static var direction: Self { .value(.direction, .word(CardinalDirection.self)) { .direction($0) } }
+    static var dfsStep: Self { .value(.dfsStep, .word(DfsNextPrev.self)) { .dfsNextPrev($0) } }
 }
 
 public enum FocusCmdTarget {

@@ -60,7 +60,7 @@ extension CmdArgs {
     }
 }
 
-/// What the command takes. The parser reads by it, there is no other place that knows it
+/// What the command takes. `parseSpecificCmdArgs` goes by it
 public struct CmdParser<Root>: Sendable {
     let info: CmdStaticInfo
     let arguments: [Argument<Root>]
@@ -79,6 +79,16 @@ public struct CmdParser<Root>: Sendable {
 
     var positions: [Position<Root>] {
         arguments.compactMap { if case .position(let position) = $0 { position } else { nil } }
+    }
+
+    /// Of all arguments, in the order of their declarations
+    var names: [ArgName] {
+        arguments.flatMap { argument in
+            switch argument {
+                case .named(let named): [named.name]
+                case .position(let position): position.alternatives.map(\.name)
+            }
+        }
     }
 
     var requiredNames: [ArgName] {

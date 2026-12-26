@@ -35,8 +35,7 @@ struct ConfigCommandTest {
         assertEquals(parseCommand("config --major-keys --keys").errorOrNil, "ERROR: --keys requires --get")
         assertEquals(parseCommand("config --major-keys --json").errorOrNil, "ERROR: --json requires --get")
 
-        // Two mandatory flags are mutually exclusive. The collection of conflicting flag names
-        // comes from a Set so we can't rely on the order, only the message shape.
+        // One of them is mandatory, and only one can be given. The text names them in the order of the rule
         assertEquals(parseCommand("config --major-keys --all-keys").errorOrNil, "ERROR: Conflicting arguments: --major-keys, --all-keys")
     }
 
