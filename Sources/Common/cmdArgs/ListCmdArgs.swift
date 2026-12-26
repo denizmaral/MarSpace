@@ -18,12 +18,15 @@ extension [ArgName] {
 }
 
 extension Argument where Root: ListCmdArgs {
-    static var output: [Self] { [format, .flag(.count, \.outputOnlyCount), .flag(.json, \.json)] }
+    static var output: [Self] {
+        [format, .flag(.count, \.outputOnlyCount, role: .output(forAgents: nil)), .flag(.json, \.json, role: .output(forAgents: []))]
+    }
 
     private static var format: Self {
         var value: ArgValue<[InterToken<InterVar>]> = .interpolatedText("<output-format>")
         value.hint = "Possible variables:\n" + getAvailableInterVars(for: Root.objects).joined(separator: "\n").prependLines("  ")
-        return .option(.format, \._format, value)
+        let all = formatVars(of: Root.objects).lazy.map { "%{\($0.rawValue)}" }.joined(separator: " ")
+        return .option(.format, \._format, value, role: .output(forAgents: [all]))
     }
 }
 

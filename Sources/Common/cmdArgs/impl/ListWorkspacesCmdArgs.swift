@@ -6,14 +6,14 @@ public struct ListWorkspacesCmdArgs: ListCmdArgs {
         kind: .listWorkspaces,
         help: list_workspaces_help_generated,
         arguments: [
-            .flag(.all, \.all),
+            .flag(.all, \.all, role: .alias),
             .flag(.focused, \.focused),
             .option(.monitor, \.filteringFlags.onMonitors, .list(of: .monitorId)),
             .flagOrNo(.visible, \.filteringFlags.visible),
             .flagOrNo(.empty, \.filteringFlags.empty),
         ] + Argument.output,
         rules: [
-            .atLeastOne([.all, .focused, .monitor]),
+            .atLeastOne([.all, .focused, .monitor], agentsMean: .allMonitors),
             .alone(.all, except: .ofTheOutput),
             .alone(.focused, except: .ofTheOutput),
         ] + .ofTheOutput,
@@ -55,4 +55,8 @@ extension ArgValue<MonitorId> {
     static var monitorId: Self {
         .oneOf(["focused": .focused, "mouse": .mouse, "all": .all], orElse: ArgValue<Int>.integer("<monitor-id>").map { .index($0 - 1) })
     }
+}
+
+extension ArgRule.Given {
+    static let allMonitors = Self(name: .monitor, words: ["all"])
 }

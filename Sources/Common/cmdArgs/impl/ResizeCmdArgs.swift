@@ -64,7 +64,7 @@ public struct ResizeCmdArgs: CmdArgs {
 
 extension ArgValue<ResizeCmdArgs.Units> {
     fileprivate static var resizeUnits: Self {
-        .init(forms: ["[+|-]<number>", "<share>..."], mayBeNegativeNumber: true) { words in
+        .init(form: .list(of: .text), forms: ["[+|-]<number>", "<share>..."], mayBeNegativeNumber: true) { words in
             let shares = words.upToTheNextFlag
             if words[0].isWrittenAsShare || shares.contains(where: \.isWrittenAsShare) { return parseShares(shares.isEmpty ? [words[0]] : shares) }
             guard let number = UInt(words[0].removePrefix("+").removePrefix("-")) else { return .fail("<number> argument must be a number", advanceBy: 1) }

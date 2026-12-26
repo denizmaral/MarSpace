@@ -121,26 +121,24 @@ enum Primitive: Encodable {
     case bool(Bool)
     case int(Int64)
     case string(String)
+    /// The object has no such value. The text says so, where a value is expected: on the command line. For agents it's null (`CmdArgsCommonState.missingValuesAreNull`)
+    case missing(String)
 
-    enum Kind: String {
-        case bool = "Bool"
-        case int = "Int"
-        case string = "String"
-    }
-
-    var kind: Kind {
+    var kind: ValueType {
         switch self {
             case .bool: .bool
             case .int: .int
-            case .string: .string
+            case .string, .missing: .string
         }
     }
+
+    var isMissing: Bool { if case .missing = self { true } else { false } }
 
     func toString() -> String {
         switch self {
             case .bool(let x): x.description
             case .int(let x): x.description
-            case .string(let x): x
+            case .string(let x), .missing(let x): x
         }
     }
 
@@ -148,7 +146,7 @@ enum Primitive: Encodable {
         let value: Encodable = switch self {
             case .bool(let x): x
             case .int(let x): x
-            case .string(let x): x
+            case .string(let x), .missing(let x): x
         }
         var container = encoder.singleValueContainer()
         try container.encode(value)
@@ -169,9 +167,9 @@ extension FormatVar {
     @MainActor func expandFormatVar(obj: AeroObj) -> Result<Primitive, InterVarExpansionError> {
         switch (obj, self) {
             case (.window(let w), .workspace):
-                return w.window.nodeWorkspace.flatMap(AeroObj.workspace).map(expandFormatVar) ?? .success(.string("NULL-WORKSPACE"))
+                return w.window.nodeWorkspace.flatMap(AeroObj.workspace).map(expandFormatVar) ?? .success(.missing("NULL-WORKSPACE"))
             case (.window(let w), .monitor):
-                return w.window.nodeMonitorInfo.flatMap(AeroObj.monitor).map(expandFormatVar) ?? .success(.string("NULL-MONITOR"))
+                return w.window.nodeMonitorInfo.flatMap(AeroObj.monitor).map(expandFormatVar) ?? .success(.missing("NULL-MONITOR"))
             case (.window(let w), .app):
                 return expandFormatVar(obj: .app(w.window.app))
             case (.window(_), .window): break
@@ -188,7 +186,7 @@ extension FormatVar {
             case (.window(let w), .window(let f)):
                 return switch f {
                     case .windowId: .success(.int(w.window.windowId.rawId))
-                    case .windowIdNative: .success(w.window.macAppUnsafe.nativeWindowId(of: w.window.windowId).map(Primitive.int) ?? .string("NULL-WINDOW-ID"))
+                    case .windowIdNative: .success(w.window.macAppUnsafe.nativeWindowId(of: w.window.windowId).map(Primitive.int) ?? .missing("NULL-WINDOW-ID"))
                     case .windowIsFullscreen: .success(.bool(w.window.isFullscreen))
                     case .windowTitle: .success(.string(w.title.orDie("Title wasn't prefetched")))
                     case .windowLayout, .windowParentContainerLayout: toLayoutResult(w: w.window)
@@ -203,18 +201,18 @@ extension FormatVar {
                 }
             case (.monitor(let m), .monitor(let f)):
                 return switch f {
-                    case .monitorId_oneBased: .success(m.monitorId_oneBased.map { .int($0) } ?? .string("NULL-MONITOR-ID"))
+                    case .monitorId_oneBased: .success(m.monitorId_oneBased.map { .int($0) } ?? .missing("NULL-MONITOR-ID"))
                     case .monitorAppKitNsScreenScreensId: .success(.int(m.monitorAppKitNsScreenScreensId))
                     case .monitorName: .success(.string(m.name))
                     case .monitorIsMain: .success(.bool(m.isMain))
                 }
             case (.app(let a), .app(let f)):
                 return switch f {
-                    case .appBundleId: .success(.string(a.rawAppBundleId ?? "NULL-APP-BUNDLE-ID"))
-                    case .appName: .success(.string(a.name ?? "NULL-APP-NAME"))
+                    case .appBundleId: .success(a.rawAppBundleId.map(Primitive.string) ?? .missing("NULL-APP-BUNDLE-ID"))
+                    case .appName: .success(a.name.map(Primitive.string) ?? .missing("NULL-APP-NAME"))
                     case .appPid: .success(.int(a.pid))
-                    case .appExecPath: .success(.string(a.execPath ?? "NULL-APP-EXEC-PATH"))
-                    case .appBundlePath: .success(.string(a.bundleUrl?.path ?? "NULL-APP-BUNDLE-PATH"))
+                    case .appExecPath: .success(a.execPath.map(Primitive.string) ?? .missing("NULL-APP-EXEC-PATH"))
+                    case .appBundlePath: .success((a.bundleUrl?.path).map(Primitive.string) ?? .missing("NULL-APP-BUNDLE-PATH"))
                 }
             default: break
         }
@@ -286,7 +284,7 @@ private func toLayoutResult(w: Window) -> Result<Primitive, InterVarExpansionErr
         case .macosNativeFullscreenWindow: .success(.string("macos_native_fullscreen"))
         case .macosNativeHiddenAppWindow: .success(.string("macos_native_window_of_hidden_app"))
         case .macosNativeMinimizedWindow: .success(.string("macos_native_minimized"))
-        case .macosPopupWindow: .success(.string("NULL-WINDOW-LAYOUT"))
+        case .macosPopupWindow: .success(.missing("NULL-WINDOW-LAYOUT"))
 
         case .rootTilingContainer: .failure(.notPossible("Not possible"))
         case .shimContainerRelation: .failure(.windowParentIllegalRelation("Window cannot have a shim container relation"))

@@ -27,6 +27,10 @@ public struct CmdArgsCommonState: Withable, Equatable, Sendable {
     var windowId: OpaqueWindowId? = nil
     var workspaceName: WorkspaceName? = nil
     public var explicitStdinFlag: Bool? = nil
+    /// The arguments that were written, with their words
+    var given: EquatableNoop<GivenArgs> = .init([:])
+    /// An agent reads the answer: a value that is missing is null for it. A person or a script gets a text, e.g. `NULL-WORKSPACE`
+    public var missingValuesAreNull = false
 
     public init(_ raw: StrArrSlice) { rawArgsForStrRepr = .init(raw) }
 }

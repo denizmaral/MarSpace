@@ -3,10 +3,10 @@ import Foundation
 
 extension [AeroObj] {
     @MainActor
-    func formatToJson(_ format: [InterToken<InterVar>], ignoreRightPaddingVar: Bool) -> Result<String, String> {
-        var list: [[String: Primitive]] = []
+    func formatToJson(_ format: [InterToken<InterVar>], ignoreRightPaddingVar: Bool, missingValuesAreNull: Bool = false) -> Result<String, String> {
+        var list: [[String: Primitive?]] = []
         for richObj in self {
-            var rawObj: [String: Primitive] = [:]
+            var rawObj: [String: Primitive?] = [:]
             for token in format {
                 switch token {
                     case .interVar(.plainInterVar(.rightPadding)) where ignoreRightPaddingVar:
@@ -15,7 +15,7 @@ extension [AeroObj] {
                         break // should be spaces
                     case .interVar(let varName):
                         switch varName.expandFormatVar(obj: richObj) {
-                            case .success(let expanded): rawObj[varName.rawValue] = expanded
+                            case .success(let expanded): rawObj.updateValue(missingValuesAreNull && expanded.isMissing ? nil : expanded, forKey: varName.rawValue)
                             case .failure(let error): return .failure(error.description)
                         }
                 }
