@@ -17,7 +17,6 @@ struct AxStatsTest {
         }
         assertEquals(work, "\(session) socketServer: \(line[0])")
         #expect(focusChange.hasSuffix("session \(session) socketServer: \(line[0])"))
-        #expect(event.description.contains("private")) // For the report of an error
         assertEquals(AxWork.session(SessionName(.heavy, event), scope: .everything, asked: .layout).description, "heavy socketServer: \(line[0]) scope=everything asked=layout")
         assertEquals(AxWork.session(SessionName(.heavy, event), scope: .layout, asked: .layout).description, "heavy socketServer: \(line[0]) scope=layout")
     }

@@ -118,10 +118,10 @@ struct TerminationTest {
     @Test func testAnErrorBringsTheWindowsBackBeforeItIsTold() {
         var steps: [String] = []
         let handler = StepsHandler { steps.append("windows") }
-        let message = beforeEnding(with: "broken", handler) { message, _ in steps.append("told: \(message)") }
+        let message = beforeEnding(with: error("broken"), handler) { message, _ in steps.append("told: \(message)") }
         assertEquals(steps, ["windows", "told: broken"])
         assertEquals(message, "broken")
-        _ = beforeEnding(with: "too early", nil) { message, _ in steps.append("told: \(message)") } // MarSpace is just starting
+        _ = beforeEnding(with: error("too early"), nil) { message, _ in steps.append("told: \(message)") } // MarSpace is just starting
         assertEquals(steps.last, "told: too early")
     }
 
@@ -131,9 +131,9 @@ struct TerminationTest {
         var handler: StepsHandler! = nil
         handler = StepsHandler {
             runs += 1
-            _ = beforeEnding(with: "second", handler) { message, isDuringTermination in told.append("\(isDuringTermination) \(message)") }
+            _ = beforeEnding(with: error("second"), handler) { message, isDuringTermination in told.append("\(isDuringTermination) \(message)") }
         }
-        _ = beforeEnding(with: "first", handler) { _, _ in }
+        _ = beforeEnding(with: error("first"), handler) { _, _ in }
         assertEquals(runs, 1)
         assertEquals(told.count, 1)
         #expect(told.first?.hasPrefix("true second") == true && told.first?.contains("first") == true)
@@ -146,11 +146,33 @@ struct TerminationTest {
         func tell(_ message: String, isDuringTermination: Bool) {
             steps.append("told")
             if steps.count > 10 { return } // It would go on forever
-            _ = beforeEnding(with: "not written", handler, tell: tell)
+            _ = beforeEnding(with: error("not written"), handler, tell: tell)
         }
-        _ = beforeEnding(with: "first", handler, tell: tell)
+        _ = beforeEnding(with: error("first"), handler, tell: tell)
         assertEquals(steps, ["windows", "told", "told"])
     }
+
+    /// The Swift runtime writes the last message of a process into the system log. Two errors, so that both ways to the message are there
+    @Test func testTheSystemLogGetsNoArgumentsOfTheCommandThatRan() {
+        let command = parseCommand(["workspace", "private"]).cmdOrNil.orDie()
+        var reports: [String] = [], messages: [String] = []
+        var handler: StepsHandler! = nil
+        handler = StepsHandler {
+            messages.append(beforeEnding(with: errorText("second error", isDie: true), handler) { report, _ in reports.append(report) })
+        }
+        $refreshSessionEvent.withValue(.socketServer(command.args)) {
+            messages.append(beforeEnding(with: errorText("first error", isDie: true), handler) { report, _ in reports.append(report) })
+        }
+        assertEquals(messages.count, 2)
+        for message in messages { // What is broken, where, and in which command: the report may not have been written
+            #expect(!message.contains("private"))
+            #expect(message.contains("socketServer: workspace") && message.contains("first error") && message.contains("TerminationTest.swift:"))
+        }
+        assertEquals(reports.count, 2)
+        #expect(reports.allSatisfy { $0.contains("socketServer: workspace private") }) // Of the user
+    }
+
+    private func error(_ text: String) -> ErrorText { ErrorText(report: text, systemLog: text) }
 
     private final class StepsHandler: TerminationHandler {
         @MainActor private let step: () -> Void
