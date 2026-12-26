@@ -19,7 +19,7 @@ final class TestWindow: Window, CustomStringConvertible {
     /// 777.5, and 771 to the size)
     var frameAnswersALineMoreForTest = false
     /// The frames read back after sends, delivered by ``deliverReadBacksForTest()``. nil: delivered right away
-    var heldReadBacksForTest: [(frame: Rect, generation: UInt, fitted: FittedFrame?, floating: CGSize?)]? = nil
+    var heldReadBacksForTest: [(frame: Rect, generation: UInt, fitted: FittedFrame?, floating: FloatingFrame?)]? = nil
     /// When the frames are read back. nil: now
     var readBackInstantForTest: ContinuousClock.Instant? = nil
     var isMacosFullscreenForTest = false
@@ -72,11 +72,31 @@ final class TestWindow: Window, CustomStringConvertible {
     /// Frames that actually reached the window (unchanged frames are filtered by ``Window/setAxFrame(_:_:readBack:fitting:)``)
     private(set) var sentFrames: [(topLeft: CGPoint?, size: CGSize?)] = []
 
+    /// What macOS reported since ``takeFrameReportsForTest()``: a frame of MarSpace that changed where the window is. Each with where the
+    /// window was when it was reported
+    private var frameReportsForTest: [Rect] = []
+
+    func takeFrameReportsForTest() -> [Rect] {
+        defer { frameReportsForTest = [] }
+        return frameReportsForTest
+    }
+
+    private func wasSet(to frame: Rect) {
+        if frame != axRectForTest { frameReportsForTest.append(frame) }
+        axRectForTest = frame
+    }
+
     /// The app is busy: the last frame that was sent waits until it answers
     @MainActor var isBusyForTest = false {
-        didSet { if !isBusyForTest { frameOnItsWay.take()?() } }
+        didSet { if !isBusyForTest { frameOnItsWay.take()?.arrive() } }
     }
-    @MainActor private var frameOnItsWay: (@MainActor () -> Void)? = nil
+    @MainActor private var frameOnItsWay: (generation: UInt, arrive: @MainActor () -> Void)? = nil
+    @MainActor var generationOnItsWayForTest: UInt? { frameOnItsWay?.generation }
+
+    /// macOS doesn't wait for the app any longer: the write failed. The app does it all the same when it answers again
+    @MainActor func frameTimesOutForTest() {
+        if let frameOnItsWay { frameWasNotApplied(generation: frameOnItsWay.generation) }
+    }
 
     /// Like `MacApp.setPlaceAtQuit`. The app answers before MarSpace is gone
     override func sendPlaceAtQuit(_ place: PlaceAtQuit, _ monitors: [MonitorRects], _: DispatchGroup) {
@@ -84,15 +104,15 @@ final class TestWindow: Window, CustomStringConvertible {
         isBusyForTest = false
         switch place.request(from: axRectForTest, monitors) {
             case nil: break
-            case .topLeft(let topLeft): sendAxFrame(topLeft, nil, readBack: nil, fitting: nil)
-            case .floating(let frame): sendFloatingFrame(frame, readBack: 0)
-            case .frame(let topLeft, let size): sendAxFrame(topLeft, size, readBack: nil, fitting: nil)
+            case .topLeft(let topLeft): sendAxFrame(topLeft, nil, generation: 0, readBack: false, fitting: nil)
+            case .floating(let frame): sendFloatingFrame(frame, generation: 0)
+            case .frame(let topLeft, let size): sendAxFrame(topLeft, size, generation: 0, readBack: false, fitting: nil)
         }
     }
 
-    override func sendAxFrame(_ topLeft: CGPoint?, _ size: CGSize?, readBack: UInt?, fitting: TileFitting?) {
+    override func sendAxFrame(_ topLeft: CGPoint?, _ size: CGSize?, generation: UInt, readBack: Bool, fitting: TileFitting?) {
         if isBusyForTest {
-            frameOnItsWay = { [weak self] in self?.sendAxFrame(topLeft, size, readBack: readBack, fitting: fitting) }
+            frameOnItsWay = (generation, { [weak self] in self?.sendAxFrame(topLeft, size, generation: generation, readBack: readBack, fitting: fitting) })
             return
         }
         sentFrames.append((topLeft, size))
@@ -102,7 +122,7 @@ final class TestWindow: Window, CustomStringConvertible {
         var frame = Rect(topLeftX: origin.x, topLeftY: origin.y, width: applied.width, height: applied.height)
         var fitted: FittedFrame? = nil
         // Like the frame job of MacApp: the asks for less, and the place for what the window took
-        if readBack != nil, let fitting, let size, let negotiation = fitting.negotiate(sent: size, got: applied, { request in
+        if readBack, let fitting, let size, let negotiation = fitting.negotiate(sent: size, got: applied, { request in
             sizeAsksForTest.append(request)
             applied = apply(request)
             return applied
@@ -111,11 +131,11 @@ final class TestWindow: Window, CustomStringConvertible {
             frame = Rect(topLeftX: placed.x, topLeftY: placed.y, width: applied.width, height: applied.height)
             fitted = FittedFrame(negotiation: negotiation, topLeft: placed, duration: .zero)
         }
-        axRectForTest = frame
-        if let readBack { wasReadBack((frame, readBack, fitted, nil)) }
+        wasSet(to: frame)
+        if readBack { wasReadBack((frame, generation, fitted, nil)) } else { frameWasApplied(generation: generation) }
     }
 
-    @MainActor private func wasReadBack(_ answer: (frame: Rect, generation: UInt, fitted: FittedFrame?, floating: CGSize?)) {
+    @MainActor private func wasReadBack(_ answer: (frame: Rect, generation: UInt, fitted: FittedFrame?, floating: FloatingFrame?)) {
         if heldReadBacksForTest != nil {
             heldReadBacksForTest?.append(answer)
         } else {
@@ -123,9 +143,9 @@ final class TestWindow: Window, CustomStringConvertible {
         }
     }
 
-    override func sendFloatingFrame(_ frame: FloatingFrame, readBack: UInt) {
+    override func sendFloatingFrame(_ frame: FloatingFrame, generation: UInt) {
         if isBusyForTest {
-            frameOnItsWay = { [weak self] in self?.sendFloatingFrame(frame, readBack: readBack) }
+            frameOnItsWay = (generation, { [weak self] in self?.sendFloatingFrame(frame, generation: generation) })
             return
         }
         sentFrames.append((frame.rect.topLeftCorner, frame.rect.size))
@@ -149,8 +169,8 @@ final class TestWindow: Window, CustomStringConvertible {
             },
         )
         check(asks != nil)
-        axRectForTest = now
-        wasReadBack((now, readBack, nil, frame.rect.size))
+        wasSet(to: now)
+        wasReadBack((now, generation, nil, frame))
     }
 
     /// Every place that the frames of the floating window put it at, one after the other

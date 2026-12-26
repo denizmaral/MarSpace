@@ -1,9 +1,12 @@
 import AppKit
 import Common
+import Synchronization
 
 @MainActor var currentlyManipulatedWithMouseWindowId: OpaqueWindowId? = nil
-/// Never in unit tests: whoever works on this Mac meanwhile may hold it
-var isLeftMouseButtonDown: Bool { !isUnitTest && NSEvent.pressedMouseButtons == 1 }
+/// Never the real one in unit tests: whoever works on this Mac meanwhile may hold it
+var isLeftMouseButtonDown: Bool { isUnitTest ? isLeftMouseButtonDownForTest.load(ordering: .relaxed) : NSEvent.pressedMouseButtons == 1 }
+/// Asked on the threads of the apps too
+let isLeftMouseButtonDownForTest = Atomic(false)
 
 @MainActor
 func isManipulatedWithMouse(_ window: Window) async throws -> Bool {
