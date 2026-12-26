@@ -14,9 +14,13 @@ private var isStartupSessionOver = false
 /// The scopes of ``completeRefreshSessionsAskedForInTests``
 @MainActor var completeRefreshScopesAskedForInTests: [RefreshScope] = []
 
-/// The complete refresh sessions that asked every app (see ``FullSweeps``)
+/// The complete refresh sessions that asked every app (see ``FullSweeps``). Not private for the tests
 @MainActor
-private var fullSweeps = FullSweeps()
+var fullSweeps = FullSweeps()
+
+/// What MarSpace knows of the windows is what the apps have. false: since the screen was locked, no complete refresh session has asked all of them
+@MainActor
+var areTheWindowsKnown: Bool { fullSweeps.areComparable(in: WindowServerBlindness.shared.epoch) }
 
 /// - Parameter scope: what may have changed, see ``RefreshScope``
 @MainActor

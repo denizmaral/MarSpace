@@ -136,7 +136,8 @@ extension RefreshScope {
 /// `MissedChanges`). Unless the window server was blind (see `WindowServerBlindness`) since the last full sweep started, or during
 /// the session: the windows come back after the unlock, and the apps don't notify about it.
 ///
-/// The blind state is read only by full sweeps: the scoped sessions decide nothing with it
+/// The blind state is read only by full sweeps: the scoped sessions decide nothing with it. Whether the windows are known since the last period is
+/// asked without reading it (``areComparable(in:)``)
 struct FullSweeps: Sendable {
     /// When the last full sweep ended, nil if none did
     private var last: ContinuousClock.Instant? = nil
@@ -178,6 +179,10 @@ struct FullSweeps: Sendable {
         if check == .on && !isClean { return .off(.windowServerBlind) }
         return check
     }
+
+    /// The windows that the last full sweep saw are those of the apps, also now
+    /// - Parameter epoch: the last blind period that is known
+    func areComparable(in epoch: UInt64) -> Bool { cleanEpoch == epoch }
 }
 
 /// What a complete refresh session runs with (see `FullSweeps.begin(_:now:blindness:)`)

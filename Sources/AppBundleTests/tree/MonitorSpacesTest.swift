@@ -22,6 +22,44 @@ struct MonitorSpacesTest {
         assertEquals(mainMonitorInfo.space, .desktop)
     }
 
+    /// The dialog floats on the workspace of its window, and is over it
+    @Test func testADialogOfAWindowInMacosFullscreen() {
+        let workspace = Workspace.get(byName: name)
+        let window = TestWindow.new(id: 1, parent: workspace.macOsNativeFullscreenWindowsContainer)
+        let dialog = TestWindow.new(id: 2, parent: workspace.floatingWindowsContainer)
+        #expect(dialog.focusWindow())
+        assertEquals(mainMonitorInfo.space, .desktop) // A floating window like any other
+
+        dialog.dialogLink = DialogLink(of: 2, isModal: false, mainWindow: 1, lastFocused: nil)
+        assertEquals(mainMonitorInfo.space, .macosFullscreen(of: workspace))
+        assertEquals(mainMonitorInfo.desktop, .covered)
+
+        window.bind(to: workspace.rootTilingContainer, adaptiveWeight: 1, index: INDEX_BIND_LAST)
+        assertEquals(mainMonitorInfo.space, .desktop)
+    }
+
+    /// What the tiles tell where the focus doesn't: those of the other workspaces too, and of this monitor only
+    @Test func testTheTilesAreOnAHiddenSpace() {
+        setTestMonitors([Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080), Rect(topLeftX: 1920, topLeftY: 0, width: 1920, height: 1080)])
+        gcMonitors()
+        let monitors = globalSortedMonitorInfos
+        let (shown, hidden, elsewhere) = (Workspace.get(byName: name), Workspace.get(byName: "hidden"), Workspace.get(byName: "elsewhere"))
+        #expect(monitors[0].takeWorkspace(hidden) && monitors[0].takeWorkspace(shown) && monitors[1].takeWorkspace(elsewhere))
+        #expect(shown.focusWorkspace())
+        assertEquals(monitors[0].desktop, .shown) // Without a tile
+
+        let tiles = [shown, hidden].enumerated().map { TestWindow.new(id: OpaqueWindowId(UInt64($0.offset + 1)), parent: $0.element.rootTilingContainer) }
+        TestWindow.new(id: 3, parent: elsewhere.rootTilingContainer)
+        TestWindow.new(id: 4, parent: shown.floatingWindowsContainer) // E.g. a dialog on the other Space
+        tiles[0].lifeStatus = .onHiddenSpace
+        assertEquals(monitors.map(\.desktop), [.shown, .shown]) // The user keeps that window on another Space
+        tiles[1].lifeStatus = .onHiddenSpace
+        assertEquals(monitors.map(\.desktop), [.withoutItsWindows, .shown])
+
+        allAppsWereAsked(isScreenLocked: true)
+        assertEquals(monitors.map(\.desktop), [.shown, .shown])
+    }
+
     /// What the monitor showed when the focus left it lasts until MarSpace shows another workspace there
     @Test func testAnotherWorkspaceIsShown() {
         let container = mainMonitorInfo.toMonitorOrRearrangeMonitors().getWorkspacesContainerOrCreate()

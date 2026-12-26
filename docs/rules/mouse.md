@@ -15,3 +15,6 @@ paths:
   `FocusFollowsMouseTrackerTest.testTheMouseComesBackFromAFullscreenSpaceOverAnotherWindow`.
 - A state that can last has an end, and the user does something else in between: the focus that was changed meanwhile stays. The exception is the way back from
   a window in macOS fullscreen (the owner, 2026-11-20: the mouse wins). Evidence: `UnderMouseTest.testTheWindowThatWasOpenedFromTheDesktopKeepsTheFocus`.
+- The focus alone doesn't tell that the desktop is covered: a dialog can have it, or it stays where it was because MarSpace doesn't know the window in fullscreen (a
+  video). `MonitorInfo.desktop` also asks the tiles, and those are gone behind the lock screen too, where nobody was on another Space. Evidence:
+  `FocusFollowsMouseTrackerTest.testTheMouseComesBackFromASpaceWithoutAFocusedFullscreenWindow` and `testTheMouseMovesWhileTheScreenIsLocked`.

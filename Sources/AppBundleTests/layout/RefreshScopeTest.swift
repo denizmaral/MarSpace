@@ -151,6 +151,24 @@ struct RefreshScopeTest {
         assertEquals(check(behind.begin(.apps([1]), now: late + RefreshScope.fullSweepInterval, blindness: unlockedAgain)), .on)
     }
 
+    /// The windows that MarSpace knows are those of the apps, until the next lock
+    @Test func testTheWindowsAreKnownSinceTheLastLock() {
+        let now = ContinuousClock.now
+        var sweeps = FullSweeps()
+        func sweep(epoch: UInt64, isBlind: Bool) {
+            let blindness = { BlindPeriods.Snapshot(epoch: epoch, isBlind: isBlind) }
+            _ = sweeps.end(sweeps.begin(.everything, now: now, blindness: blindness), now: now, blindness: blindness)
+        }
+        #expect(!sweeps.areComparable(in: 0)) // Nobody asked the apps yet
+        sweep(epoch: 0, isBlind: false)
+        #expect(sweeps.areComparable(in: 0))
+        #expect(!sweeps.areComparable(in: 1)) // Locked since then, and unlocked again or not
+        sweep(epoch: 1, isBlind: true)
+        #expect(!sweeps.areComparable(in: 1))
+        sweep(epoch: 1, isBlind: false)
+        #expect(sweeps.areComparable(in: 1))
+    }
+
     /// A widened full sweep collects the changes of the apps that it wasn't asked for whatever the check: logged if the
     /// end decides so, counted on the perf line of the session either way
     @Test func testTheMissedChangesAreCollectedAndCounted() {

@@ -110,7 +110,7 @@ extension Workspace {
 }
 
 @MainActor private var _lastKnownFocus: FrozenFocus = _focus
-/// The window of `_lastKnownFocus` was in macOS fullscreen as of the last check: its Space was shown, not the workspaces.
+/// `_lastKnownFocus` was on the Space of a window in macOS fullscreen as of the last check: that one was shown, not the workspaces.
 /// Noted then, because the window may be gone when the focus leaves it (its app quit)
 @MainActor private var wasLastKnownFocusInMacosFullscreen = false
 
@@ -195,10 +195,12 @@ extension Window {
     if frozenFocus.workspaceName != _lastKnownFocus.workspaceName {
         _prevFocusedWorkspaceName = _lastKnownFocus.workspaceName
         hasFocusedWorkspaceChanged = true
-        if wasLastKnownFocusInMacosFullscreen && isFocusMovedByMacOs {
+        let isBackFromAnotherSpace = wasLastKnownFocusInMacosFullscreen || focus.workspace.workspaceMonitorInfo.desktop == .withoutItsWindows
+        if isBackFromAnotherSpace && isFocusMovedByMacOs {
             // The focus comes back from a window in macOS fullscreen, which may belong to another workspace: its Space was
             // shown (a swipe to it and back). The mouse was over that window, the one under it now is another window
             // like one that it enters. Taken as it is, it wasn't focused until the mouse left it or a click.
+            // The same where MarSpace doesn't know the window in fullscreen (a video): the windows of the desktop aren't back yet, after their focus.
             // Not when a command of MarSpace left the window (a workspace shortcut): the keyboard chose the window, the
             // one under the resting mouse is taken as it is, like after any workspace switch with the keyboard
             focusLogger.info("ffm keeps what it knows: the focus comes back from a window in macOS fullscreen")
@@ -210,7 +212,7 @@ extension Window {
         hasFocusedMonitorChanged = true
     }
     _lastKnownFocus = frozenFocus
-    wasLastKnownFocusInMacosFullscreen = focus.windowOrNil?.parent is MacosFullscreenWindowsContainer
+    wasLastKnownFocusInMacosFullscreen = MonitorSpace(of: focus) != .desktop
 
     if onFocusChangedRecursionGuard { return }
     onFocusChangedRecursionGuard = true
