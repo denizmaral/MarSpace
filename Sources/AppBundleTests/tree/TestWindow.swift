@@ -190,6 +190,8 @@ final class TestWindow: Window, CustomStringConvertible {
         unbindAsClosed() // The same as MacWindow.garbageCollect
     }
 
+    /// What the app answers. nil: what tells the windows of a test apart
+    var titleForTest: String? = nil
     /// The title is an accessibility round trip to the app
     var titleReadsForTest = 0
 

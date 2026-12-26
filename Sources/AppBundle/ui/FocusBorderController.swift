@@ -309,6 +309,11 @@ extension MacWindow {
 final class MoveFlash {
     static let shared = MoveFlash()
 
+    /// So much wider than the focus border
+    static let timesTheBorder = 2
+    /// Until it's gone, slowly and then faster
+    static let duration: TimeInterval = 0.45
+
     private var pending: [Window] = []
     private var panels: [FocusBorderPanel] = []
     private var fadeOut: Task<(), any Error>? = nil
@@ -330,7 +335,7 @@ final class MoveFlash {
         let windows = pending
         pending = []
         guard !windows.isEmpty, EngineState.shared.isEnabled, !MissionControl.isActive else { return }
-        let border = config.focusBorder.with(\.width, config.focusBorder.width * 2)
+        let border = config.focusBorder.with(\.width, config.focusBorder.width * Self.timesTheBorder)
         let flashes: [(frame: CGRect, nativeWindowId: UInt32)] = windows.compactMap { window in
             guard let window = window as? MacWindow,
                   let nativeWindowId = window.macApp.nativeWindowId(of: window.windowId),
@@ -353,7 +358,7 @@ final class MoveFlash {
         }
         for panel in panels.dropFirst(flashes.count) { panel.orderOut(nil) }
         NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.45
+            context.duration = Self.duration
             context.timingFunction = CAMediaTimingFunction(name: .easeIn)
             for panel in shown { panel.animator().alphaValue = 0 }
         }

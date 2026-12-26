@@ -141,12 +141,12 @@ extension NSScreen {
 
 /// The monitors of the unit tests: one, unless a test changed them (see `setTestMonitors(_:)`). Never empty
 private let testScreens = Mutex(defaultTestScreens)
-private typealias TestScreen = (display: CGDirectDisplayID, rect: Rect)
-private let defaultTestScreens: [TestScreen] = [(1, Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080))]
+private typealias TestScreen = (display: CGDirectDisplayID, name: String?, rect: Rect)
+private let defaultTestScreens: [TestScreen] = [(1, nil, Rect(topLeftX: 0, topLeftY: 0, width: 1920, height: 1080))]
 private var testMonitorInfos: [MonitorInfoImpl] {
     testScreens.withLock { $0 }.enumerated().map { index, screen in
         MonitorInfoImpl(
-            monitorAppKitNsScreenScreensId: index + 1, cgDisplayId: screen.display, name: "Test Monitor \(screen.display)",
+            monitorAppKitNsScreenScreensId: index + 1, cgDisplayId: screen.display, name: screen.name ?? "Test Monitor \(screen.display)",
             rect: screen.rect, visibleRect: screen.rect, isMain: index == 0,
         )
     }
@@ -158,11 +158,12 @@ private var testMonitorInfo: MonitorInfoImpl { testMonitorInfos.first.orDie() }
 /// The monitors follow when a session refreshes them (`gcMonitors`)
 /// - Parameter rects: the first one is the main monitor, at (0, 0)
 /// - Parameter displays: which display each of them is. nil: 1, 2, ...
-func setTestMonitors(_ rects: [Rect], displays: [CGDirectDisplayID]? = nil) {
+/// - Parameter names: what macOS calls them. nil: none that a test is about
+func setTestMonitors(_ rects: [Rect], displays: [CGDirectDisplayID]? = nil, names: [String]? = nil) {
     check(rects.first?.topLeftCorner == .zero)
     let displays = displays ?? rects.indices.map { CGDirectDisplayID($0 + 1) }
-    check(displays.count == rects.count)
-    testScreens.withLock { $0 = Array(zip(displays, rects)) }
+    check(displays.count == rects.count && names.map { $0.count == rects.count } != false)
+    testScreens.withLock { $0 = rects.indices.map { (displays[$0], names?[$0], rects[$0]) } }
 }
 
 /// Side by side, from the left to the right

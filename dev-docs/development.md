@@ -23,6 +23,7 @@ Without swiftly or bash 5, `swift build --build-tests` and `swift test` still wo
 | `test.sh` | Everything a review checks: a build with warnings as errors, the tests, `lint.sh`, `generate.sh`, and no uncommitted generated files |
 | `format.sh`, `lint.sh` | swiftformat; swiftformat + swiftlint + periphery (unused code). The tools are downloaded into `.deps` |
 | `generate.sh` | Regenerates the generated files: the CLI help from `docs/marspace-*.adoc`, `xcode/AeroSpace.xcodeproj` from `xcode/project.yml` |
+| `script/readme-pictures.sh` | Draws the pictures of the README into `docs/screenshots`, from the real views and without showing anything. Needs `ffmpeg` for the film |
 | `script/clean-project.sh` | Cleans the build when something went wrong |
 
 ## Releases

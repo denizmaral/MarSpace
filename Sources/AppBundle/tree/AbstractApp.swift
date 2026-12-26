@@ -1,4 +1,5 @@
 import Common
+import Foundation
 import os
 
 protocol AbstractApp: AnyObject, Hashable, AeroAny {
@@ -13,7 +14,7 @@ protocol AbstractApp: AnyObject, Hashable, AeroAny {
     @MainActor func title(of windowId: OpaqueWindowId, _ cm: CancellationMode) async throws -> String?
     var name: String? { get }
     var execPath: String? { get }
-    var bundlePath: String? { get }
+    var bundleUrl: URL? { get }
 }
 
 extension AbstractApp {
