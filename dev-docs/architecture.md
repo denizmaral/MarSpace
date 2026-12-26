@@ -67,3 +67,42 @@ shortcut, a window rule or an automation does; `.custom` is the escape hatch for
 Still open: when an app quits, macOS brings the next one to the front, before or after MarSpace finds the last window of the workspace gone. Before, the user
 stays on the empty workspace (`FocusOnEmptyWorkspaceTest`). After (recorded: 0.3 s later), `updateFocusCache` takes it for a choice of the user and goes to the
 workspace of that app.
+
+### Measured: the writes of a workspace switch
+
+macOS reports every move and resize of a window, the ones of MarSpace too. Until `Window.followReport(_:at:)`, each report was taken for a move by somebody else: the
+frame was forgotten, and a session sent it again.
+
+**Before**, from streams of the perf log (`log stream --level debug`, category `perf`) of the installed app on the owner's Mac. The streams were made for other changes, and
+are in no repository. Installed builds don't keep these lines: `log show` finds none.
+
+| Date | Build | Switches | Writes of the switches | Writes of the sessions after them |
+|---|---|---|---|---|
+| 2026-11-27 | `18b09222` or `1d003647` (replaced in that minute) | 1 | 0 | 0 |
+| 2026-11-27 | `1d003647` | 2 | 84 | 30 |
+| 2026-11-27 | `367fbe44` | 3 | 7 | 5 |
+| 2026-11-27 | `2e8a2c31` | 6 | 58 | 52 |
+| 2026-11-28 | `0fb65aa6`, `22072240`, `ef577560`, `18694687`, `a24707fa`, `2aa73c42`, `46f9502e`, two each | 14 | 168 | 168 |
+| 2026-12-15 | `e2bcc21e` (0.0.6) | 6 | 54 | 63 |
+| All | | 32 | 371 | 318 |
+
+- **How it was counted:** a switch is a line `session=light … workspace X`. The sessions after it are the lines `session=heavy` from 0.6 s before to 1 s after the line of the
+  switch, each counted once. A line is written when the last job of its session is done, so the two can be in either order. The sum of `axWrites`: a whole frame is 3, a place 1.
+- **Why the sessions ran:** 224 of the 318 writes are in sessions with the name of a report (`AXMoved`, `AXResized`), 94 in sessions of an activation, which send the
+  frames again on purpose. A session has the name of one of its events, so the two aren't sharply apart.
+- **The best comparison** is 2026-11-28: always the same two workspaces, 12 writes for the switch and 12 for the session after it, 14 times.
+
+**After**: only with simulated windows (`FrameReportTest`), which report exactly the frame that they got. A switch between two workspaces with five windows sends 5 frames and asks
+for no session. Before, it was 10 frames and a session.
+
+**Still open: the running app.** That macOS reports an own frame where it was put, within a point, isn't shown yet, and neither is what is saved. On a build with
+`Window.followReport(_:at:)`:
+
+1. Two workspaces with tiles, one of them shown. Write down their windows, the build (`marspace --version`) and the load (`uptime`). Nobody uses the Mac meanwhile.
+2. `log stream --level debug --style compact --predicate 'subsystem == "com.denizmaral.MarSpace" && (category == "perf" || category == "layout")' > switches.log`
+3. 32 switches: 16 times `marspace workspace X`, 2 s, `marspace workspace Y`, 2 s. Stop the stream 3 s later.
+4. Count as above, beside the old numbers: the writes of the switches, and the writes and the number of the sessions after them, apart for reports and activations.
+   Expected: no session with the name of a report, so no writes of one.
+5. Count the lines of the category `layout` for each window: `ownFrame`, `putOff`, `somebodyElse`. Every `somebodyElse` is a frame that macOS put elsewhere, or an app that
+   moved its window. The likely ones are the windows in a corner of the screen.
+6. The lines `session=frame report`: their number, and their reads and `ms`, which are the price.
