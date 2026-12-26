@@ -273,4 +273,33 @@ struct ClientServerTest {
         }
         #expect(connection.state == .setup)
     }
+
+    /// The whole way of a request: the client, the socket and the answer
+    @Test func testARequestIsAnswered() async throws {
+        setUpWorkspacesForTests()
+        let place = try Place()
+        defer { place.remove() }
+        _ = try await place.startAndWait()
+        let connection = try await ServerConnection.open(at: place.path).get()
+        defer { connection.close() }
+        let count = try await connection.answer(to: request(["list-windows", "--all", "--count"])).get()
+        #expect((count.exitCode, count.stdout, count.stderr, count.serverVersionAndHash) == (0, "0", "", versionAndHash))
+        let refused = try await connection.answer(to: request(["foo"])).get() // The same connection
+        #expect((refused.exitCode, refused.stderr) == (2, "Unrecognized subcommand 'foo'"))
+
+        #expect(await connection.send(request(["subscribe", "focus-changed"])).error == nil)
+        let event = try await JSONDecoder().decode(ServerEvent.self, from: connection.nextMessage().get())
+        #expect(event.eventType == .focusChanged)
+    }
+
+    @Test func testNoConnectionWithoutAServer() async throws {
+        let place = try Place()
+        defer { place.remove() }
+        guard case .failure(.nwError(.posix(.ENOENT))) = await ServerConnection.open(at: place.path) else {
+            Issue.record("connected, or another error")
+            return
+        }
+    }
+
+    private func request(_ args: [String]) -> ClientRequest { ClientRequest(args: args, stdin: "", windowId: nil, workspace: nil) }
 }

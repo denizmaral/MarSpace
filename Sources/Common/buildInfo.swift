@@ -11,3 +11,5 @@ private let buildInfo: [String] = {
 
 public let aeroSpaceAppVersion = buildInfo.getOrNil(atIndex: 0) ?? "0.0.0-SNAPSHOT"
 public let gitHash = buildInfo.getOrNil(atIndex: 1) ?? "SNAPSHOT"
+/// Of the binary that runs. The client and the server compare theirs
+public let versionAndHash = "\(aeroSpaceAppVersion) \(gitHash)"
