@@ -14,8 +14,8 @@ paths:
   every app could end MarSpace with a size that is a string (`BatchedAxReadTest.testAFrameOfAnotherTypeIsNoFrame`).
 - Every user of the Mac can make a file in `/tmp`, before MarSpace does. Files are in a folder of the user, and what has to be in `/tmp` (the socket, which other clients know) is
   asked for its owner. Evidence: `ClientServerTest.testTheClientSendsNothingToTheServerOfAnotherUser`, `ReportTest`.
-- The system log isn't only the user's. Of a command it has the name, not the arguments (`RefreshSessionEvent.logDescription`, not the event itself), and no title of a window. Evidence:
-  `AxStatsTest.testTheLogHasOnlyTheNameOfACommand`.
+- The system log isn't only the user's. The ids of windows and the names of apps, workspaces and commands may be there. The title of a window and the arguments of a command may not: a
+  session is named by `SessionName`, never by its event. Evidence: `SessionQueueTest.testTheSessionThatFollowsACommandHasOnlyItsNameInTheLog`, where a second place that made such a name by itself was missed.
 - A checksum finds damage, not a forger. A program of the same user can write every file of MarSpace, the settings too: that's accepted (`dev-docs/settings-architecture.md`, "Who can
   change the file"), so what is read from them is checked like any input, and nothing trusts that MarSpace wrote it.
 - A look that failed isn't one that found nothing: "couldn't find out" is a refusal, with its reason. Evidence: `try?` made "no file" of the owner of the socket, and the client went on

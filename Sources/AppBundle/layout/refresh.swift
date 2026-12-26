@@ -47,7 +47,8 @@ func runHeavyCompleteRefreshSession(
     layoutWorkspaces shouldLayoutWorkspaces: Bool = true,
     optimisticallyPreLayoutWorkspaces: Bool = false,
 ) async {
-    let state = signposter.beginInterval(#function, "event: \(event.logDescription) axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken?.idForDebug)")
+    let session = SessionName(.heavy, event)
+    let state = signposter.beginInterval(#function, "session: \(session) axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken?.idForDebug)")
     defer { signposter.endInterval(#function, state) }
     defer { if event.isStartup { isStartupSessionOver = true } }
     if !EngineState.shared.isEnabled { return }
@@ -56,7 +57,7 @@ func runHeavyCompleteRefreshSession(
     let plan = fullSweeps.begin(requested, now: .now, blindness: WindowServerBlindness.shared.observeNow)
     let scope = plan.scope
     let missed = MissedChanges(plan)
-    let axCost = SessionAxCost("heavy \(event.logDescription) scope=\(scope)\(scope != requested ? " asked=\(requested)" : "")")
+    let axCost = SessionAxCost(.session(session, scope: scope, asked: requested))
     defer { axCost.sessionDidFinish() }
     let res = await Result {
         try await $refreshSessionEvent.withValue(event) { try await AxStats.$session.withValue(axCost) {
@@ -137,18 +138,19 @@ func runLightSession<T>(
     readOnly: Bool = false,
     body: @MainActor () async throws -> T,
 ) async throws -> T {
-    let state = signposter.beginInterval(#function, "event: \(event.logDescription) axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken?.idForDebug)")
+    let session = SessionName(readOnly ? .query : .light, event)
+    let state = signposter.beginInterval(#function, "session: \(session) axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken?.idForDebug)")
     defer { signposter.endInterval(#function, state) }
-    if readOnly { return try await lightSession(event, readOnly: true, body: body) }
+    if readOnly { return try await lightSession(event, session, readOnly: true, body: body) }
     // One at a time with the other sessions that change the model; it cancels a heavy one that runs (see SessionQueue)
-    return try await SessionQueue.shared.exclusively(event.isStartup ? .startup : .light, "light \(event.logDescription)") {
-        try await lightSession(event, readOnly: false, body: body)
+    return try await SessionQueue.shared.exclusively(event.isStartup ? .startup : .light, session) {
+        try await lightSession(event, session, readOnly: false, body: body)
     }
 }
 
 @MainActor
-private func lightSession<T>(_ event: RefreshSessionEvent, readOnly: Bool, body: @MainActor () async throws -> T) async throws -> T {
-    let axCost = SessionAxCost(readOnly ? "query \(event.logDescription)" : "light \(event.logDescription)")
+private func lightSession<T>(_ event: RefreshSessionEvent, _ session: SessionName, readOnly: Bool, body: @MainActor () async throws -> T) async throws -> T {
+    let axCost = SessionAxCost(.session(session))
     defer { axCost.sessionDidFinish() }
     return try await $refreshSessionEvent.withValue(event) { try await AxStats.$session.withValue(axCost) {
         let nativeFocus = try await followTheFocusOfMacos()

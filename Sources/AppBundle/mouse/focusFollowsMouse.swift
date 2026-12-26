@@ -51,7 +51,7 @@ import Common
         focusFollowsTask = Task.startUnstructured { @MainActor in
             // Ignores macOS menubar dropdown, but, unfortunately, it doesn't ignore non-native menu-like fake windows.
             // todo: It would be cool to somehow reuse isWindowHeuristic logic here
-            let cost = SessionAxCost("window under the mouse") // Its calls and its duration are a line of the perf log
+            let cost = SessionAxCost(.windowUnderTheMouse) // Its calls and its duration are a line of the perf log
             let target = try await AxStats.$session.withValue(cost) { try await windowToFocus(UnderMouse.look(at: location)) }
             cost.sessionDidFinish()
             guard let target else { return }

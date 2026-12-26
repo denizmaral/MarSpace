@@ -177,7 +177,7 @@ struct RefreshScopeTest {
         widened.note(1, "window 1 appeared")
         widened.note(2, "window 2 appeared")
         assertEquals(widened.notices, ["window 2 appeared of 2"])
-        let cost = SessionAxCost("test")
+        let cost = SessionAxCost(.sidewaysSwipe)
         widened.report(.off(.windowServerBlind), to: cost) // Outside of the task of the session too
         assertEquals(cost.missedCheck?.check, .off(.windowServerBlind))
         assertEquals(cost.missedCheck?.notices, 1)
@@ -185,7 +185,7 @@ struct RefreshScopeTest {
         let scoped = MissedChanges.notCollected
         scoped.note(2, "window 2 appeared")
         assertEquals(scoped.notices, [])
-        let scopedCost = SessionAxCost("test")
+        let scopedCost = SessionAxCost(.sidewaysSwipe)
         scoped.report(nil, to: scopedCost)
         assertEquals(scopedCost.missedCheck == nil, true)
         assertEquals(MissedChanges(.fullSweep(widenedFrom: nil, check: .off(.notWidened), blindAtStart: unlocked)).notices, [])

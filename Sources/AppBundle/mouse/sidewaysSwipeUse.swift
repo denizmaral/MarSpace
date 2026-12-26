@@ -10,7 +10,7 @@ import Common
 @concurrent
 nonisolated func sidewaysSwipeUse(at location: CGPoint) async -> SidewaysSwipeUse? {
     let start = ContinuousClock.now
-    let cost = SessionAxCost("sideways swipe") // Its calls and its duration are a line of the perf log
+    let cost = SessionAxCost(.sidewaysSwipe) // Its calls and its duration are a line of the perf log
     defer { cost.sessionDidFinish() }
     let use = AxStats.$session.withValue(cost) { AXUIElement.at(location)?.sidewaysSwipeUse }
     let duration = ContinuousClock.now - start
