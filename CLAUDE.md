@@ -68,11 +68,7 @@ The CLI parses the arguments, reporting parse errors and printing `--help` itsel
 - Server-side implementations live in `AppBundle/command/impl/`, and `AppBundle/command/cmdManifest.swift` maps one to the other.
 - Commands run against a `CmdEnv` (target window or workspace, which `--window-id`/`--workspace` can override) and write to a `CmdIo`.
 
-Checklist for a new command (from `dev-docs/architecture.md`):
-- docs in `docs/marspace-<cmd>.adoc` (the CLI help is generated from it);
-- decide whether `--window-id`/`--workspace` make sense;
-- an `Action` case (`settings/Action.swift`) if it should be pickable in the window, else its reason in `ActionKindTest`;
-- then run `generate.sh`.
+Before adding a command, read its checklist in `dev-docs/architecture.md`, "Commands".
 
 ### Sessions and refresh (`AppBundle/layout/refresh.swift`)
 Everything runs on `@MainActor`. Use `Task.startUnstructured`, never `Task {}` or `Task.init`; `lint.sh` enforces this.
@@ -129,7 +125,7 @@ Like a tiled window of Hyprland, a window doesn't reach into the gaps more than 
 - **Rounds within a gap:** the window takes the length nearest to its tile (`SizeFitSearch`). If it rounds up, it's asked for less: the excess, then twice and four times as much, at most 3 smaller asks. If it rounds down, it's asked once for as much more, since Terminal rounds towards the size it had. The nearest answer is asked for again if it isn't the last one; on a tie the one below wins (`.roundedUp`, `.roundedDown`). If asking for less never helps, it's a minimum just above the tile (`.notSmaller`); if asking for more never helps, a maximum (`.smaller`).
 - **Placement:** a window that rounds is centered on its tile (`SizeFit.centering`), except along the orientation of a container that moves its children off each other, and never out of the visible rect of the screen. The job moves it there, and the next layout sends the size that fits right away. The same window answering otherwise starts the search over.
 - **Not searched:** windows in a corner of the screen (hidden workspaces, parked columns). A corner answer within a gap is `.unsearched`, so the search happens when the window is shown, and it never replaces a fit found on the screen.
-- **Not followed forever:** after 3 fittings in a row that asked for other sizes in the same tile, the window isn't asked anymore until its tile changes (`Window.searchesFit(inTile:)`): a window that answers the whole frame otherwise than the asks would loop through its notifications.
+- **Not followed forever:** after 3 fittings in a row that asked for other sizes in the same tile, the window isn't asked anymore until its tile changes (`Window.searchesFit(inTile:)`): a window that answers the whole frame otherwise than the asks would be asked again every time its frame is sent again (an activation, a move by somebody else, an app that changes its window late). The reports of the asks themselves don't send it again.
 - **Refresh sessions:** a fit asks for one only where windows are moved off each other (`.frameReadBack`, a changed fit at most 3 times in a row per window).
 - **Logging:** every search that asked again is a `layout` notice with its asks; the session's perf line counts the fittings.
 
