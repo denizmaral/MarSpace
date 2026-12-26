@@ -31,6 +31,8 @@ enum MonitorNodes {
     /// By where they are now
     private(set) static var connected: [MonitorPosition: Monitor] = [:]
     private static var away: [DisplayId: Monitor] = [:]
+    /// How many screens without a UUID of their own were connected: the number of the last one (see ``DisplayId/connection(_:)``)
+    private static var connections = 0
     /// What `arrange` found last. What is asked of the screens again and again, in one session and for each workspace, gets the same answer
     private static var lastArrangement: MonitorArrangement? = nil
 
@@ -69,21 +71,26 @@ enum MonitorNodes {
         connected = [:]
         var displays: Set<DisplayId> = []
         for screen in screens where connected[screen.position] == nil {
-            let known = DisplayId(screen.cgDisplayId)
-            let display = displays.insert(known).inserted ? known : .connection(screen.cgDisplayId)
+            let display = DisplayId(uuidOf: screen.cgDisplayId).flatMap { displays.insert($0).inserted ? $0 : nil } ?? connection(of: screen, among: others)
             let monitor = others.removeValue(forKey: display) ?? Monitor(screen, display)
             if away[display] != nil { monitor.getWorkspacesContainerOrCreate().spaceWhenTheFocusLeft = .desktop }
             monitor._info = screen
             connected[screen.position] = monitor
         }
-        // The id of a connection may be another display the next time: nothing is remembered for it
-        away = others.filter { $0.key.isLasting }
-        for workspace in Workspace.all {
-            if let home = workspace.home, !home.isLasting && others[home] != nil { workspace.home = nil }
-        }
+        away = others.filter { $0.key.isLasting } // Nobody comes back for the others
         lastArrangement = MonitorArrangement(connected.values)
         let moved = Workspace.placeWorkspaces()
         log(moved: moved, .now - start)
+    }
+
+    /// A screen without a UUID of its own is the one that it was, as long as it's connected
+    /// - Parameter others: the nodes that no screen has yet
+    private static func connection(of screen: MonitorInfo, among others: [DisplayId: Monitor]) -> DisplayId {
+        let known = others.filter { !$0.key.isLasting && $0.value.info.cgDisplayId == screen.cgDisplayId }
+            .min { $0.value.info.position.distance(to: screen.position) < $1.value.info.position.distance(to: screen.position) }
+        if let known { return known.key }
+        connections += 1
+        return .connection(connections)
     }
 
     /// Measured on 2026-12-25 with a debug build on a busy Mac (load 70): 15 of 31 workspaces change the monitor in 0.3 ms, the slowest of a hundred
@@ -102,7 +109,7 @@ enum MonitorNodes {
 
     /// Only for the tests: a monitor of another test isn't known anymore
     static func forgetThoseThatAreAway() { away = [:] }
-    /// Only for the tests: as at the start of the process
+    /// Only for the tests: as at the start of the process. A number of a connection doesn't come back even then
     static func forgetAll() { (connected, away, lastArrangement) = ([:], [:], nil) }
 }
 
