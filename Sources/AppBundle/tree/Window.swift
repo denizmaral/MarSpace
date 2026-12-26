@@ -494,8 +494,7 @@ open class Window: TreeNode, Hashable {
         scheduleCancellableCompleteRefreshSession(.frameReadBack, scope: .layout) // Only the layout changes
     }
 
-    /// A fitting, the frame of a floating window (``FloatingFrame``), or the answer where a window is (`frameWasReported`), longer than
-    /// this is logged as an error: the app was slow to answer its asks
+    /// A fitting, or the frame of a floating window (``FloatingFrame``), longer than this is logged as an error: the app was slow to answer its asks
     static let slowFitting: Duration = .milliseconds(100)
 
     /// A fitting that asked the window for another size than the first one (the first time it got a tile, or the app
