@@ -36,7 +36,7 @@ struct WindowView: View {
                         }
                     }
                     .scrollsAsColumn(bottom: WindowGeometry.margin)
-                    .scrollsToTheSetting()
+                    .scrollsToTheSetting(of: model.place)
                     .frame(height: proxy.size.height - screen.minY)
                     .id(model.place)
                     .offset(x: screen.maxX + WindowGeometry.margin, y: screen.minY)

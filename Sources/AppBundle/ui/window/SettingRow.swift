@@ -23,17 +23,19 @@ struct SettingSections: View {
 }
 
 extension View {
-    /// What scrolls and has ``SettingSections`` in it goes to the setting that the user came for
-    func scrollsToTheSetting() -> some View { modifier(ScrollToSetting()) }
+    /// What scrolls and has the ``SettingSections`` of the place in it goes to the setting that the user came for
+    func scrollsToTheSetting(of place: WindowPlace) -> some View { modifier(ScrollToSetting(place: place)) }
 }
 
 private struct ScrollToSetting: ViewModifier {
+    let place: WindowPlace
     @Environment(WindowModel.self) private var model
 
     func body(content: Content) -> some View {
         ScrollViewReader { reader in
             content.onChange(of: model.sought, initial: true) {
-                guard let item = model.sought else { return }
+                // The page that goes is still there while the next one comes in: what it doesn't have, it leaves to that one
+                guard let item = model.sought, item.section.place == place else { return }
                 reader.scrollTo(item, anchor: .center)
                 model.hasFoundTheSetting()
             }
