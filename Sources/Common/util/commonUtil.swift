@@ -11,8 +11,9 @@ public let mainModeId = "main"
 @TaskLocal
 public var refreshSessionEvent: RefreshSessionEvent? = nil
 
+/// The error that ends the process, while ``beforeEnding(with:_:tell:)`` does what comes before that, and the errors on the way
 @TaskLocal
-private var recursionDetectorDuringTermination = false
+private var errorsThatEndTheProcess: [String] = []
 
 public func bugPrompt(_ __message: String = "", isDie: Bool = false, fileId: MyFileId = #myFileId) -> String {
     let _message = __message.contains("\n") ? "\n" + __message.prefixLines(with: "    ") : __message
@@ -32,7 +33,7 @@ public func bugPrompt(_ __message: String = "", isDie: Bool = false, fileId: MyF
         axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken.prettyDescription)
         macOS version: \(ProcessInfo().operatingSystemVersionString)
         Coordinate: \(fileId.file):\(fileId.line):\(fileId.column) \(fileId.function)
-        recursionDetectorDuringTermination: \(recursionDetectorDuringTermination)
+        recursionDetectorDuringTermination: \(!errorsThatEndTheProcess.isEmpty)
         cli: \(isCli)
         die: \(isDie)
         Monitor count: \(NSScreen.screens.count)
@@ -44,24 +45,40 @@ public func bugPrompt(_ __message: String = "", isDie: Bool = false, fileId: MyF
 }
 
 public func dieT<T>(_ __message: String = "", fileId: MyFileId = #myFileId) -> T {
-    let message = bugPrompt(__message, isDie: true, fileId: fileId)
-    if !isUnitTest && isServer {
+    let message = beforeEnding(with: bugPrompt(__message, isDie: true, fileId: fileId), terminationHandler) { message, isDuringTermination in
+        if isUnitTest || !isServer { return }
         showMessageInGui(
-            filenameIfConsoleApp: recursionDetectorDuringTermination
+            filenameIfConsoleApp: isDuringTermination
                 ? "aerospace-runtime-error-recursion.txt"
                 : "aerospace-runtime-error.txt",
             title: "\(aeroSpaceAppName) Runtime Error",
             message: message,
         )
     }
-    if let terminationHandler, !recursionDetectorDuringTermination {
-        MainActor.runSync {
-            $recursionDetectorDuringTermination.withValue(true) {
-                terminationHandler.beforeTermination()
-            }
+    fatalError("\n" + message, file: fileId.file, line: fileId.line)
+}
+
+/// The windows come back to the screen first: nothing else does that for the user. To tell the error writes a file and opens an app, which can fail, or take
+/// its time.
+///
+/// An error in here doesn't begin again: it's told together with the first one, which nobody would hear of otherwise. If even that fails, only the crash report
+/// of macOS has it
+/// - Parameters:
+///   - tell: the message, and whether it's of an error in here
+/// - Returns: the message
+func beforeEnding(with error: String, _ handler: (any TerminationHandler)?, tell: (_ message: String, _ isDuringTermination: Bool) -> Void) -> String {
+    let earlier = errorsThatEndTheProcess
+    let message = earlier.last.map { "\(error)\n\nIt happened while the process was about to end because of this error:\n\n\($0)" } ?? error
+    let errors = earlier + [message]
+    if earlier.isEmpty, let handler {
+        MainActor.runSync { // Not a task: the errors are set in there
+            $errorsThatEndTheProcess.withValue(errors) { handler.beforeTermination() }
         }
     }
-    fatalError("\n" + message, file: fileId.file, line: fileId.line)
+    if earlier.count < 2 {
+        $errorsThatEndTheProcess.withValue(errors) { tell(message, !earlier.isEmpty) }
+    }
+    return message
 }
 
 extension MainActor {

@@ -1,5 +1,5 @@
 @testable import AppBundle
-import Common
+@testable import Common
 import Foundation
 import Testing
 
@@ -110,6 +110,52 @@ struct TerminationTest {
         runTerminationHandlerOnce(updates, store)
         #expect(store.fileProblem != nil)
         assertEquals(world.relaunches.count, 1)
+    }
+
+    // MARK: An error that ends MarSpace
+
+    /// A file can't be written on a full disk, and an app can take its time to open. The windows of the hidden workspaces stayed in the corner then
+    @Test func testAnErrorBringsTheWindowsBackBeforeItIsTold() {
+        var steps: [String] = []
+        let handler = StepsHandler { steps.append("windows") }
+        let message = beforeEnding(with: "broken", handler) { message, _ in steps.append("told: \(message)") }
+        assertEquals(steps, ["windows", "told: broken"])
+        assertEquals(message, "broken")
+        _ = beforeEnding(with: "too early", nil) { message, _ in steps.append("told: \(message)") } // MarSpace is just starting
+        assertEquals(steps.last, "told: too early")
+    }
+
+    /// Bringing them back fails too: it isn't tried again, and both errors are told
+    @Test func testAnErrorWhileTheWindowsComeBackIsToldWithTheFirstOne() {
+        var told: [String] = [], runs = 0
+        var handler: StepsHandler! = nil
+        handler = StepsHandler {
+            runs += 1
+            _ = beforeEnding(with: "second", handler) { message, isDuringTermination in told.append("\(isDuringTermination) \(message)") }
+        }
+        _ = beforeEnding(with: "first", handler) { _, _ in }
+        assertEquals(runs, 1)
+        assertEquals(told.count, 1)
+        #expect(told.first?.hasPrefix("true second") == true && told.first?.contains("first") == true)
+    }
+
+    /// The disk is full: the report of that can't be written either
+    @Test func testAnErrorThatCantBeToldEnds() {
+        var steps: [String] = []
+        let handler = StepsHandler { steps.append("windows") }
+        func tell(_ message: String, isDuringTermination: Bool) {
+            steps.append("told")
+            if steps.count > 10 { return } // It would go on forever
+            _ = beforeEnding(with: "not written", handler, tell: tell)
+        }
+        _ = beforeEnding(with: "first", handler, tell: tell)
+        assertEquals(steps, ["windows", "told", "told"])
+    }
+
+    private final class StepsHandler: TerminationHandler {
+        @MainActor private let step: () -> Void
+        @MainActor init(_ step: @escaping () -> Void) { self.step = step }
+        @MainActor func beforeTermination() { step() }
     }
 }
 
