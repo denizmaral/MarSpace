@@ -157,7 +157,7 @@ struct ProportionalWeightsTest {
         }
         try await workspace.layoutWorkspace()
         try await setFullscreen([windows[1]], true, workspace)
-        windows[2].closeAxWindow()
+        windows[2].closeForTest()
         try await setFullscreen([windows[1]], false, workspace)
         assertEquals(widths(workspace), [1020, 900])
     }
@@ -219,7 +219,7 @@ struct ProportionalWeightsTest {
         }
         try await workspace.layoutWorkspace()
         try await setFullscreen([windows[1], windows[2]], true, workspace)
-        windows[0].closeAxWindow()
+        windows[0].closeForTest()
         TestWindow.new(id: 4, parent: workspace.floatingWindowsContainer).bindAsNewTilingWindow(to: workspace)
         try await workspace.layoutWorkspace()
         try await setFullscreen([windows[1]], false, workspace)
@@ -303,7 +303,7 @@ struct ProportionalWeightsTest {
         try await workspace.layoutWorkspace()
         try await setFullscreen([window2], false, workspace)
         assertEquals(widths(workspace), [960, 960])
-        window3.closeAxWindow()
+        window3.closeForTest()
         workspace.normalizeContainers()
         try await workspace.layoutWorkspace()
         assertEquals(root.layoutDescription, .h_tiles([.window(2), .window(4)]))
@@ -560,7 +560,7 @@ struct ProportionalWeightsTest {
         }
         try await workspace.layoutWorkspace()
         try await setFullscreen([window4], true, workspace)
-        window3.closeAxWindow()
+        window3.closeForTest()
         workspace.normalizeContainers()
         #expect(window2.focusWindow())
         await parseCommand("swap left").cmdOrDie.run(.defaultEnv, .emptyStdin)

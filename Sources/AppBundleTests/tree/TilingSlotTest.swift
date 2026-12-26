@@ -173,7 +173,7 @@ struct TilingSlotTest {
         window3.bindAsNewTilingWindow(to: workspace)
         assertEquals(root.children.map { $0.getWeight(.h) }, [420, 750, 750])
         try await fullscreenRoundTrip(window2, workspace) {
-            window3.closeAxWindow()
+            window3.closeForTest()
         }
         assertEquals(root.layoutDescription, .h_tiles([.window(1), .window(2)]))
         assertEquals(root.children.map { $0.getWeight(.h) }, [420, 1500])
@@ -314,7 +314,7 @@ struct TilingSlotTest {
         let window3 = TestWindow.new(id: 3, parent: workspace.floatingWindowsContainer)
         window3.bindAsNewTilingWindow(to: workspace)
         try await setFullscreen([window3], true, workspace)
-        window3.closeAxWindow()
+        window3.closeForTest()
         workspace.normalizeContainers()
         assertEquals(root.layoutDescription, .h_tiles([.window(1), .window(2)]))
         assertEquals(root.children.map { $0.getWeight(.h) }, [420, 1500])

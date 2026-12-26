@@ -12,6 +12,10 @@ protocol AbstractApp: AnyObject, Hashable, AeroAny {
     /// Asks the app and waits for it, also while it doesn't answer in time: for what can't be decided without the title, and is
     /// decided only once (a window rule)
     @MainActor func title(of windowId: OpaqueWindowId, _ cm: CancellationMode) async throws -> String?
+    /// The windows that the app lists. nil: it doesn't tell
+    @MainActor func getAxWindowsCount(_ cm: CancellationMode) async throws -> Int?
+    /// The app decides, like about a window (``Window/askToClose()``). false: it couldn't be asked
+    @MainActor func askToQuit() -> Bool
     var name: String? { get }
     var execPath: String? { get }
     var bundleUrl: URL? { get }

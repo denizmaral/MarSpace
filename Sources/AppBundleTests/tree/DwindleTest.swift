@@ -89,7 +89,7 @@ struct DwindleTest {
         let window3 = await tileNewWindow(3, workspace)
         assertEquals(root.layoutDescription, .h_tiles([.window(1), .v_tiles([.window(2), .window(3)])]))
 
-        window3.closeAxWindow()
+        window3.closeForTest()
         workspace.normalizeContainers()
         assertEquals(root.layoutDescription, .h_tiles([.window(1), .window(2)]))
         assertEquals(root.children.map { $0.getWeight(.h) }, [1, 1])
@@ -104,7 +104,7 @@ struct DwindleTest {
         let window2 = TestWindow.new(id: 2, parent: column)
         TestWindow.new(id: 3, parent: column)
         #expect(window2.focusWindow())
-        window1.closeAxWindow()
+        window1.closeForTest()
         settleWindows()
         assertEquals(root.layoutDescription, .v_tiles([.window(2), .window(3)])) // Both are 1920x540 (wide)
         await tileNewWindow(4, workspace)
@@ -226,7 +226,7 @@ struct DwindleTest {
         let window3 = await tileNewWindow(3, workspace)
         assertEquals(root.children.map { $0.getWeight(.h) }, [420, 750, 750])
 
-        window3.closeAxWindow()
+        window3.closeForTest()
         workspace.normalizeContainers()
         assertEquals(root.layoutDescription, .h_tiles([.window(1), .window(2)]))
         assertEquals(root.children.map { $0.getWeight(.h) }, [420, 1500])
@@ -245,11 +245,11 @@ struct DwindleTest {
         let window4 = TestWindow.new(id: 4, parent: hContainer)
         workspace.normalizeContainers()
 
-        window2.closeAxWindow()
+        window2.closeForTest()
         workspace.normalizeContainers() // vContainer: [5 (invisible), hContainer] -> mustBeFlattened
         assertEquals(vContainer.lifeStatus, .mustBeFlattened)
 
-        window4.closeAxWindow()
+        window4.closeForTest()
         workspace.normalizeContainers() // hContainer: [3] -> window 3 is flattened into vContainer
         assertEquals(root.layoutDescription, .h_tiles([.window(1), .h_tiles([.window(5), .window(3)])]))
     }
@@ -301,7 +301,7 @@ struct DwindleTest {
         await parseCommand("swap right").cmdOrDie.run(.defaultEnv, .emptyStdin)
         assertEquals(root.layoutDescription, .h_tiles([.window(2), .window(1), .window(3)]))
 
-        window3.closeAxWindow()
+        window3.closeForTest()
         workspace.normalizeContainers()
         assertEquals(root.layoutDescription, .h_tiles([.window(2), .window(1)]))
         assertEquals(root.children.map { $0.getWeight(.h) }, [420, 1500])
@@ -320,7 +320,7 @@ struct DwindleTest {
         assertEquals(window1.focusWindow(), true)
         await parseCommand("swap right").cmdOrDie.run(.defaultEnv, .emptyStdin)
         assertEquals(root.layoutDescription, .h_tiles([.window(2), .window(1)]))
-        window3.closeAxWindow()
+        window3.closeForTest()
         workspace.normalizeContainers()
         assertEquals(root.children.map { $0.getWeight(.h) }, [420, 1500])
     }

@@ -186,8 +186,15 @@ final class TestWindow: Window, CustomStringConvertible {
         }
     }
 
-    override func closeAxWindow() {
-        unbindAsClosed() // The same as MacWindow.garbageCollect
+    /// The app doesn't have the window anymore, and the session has found that out: like `MacWindow.garbageCollect`
+    @MainActor func closeForTest() { unbindAsClosed() }
+
+    /// How often the app was asked to close the window. What it does then is up to the test: ``closeForTest()``, or nothing (it asks the user first)
+    private(set) var closeRequestsForTest = 0
+
+    override func sendCloseRequest(_ didAnswer: @escaping @MainActor @Sendable () -> Void) {
+        closeRequestsForTest += 1
+        didAnswer()
     }
 
     /// What the app answers. nil: what tells the windows of a test apart

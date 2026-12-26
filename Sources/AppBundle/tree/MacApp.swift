@@ -124,17 +124,25 @@ final class MacApp: AbstractApp {
 
     func opaqueWindowId(of nativeWindowId: UInt32) -> OpaqueWindowId? { nativeWindows.window(of: nativeWindowId) }
 
-    func closeAndUnregisterAxWindow(_ windowId: OpaqueWindowId) {
+    /// See ``Window/askToClose()``. Nobody waits for the app: one that asks back can answer only when the user has
+    func pressCloseButton(_ windowId: OpaqueWindowId, _ didAnswer: @escaping @MainActor @Sendable () -> Void) {
         if serverArgs.options.isReadOnly { return }
-        setFrameJobs.removeValue(forKey: windowId)?.cancel()
-        guard let nativeWindowId = nativeWindows.nativeId(of: windowId) else { return }
-        _ = withWindowAsync(windowId, .cancellable) { [windows] window, job in
-            guard let closeButton = window.get(Ax.closeButtonAttr) else { return }
-            if closeButton.cast.perform(kAXPressAction) {
-                windows.threadGuarded.removeValue(forKey: nativeWindowId)
+        _ = withWindowAsync(windowId, .nonCancellable) { window, _ in
+            let start = ContinuousClock.now
+            let isPressed = window.get(Ax.closeButtonAttr)?.cast.perform(kAXPressAction) == true
+            let duration = ContinuousClock.now - start
+            let message = "close button of window \(windowId): pressed=\(isPressed) ms=\(duration.milliseconds)"
+            // A session doesn't wait longer for a job of an app, and this one holds up its next session
+            if duration > Self.answerDeadline {
+                perfLogger.error("slow: \(message, privacy: .public)")
+            } else {
+                perfLogger.notice("\(message, privacy: .public)")
             }
+            Task.startUnstructured { @MainActor in didAnswer() }
         }
     }
+
+    @MainActor func askToQuit() -> Bool { nsApp.terminate() }
 
     /// Not waited for longer than ``answerDeadline``: the size as it was observed last
     @MainActor

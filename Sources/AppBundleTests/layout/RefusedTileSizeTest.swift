@@ -425,7 +425,7 @@ struct RefusedTileSizeTest {
         assertEquals(settings.observedFrame, rect(640, 0, 640, 1079))
         assertEquals(third.observedFrame, rect(1280, 0, 640, 1079))
 
-        third.closeAxWindow()
+        third.closeForTest()
         try await workspace.layoutWorkspace()
         assertEquals(settings.observedFrame, rect(1000, 0, 740, 1079))
     }
