@@ -22,6 +22,25 @@ struct SettingSections: View {
     }
 }
 
+extension View {
+    /// What scrolls and has ``SettingSections`` in it goes to the setting that the user came for
+    func scrollsToTheSetting() -> some View { modifier(ScrollToSetting()) }
+}
+
+private struct ScrollToSetting: ViewModifier {
+    @Environment(WindowModel.self) private var model
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { reader in
+            content.onChange(of: model.sought, initial: true) {
+                guard let item = model.sought else { return }
+                reader.scrollTo(item, anchor: .center)
+                model.hasFoundTheSetting()
+            }
+        }
+    }
+}
+
 extension SettingSection {
     /// Pictures stand on the page
     fileprivate var hasGround: Bool { !items.contains { if case .placement = $0.control { true } else { false } } }

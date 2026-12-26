@@ -16,7 +16,7 @@ final class UpdateNotification: NSObject, UNUserNotificationCenterDelegate {
     init(
         defaults: UserDefaults = .standard,
         post: @escaping @MainActor (_ title: String, _ text: String) -> Void = UpdateNotification.post,
-        open: @escaping @MainActor () -> Void = { WindowController.shared.show(.behavior) },
+        open: @escaping @MainActor () -> Void = { WindowController.shared.show(.updates) },
     ) {
         (self.defaults, self.post, self.open) = (defaults, post, open)
     }
