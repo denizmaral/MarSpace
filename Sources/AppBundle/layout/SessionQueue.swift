@@ -55,12 +55,12 @@ final class SessionQueue {
     private struct Holder {
         let id: UInt64
         let kind: Kind
-        let name: String
+        let name: SessionName
     }
     private struct Waiter {
         let id: UInt64
         let kind: Kind
-        let name: String
+        let name: SessionName
         let continuation: CheckedContinuation<Void, any Error>
     }
     private var holder: Holder? = nil
@@ -68,6 +68,8 @@ final class SessionQueue {
     private var nextId: UInt64 = 0
     /// How often a session ran in the one that held the queue, see ``exclusively(_:_:_:)``
     private(set) var nestedRuns = 0
+    /// The session that holds the queue, as the log calls it
+    var holderName: SessionName? { holder?.name }
     /// The sessions that wait for the queue
     var waitingCount: Int { waiters.count }
 
@@ -104,10 +106,10 @@ final class SessionQueue {
 
     /// `body` while this session holds the queue. Throws `CancellationError` if the task is canceled while it waits:
     /// the body doesn't run then
-    func exclusively<T>(_ kind: Kind, _ name: String, _ body: @MainActor () async throws -> T) async throws -> T {
+    func exclusively<T>(_ kind: Kind, _ name: SessionName, _ body: @MainActor () async throws -> T) async throws -> T {
         if let id = Self.holderId, id == holder?.id { // In the session that holds the queue: it would wait for itself
             nestedRuns += 1
-            perfLogger.debug("session=\(name, privacy: .public) runs in the session that holds the queue (\(self.nestedRuns) so far)")
+            perfLogger.debug("session=\(name.description, privacy: .public) runs in the session that holds the queue (\(self.nestedRuns) so far)")
             return try await body()
         }
         try checkCancellation()
@@ -118,7 +120,7 @@ final class SessionQueue {
         try checkCancellation() // Canceled after it got the queue, before it resumed: it gives it back without running
         let queued = ContinuousClock.now - askedAt
         if queued > slowWait {
-            perfLogger.error("session=\(name, privacy: .public) waited \(queued.milliseconds) ms for the queue (\(depth) ahead of it)")
+            perfLogger.error("session=\(name.description, privacy: .public) waited \(queued.milliseconds) ms for the queue (\(depth) ahead of it)")
         }
         return try await Self.$holderId.withValue(id) {
             try await Self.$wait.withValue(Wait(queued: queued, depth: depth)) {
@@ -127,7 +129,7 @@ final class SessionQueue {
         }
     }
 
-    private func acquire(_ kind: Kind, _ name: String) async throws -> UInt64 {
+    private func acquire(_ kind: Kind, _ name: SessionName) async throws -> UInt64 {
         nextId &+= 1
         let id = nextId
         guard let current = holder else {
@@ -136,7 +138,7 @@ final class SessionQueue {
         }
         if kind != .heavy, current.kind == .heavy, runningHeavy != nil, !isRunningHeavyPreempted {
             isRunningHeavyPreempted = true
-            perfLogger.debug("session=\(name, privacy: .public) preempts session=\(current.name, privacy: .public)")
+            perfLogger.debug("session=\(name.description, privacy: .public) preempts session=\(current.name.description, privacy: .public)")
             heavyTask?.cancel() // A canceled wait for an app returns right away: the queue is free soon
         }
         try await withTaskCancellationHandler {
@@ -200,11 +202,11 @@ final class SessionQueue {
     }
 
     private func startHeavy() {
+        guard let event = pendingHeavy?.event else { return }
         // Not a part of the session that asked for it: it counts its own accessibility calls (see SessionAxCost), and it
         // waits for the queue like any other session, also if that session still holds it
         heavyTask = Self.$holderId.withValue(nil) { AxStats.$session.withValue(nil) { Task.startUnstructured { @MainActor in
-            let name = "heavy \(self.pendingHeavy?.event.description ?? "")"
-            _ = try? await self.exclusively(.heavy, name) {
+            _ = try? await self.exclusively(.heavy, SessionName(.heavy, event)) {
                 guard let request = self.pendingHeavy else { return }
                 self.pendingHeavy = nil
                 self.runningHeavy = request

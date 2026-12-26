@@ -79,7 +79,7 @@ final class Desk {
         askedForTitles = windows
         if new.isEmpty { return }
         let apps = Array(new.compactMap { Window.get(byId: $0) }.grouped(by: \.app.pid).values)
-        let cost = SessionAxCost("titles of \(new.count) windows") // Outside of the sessions: its calls are a line of their own in the perf log
+        let cost = SessionAxCost(.titles(ofWindows: new.count)) // Outside of the sessions: its calls are a line of their own in the perf log
         Task.startUnstructured { @MainActor in
             defer { cost.sessionDidFinish() }
             try await AxStats.$session.withValue(cost) {

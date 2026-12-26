@@ -11,16 +11,22 @@ struct AxStatsTest {
     func testTheLogHasOnlyTheNameOfACommand(_ session: String, _ line: [String]) async throws {
         setUpWorkspacesForTests()
         let command = parseCommand(line).cmdOrNil.orDie()
-        let name = try await runLightSession(.socketServer(command.args), .forceRun, readOnly: command.isReadOnly) { AxStats.session?.name }
-        assertEquals(name, "\(session) socketServer: \(line[0])")
-        #expect(RefreshSessionEvent.socketServer(command.args).description.contains("private")) // For the report of an error
+        let event = RefreshSessionEvent.socketServer(command.args)
+        let (work, focusChange) = try await runLightSession(event, .forceRun, readOnly: command.isReadOnly) {
+            (AxStats.session?.work.description, changeOfTheMacosFocus(to: nil))
+        }
+        assertEquals(work, "\(session) socketServer: \(line[0])")
+        #expect(focusChange.hasSuffix("session \(session) socketServer: \(line[0])"))
+        #expect(event.description.contains("private")) // For the report of an error
+        assertEquals(AxWork.session(SessionName(.heavy, event), scope: .everything, asked: .layout).description, "heavy socketServer: \(line[0]) scope=everything asked=layout")
+        assertEquals(AxWork.session(SessionName(.heavy, event), scope: .layout, asked: .layout).description, "heavy socketServer: \(line[0]) scope=layout")
     }
 
     /// A session counts the calls of the jobs that it sends to the thread of an app, not the calls outside of it
     @Test func testSessionCountsTheCallsOfItsJobs() async throws {
         let thread = startRunLoopThread()
         defer { stop(thread) }
-        let cost = SessionAxCost("test")
+        let cost = SessionAxCost(.sidewaysSwipe)
         try await AxStats.$session.withValue(cost) {
             AxStats.record(.read)
             try await thread.runInLoop(.cancellable) { _ in
@@ -40,7 +46,7 @@ struct AxStatsTest {
         let jobMayRun = DispatchSemaphore(value: 0)
         weak var weakCost: SessionAxCost?
         do {
-            let cost = SessionAxCost("test")
+            let cost = SessionAxCost(.sidewaysSwipe)
             weakCost = cost
             AxStats.$session.withValue(cost) {
                 thread.runInLoopAsync(job: RunLoopJob(.cancellable)) { _ in

@@ -31,11 +31,28 @@ struct SessionQueueTest {
         #expect(condition(), sourceLocation: sourceLocation)
     }
 
+    /// Of a session whose name no test asks for
+    private static let name = SessionName(.light, .hotkeyBinding)
+
+    /// Nearly every command is followed by a complete refresh session, which the queue logs when it waits long, or when a light one cancels it
+    @Test func testTheSessionThatFollowsACommandHasOnlyItsNameInTheLog() async throws {
+        let command = parseCommand(["workspace", "private"]).cmdOrNil.orDie()
+        let gate = Gate(), log = Log()
+        let queue = SessionQueue(debounce: .milliseconds(1), maxWait: .milliseconds(1)) { _, _, _ in
+            log.append("runs")
+            await gate.wait()
+        }
+        queue.scheduleHeavy(.socketServer(command.args))
+        try await until { !log.entries.isEmpty }
+        #expect(queue.holderName?.description == "heavy socketServer: workspace")
+        gate.open()
+    }
+
     @Test func testLightSessionsRunOneAtATimeInTheirOrder() async throws {
         let queue = SessionQueue(debounce: .milliseconds(30), maxWait: .milliseconds(150)) { _, _, _ in }
         let gate = Gate(), log = Log()
         let first = Task.startUnstructured { @MainActor in
-            _ = try? await queue.exclusively(.light, "1") {
+            _ = try? await queue.exclusively(.light, Self.name) {
                 log.append("1 starts")
                 await gate.wait()
                 log.append("1 ends")
@@ -44,7 +61,7 @@ struct SessionQueueTest {
         try await until { log.entries == ["1 starts"] }
         var others: [Task<(), Never>] = []
         for i in 2 ... 4 {
-            others.append(Task.startUnstructured { @MainActor in _ = try? await queue.exclusively(.light, "\(i)") { log.append("\(i)") } })
+            others.append(Task.startUnstructured { @MainActor in _ = try? await queue.exclusively(.light, Self.name) { log.append("\(i)") } })
             try await until { queue.waitingCount == i - 1 }
         }
         #expect(log.entries == ["1 starts"]) // They wait
@@ -70,7 +87,7 @@ struct SessionQueueTest {
         }
         queue.scheduleHeavy(.ax("moved"))
         try await until { log.entries.count == 1 }
-        try await queue.exclusively(.light, "light") { log.append("light") }
+        try await queue.exclusively(.light, Self.name) { log.append("light") }
         try await until { log.entries.count == 4 }
         #expect(log.entries == ["heavy ax(moved) starts", "heavy is canceled", "light", "heavy ax(moved) starts"])
     }
@@ -127,13 +144,13 @@ struct SessionQueueTest {
         let queue = SessionQueue(debounce: .milliseconds(30), maxWait: .milliseconds(150)) { _, _, _ in }
         let gate = Gate(), log = Log()
         let holder = Task.startUnstructured { @MainActor in
-            _ = try? await queue.exclusively(.light, "holder") {
+            _ = try? await queue.exclusively(.light, Self.name) {
                 log.append("holder")
                 await gate.wait()
             }
         }
         try await until { log.entries == ["holder"] }
-        let waiting = Task.startUnstructured { @MainActor () throws in try await queue.exclusively(.light, "waiting") { log.append("waiting runs") } }
+        let waiting = Task.startUnstructured { @MainActor () throws in try await queue.exclusively(.light, Self.name) { log.append("waiting runs") } }
         try await until { queue.waitingCount == 1 }
         waiting.cancel()
         try await until { queue.waitingCount == 0 }
@@ -141,15 +158,15 @@ struct SessionQueueTest {
         if case .failure(let error) = result { #expect(error is CancellationError) } else { Issue.record("It ran") }
         gate.open()
         await holder.value
-        try await queue.exclusively(.light, "after") { log.append("after") } // The queue is free
+        try await queue.exclusively(.light, Self.name) { log.append("after") } // The queue is free
         #expect(log.entries == ["holder", "after"])
     }
 
     @Test func testASessionInASessionRunsRightAway() async throws {
         let queue = SessionQueue(debounce: .milliseconds(30), maxWait: .milliseconds(150)) { _, _, _ in }
         let log = Log()
-        try await queue.exclusively(.light, "outer") {
-            try await queue.exclusively(.light, "inner") { log.append("inner") }
+        try await queue.exclusively(.light, Self.name) {
+            try await queue.exclusively(.light, Self.name) { log.append("inner") }
             log.append("outer")
         }
         #expect(log.entries == ["inner", "outer"])
@@ -159,9 +176,9 @@ struct SessionQueueTest {
     @Test func testASessionThatThrowsReleasesTheQueue() async throws {
         struct Failure: Error {}
         let queue = SessionQueue(debounce: .milliseconds(30), maxWait: .milliseconds(150)) { _, _, _ in }
-        await #expect(throws: Failure.self) { try await queue.exclusively(.light, "throws") { throw Failure() } }
+        await #expect(throws: Failure.self) { try await queue.exclusively(.light, Self.name) { throw Failure() } }
         let log = Log()
-        try await queue.exclusively(.light, "next") { log.append("next") }
+        try await queue.exclusively(.light, Self.name) { log.append("next") }
         #expect(log.entries == ["next"])
     }
 
@@ -169,7 +186,7 @@ struct SessionQueueTest {
         let gate = Gate(), log = Log()
         let queue = SessionQueue(debounce: .milliseconds(10), maxWait: .milliseconds(50)) { event, _, _ in log.append("heavy \(event)") }
         let light = Task.startUnstructured { @MainActor in
-            _ = try? await queue.exclusively(.light, "light") {
+            _ = try? await queue.exclusively(.light, Self.name) {
                 log.append("light starts")
                 await gate.wait()
                 log.append("light ends")
@@ -189,14 +206,14 @@ struct SessionQueueTest {
         let queue = SessionQueue(debounce: .milliseconds(10), maxWait: .milliseconds(50)) { _, _, _ in }
         let log = Log()
         let startup = Task.startUnstructured { @MainActor in
-            _ = try? await queue.exclusively(.startup, "startup") {
+            _ = try? await queue.exclusively(.startup, Self.name) {
                 log.append("startup starts")
                 try? await Task.sleep(for: .milliseconds(100)) // Not canceled
                 log.append(Task.isCancelled ? "startup is canceled" : "startup ends")
             }
         }
         try await until { log.entries == ["startup starts"] }
-        try await queue.exclusively(.light, "light") { log.append("light") }
+        try await queue.exclusively(.light, Self.name) { log.append("light") }
         await startup.value
         #expect(log.entries == ["startup starts", "startup ends", "light"])
     }
@@ -215,7 +232,7 @@ struct SessionQueueTest {
         try await until { log.entries.count == 1 }
         #expect(log.entries == ["ax(b) true"])
         // Preempted: it runs again with it
-        try await queue.exclusively(.light, "light") {}
+        try await queue.exclusively(.light, Self.name) {}
         try await until { log.entries.count == 2 }
         #expect(log.entries == ["ax(b) true", "ax(b) true"])
     }
@@ -224,7 +241,7 @@ struct SessionQueueTest {
     @Test func testAHeavySessionThatASessionAsksForWaitsForIt() async throws {
         let log = Log()
         let queue = SessionQueue(debounce: .milliseconds(10), maxWait: .milliseconds(50)) { event, _, _ in log.append("heavy \(event)") }
-        try await queue.exclusively(.light, "light") {
+        try await queue.exclusively(.light, Self.name) {
             queue.scheduleHeavy(.ax("a"))
             try await Task.sleep(for: .milliseconds(100))
             log.append("light ends")
@@ -240,16 +257,16 @@ struct SessionQueueTest {
         var granted: Task<(), any Error>? = nil
         var holderEntered = false
         let holder = Task.startUnstructured { @MainActor in
-            _ = try? await queue.exclusively(.light, "holder") {
+            _ = try? await queue.exclusively(.light, Self.name) {
                 holderEntered = true
                 await gate.wait()
                 granted?.cancel() // Its cancellation comes after the queue is handed over to it, right below
             }
         }
         try await until { holderEntered } // It holds the queue
-        granted = Task.startUnstructured { @MainActor () throws in try await queue.exclusively(.light, "granted") { log.append("granted runs") } }
+        granted = Task.startUnstructured { @MainActor () throws in try await queue.exclusively(.light, Self.name) { log.append("granted runs") } }
         try await until { queue.waitingCount == 1 } // First in line
-        let next = Task.startUnstructured { @MainActor in _ = try? await queue.exclusively(.light, "next") { log.append("next") } }
+        let next = Task.startUnstructured { @MainActor in _ = try? await queue.exclusively(.light, Self.name) { log.append("next") } }
         try await until { queue.waitingCount == 2 }
         gate.open()
         await holder.value
@@ -287,7 +304,7 @@ struct SessionQueueTest {
         queue.scheduleHeavy(.globalObserverLeftMouseUp)
         try await until { log.entries.count == 1 }
         queue.scheduleHeavy(.ax("a"), scope: .apps([1])) // Comes while it runs
-        try await queue.exclusively(.light, "light") {}
+        try await queue.exclusively(.light, Self.name) {}
         try await until { log.entries.count == 2 }
         #expect(log.entries == ["everything", "everything"])
     }

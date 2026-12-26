@@ -586,7 +586,7 @@ final class MacApp: AbstractApp {
         _ job: RunLoopJob,
     ) {
         if axApp.threadGuarded.get(Ax.roleAttr) != nil {
-            let cost = SessionAxCost("probe of \(name)") // Its calls and its duration are a line of the perf log
+            let cost = SessionAxCost(.probe(app: name)) // Its calls and its duration are a line of the perf log
             defer { cost.sessionDidFinish() }
             let duration = AxStats.$session.withValue(cost) {
                 timeToAnswer(deadline: answerDeadline) {

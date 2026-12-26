@@ -93,6 +93,11 @@ struct MacosFocus {
 
 @MainActor var macosFocus = MacosFocus()
 
+/// For the log: from which window to which, and the session that sees it
+@MainActor func changeOfTheMacosFocus(to nativeFocused: Window?) -> String {
+    "\(nativeFocused?.windowId.description ?? "nil") (was \(macosFocus.window?.description ?? "nil")), session \(AxStats.session?.work.description ?? "none")"
+}
+
 /// The data should flow (from nativeFocused to focused) and
 ///                      (from nativeFocused to MacosFocus.window)
 /// Alternative names: takeFocusFromMacOs, syncFocusFromMacOs
@@ -103,8 +108,7 @@ struct MacosFocus {
     let handover = nativeFocused.flatMap { macosFocus.handover(to: $0.app.pid) }
     if let handover { focusLogger.info("macOS brought the app of window \(nativeFocused?.windowId.description ?? "nil", privacy: .public) to the front: ms=\(handover.milliseconds, privacy: .public)") }
     if nativeFocused?.windowId != macosFocus.window {
-        let event = refreshSessionEvent?.logDescription ?? "none"
-        let change = "\(nativeFocused?.windowId.description ?? "nil") (was \(macosFocus.window?.description ?? "nil")), session \(event)"
+        let change = changeOfTheMacosFocus(to: nativeFocused)
         if handover != nil, globalFocus.windowOrNil == nil {
             // MarSpace had asked for it, and the user went on to an empty workspace meanwhile. It would take them back
             focusLogger.notice("doesn't follow the macOS focus \(change, privacy: .public): it was asked for before the workspace was empty")

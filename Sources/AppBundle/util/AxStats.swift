@@ -96,6 +96,30 @@ let perfLogger = Logger(subsystem: aeroSpaceAppId, category: "perf")
 /// What the windows make of the sizes of their tiles, see Window.logFitting
 let layoutLogger = Logger(subsystem: aeroSpaceAppId, category: "layout")
 
+/// What a ``SessionAxCost`` is the cost of, as the perf log calls it. No free text: it's public there
+enum AxWork: Sendable, CustomStringConvertible {
+    /// - Parameters:
+    ///   - scope: of a complete refresh session: what it asks the apps
+    ///   - asked: what it was asked for, see `FullSweeps`
+    case session(SessionName, scope: RefreshScope? = nil, asked: RefreshScope? = nil)
+    // Outside of the refresh sessions
+    case probe(app: String)
+    case titles(ofWindows: Int)
+    case sidewaysSwipe
+    case windowUnderTheMouse
+
+    var description: String {
+        switch self {
+            case .session(let name, let scope, let asked):
+                "\(name)" + (scope.map { " scope=\($0)" } ?? "") + (asked.map { $0 == scope ? "" : " asked=\($0)" } ?? "")
+            case .probe(let app): "probe of \(app)"
+            case .titles(let windows): "titles of \(windows) windows"
+            case .sidewaysSwipe: "sideways swipe"
+            case .windowUnderTheMouse: "window under the mouse"
+        }
+    }
+}
+
 /// The accessibility calls and the duration of one refresh session. Logged when the session is over and every job that it
 /// sent to the threads of the apps is done: the jobs keep it (so do the tasks that the session starts, e.g. of the focus
 /// border: the log can come later). `ms` is the session, `jobsMs` until its last job was done (a busy app answers late),
@@ -119,14 +143,13 @@ final class SessionAxCost: Sendable {
         var missedCheck: (check: MissedCheck, notices: Int)? = nil
     }
 
-    /// It's in the log: of a command only its name (`RefreshSessionEvent.logDescription`)
-    let name: String
+    let work: AxWork
     private let start = ContinuousClock.now
     private let state = Mutex(State())
     /// How long the session waited for the queue (see SessionQueue). nil: it didn't use it (a query)
     private let wait = SessionQueue.wait
 
-    init(_ name: String) { self.name = name }
+    init(_ work: AxWork) { self.work = work }
 
     var counters: AxStats.Counters { state.withLock { $0.counters } }
 
@@ -177,7 +200,7 @@ final class SessionAxCost: Sendable {
         let refresh = (apps.map { " apps=\($0.asked)/\($0.of)" } ?? "") + (nativeStates.map { " nativeStates=\($0)" } ?? "") + missedLine
         let fitting = fittings == 0 ? "" : " sizeFittings=\(fittings) sizeFittingAsks=\(fittingAsks) sizeFittingMs=\(fittingDuration.milliseconds)"
         perfLogger.debug(
-            "session=\(self.name, privacy: .public) axReads=\(ax.reads) axAttrsCoalesced=\(ax.attributesCoalesced) axBatchFailures=\(ax.batchedReadFailures) axBatchesOfGone=\(ax.batchedReadsOfGoneElements) axWrites=\(ax.writes) axActions=\(ax.actions) axObservers=\(ax.observers) ms=\(duration.milliseconds) jobsMs=\(jobsDuration.milliseconds)\(queue, privacy: .public)\(refresh, privacy: .public)\(fitting, privacy: .public) footprintMB=\(footprint ?? -1) outsideOfSessions=\(outside)",
+            "session=\(self.work.description, privacy: .public) axReads=\(ax.reads) axAttrsCoalesced=\(ax.attributesCoalesced) axBatchFailures=\(ax.batchedReadFailures) axBatchesOfGone=\(ax.batchedReadsOfGoneElements) axWrites=\(ax.writes) axActions=\(ax.actions) axObservers=\(ax.observers) ms=\(duration.milliseconds) jobsMs=\(jobsDuration.milliseconds)\(queue, privacy: .public)\(refresh, privacy: .public)\(fitting, privacy: .public) footprintMB=\(footprint ?? -1) outsideOfSessions=\(outside)",
         )
     }
 }

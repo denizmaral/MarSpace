@@ -34,7 +34,7 @@ import Synchronization
                 .focusWorkspace()
         }
         // Before every other session: a hotkey that is pressed meanwhile waits (see SessionQueue)
-        try? await SessionQueue.shared.exclusively(.startup, "heavy startup") {
+        try? await SessionQueue.shared.exclusively(.startup, SessionName(.heavy, .startup)) {
             await runHeavyCompleteRefreshSession(
                 .startup,
                 // It's important for the first initialization to be non cancellable

@@ -51,7 +51,7 @@ struct ReadOnlyCommandTest {
     func testAQueryChangesNothingWhileACommandHasTheQueue(_ command: String) async throws {
         let workspace = treeToNormalize()
         TestWindow.new(id: 3, parent: Workspace.get(byName: "empty").rootTilingContainer).unbindFromParent() // Not collected either
-        try await SessionQueue.shared.exclusively(.light, "a command in the middle of its change") {
+        try await SessionQueue.shared.exclusively(.light, SessionName(.light, .hotkeyBinding)) {
             let before = Workspace.all.map { fingerprint($0) }
             try await Task.startUnstructured { @MainActor in try await query(command) }.value // Another connection
             assertEquals(Workspace.all.map { fingerprint($0) }, before)
