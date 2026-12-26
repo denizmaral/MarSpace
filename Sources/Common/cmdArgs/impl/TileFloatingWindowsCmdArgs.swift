@@ -4,9 +4,8 @@ public struct TileFloatingWindowsCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: .tileFloatingWindows,
         help: tile_floating_windows_help_generated,
-        flags: [
-            "--workspace": workspaceSubArgParser(),
+        arguments: [
+            .workspace,
         ],
-        posArgs: [],
     )
 }

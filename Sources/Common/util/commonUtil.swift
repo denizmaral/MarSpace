@@ -211,17 +211,6 @@ extension String {
     }
 }
 
-extension Bool {
-    /// Implication
-    /// | a     | b     | a.implies(b) |
-    /// |-------|-------|--------------|
-    /// | false | false | true         |
-    /// | false | true  | true         |
-    /// | true  | false | false        |
-    /// | true  | true  | true         |
-    public func implies(_ mustHold: @autoclosure () -> Bool) -> Bool { !self || mustHold() }
-}
-
 extension URL {
     public func open(with url: URL) {
         NSWorkspace.shared.open([self], withApplicationAt: url, configuration: NSWorkspace.OpenConfiguration())

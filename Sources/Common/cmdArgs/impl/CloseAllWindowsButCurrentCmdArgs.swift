@@ -4,10 +4,9 @@ public struct CloseAllWindowsButCurrentCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: .closeAllWindowsButCurrent,
         help: close_all_windows_but_current_help_generated,
-        flags: [
-            "--quit-if-last-window": ArgParser(\.closeArgs.quitIfLastWindow, constSubArgParserFun(true)),
+        arguments: [
+            .flag(.quitIfLastWindow, \.closeArgs.quitIfLastWindow),
         ],
-        posArgs: [],
     )
 
     public var closeArgs = CloseCmdArgs(rawArgs: [])

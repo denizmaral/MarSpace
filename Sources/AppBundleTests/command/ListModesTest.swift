@@ -15,8 +15,8 @@ struct ListModesTest {
     }
 
     @Test func testParseListModesCommandConflicts() {
-        assertEquals(parseCommand("list-modes --json --count").errorOrNil, "ERROR: Conflicting flags: --count, --json")
-        assertEquals(parseCommand("list-modes --current --count").errorOrNil, "ERROR: Conflicting flags: --count, --current")
+        assertEquals(parseCommand("list-modes --json --count").errorOrNil, "ERROR: Conflicting arguments: --count, --json")
+        assertEquals(parseCommand("list-modes --current --count").errorOrNil, "ERROR: Conflicting arguments: --count, --current")
     }
 
     @MainActor

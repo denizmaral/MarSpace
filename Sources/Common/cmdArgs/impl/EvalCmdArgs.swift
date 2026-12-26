@@ -4,14 +4,10 @@ public struct EvalCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: .eval,
         help: eval_help_generated,
-        flags: [
-            "--stdin": ArgParser(\.commonState.explicitStdinFlag, constSubArgParserFun(true)),
+        arguments: [
+            .position(\.shellExpr, .value(.shellExpression, .text("<marspace-shell-expr>"), dashes: .optional)),
+            .stdin,
         ],
-        posArgs: [
-            doubleDashArg(mandatory: false),
-            newMandatoryPosArgParser(\.shellExpr, consumeStrCliArg, placeholder: "<marspace-shell-expr>"),
-        ],
-        conflictingFlags: [],
     )
 
     public var shellExpr: Lateinit<String> = .uninitialized

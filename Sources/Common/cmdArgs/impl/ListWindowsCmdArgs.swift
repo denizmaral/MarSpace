@@ -1,34 +1,25 @@
-import OrderedCollections
-
-private let workspace = "<workspace>"
-private let workspaces = "\(workspace)..."
-
 public struct ListWindowsCmdArgs: CmdArgs {
     /*conforms*/ public var commonState: CmdArgsCommonState
     public static let parser: CmdParser<Self> = .init(
         kind: .listWindows,
         help: list_windows_help_generated,
-        flags: [
-            "--all": trueBoolFlag(\.allAlias),
-
-            // Filtering flags
-            "--focused": trueBoolFlag(\.filteringFlags.focused),
-            "--monitor": ArgParser(\.filteringFlags.monitors, parseMonitorIds),
-            "--workspace": ArgParser(\.filteringFlags.workspaces, parseWorkspaces),
-            "--pid": singleValueSubArgParser(\.filteringFlags.pidFilter, "<pid>") { Int32($0).toResult("Can't convert to Int32") },
-            "--app-bundle-id": singleValueSubArgParser(\.filteringFlags.appIdFilter, "<app-bundle-id>", Result.success),
-
-            // Formatting flags
-            "--format": formatParser(\._format, for: .window),
-            "--count": trueBoolFlag(\.outputOnlyCount),
-            "--json": trueBoolFlag(\.json),
+        arguments: [
+            .flag(.all, \.allAlias),
+            .flag(.focused, \.filteringFlags.focused),
+            .option(.monitor, \.filteringFlags.monitors, .list(of: .monitorId)),
+            .option(.workspace, \.filteringFlags.workspaces, .list(of: .workspaceFilter)),
+            .option(.pid, \.filteringFlags.pidFilter, .integer("<pid>")),
+            .option(.appBundleId, \.filteringFlags.appIdFilter, .text("<app-bundle-id>"), otherSpelling: "--app-id"),
+            .format(\._format, for: .window),
+            .flag(.count, \.outputOnlyCount),
+            .flag(.json, \.json),
         ],
-        posArgs: [],
-        conflictingFlags: [
-            ["--all", "--focused", "--workspace"],
-            ["--all", "--focused", "--monitor"],
-            ["--count", "--format"],
-            ["--count", "--json"],
+        rules: [
+            .atLeastOne([.all, .focused, .monitor, .workspace]),
+            .excludes(.all, [.focused, .monitor, .workspace, .pid, .appBundleId]),
+            .excludes(.focused, [.monitor, .workspace, .pid, .appBundleId]),
+            .atMostOne([.count, .format]),
+            .atMostOne([.count, .json]),
         ],
     )
 
@@ -61,67 +52,29 @@ extension ListWindowsCmdArgs {
 }
 
 func parseListWindowsCmdArgs(_ args: StrArrSlice) -> ParsedCmd<ListWindowsCmdArgs> {
-    let args = args.map { $0 == "--app-id" ? "--app-bundle-id" : $0 }.slice // Compatibility
-    return parseSpecificCmdArgs(ListWindowsCmdArgs(commonState: .init(args)), args)
-        .filter("Mandatory option is not specified (--focused|--all|--monitor|--workspace)") { raw in
-            raw.filteringFlags.focused || raw.allAlias || !raw.filteringFlags.monitors.isEmpty || !raw.filteringFlags.workspaces.isEmpty
-        }
-        .filter("--all conflicts with \"filtering\" flags. Please use '--monitor all' instead of '--all' alias") { raw in
-            raw.allAlias.implies(raw.filteringFlags == ListWindowsCmdArgs.FilteringFlags())
-        }
-        .filter("--focused conflicts with other \"filtering\" flags") { raw in
-            raw.filteringFlags.focused.implies(raw.filteringFlags.with(\.focused, false) == ListWindowsCmdArgs.FilteringFlags())
-        }
+    parseSpecificCmdArgs(ListWindowsCmdArgs(commonState: .init(args)), args)
         .map { raw in
             raw.allAlias ? raw.with(\.filteringFlags.monitors, [.all]).with(\.allAlias, false) : raw // Normalize alias
         }
-        .flatMap { if $0.json, let msg = getErrorIfFormatIsIncompatibleWithJson($0._format) { .failure(msg) } else { .cmd($0) } }
-}
-
-func formatParser<Root>(
-    _ keyPath: SendableWritableKeyPath<Root, [InterToken<InterVar>]>,
-    for kind: AeroObjKind,
-) -> SubArgParser<Root, [InterToken<InterVar>]> {
-    return ArgParser(keyPath) { input in
-        if let arg = input.nonFlagArgOrNil() {
-            return switch arg.interpolationTokens(interpolationChar: "%", ofInterVarType: InterVar.self) {
-                case .success(let tokens): .succ(tokens, advanceBy: 1)
-                case .failure(let err): .fail("Failed to parse <output-format>. \(err)", advanceBy: 1)
-            }
-        } else {
-            let values = getAvailableInterVars(for: kind).joined(separator: "\n").prependLines("  ")
-            return .fail("<output-format> is mandatory. Possible values:\n\(values)", advanceBy: 0)
-        }
-    }
-}
-
-private func parseWorkspaces(input: SubArgParserInput) -> ParsedCliArgs<[WorkspaceFilter]> {
-    let args = input.nonFlagArgs()
-    let possibleValues = "\(workspace) possible values: (<workspace-name>|focused|visible)"
-    if args.isEmpty {
-        return .fail("\(workspaces) is mandatory. \(possibleValues)", advanceBy: args.count)
-    }
-    var workspaces: [WorkspaceFilter] = []
-    var i = 0
-    for workspaceRaw in args {
-        switch workspaceRaw {
-            case "visible": workspaces.append(.visible)
-            case "focused": workspaces.append(.focused)
-            default:
-                switch WorkspaceName.parse(workspaceRaw) {
-                    case .success(let unwrapped): workspaces.append(.name(unwrapped))
-                    case .failure(let msg): return .fail(msg, advanceBy: i + 1)
-                }
-        }
-        i += 1
-    }
-    return .succ(workspaces, advanceBy: workspaces.count)
+        .flatMap { if $0.json, let msg = getErrorIfFormatIsIncompatibleWithJson($0._format) { .failure([msg]) } else { .cmd($0) } }
 }
 
 public enum WorkspaceFilter: Equatable, Sendable {
     case focused
     case visible
     case name(WorkspaceName)
+}
+
+extension ArgValue<WorkspaceFilter> {
+    fileprivate static var workspaceFilter: Self {
+        .init(forms: ["<workspace-name>", "focused", "visible"]) { words in
+            switch words[0] {
+                case "focused": .succ(.focused, advanceBy: 1)
+                case "visible": .succ(.visible, advanceBy: 1)
+                default: ArgValue<WorkspaceName>.workspaceName.map { .name($0) }.read(words)
+            }
+        }
+    }
 }
 
 public enum FormatVar: RawRepresentable, Equatable, CaseIterable, Sendable {

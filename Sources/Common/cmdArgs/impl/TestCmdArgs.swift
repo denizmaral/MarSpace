@@ -10,11 +10,10 @@ public struct TestCmdArgs: CmdArgs {
         // Alternative 2: `with-context [--window-id <window-id>] [--workspace <workspace>] <subcommand>` command
         // Alternative 3: `env [name=value]... <subcommand>` command
         // Alternative 4: --window-id and --workspace flags for marspace top-level command + marspace subcommand
-        flags: [:],
-        posArgs: [
-            newMandatoryPosArgParser(\.lhs, parseTestLhs, placeholder: "<lhs>"),
-            newMandatoryPosArgParser(\.infixOperator, parseTestInfixOperator, placeholder: "<operator>"),
-            newMandatoryPosArgParser(\.rhs, parseTestRhs, placeholder: "<rhs>"),
+        arguments: [
+            .position(\.lhs, .value(.variable, .formatVar("<lhs>"))),
+            .position(\.infixOperator, .value(.operation, .word(InfixOperator.self))),
+            .position(\.rhs, .value(.text, .literal("<rhs>"))),
         ],
     )
     public typealias ExitCodeType = ConditionalExitCode
@@ -24,32 +23,30 @@ public struct TestCmdArgs: CmdArgs {
     public var rhs: Lateinit<String> = .uninitialized
 }
 
-func parseTestRhs(_ input: PosArgParserInput) -> ParsedCliArgs<String> {
-    let result = input.arg.rawInterpolationTokens(interpolationChar: "%").flatMap { tokens in
-        switch tokens.sequencePattern {
-            case .one(.literal(let literal)): .success(literal)
-            default: .failure("Right hand side doesn't allow interpolation variables")
+extension ArgValue<FormatVar> {
+    static func formatVar(_ placeholder: String) -> Self {
+        .oneWord(placeholder) { word in
+            word.interpolationTokens(interpolationChar: "%", ofInterVarType: FormatVar.self).flatMap { tokens in
+                switch tokens.sequencePattern {
+                    case .one(.interVar(let formatVar)): .success(formatVar)
+                    default: .failure("Left hand side must be a single interpolation variable")
+                }
+            }
         }
     }
-    return .init(result, advanceBy: 1)
 }
 
-func parseTestLhs(_ input: PosArgParserInput) -> ParsedCliArgs<FormatVar> {
-    let result = input.arg.interpolationTokens(interpolationChar: "%", ofInterVarType: FormatVar.self).flatMap { tokens in
-        switch tokens.sequencePattern {
-            case .one(.interVar(let formatVar)): .success(formatVar)
-            default: .failure("Left hand side must be a single interpolation variable")
+extension ArgValue<String> {
+    static func literal(_ placeholder: String) -> Self {
+        .oneWord(placeholder) { word in
+            word.rawInterpolationTokens(interpolationChar: "%").flatMap { tokens in
+                switch tokens.sequencePattern {
+                    case .one(.literal(let literal)): .success(literal)
+                    default: .failure("Right hand side doesn't allow interpolation variables")
+                }
+            }
         }
     }
-    return .init(result, advanceBy: 1)
-}
-
-func parseTestInfixOperator(_ input: PosArgParserInput) -> ParsedCliArgs<InfixOperator> {
-    .init(parseEnum(input.arg, InfixOperator.self), advanceBy: 1)
-}
-
-func parseTestCmdArgs(_ args: StrArrSlice) -> ParsedCmd<TestCmdArgs> {
-    return parseSpecificCmdArgs(TestCmdArgs(rawArgs: args), args)
 }
 
 public enum InfixOperator: String, CaseIterable, Equatable, Sendable {

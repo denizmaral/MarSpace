@@ -4,20 +4,20 @@ public struct WorkspaceCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: .workspace,
         help: workspace_help_generated,
-        flags: [
-            "--auto-back-and-forth": ArgParser(\._autoBackAndForth, constSubArgParserFun(true)),
-            "--wrap-around": ArgParser(\._wrapAround, constSubArgParserFun(true)),
-            "--fail-if-noop": trueBoolFlag(\.failIfNoop),
-
-            "--stdin": ArgParser(\.commonState.explicitStdinFlag, constSubArgParserFun(true)),
-            "--no-stdin": ArgParser(\.commonState.explicitStdinFlag, constSubArgParserFun(false)),
+        arguments: [
+            .position(\.target, .step, .name),
+            .flag(.autoBackAndForth, \._autoBackAndForth),
+            .flag(.wrapAround, \._wrapAround),
+            .flag(.failIfNoop, \.failIfNoop),
+            .stdin,
+            .noStdin,
         ],
-        posArgs: [
-            doubleDashArg(mandatory: false),
-            newMandatoryPosArgParser(\.target, parseWorkspaceTarget, placeholder: workspaceTargetPlaceholder),
-        ],
-        conflictingFlags: [
-            ["--stdin", "--no-stdin"],
+        rules: [
+            .needs(.wrapAround, .step),
+            .atMostOne([.step, .autoBackAndForth, .failIfNoop]),
+            .needs(.stdin, .step),
+            .needs(.noStdin, .step),
+            .atMostOne([.stdin, .noStdin]),
         ],
     )
 
@@ -25,15 +25,6 @@ public struct WorkspaceCmdArgs: CmdArgs {
     public var _autoBackAndForth: Bool?
     public var failIfNoop: Bool = false
     public var _wrapAround: Bool?
-}
-
-func parseWorkspaceCmdArgs(_ args: StrArrSlice) -> ParsedCmd<WorkspaceCmdArgs> {
-    parseSpecificCmdArgs(WorkspaceCmdArgs(rawArgs: args), args)
-        .filter("--wrapAround requires using \(NextPrev.unionLiteral) argument") { ($0._wrapAround != nil).implies($0.target.val.isRelatve) }
-        .filterNot("--auto-back-and-forth is incompatible with \(NextPrev.unionLiteral)") { $0._autoBackAndForth != nil && $0.target.val.isRelatve }
-        .filterNot("--fail-if-noop is incompatible with \(NextPrev.unionLiteral)") { $0.failIfNoop && $0.target.val.isRelatve }
-        .filterNot("--fail-if-noop is incompatible with --auto-back-and-forth") { $0.autoBackAndForth && $0.failIfNoop }
-        .filter("--stdin and --no-stdin require using \(NextPrev.unionLiteral) argument") { ($0.commonState.explicitStdinFlag != nil).implies($0.target.val.isRelatve) }
 }
 
 extension WorkspaceCmdArgs {
@@ -54,12 +45,7 @@ public enum WorkspaceTarget: Equatable, Sendable {
     }
 }
 
-let workspaceTargetPlaceholder = "(<workspace-name>|next|prev)"
-
-func parseWorkspaceTarget(i: PosArgParserInput) -> ParsedCliArgs<WorkspaceTarget> {
-    switch (i.arg, i.sawDoubleDash) {
-        case ("next", false): return .succ(.relative(.next), advanceBy: 1)
-        case ("prev", false): return .succ(.relative(.prev), advanceBy: 1)
-        default: return .init(WorkspaceName.parse(i.arg).map(WorkspaceTarget.direct), advanceBy: 1)
-    }
+extension PositionValue<WorkspaceTarget> {
+    static var step: Self { .value(.step, .word(NextPrev.self)) { .relative($0) } }
+    static var name: Self { .value(.workspaceName, .workspaceName, dashes: .optional) { .direct($0) } }
 }

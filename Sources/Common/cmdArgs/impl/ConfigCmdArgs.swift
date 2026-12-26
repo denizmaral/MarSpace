@@ -1,17 +1,23 @@
 public struct ConfigCmdArgs: CmdArgs, Equatable {
     /*conforms*/ public var commonState: CmdArgsCommonState
+    init(rawArgs: StrArrSlice) { self.commonState = .init(rawArgs) }
     public static let parser: CmdParser<Self> = .init(
         kind: .config,
         help: config_help_generated,
-        flags: [
-            "--json": trueBoolFlag(\.json),
-            "--keys": trueBoolFlag(\.keys),
-            "--major-keys": trueBoolFlag(\.majorKeys),
-            "--all-keys": trueBoolFlag(\.allKeys),
-            "--config-path": trueBoolFlag(\.configPath),
-            "--get": singleValueSubArgParser(\.keyNameToGet, "<name>", Result.success),
+        arguments: [
+            .flag(.json, \.json),
+            .flag(.keys, \.keys),
+            .flag(.majorKeys, \.majorKeys),
+            .flag(.allKeys, \.allKeys),
+            .flag(.configPath, \.configPath),
+            .option(.get, \.keyNameToGet, .text("<name>")),
         ],
-        posArgs: [],
+        rules: [
+            .atLeastOne([.get, .majorKeys, .allKeys, .configPath]),
+            .atMostOne([.get, .majorKeys, .allKeys, .configPath]),
+            .needs(.keys, .get),
+            .needs(.json, .get),
+        ],
     )
 
     public var json: Bool = false
@@ -34,22 +40,4 @@ extension ConfigCmdArgs {
         if configPath { return .configPath }
         die("At least one mode must be specified")
     }
-}
-
-func parseConfigCmdArgs(_ args: StrArrSlice) -> ParsedCmd<ConfigCmdArgs> {
-    parseSpecificCmdArgs(ConfigCmdArgs(commonState: .init(args)), args)
-        .flatMap { raw in
-            var conflicting: Set<String> = []
-            if raw.keyNameToGet != nil { conflicting.insert("--get") }
-            if raw.majorKeys { conflicting.insert("--major-keys") }
-            if raw.allKeys { conflicting.insert("--all-keys") }
-            if raw.configPath { conflicting.insert("--config-path") }
-            return switch conflicting.count {
-                case 1: .cmd(raw)
-                case 0: .failure("Mandatory flag is not specified (--get|--major-keys|--all-keys|--config-path)")
-                default: .failure("Conflicting flags are specified: \(conflicting.joined(separator: ", "))")
-            }
-        }
-        .filter("--keys flag requires --get flag") { !$0.keys || $0.keyNameToGet != nil }
-        .filter("--json flag requires --get flag") { !$0.json || $0.keyNameToGet != nil }
 }

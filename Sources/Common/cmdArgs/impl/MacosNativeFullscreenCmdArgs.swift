@@ -4,30 +4,25 @@ public struct MacosNativeFullscreenCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: .macosNativeFullscreen,
         help: macos_native_fullscreen_help_generated,
-        flags: [
-            "--fail-if-noop": trueBoolFlag(\.failIfNoop),
-            "--window-id": windowIdSubArgParser(),
+        arguments: [
+            .optionalPosition(\.toggle, .value(.state, .onOrOff)),
+            .windowId,
+            .flag(.failIfNoop, \.failIfNoop),
         ],
-        posArgs: [ArgParser(\.toggle, parseToggleEnum)],
+        rules: [
+            .needs(.failIfNoop, .state),
+        ],
     )
 
     public var toggle: ToggleEnum = .toggle
     public var failIfNoop: Bool = false
 }
 
-func parseMacosNativeFullscreenCmdArgs(_ args: StrArrSlice) -> ParsedCmd<MacosNativeFullscreenCmdArgs> {
-    parseSpecificCmdArgs(MacosNativeFullscreenCmdArgs(rawArgs: args), args)
-        .filter("--fail-if-noop requires 'on' or 'off' argument") { $0.failIfNoop.implies($0.toggle == .on || $0.toggle == .off) }
-}
-
-public enum ToggleEnum: Sendable {
+public enum ToggleEnum: String, CaseIterable, Sendable {
     case on, off, toggle
 }
 
-func parseToggleEnum(i: PosArgParserInput) -> ParsedCliArgs<ToggleEnum> {
-    switch i.arg {
-        case "on": .succ(.on, advanceBy: 1)
-        case "off": .succ(.off, advanceBy: 1)
-        default: .fail("Can't parse '\(i.arg)'. Possible values: on|off", advanceBy: 1)
-    }
+extension ArgValue<ToggleEnum> {
+    /// Without a word it's `toggle`
+    static var onOrOff: Self { .word(ToggleEnum.self, [.on, .off]) }
 }

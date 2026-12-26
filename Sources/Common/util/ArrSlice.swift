@@ -33,7 +33,6 @@ public struct ArrSlice<Element>: Sequence, AeroAny, ExpressibleByArrayLiteral, R
     /*conforms*/ public var startIndex: Int { 0 }
     /*conforms*/ public var endIndex: Int { count }
     /*conforms*/ public func index(after i: Int) -> Int { i + 1 }
-    public func getOrNil(atIndex index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
     /*conforms*/ public var indices: Range<Int> { 0 ..< count }
     public func makeIterator() -> some IteratorProtocol<Element> { ArrSliceIterator(backing: self) }
     public func toArray() -> [Element] { Array(self) }

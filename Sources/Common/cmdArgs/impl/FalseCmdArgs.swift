@@ -4,8 +4,6 @@ public struct FalseCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: ._false,
         help: false_help_generated,
-        flags: [:],
-        posArgs: [],
     )
     public typealias ExitCodeType = ConditionalExitCode
 }

@@ -13,7 +13,7 @@ struct PinCommandTest {
         testParseSingleCommandSucc("pin", PinCmdArgs(rawArgs: [], toggle: .toggle))
         testParseSingleCommandSucc("pin on", PinCmdArgs(rawArgs: [], toggle: .on))
         testParseSingleCommandSucc("pin off", PinCmdArgs(rawArgs: [], toggle: .off))
-        assertEquals(parseCommand("pin up").errorOrNil, "ERROR: Can't parse 'up'. Possible values: on|off")
+        assertEquals(parseCommand("pin up").errorOrNil, "ERROR: Can't parse 'up'.\n       Possible values: (on|off)")
     }
 
     @Test func testOnlyAFloatingWindowIsPinned() async {

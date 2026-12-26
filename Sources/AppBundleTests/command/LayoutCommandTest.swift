@@ -15,7 +15,7 @@ struct LayoutCommandTest {
 
         testParseCommandFail(
             "layout --root accordion tiling",
-            msg: "layout command: --root and tiling|floating are incompatible",
+            msg: "ERROR: --root is incompatible with (tiling|floating)",
             exitCode: 2,
         )
         testParseSingleCommandSucc(
@@ -24,17 +24,17 @@ struct LayoutCommandTest {
         )
         testParseCommandFail(
             "layout --workspace 2 tiles",
-            msg: "--workspace flag requires using an explicit --root flag",
+            msg: "ERROR: --workspace requires --root",
             exitCode: 2,
         )
         testParseCommandFail(
             "layout --workspace 2 --window-id 2 tiles",
-            msg: "ERROR: Conflicting flags: --window-id, --workspace",
+            msg: "ERROR: Conflicting arguments: --window-id, --workspace",
             exitCode: 2,
         )
         testParseCommandFail(
             "layout --fail-if-noop accordion tiling",
-            msg: "--fail-if-noop allows only one <target-layout> argument",
+            msg: "ERROR: --fail-if-noop allows only one value of (accordion|tiles|horizontal|vertical|h_accordion|v_accordion|h_tiles|v_tiles|tiling|floating)...",
             exitCode: 2,
         )
 
@@ -44,32 +44,32 @@ struct LayoutCommandTest {
         )
         testParseCommandFail(
             "layout --for-next-detected-window floating tiling",
-            msg: layoutCommandForNextDetectedWindowFlagIncompatibilityMsg,
+            msg: "ERROR: --for-next-detected-window allows only one value of (accordion|tiles|horizontal|vertical|h_accordion|v_accordion|h_tiles|v_tiles|tiling|floating)...",
             exitCode: 2,
         )
         testParseCommandFail(
             "layout --for-next-detected-window accordion",
-            msg: layoutCommandForNextDetectedWindowFlagIncompatibilityMsg,
+            msg: "ERROR: --for-next-detected-window requires (tiling|floating)",
             exitCode: 2,
         )
         testParseCommandFail(
             "layout --for-next-detected-window --window-id 1 floating",
-            msg: "ERROR: Conflicting flags. This flag: '--for-next-detected-window' conflicts with these flags: --window-id",
+            msg: "ERROR: --for-next-detected-window is incompatible with --window-id",
             exitCode: 2,
         )
         testParseCommandFail(
             "layout --for-next-detected-window --workspace 2 floating",
-            msg: "ERROR: Conflicting flags. This flag: '--for-next-detected-window' conflicts with these flags: --workspace",
+            msg: "ERROR: --for-next-detected-window is incompatible with --workspace",
             exitCode: 2,
         )
         testParseCommandFail(
             "layout --for-next-detected-window --root floating",
-            msg: "ERROR: Conflicting flags. This flag: '--for-next-detected-window' conflicts with these flags: --root",
+            msg: "ERROR: --for-next-detected-window is incompatible with --root",
             exitCode: 2,
         )
         testParseCommandFail(
             "layout --for-next-detected-window --fail-if-noop floating",
-            msg: "ERROR: Conflicting flags. This flag: '--for-next-detected-window' conflicts with these flags: --fail-if-noop",
+            msg: "ERROR: --for-next-detected-window is incompatible with --fail-if-noop",
             exitCode: 2,
         )
     }

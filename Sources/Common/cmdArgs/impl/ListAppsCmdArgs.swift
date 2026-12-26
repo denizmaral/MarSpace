@@ -4,18 +4,15 @@ public struct ListAppsCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: .listApps,
         help: list_apps_help_generated,
-        flags: [
-            "--macos-native-hidden": boolFlag(\.macosHidden),
-
-            // Formatting flags
-            "--format": formatParser(\._format, for: .app),
-            "--count": trueBoolFlag(\.outputOnlyCount),
-            "--json": trueBoolFlag(\.json),
+        arguments: [
+            .flagOrNo(.macosNativeHidden, \.macosHidden),
+            .format(\._format, for: .app),
+            .flag(.count, \.outputOnlyCount),
+            .flag(.json, \.json),
         ],
-        posArgs: [],
-        conflictingFlags: [
-            ["--count", "--format"],
-            ["--count", "--json"],
+        rules: [
+            .atMostOne([.count, .format]),
+            .atMostOne([.count, .json]),
         ],
     )
 
@@ -39,7 +36,7 @@ extension ListAppsCmdArgs {
 
 func parseListAppsCmdArgs(_ args: StrArrSlice) -> ParsedCmd<ListAppsCmdArgs> {
     parseSpecificCmdArgs(ListAppsCmdArgs(rawArgs: args), args)
-        .flatMap { if $0.json, let msg = getErrorIfFormatIsIncompatibleWithJson($0._format) { .failure(msg) } else { .cmd($0) } }
+        .flatMap { if $0.json, let msg = getErrorIfFormatIsIncompatibleWithJson($0._format) { .failure([msg]) } else { .cmd($0) } }
 }
 
 func getErrorIfFormatIsIncompatibleWithJson(_ format: [InterToken<InterVar>]) -> String? {

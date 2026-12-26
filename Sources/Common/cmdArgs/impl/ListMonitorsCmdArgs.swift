@@ -4,19 +4,16 @@ public struct ListMonitorsCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: .listMonitors,
         help: list_monitors_help_generated,
-        flags: [
-            "--focused": boolFlag(\.focused),
-            "--mouse": boolFlag(\.mouse),
-
-            // Formatting flags
-            "--format": formatParser(\._format, for: .monitor),
-            "--count": trueBoolFlag(\.outputOnlyCount),
-            "--json": trueBoolFlag(\.json),
+        arguments: [
+            .flagOrNo(.focused, \.focused),
+            .flagOrNo(.mouse, \.mouse),
+            .format(\._format, for: .monitor),
+            .flag(.count, \.outputOnlyCount),
+            .flag(.json, \.json),
         ],
-        posArgs: [],
-        conflictingFlags: [
-            ["--count", "--format"],
-            ["--count", "--json"],
+        rules: [
+            .atMostOne([.count, .format]),
+            .atMostOne([.count, .json]),
         ],
     )
 
@@ -40,5 +37,5 @@ extension ListMonitorsCmdArgs {
 
 func parseListMonitorsCmdArgs(_ args: StrArrSlice) -> ParsedCmd<ListMonitorsCmdArgs> {
     parseSpecificCmdArgs(ListMonitorsCmdArgs(rawArgs: args), args)
-        .flatMap { if $0.json, let msg = getErrorIfFormatIsIncompatibleWithJson($0._format) { .failure(msg) } else { .cmd($0) } }
+        .flatMap { if $0.json, let msg = getErrorIfFormatIsIncompatibleWithJson($0._format) { .failure([msg]) } else { .cmd($0) } }
 }

@@ -4,16 +4,13 @@ public struct TestNotCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: .testNot,
         help: test_not_help_generated,
-        flags: [:],
-        posArgs: [],
+        arguments: [
+            .position(\.testArgs.lhs, .value(.variable, .formatVar("<lhs>"))),
+            .position(\.testArgs.infixOperator, .value(.operation, .word(InfixOperator.self))),
+            .position(\.testArgs.rhs, .value(.text, .literal("<rhs>"))),
+        ],
     )
     public typealias ExitCodeType = ConditionalExitCode
 
     public var testArgs = TestCmdArgs(rawArgs: [])
-}
-
-func parseTestNotCmdArgs(_ args: StrArrSlice) -> ParsedCmd<TestNotCmdArgs> {
-    parseSpecificCmdArgs(TestCmdArgs(rawArgs: args), args).map {
-        TestNotCmdArgs(rawArgs: args).with(\.testArgs, $0)
-    }
 }

@@ -71,7 +71,7 @@ struct EvalCommandTest {
         let result = await parseCommand("eval 'workspace'").cmdOrDie.run(.defaultEnv, .emptyStdin)
         assertEquals(result.exitCode.rawValue, 2)
         assertEquals(result.stdout, [])
-        assertEquals(result.stderr, ["ERROR: Argument '(<workspace-name>|next|prev)' is mandatory"])
+        assertEquals(result.stderr, ["ERROR: Argument '(next|prev|<workspace-name>)' is mandatory"])
     }
 
     @Test func testRunRejectsInnerHelp() async {

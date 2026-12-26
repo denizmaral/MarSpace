@@ -9,8 +9,8 @@ struct TriggerBindingCommandTest {
 
     @Test func testParse() {
         testParseSingleCommandSucc("trigger-binding foo --mode main", TriggerBindingCmdArgs(rawArgs: []).with(\.binding, .initialized("foo")).with(\._mode, "main"))
-        testParseCommandFail("trigger-binding foo", msg: "--mode flag is mandatory", exitCode: 2)
-        testParseCommandFail("trigger-binding", msg: "ERROR: Argument \'<binding>\' is mandatory", exitCode: 2)
+        testParseCommandFail("trigger-binding foo", msg: "ERROR: --mode is mandatory", exitCode: 2)
+        testParseCommandFail("trigger-binding", msg: "ERROR: Argument \'<binding>\' is mandatory\nERROR: --mode is mandatory", exitCode: 2)
     }
 
     @Test func testParseDoubleDash() {

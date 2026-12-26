@@ -35,7 +35,7 @@ struct RunCallbackCommandTest {
     }
 
     @Test func testParseFailure() {
-        testParseCommandFail("run-callback", msg: "ERROR: Argument '<callback>' is mandatory", exitCode: 2)
+        testParseCommandFail("run-callback", msg: "ERROR: Argument '(on-window-detected|on-focus-changed|on-focused-monitor-changed)' is mandatory", exitCode: 2)
         testParseCommandFail(
             "run-callback bogus",
             msg: "ERROR: Can't parse 'bogus'.\n       Possible values: (on-window-detected|on-focus-changed|on-focused-monitor-changed)",
@@ -43,17 +43,17 @@ struct RunCallbackCommandTest {
         )
         testParseCommandFail(
             "run-callback --for-every-window --window-id 1 on-window-detected",
-            msg: "ERROR: Conflicting flags: --for-every-window, --window-id",
+            msg: "ERROR: Conflicting arguments: --for-every-window, --window-id",
             exitCode: 2,
         )
         testParseCommandFail(
             "run-callback --for-every-window on-focus-changed",
-            msg: "--for-every-window is only allowed with 'on-window-detected'",
+            msg: "ERROR: --for-every-window requires on-window-detected",
             exitCode: 2,
         )
         testParseCommandFail(
             "run-callback --window-id 1 on-focused-monitor-changed",
-            msg: "--window-id is only allowed with 'on-window-detected'",
+            msg: "ERROR: --window-id requires on-window-detected",
             exitCode: 2,
         )
     }

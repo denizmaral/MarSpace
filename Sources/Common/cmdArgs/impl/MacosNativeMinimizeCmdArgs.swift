@@ -4,9 +4,8 @@ public struct MacosNativeMinimizeCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: .macosNativeMinimize,
         help: macos_native_minimize_help_generated,
-        flags: [
-            "--window-id": windowIdSubArgParser(),
+        arguments: [
+            .windowId,
         ],
-        posArgs: [],
     )
 }

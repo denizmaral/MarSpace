@@ -4,19 +4,19 @@ public struct SwapCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: .swap,
         help: swap_help_generated,
-        flags: [
-            "--swap-focus": trueBoolFlag(\.swapFocus),
-            "--wrap-around": trueBoolFlag(\.wrapAround),
-            "--window-id": windowIdSubArgParser(),
+        arguments: [
+            .position(
+                \.target,
+                .value(.direction, .word(CardinalDirection.self)) { .direction($0) },
+                .value(.dfsStep, .word(DfsNextPrev.self)) { .dfsNextPrev($0) },
+            ),
+            .windowId,
+            .flag(.swapFocus, \.swapFocus),
+            .flag(.wrapAround, \.wrapAround),
         ],
-        posArgs: [newMandatoryPosArgParser(\.target, parseCardinalOrDfsDirection, placeholder: CardinalOrDfsDirection.unionLiteral)],
     )
 
     public var target: Lateinit<CardinalOrDfsDirection> = .uninitialized
     public var swapFocus: Bool = false
     public var wrapAround: Bool = false
-}
-
-func parseSwapCmdArgs(_ args: StrArrSlice) -> ParsedCmd<SwapCmdArgs> {
-    return parseSpecificCmdArgs(SwapCmdArgs(rawArgs: args), args)
 }

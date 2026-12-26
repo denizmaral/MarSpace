@@ -4,11 +4,10 @@ public struct CloseCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: .close,
         help: close_help_generated,
-        flags: [
-            "--quit-if-last-window": trueBoolFlag(\.quitIfLastWindow),
-            "--window-id": windowIdSubArgParser(),
+        arguments: [
+            .flag(.quitIfLastWindow, \.quitIfLastWindow),
+            .windowId,
         ],
-        posArgs: [],
     )
 
     public var quitIfLastWindow: Bool = false
