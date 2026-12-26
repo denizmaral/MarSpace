@@ -60,13 +60,9 @@ extension Workspace {
         let current = workspaceLayout
         guard current != target else { return }
         let windowId: (Window) -> OpaqueWindowId? = { $0.windowId }
-        // The window that is the most recent one now stays it: not the one of the remembered tree (the focus may have
-        // moved since the workspace left that layout)
-        let focused = globalFocus.windowOrNil.flatMap { $0.nodeWorkspace === self ? $0 : nil }
-        let mostRecent = [focused, rootTilingContainer.mostRecentWindowRecursive]
-        defer {
-            mostRecent.lazy.compactMap { $0 }.first { $0.nodeWorkspace === self && $0.parent is TilingContainer }?.markAsMostRecentChild()
-        }
+        // Nobody uses a window here: not the most recent one of the remembered tree either (the focus may have moved since the workspace left that layout)
+        let orderOfUse = OrderOfUse()
+        defer { orderOfUse.restore() }
         switch current {
             case .tiling, .scrolling:
                 layoutMemory.trees[current] = tilingTreeSnapshot(windowId: windowId)
@@ -109,16 +105,11 @@ extension Workspace {
     @MainActor
     private func makeEveryWindowAColumn() {
         let previousRoot = rootTilingContainer
-        let windows = previousRoot.allLeafWindowsRecursive
-        let mostRecent = previousRoot.mostRecentWindowRecursive
-        previousRoot.unbindFromParent()
         // The columns go sideways: the trackpad and `focus left` and `focus right` move through them
-        let root = TilingContainer(parent: self, adaptiveWeight: 1, .h, .scrolling, index: INDEX_BIND_LAST)
-        for window in windows {
-            window.dwindleSplitAnchor = nil // The windows are columns, nobody gives its weight back
-            window.bind(to: root, adaptiveWeight: 1, index: INDEX_BIND_LAST)
-        }
-        mostRecent?.markAsMostRecentChild()
+        let root = TilingContainer(parent: NilTreeNode.instance, adaptiveWeight: 1, .h, .scrolling, index: 0)
+        root.takeWindows(of: previousRoot)
+        previousRoot.replace(with: root)
+        for column in root.children { (column as? Window)?.dwindleSplitAnchor = nil } // Nobody gives its weight back
     }
 
     /// The tiling windows that came to floating workspaces float (they were opened there, moved there, or came back
@@ -133,12 +124,17 @@ extension Workspace {
     /// See ``applyFloatingLayouts()``
     @MainActor
     func applyFloatingLayout() {
-        if isFloatingLayout {
-            for window in rootTilingContainer.allLeafWindowsRecursive where window.tiledOnFloatingWorkspace !== self {
+        let isFloating = isFloatingLayout
+        let windows = isFloating
+            ? rootTilingContainer.allLeafWindowsRecursive.filter { $0.tiledOnFloatingWorkspace !== self }
+            : floatingWindowsIfAny.filter(\.isFloatedByWorkspaceLayout)
+        if windows.isEmpty { return } // Mostly
+        let orderOfUse = OrderOfUse()
+        defer { orderOfUse.restore() }
+        for window in windows {
+            if isFloating {
                 window.floatByWorkspaceLayout(on: self)
-            }
-        } else {
-            for window in floatingWindowsIfAny where window.isFloatedByWorkspaceLayout {
+            } else {
                 window.stopFloatingByWorkspaceLayout()
                 window.bindAsNewTilingWindow(to: self)
             }
