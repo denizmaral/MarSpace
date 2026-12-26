@@ -381,8 +381,17 @@ new app with `--read-only` and removed the old one; with the new app gone it ope
 - 1, 3, 4 and 8 by themselves, in the background, before the merge.
 - 0.0.8 is published with `--prerelease`, from `origin/main`. A throwaway build (never released) that calls itself 0.0.7 and asks for the tag `v0.0.8` instead of the latest
   release takes the place of the installed app, and the user clicks **Update and Restart**: 1 to 4, 6 and 7 with the file that everybody gets. Only then it becomes the latest
-  release. If one of them fails, the prerelease and its tag are deleted, and nobody was offered it.
+  release. The throwaway is built from the commit of 0.0.8, so it's the updater of 0.0.8 that is tried, and a copy of the app that was installed is kept: the helper removes what
+  it replaces. If a check fails, the prerelease is deleted and the fix gets the next version: a prerelease is public, somebody may have the file.
 - 5 and 9 need a login, 2 on macOS 27.3 and 26 a Mac that has it: they stay open, and the result says so.
+
+Results on macOS 27.2.1, 2026-12-26, with a windowless app of another id that has the real `AppUpdate`, `Relaunch.swift` and `UpdateSupport.swift`, and the real certificate:
+
+- **1 passed**, without a ticket: the requirement of the installed MarSpace accepts the image, signed as `build` signs and with the hardened runtime and a timestamp. It refuses
+  another identifier and an ad hoc signature (-67050) and an image with one byte changed (-67061).
+- **4 passed** for the update: the download of 0.0.7 from GitHub and the staged app have no quarantine, and the helper opened the staged app without a dialog. The first launch after
+  a download in a browser is blocked, as it must be without notarization (decision 4).
+- **8 passed** for the decision: a folder or an app that isn't writable and an app on a mounted image get `.byHand`. A second account without admin rights wasn't tried.
 
 The list, signed with the real certificate:
 
