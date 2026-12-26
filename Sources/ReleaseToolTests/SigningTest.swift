@@ -5,6 +5,19 @@ import Foundation
 import Testing
 
 struct SigningTest {
+    /// Scripts and the links of the users call it, wherever the app is. The signature takes the link
+    @Test func theToolHasItsFormerNameToo() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let app = try fixture.app("app", identifier: stableAeroSpaceAppId)
+        try run(["codesign", "--verify", "--deep", "--strict", app.path])
+        let moved = fixture.folder.appending(path: "Another place.app")
+        try FileManager.default.moveItem(at: app, to: moved)
+        let tool = moved.appending(path: cliPathInBundle).resolvingSymlinksInPath()
+        #expect(moved.appending(path: "Contents/Helpers/aerospace").resolvingSymlinksInPath() == tool)
+        try run([moved.appending(path: "Contents/Helpers/aerospace").path])
+    }
+
     private static let repository = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../..").standardizedFileURL
 
     /// What `codesign` says about the signature, on both of its outputs

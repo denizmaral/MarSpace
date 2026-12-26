@@ -18,11 +18,11 @@ Without swiftly or bash 5, `swift build --build-tests` and `swift test` still wo
 |---|---|
 | `build-debug.sh` | Debug build with SPM into `.debug` |
 | `run-debug.sh` | Runs the debug build (a running MarSpace is turned off meanwhile) |
-| `run-cli.sh <args>` | Runs the `aerospace` CLI against the running server |
+| `run-cli.sh <args>` | Runs the `marspace` CLI against the running server |
 | `swift-test.sh` | The unit tests |
 | `test.sh` | Everything a review checks: a build with warnings as errors, the tests, `lint.sh`, `generate.sh`, and no uncommitted generated files |
 | `format.sh`, `lint.sh` | swiftformat; swiftformat + swiftlint + periphery (unused code). The tools are downloaded into `.deps` |
-| `generate.sh` | Regenerates the generated files: the CLI help from `docs/aerospace-*.adoc`, `xcode/AeroSpace.xcodeproj` from `xcode/project.yml` |
+| `generate.sh` | Regenerates the generated files: the CLI help from `docs/marspace-*.adoc`, `xcode/AeroSpace.xcodeproj` from `xcode/project.yml` |
 | `script/clean-project.sh` | Cleans the build when something went wrong |
 
 ## Releases
@@ -35,7 +35,7 @@ swift run -c release ReleaseTool publish --notes <file> --codesign-identity <id>
                                          [--dry-run] [--accept-changed-signing-identity]
 ```
 
-`build` makes the signed `.release/MarSpace.app`, with the `aerospace` CLI in `Contents/Helpers`, and checks what is in
+`build` makes the signed `.release/MarSpace.app`, with the `marspace` CLI in `Contents/Helpers`, and checks what is in
 it. It needs what `generate.sh` needs, and a committed tree. `publish` builds and makes the GitHub release with the disk
 image: only of `origin/main`, only a newer version (`MARKETING_VERSION` in `xcode/project.yml`), and only signed so that
 the latest release accepts it as its update. The identity must be a Developer ID Application certificate: the release has

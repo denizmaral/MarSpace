@@ -153,19 +153,19 @@ while the keys are held. It stops at the edge of the screen, and goes on to the 
 makes it wider and higher, or smaller, around its middle, and **Switch through sizes** gives it the next of the parts of the
 screen that you chose.
 
-A floating window can be **pinned** (the action "Pin the floating window", or `aerospace pin`): it stays on the screen
+A floating window can be **pinned** (the action "Pin the floating window", or `marspace pin`): it stays on the screen
 when you go to another workspace, like a small video or a note that you want everywhere. It comes along without taking
 the focus. A window in macOS fullscreen has a Space of its own: a pinned window doesn't come along to it, it stays on
 its workspace on the desktop. A window rule can pin the windows of an app: make them floating first (Change the
 layout › Floating), then pin them.
 
-**Pop the window out** (the action "Pop the window out", `aerospace pop-out`, Omarchy's Super + O): the window floats
+**Pop the window out** (the action "Pop the window out", `marspace pop-out`, Omarchy's Super + O): the window floats
 above the others in the middle of the screen, 1300 by 900 points, on its workspace (a video call, a chat, a document
 you copy from). Move it and resize it as you like: it pops out there again next time. The same shortcut pops it back
 in: into its tile, with its size. A window that was floating goes back to where it was. To have it on every workspace,
 pin it too.
 
-When windows were made floating by mistake, the action "Tile all floating windows" (`aerospace tile-floating-windows`)
+When windows were made floating by mistake, the action "Tile all floating windows" (`marspace tile-floating-windows`)
 makes every floating window of the workspace tiling again. A window that you made
 floating goes back to its place in the layout, with its size (also when you tile it alone, with Change the layout ›
 Tiling); a window that never had a place, like a dialog, is placed like a new window.
@@ -179,7 +179,7 @@ tiled window, or use a shortcut, to focus it.
 Like [Omarchy](https://github.com/omacom/omarchy) does with Super + L, a workspace can switch between three layouts. Add
 a shortcut with the action **Switch the workspace layout** (in Shortcuts): each press takes the next of the
 chosen layouts, in the order you chose them (choose them backwards for a second shortcut that cycles back). From the
-command line: `aerospace workspace-layout tiling scrolling floating`.
+command line: `marspace workspace-layout tiling scrolling floating`.
 
 - **Tiling**: the tree described above
 - **Scrolling**: every window is a column, side by side on a strip that can be longer than the screen (like Hyprland's
@@ -320,7 +320,7 @@ the wrong window and things get slow.
 
 ### Search
 
-The action "Search for windows, workspaces and commands" (`aerospace search`, ⌃⌥↩ in a new installation) opens the search over all
+The action "Search for windows, workspaces and commands" (`marspace search`, ⌃⌥↩ in a new installation) opens the search over all
 apps, without the window. It finds a window by its app and its title, and a workspace by its name and the apps on it. The arrow keys choose, ↩ goes
 there, and Escape leaves everything as it was. A typo is forgiven from three letters on. Before you type anything, the windows are in the order in which you used them last: ↩ right away goes
 back to the window before.
@@ -399,6 +399,6 @@ The question says nothing about you or your Mac. Choose **Only when I ask** ther
 
 ## The command line
 
-`aerospace` controls MarSpace from scripts, with AeroSpace's commands: each one is documented in this folder
-(`aerospace-<command>.adoc`) and has `--help`. Scripts and other
+`marspace` controls MarSpace from scripts, with AeroSpace's commands: each one is documented in this folder
+(`marspace-<command>.adoc`) and has `--help`. Its former name `aerospace` still works: the app has both. Scripts and other
 clients can also talk to MarSpace directly: see the [socket protocol](../dev-docs/socket-protocol.adoc).

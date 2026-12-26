@@ -27,7 +27,7 @@ paths:
   wasn't true of the search when it was added.
 - Fonts, corners, colors, lines (`Line`), shadows (`Elevation`) and how pale something is (`Pale`) come from `ui/design/Ink.swift`, all times from `Motion.swift`. One that is missing
   there is added there, with a name; a factor with its reason. How large something is, where it stands and how far it moves belongs to its view. A view that has to be as large as another one asks that one (`SearchView.greatestHeight`).
-- Who renames or removes a place of the window searches the documents and comments for its old name, `docs/aerospace-*.adoc` too. Evidence: six commands named pages that
+- Who renames or removes a place of the window searches the documents and comments for its old name, `docs/marspace-*.adoc` too. Evidence: six commands named pages that
   were gone.
 - A menu whose label is all hidden from VoiceOver isn't there for it, with or without an `accessibilityLabel` on the menu: a symbol that stands alone
   has the name. Evidence: "Add Shortcut" beside an open column, when it was a menu (`WindowPagesTest.testAFreeKeyGetsAShortcut`).

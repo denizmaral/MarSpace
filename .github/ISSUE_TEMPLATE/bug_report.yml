@@ -20,14 +20,14 @@ body:
   - type: textarea
     id: debug-windows
     attributes:
-      label: Output of `aerospace debug-windows`
+      label: Output of `marspace debug-windows`
       description: If a window is handled wrongly.
       render: text
   - type: input
     id: version
     attributes:
       label: MarSpace version
-      description: The output of `aerospace --version`.
+      description: The output of `marspace --version`.
   - type: input
     id: macos
     attributes:

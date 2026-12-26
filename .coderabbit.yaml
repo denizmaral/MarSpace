@@ -74,7 +74,7 @@ reviews:
         a plain @Suite.
         setUpWorkspacesForTests turns both normalizations off, so a test that relies on them must turn them on again.
         Prefer asserting tree shape with layoutDescription. Point out behaviour changes in the PR that no test covers.
-    - path: "docs/aerospace-*.adoc"
+    - path: "docs/marspace-*.adoc"
       instructions: |
         These files are the source of the generated CLI help. If usage or flags change, the generated Swift files must be
         regenerated with ./generate.sh in the same PR.

@@ -13,6 +13,7 @@ private let bundleLayout: Set<String> = [
     appExecutable,
     "Contents/Helpers",
     cliPathInBundle,
+    formerCliPathInBundle,
     "Contents/Resources",
     "Contents/Resources/AppIcon.icns",
     "Contents/Resources/Assets.car",
@@ -82,6 +83,10 @@ func validateLayout(_ app: URL) throws {
     // Paths relative to the bundle, links not followed
     let found = Set(try FileManager.default.subpathsOfDirectory(atPath: app.path))
     try require(found, equals: bundleLayout, "the content of \(app.lastPathComponent)")
+    let formerCli = app.appending(path: formerCliPathInBundle).path
+    guard try FileManager.default.destinationOfSymbolicLink(atPath: formerCli) == cliName else {
+        throw ReleaseError.invalidBuild("\(formerCliPathInBundle) isn't a link to \(cliName)")
+    }
 }
 
 /// The libraries of `objdump --dylibs-used`, without the Swift ones

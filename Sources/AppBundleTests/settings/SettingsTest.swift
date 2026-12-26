@@ -23,7 +23,7 @@ struct SettingsTest {
     init() { setUpWorkspacesForTests() }
 
     /// A typed action builds its command without the parser: exactly the command that its command line parses to. What it
-    /// prints (`aerospace config`, the logs) reads back as the same command
+    /// prints (`marspace config`, the logs) reads back as the same command
     @Test func testTypedActionsBuildTheCommandsOfTheirCommandLines() {
         let actions: [Action] = [
             .focus(.left), .focus(.down), .move(.up), .move(.right), .joinWith(.left), .joinWith(.down),
@@ -53,7 +53,7 @@ struct SettingsTest {
                 continue
             }
             #expect(built.strictEquals(parsed), "\(action.commandLine)")
-            // What `aerospace config --get` prints is a command line too
+            // What `marspace config --get` prints is a command line too
             guard case .cmd(let described) = parseCommand(built.shellOfCommandsDescription, allowExecAndForget: true, allowEval: false) else {
                 Issue.record("'\(built.shellOfCommandsDescription)' isn't a command")
                 continue

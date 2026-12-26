@@ -5,7 +5,7 @@ import Network
 
 let usage =
     """
-    USAGE: \(CommandLine.arguments.first ?? "aerospace") [-h|--help] [-v|--version] <subcommand> [<args>...]
+    USAGE: \(CommandLine.arguments.first ?? cliName) [-h|--help] [-v|--version] <subcommand> [<args>...]
 
     SUBCOMMANDS:
     \(subcommandDescriptions.sortedBy { $0[0] }.toPaddingTable(columnSeparator: "   ").joined(separator: "\n"))
@@ -39,14 +39,14 @@ struct Main {
             }
             print(
                 """
-                aerospace CLI client version: \(cliClientVersionAndHash)
+                \(cliName) CLI client version: \(cliClientVersionAndHash)
                 MarSpace.app server version: \(serverVersionAndHash ?? "Unknown. The server is not responding")
                 """,
             )
             if serverVersionAndHash != nil && cliClientVersionAndHash != serverVersionAndHash {
                 eprint(withCliLinkAdvice(
                     """
-                    Warning: the versions of the aerospace client and the MarSpace server don't match. Possible fixes:
+                    Warning: the versions of the \(cliName) client and the MarSpace server don't match. Possible fixes:
                       - Restart MarSpace.app (server restart is required after each update)
                       - Reinstall and restart MarSpace (corrupted installation)
                     """,
@@ -124,8 +124,8 @@ struct Main {
         if ans.exitCode != EXIT_CODE_ZERO && ans.serverVersionAndHash != cliClientVersionAndHash {
             eprint(withCliLinkAdvice(
                 """
-                Warning: the versions of the aerospace client and the MarSpace server don't match
-                  - aerospace CLI client version: \(cliClientVersionAndHash)
+                Warning: the versions of the \(cliName) client and the MarSpace server don't match
+                  - \(cliName) CLI client version: \(cliClientVersionAndHash)
                   - MarSpace.app server version: \(ans.serverVersionAndHash)
                   Possible fixes:
                   - Restart MarSpace.app (server restart is required after each update)

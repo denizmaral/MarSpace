@@ -14,7 +14,7 @@ let package = Package(
     platforms: [.macOS(.v26)], // #MACOS_MIN_DEPLOYMENT_TARGET
     // Products define the executables and libraries a package produces, making them visible to other packages.
     products: [
-        .executable(name: "aerospace", targets: ["Cli"]),
+        .executable(name: "marspace", targets: ["Cli"]),
         // Don't use this build for release, use xcode instead
         .executable(name: "AeroSpaceApp", targets: ["AeroSpaceApp"]),
         // We only need to expose this as a product for xcode

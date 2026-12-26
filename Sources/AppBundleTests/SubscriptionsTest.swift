@@ -5,7 +5,7 @@ import Testing
 @MainActor
 @Suite(.serializedGlobally)
 struct SubscriptionsTest {
-    /// A client of `aerospace subscribe`, and what the server did with it
+    /// A client of `marspace subscribe`, and what the server did with it
     private final class Client {
         @MainActor var received: [ServerEvent] = []
         @MainActor var completions: [@Sendable (Bool) -> Void] = []
