@@ -126,7 +126,8 @@ private func settleModel(_ scope: RefreshScope, missed: MissedChanges) async thr
 }
 
 /// - Parameter readOnly: The body doesn't change the model (e.g. list-* queries that status bars poll every second).
-///   The session only refreshes the native focus (which may register a newly focused window), then runs the body. It
+///   The session only refreshes the native focus, then runs the body. Still open: that isn't read-only itself. It may
+///   register a newly focused window with its window rules, and moves the focus of MarSpace, outside of the queue. It
 ///   skips refreshModel (normalization, garbage collection, callbacks), layout, focus synchronization and the
 ///   follow-up complete refresh session, and it doesn't cancel a running complete refresh session
 @MainActor

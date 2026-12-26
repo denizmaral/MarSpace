@@ -7,7 +7,7 @@ struct TestCommand: Command {
     /*conforms*/ let isReadOnly = true
 
     func run(_ env: CmdEnv, _ io: CmdIo) async -> ConditionalExitCode {
-        guard let target = args.resolveTargetOrReportError(env, io) else { return .fail }
+        guard let target = args.resolveTargetOrReportError(env, io, isReadOnly: isReadOnly) else { return .fail }
 
         let lhs: Result<Primitive, InterVarExpansionError>
         switch target.windowOrNil {
