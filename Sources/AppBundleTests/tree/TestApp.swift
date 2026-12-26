@@ -47,6 +47,17 @@ final class TestApp: AbstractApp {
     }
     @MainActor func getFocusedWindow(_ cm: CancellationMode) -> Window? { _focusedWindow }
 
+    @MainActor var windowsCountForTest: Int? = nil
+    @MainActor func getAxWindowsCount(_ cm: CancellationMode) -> Int? { windowsCountForTest }
+
+    /// false: it can't be asked
+    @MainActor var takesQuitRequestsForTest = true
+    @MainActor private(set) var quitRequestsForTest = 0
+    @MainActor func askToQuit() -> Bool {
+        quitRequestsForTest += 1
+        return takesQuitRequestsForTest
+    }
+
     /// Before the app answers with a title: e.g. it hangs
     @MainActor var beforeATitleForTest: (() async throws -> Void)? = nil
 

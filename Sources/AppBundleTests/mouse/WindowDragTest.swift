@@ -238,7 +238,7 @@ struct WindowDragTest {
         drag.update(pointer: pointer, at: start)
         assertEquals(drag.preview, [third.lastAppliedLayoutPhysicalRect.orDie(), first.lastAppliedLayoutPhysicalRect.orDie()])
 
-        second.closeAxWindow()
+        second.closeForTest()
         try await workspace.layoutWorkspace()
         drag.update(pointer: pointer, at: start + .milliseconds(30))
         #expect(drag.drop == .swap(third))

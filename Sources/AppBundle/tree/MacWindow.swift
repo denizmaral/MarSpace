@@ -157,9 +157,8 @@ final class MacWindow: Window {
         macApp.nativeFocus(windowId)
     }
 
-    override func closeAxWindow() {
-        garbageCollect(skipClosedWindowsCache: true)
-        macApp.closeAndUnregisterAxWindow(windowId)
+    override func sendCloseRequest(_ didAnswer: @escaping @MainActor @Sendable () -> Void) {
+        macApp.pressCloseButton(windowId, didAnswer)
     }
 
     /// Where the top left corner of the window goes to hide it in `corner` of `visibleRect`, one pixel of it on the screen

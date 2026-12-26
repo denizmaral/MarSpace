@@ -75,6 +75,8 @@ open class Window: TreeNode, Hashable {
     var poppedOut: PoppedOutOrigin? = nil
     /// Where the window was the last time it was popped out: it pops out there again
     var lastPoppedOutFrame: Rect? = nil
+    /// The period of the window server in which the user asked MarSpace to close the window. See ``wentOnRequest(_:)``
+    fileprivate var closeRequestEpoch: UInt64? = nil
 
     @MainActor
     init(id: OpaqueWindowId, _ app: any AbstractApp, lastFloatingSize: CGSize?, parent: NonLeafTreeNodeObject, adaptiveWeight: CGFloat, index: Int) {
@@ -94,8 +96,28 @@ open class Window: TreeNode, Hashable {
         MacApp.allAppsMap[pid]?.opaqueWindowId(of: nativeWindowId).flatMap { get(byId: $0) }
     }
 
+    /// `close`. The app decides: it closes the window, asks back ("Do you want to save the changes?"), or refuses. So nothing changes here. The window goes when the
+    /// app doesn't have it anymore, like after a click on its close button: the session that is asked for when the app has answered finds that, also for an app
+    /// that doesn't tell when a window is closed
     @MainActor
-    func closeAxWindow() { die("Not implemented") }
+    final func askToClose() {
+        noteCloseRequest()
+        let pid = app.pid
+        sendCloseRequest { scheduleCancellableCompleteRefreshSession(.ax(kAXPressAction), scope: .app(pid)) }
+    }
+
+    /// The window is about to go because the user wants it: alone (``askToClose()``), or with its app
+    @MainActor
+    final func noteCloseRequest() { closeRequestEpoch = WindowServerBlindness.shared.epoch }
+
+    /// The window, which its app doesn't have anymore, was closed because the user had asked MarSpace for it. While the window server is blind (the screen is locked), the
+    /// apps don't tell their windows, and it can be back afterwards: a request from before such a period says nothing
+    @MainActor
+    final func wentOnRequest(_ blindness: BlindPeriods.Snapshot) -> Bool { !blindness.isBlind && closeRequestEpoch == blindness.epoch }
+
+    /// - Parameter didAnswer: the app has taken the request. The window can be closed by then, or not
+    @MainActor
+    func sendCloseRequest(_ didAnswer: @escaping @MainActor @Sendable () -> Void) { die("Not implemented") }
 
     @MainActor
     @discardableResult
@@ -587,5 +609,16 @@ extension Window {
         tiledOnFloatingWorkspace = state.tiledOnFloatingWorkspace
         floatingFrameToApply = state.floatingFrameToApply
         floatingFrameOfWorkspaceLayout = state.floatingFrameOfWorkspaceLayout
+    }
+}
+
+extension Array where Element: Window {
+    /// The windows that are gone, by why. See ``Window/wentOnRequest(_:)``
+    /// - Parameter blindness: only read if the user asked for one of them
+    @MainActor
+    func splitByCloseRequest(_ blindness: () -> BlindPeriods.Snapshot) -> (onRequest: [Element], others: [Element]) {
+        guard contains(where: { $0.closeRequestEpoch != nil }) else { return ([], self) }
+        let blindness = blindness()
+        return (filter { $0.wentOnRequest(blindness) }, filter { !$0.wentOnRequest(blindness) })
     }
 }

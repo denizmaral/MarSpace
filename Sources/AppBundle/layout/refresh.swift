@@ -234,13 +234,17 @@ private func refresh(_ pids: Set<pid_t>?, missed: MissedChanges) async throws {
         .refreshAllAndGetAliveWindowIds(frontmostAppBundleId: RunningApps.frontmost?.bundleId, only: pids)
     let aliveWindowIds = mapping.values.flatMap(\.keys).toSet()
 
+    // The ones that the user closed with a command first: the cache is for windows that can be back, they don't get into it
+    let gone = MacWindow.allWindows.filter { !aliveWindowIds.contains($0.windowId) }.splitByCloseRequest { WindowServerBlindness.shared.observeNow() }
     // The first closed window caches the world: the others are in it (see cacheClosedWindowIfNeeded), it isn't gathered
     // again for each of them
     var isWorldCached = false
-    for window in MacWindow.allWindows where !aliveWindowIds.contains(window.windowId) {
-        missed.note(window.macApp.pid, "window \(window.windowId) closed")
-        window.lifeStatus = .dead
-        if window.garbageCollect(skipClosedWindowsCache: isWorldCached) { isWorldCached = true }
+    for (windows, isOnRequest) in [(gone.onRequest, true), (gone.others, false)] {
+        for window in windows {
+            missed.note(window.macApp.pid, "window \(window.windowId) closed")
+            window.lifeStatus = .dead
+            if window.garbageCollect(skipClosedWindowsCache: isOnRequest || isWorldCached), !isOnRequest { isWorldCached = true }
+        }
     }
     for (app, windows) in mapping {
         for (windowId, lifeStatus) in windows {
