@@ -17,7 +17,7 @@ struct ParsedArgumentsRecordingTest {
         #expect(lines.count > CmdKind.allCases.count) // A file without lines would pass
         let differences = lines.compactMap { line -> String? in
             let answer = Self.record(Self.commandLine(of: line))
-            return Self.withoutText(answer) == Self.withoutText(line) || !line.contains(Self.separator) ? nil : "recorded: \(line)\n     now: \(answer)"
+            return answer == line || !line.contains(Self.separator) ? nil : "recorded: \(line)\n     now: \(answer)"
         }
         #expect(differences.isEmpty, "\(differences.count) of \(lines.count) differ:\n\(differences.prefix(40).joined(separator: "\n"))")
     }
@@ -33,9 +33,6 @@ struct ParsedArgumentsRecordingTest {
         try (recorded.joined(separator: "\n") + "\n").write(to: Self.file, atomically: true, encoding: .utf8)
         Issue.record("Recorded \(missing.count) new command lines and \(unanswered.count) without an answer in \(Self.file.path): check them and commit them")
     }
-
-    /// The texts of the refusals change with the declarations, and are recorded anew after them
-    private static func withoutText(_ line: String) -> String { line.replacing(#/( => refused \(\d+\)).*/#) { String($0.output.1) } }
 
     private static func recordedLines() throws -> [String] { try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init) }
     private static func commandLine(of line: String) -> String { line.range(of: separator).map { String(line[..<$0.lowerBound]) } ?? line }
@@ -53,15 +50,9 @@ struct ParsedArgumentsRecordingTest {
         let answer = switch parseCmdArgs(commandLine.split(separator: " ").map(String.init).slice) {
             case .cmd(let args): recordedText(of: args)
             case .help: "help"
-            case .failure(let failure): "refused (\(failure.exitCode)): \(oneLine(failure.msg))"
+            case .failure(let failure): "refused (\(failure.exitCode)): \(failure.msg.replacing("\n", with: "\\n"))"
         }
         return commandLine + separator + answer
-    }
-
-    /// Flags that a text enumerates come from a set: they have no order
-    private static func oneLine(_ text: String) -> String {
-        text.replacing(#/--[a-z-]+(, --[a-z-]+)+/#) { $0.output.0.components(separatedBy: ", ").sorted().joined(separator: ", ") }
-            .replacing("\n", with: "\\n")
     }
 }
 
