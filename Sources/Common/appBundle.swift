@@ -5,11 +5,12 @@ public let marSpaceRepository = "denizmaral/MarSpace"
 /// The name of the released app bundle
 public let appBundleName = "MarSpace.app"
 /// Where the command line tool is in the app bundle. The release tool puts it there
-public let cliPathInBundle = "Contents/Helpers/\(cliName)"
+public let cliPathInBundle = "\(cliFolderInBundle)/\(cliName)"
 public let cliName = "marspace"
 /// A link to the tool, beside it. That was its name, which is AeroSpace's: scripts, status bars and the links that users made still call it
-public let formerCliPathInBundle = "Contents/Helpers/\(formerCliName)"
+public let formerCliPathInBundle = "\(cliFolderInBundle)/\(formerCliName)"
 public let formerCliName = "aerospace"
+public let cliFolderInBundle = "Contents/Helpers"
 
 /// The bundle of the running server, the one that the CLI talks to
 public func runningAppBundle() -> URL? {

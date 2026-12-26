@@ -1,7 +1,7 @@
 = Socket protocol
 
 This page documents the client-server socket protocol that the `marspace` CLI uses to talk to the running MarSpace server.
-It is intended for people who want to integrate with MarSpace from a custom client (e.g. a status bar, an editor plugin, a script in a language without an `marspace` wrapper).
+It is intended for people who want to integrate with MarSpace from a custom client (e.g. a status bar, an editor plugin, a script in a language without a `marspace` wrapper).
 
 [#socket-location]
 === Socket location
