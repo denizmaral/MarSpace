@@ -7,24 +7,26 @@ private struct NotaryAnswer: Decodable {
     let status: String?
 }
 
-/// Notarizes the disk image, staples the ticket to it, checks the file that results, and only then creates the release
+/// Has the disk image notarized and staples the ticket to it (if it's notarized), checks the file that results, and only then creates the release
 ///
 /// - Parameter identity: what the installed MarSpace checks the image against
 /// - Parameter create: the command that creates the release
-func notarizeAndCreateRelease(
-    _ image: URL,
+func createRelease(
+    of image: URL,
     _ identity: CodeIdentity,
-    _ notaryProfile: String,
+    _ notarization: Notarization,
     _ create: [String],
     _ publication: Publication,
     _ run: CommandRunner,
 ) async throws {
-    try await step("Notarization") { try notarize(image, notaryProfile, run) }
-    try await step("The ticket") {
-        for action in ["staple", "validate"] {
-            let command = ["xcrun", "stapler", action, image.path]
-            let status = try run(command).status
-            if status != 0 { throw ReleaseError.commandFailed(command: command.joined(separator: " "), status: status) }
+    if case .byApple(let profile) = notarization {
+        try await step("Notarization") { try notarize(image, profile, run) }
+        try await step("The ticket") {
+            for action in ["staple", "validate"] {
+                let command = ["xcrun", "stapler", action, image.path]
+                let status = try run(command).status
+                if status != 0 { throw ReleaseError.commandFailed(command: command.joined(separator: " "), status: status) }
+            }
         }
     }
     // The file as it's uploaded: stapling has written into it
@@ -36,7 +38,7 @@ func notarizeAndCreateRelease(
     switch publication {
         case .dryRun:
             say("Dry run, not published: \(create.joined(separator: " "))")
-        case .create:
+        case .create, .prerelease:
             try await step("The release on GitHub") {
                 let status = try run(create).status
                 if status != 0 { throw ReleaseError.commandFailed(command: create.joined(separator: " "), status: status) }

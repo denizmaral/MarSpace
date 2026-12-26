@@ -364,7 +364,7 @@ final class MoveFlash {
         }
         fadeOut?.cancel()
         fadeOut = Task.startUnstructured { @MainActor in
-            try await Task.sleep(for: .milliseconds(500))
+            try await Task.sleep(for: .seconds(Self.duration)) // It began after the animation, so that is over
             for panel in shown { panel.orderOut(nil) }
         }
     }

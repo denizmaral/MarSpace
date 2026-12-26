@@ -13,7 +13,7 @@ struct ToolCommandTest {
         #expect(try ToolCommand(publish) == .publish(PublishOptions(
             notes: "notes.md",
             codesignIdentity: "id",
-            notaryProfile: "profile",
+            notarization: .byApple(profile: "profile"),
             publication: .create,
             signingIdentityChange: .refuse,
         )))
@@ -21,9 +21,16 @@ struct ToolCommandTest {
         #expect(try ToolCommand(all) == .publish(PublishOptions(
             notes: "notes.md",
             codesignIdentity: "id",
-            notaryProfile: "profile",
+            notarization: .byApple(profile: "profile"),
             publication: .dryRun,
             signingIdentityChange: .accept,
+        )))
+        #expect(try ToolCommand(["publish", "--notes", "notes.md", "--codesign-identity", "id", "--not-notarized", "--prerelease"]) == .publish(PublishOptions(
+            notes: "notes.md",
+            codesignIdentity: "id",
+            notarization: .without,
+            publication: .prerelease,
+            signingIdentityChange: .refuse,
         )))
     }
 
@@ -35,6 +42,9 @@ struct ToolCommandTest {
         ["publish", "--notes", "notes.md", "--codesign-identity", "id"],
         ["publish", "--notes", "--dry-run", "--codesign-identity", "id", "--notary-profile", "profile"],
         ["publish", "--notes", "notes.md", "--codesign-identity", "id", "--notary-profile", "profile", "--build-version", "1.0.0"],
+        ["publish", "--notes", "notes.md", "--codesign-identity", "id", "--notary-profile", "profile", "--not-notarized"],
+        ["publish", "--notes", "notes.md", "--codesign-identity", "id", "--not-notarized", "--dry-run", "--prerelease"],
+        ["build", "--not-notarized"],
         ["build", "--dry-run"],
         ["build", "--codesign-identity"],
     ])

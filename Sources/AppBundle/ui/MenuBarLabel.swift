@@ -476,8 +476,3 @@ func dropRect(from: CGRect, to: CGRect, _ progress: CGFloat) -> CGRect {
 func lerp(_ a: CGRect, _ b: CGRect, _ t: CGFloat) -> CGRect {
     CGRect(x: lerp(a.minX, b.minX, t), y: lerp(a.minY, b.minY, t), width: lerp(a.width, b.width, t), height: lerp(a.height, b.height, t))
 }
-
-extension Double {
-    var easedOut: Double { 1 - pow(1 - self, 3) }
-    var easedInOut: Double { self < 0.5 ? 4 * self * self * self : 1 - pow(-2 * self + 2, 3) / 2 }
-}

@@ -55,7 +55,7 @@ struct Film {
                 let progress = min(1, time / Self.opening)
                 let last = windows.indices.last { windows[$0].isFocused }
                 if let last { (windows[last].opacity, windows[last].scale) = (progress, 0.92 + 0.08 * ScrollAnimation.eased(progress)) }
-            case .trades:
+            case .trades: // The app fades by the `.easeIn` of Core Animation, this is close to it
                 let progress = min(1, time / MoveFlash.duration)
                 for index in windows.indices where windows[index].frame != before[windows[index].id] { windows[index].flash = 1 - progress * progress }
             case .slides:

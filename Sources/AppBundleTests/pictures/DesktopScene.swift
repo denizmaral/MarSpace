@@ -3,7 +3,7 @@ import Common
 import SwiftUI
 
 /// The screen of the invented desk: the windows where MarSpace puts them, and what it adds to the screen itself (the border, the menu bar item, the
-/// panel). The wallpaper has the colors of the icon
+/// panel). The wallpaper has colors of its own
 struct DesktopScene: View {
     struct Shown: Identifiable, Equatable {
         let id: OpaqueWindowId
@@ -85,7 +85,7 @@ struct DesktopScene: View {
     }
 }
 
-/// The night blue of the icon, with its light from the top left and the colors of the border at the horizon
+/// Night blue, with a light from the top left and the green of the focus border at the horizon
 struct Wallpaper: View {
     var body: some View {
         GeometryReader { proxy in

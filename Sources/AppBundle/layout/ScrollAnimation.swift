@@ -79,8 +79,8 @@ enum ScrollAnimation {
         }
     }
 
-    /// The part of the way that a slide has gone after a part of its time: fast and then slower
-    static func eased(_ progress: Double) -> Double { 1 - pow(1 - progress, 3) }
+    /// The part of the way that a slide has gone after a part of its time
+    static func eased(_ progress: Double) -> Double { progress.easedOut }
 
     private static func write(_ body: () -> Void) {
         isWriting = true

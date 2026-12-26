@@ -14,6 +14,8 @@ struct NotarizationTest {
         answer: String,
         exitStatus: Int32 = 0,
         failing: String? = nil,
+        notarization: Notarization = .byApple(profile: "profile"),
+        imageIdentifier: String = "test.app",
         _ publication: Publication = .create,
         stapling: (URL) throws -> Void = { _ in },
     ) async throws -> (ran: [String], error: ReleaseError?) {
@@ -23,11 +25,11 @@ struct NotarizationTest {
         let app = try fixture.app("app", identifier: "test.app", requirement: "identifier \"test.app\"")
         let image = fixture.folder.appending(path: "image.dmg")
         try FileManager.default.copyItem(at: URL(filePath: "/usr/bin/true"), to: image)
-        try codesign(image, "-", .local, ["--identifier", "test.app"])
+        try codesign(image, "-", .local, ["--identifier", imageIdentifier])
         let identity = try CodeIdentity(of: app)
         var ran: [String] = []
         do {
-            try await notarizeAndCreateRelease(image, identity, "profile", ["gh", "release", "create"], publication) { command in
+            try await createRelease(of: image, identity, notarization, ["gh", "release", "create"], publication) { command in
                 let name = command.prefix(3).joined(separator: " ")
                 ran.append(name)
                 if name == "xcrun stapler staple" { try stapling(image) }
@@ -60,6 +62,38 @@ struct NotarizationTest {
         let (ran, error) = try await publish(answer: Self.accepted, .dryRun)
         #expect(ran == Self.submitAndStaple)
         #expect(error == nil)
+    }
+
+    @Test func withoutNotarizationAppleIsNotAsked() async throws {
+        let (ran, error) = try await publish(answer: "", notarization: .without)
+        #expect(ran == ["gh release create"])
+        #expect(error == nil)
+    }
+
+    @Test func withoutNotarizationTheImageIsCheckedAllTheSame() async throws {
+        let (ran, error) = try await publish(answer: "", notarization: .without, imageIdentifier: "test.other")
+        #expect(ran == [])
+        #expect(error?.description.contains("doesn't accept its disk image") == true)
+    }
+
+    @Test func aPrereleaseIsCreated() async throws {
+        let (ran, error) = try await publish(answer: "", notarization: .without, .prerelease)
+        #expect(ran == ["gh release create"])
+        #expect(error == nil)
+    }
+
+    @Test func aDryRunWithoutNotarizationPublishesNothing() async throws {
+        let (ran, error) = try await publish(answer: "", notarization: .without, .dryRun)
+        #expect(ran == [])
+        #expect(error == nil)
+    }
+
+    /// Only the hardened runtime and the timestamp, which notarization asks for, go with it
+    @Test func whatNotarizationAsksOfTheIdentity() async throws {
+        #expect(Notarization.byApple(profile: "profile").signing == .release)
+        await #expect(throws: ReleaseError.self) { try await requireIdentity("-", for: .byApple(profile: "profile")) }
+        #expect(Notarization.without.signing == .local)
+        try await requireIdentity("-", for: .without)
     }
 
     @Test(arguments: ["Invalid", "Rejected", "In Progress"])

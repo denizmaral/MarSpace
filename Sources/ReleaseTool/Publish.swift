@@ -54,7 +54,7 @@ func checkSigningIdentity(of app: URL, updating previous: URL, _ change: Signing
 
 extension Repository {
     func publish(_ options: PublishOptions) async throws {
-        try await step("The signing identity") { try await requireDeveloperIDApplication(options.codesignIdentity) }
+        try await step("The signing identity") { try await requireIdentity(options.codesignIdentity, for: options.notarization) }
         try requireCleanTree()
         let notes = URL(filePath: options.notes, relativeTo: root)
         guard FileManager.default.isReadableFile(atPath: notes.path) else { throw ReleaseError.refused("can't read \(notes.path)") }
@@ -69,7 +69,7 @@ extension Repository {
             remoteTags: tagNames(try git("ls-remote", "--tags", "--refs", "origin")),
         ))
 
-        let app = try await build(BuildPlan(codesignIdentity: options.codesignIdentity, version: version.description, signing: .release))
+        let app = try await build(BuildPlan(codesignIdentity: options.codesignIdentity, version: version.description, signing: options.notarization.signing))
         try await withTemporaryFolder { folder in
             try await step("The signature of release \(latest.version)") {
                 // A name of its own, see `DiskImage.withMounted`
@@ -80,14 +80,30 @@ extension Repository {
                 }
             }
             let image = try await step("The disk image") {
-                try await makeDiskImage(of: app, version: version, options.codesignIdentity, .release, into: release)
+                try await makeDiskImage(of: app, version: version, options.codesignIdentity, options.notarization.signing, into: release)
             }
-            let create = [
-                "gh", "release", "create", version.tag, "--repo", marSpaceRepository, "--target", commit,
-                "--title", "MarSpace \(version)", "--notes-file", notes.path, image.path,
-            ]
-            try await notarizeAndCreateRelease(image, try CodeIdentity(of: app), options.notaryProfile, create, options.publication, commandResult)
+            let create = createCommand(version, commit: commit, notes: notes, image, options.publication)
+            try await createRelease(of: image, try CodeIdentity(of: app), options.notarization, create, options.publication, commandResult)
         }
+    }
+}
+
+func createCommand(_ version: ReleaseVersion, commit: String, notes: URL, _ image: URL, _ publication: Publication) -> [String] {
+    let command = [
+        "gh", "release", "create", version.tag, "--repo", marSpaceRepository, "--target", commit,
+        "--title", "MarSpace \(version)", "--notes-file", notes.path, image.path,
+    ]
+    return switch publication {
+        case .create, .dryRun: command
+        case .prerelease: command + ["--prerelease"]
+    }
+}
+
+/// Before the build, which takes minutes
+func requireIdentity(_ identity: String, for notarization: Notarization) async throws {
+    switch notarization {
+        case .byApple: try await requireDeveloperIDApplication(identity)
+        case .without: say("WARNING: not notarized, macOS will block the first launch after a download")
     }
 }
 

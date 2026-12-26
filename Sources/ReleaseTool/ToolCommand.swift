@@ -1,8 +1,8 @@
 let usageText = """
     USAGE, in the root of the repository:
       swift run -c release ReleaseTool build [--codesign-identity <id>] [--build-version <version>]
-      swift run -c release ReleaseTool publish --notes <file> --codesign-identity <id> --notary-profile <name>
-                                               [--dry-run] [--accept-changed-signing-identity]
+      swift run -c release ReleaseTool publish --notes <file> --codesign-identity <id> (--notary-profile <name> | --not-notarized)
+                                               [--dry-run | --prerelease] [--accept-changed-signing-identity]
     """
 
 enum ToolCommand: Equatable {
@@ -33,13 +33,22 @@ enum ToolCommand: Equatable {
                 guard let notes = values[.notes] else { throw .usage("publish needs --notes") }
                 // No default: the certificate that build uses by default is self-signed, no update could be signed by it
                 guard let identity = values[.codesignIdentity] else { throw .usage("publish needs --codesign-identity") }
-                // The name under which `notarytool store-credentials` put the credentials into the keychain
-                guard let profile = values[.notaryProfile] else { throw .usage("publish needs --notary-profile") }
+                let notarization: Notarization = switch (values[.notaryProfile], values[.notNotarized]) {
+                    case (let profile?, nil): .byApple(profile: profile)
+                    case (nil, _?): .without
+                    default: throw .usage("publish needs either --notary-profile or --not-notarized")
+                }
+                let publication: Publication = switch (values[.dryRun], values[.prerelease]) {
+                    case (nil, nil): .create
+                    case (_?, nil): .dryRun
+                    case (nil, _?): .prerelease
+                    case (_?, _?): throw .usage("--dry-run publishes nothing, also no prerelease")
+                }
                 self = .publish(PublishOptions(
                     notes: notes,
                     codesignIdentity: identity,
-                    notaryProfile: profile,
-                    publication: values[.dryRun] != nil ? .dryRun : .create,
+                    notarization: notarization,
+                    publication: publication,
                     signingIdentityChange: values[.acceptChangedSigningIdentity] != nil ? .accept : .refuse,
                 ))
             default:
@@ -52,21 +61,23 @@ enum ToolCommand: Equatable {
         case buildVersion = "--build-version"
         case notes = "--notes"
         case notaryProfile = "--notary-profile"
+        case notNotarized = "--not-notarized"
         case dryRun = "--dry-run"
+        case prerelease = "--prerelease"
         case acceptChangedSigningIdentity = "--accept-changed-signing-identity"
 
         var commands: [String] {
             switch self {
                 case .codesignIdentity: ["build", "publish"]
                 case .buildVersion: ["build"]
-                case .notes, .notaryProfile, .dryRun, .acceptChangedSigningIdentity: ["publish"]
+                case .notes, .notaryProfile, .notNotarized, .dryRun, .prerelease, .acceptChangedSigningIdentity: ["publish"]
             }
         }
 
         var hasValue: Bool {
             switch self {
                 case .codesignIdentity, .buildVersion, .notes, .notaryProfile: true
-                case .dryRun, .acceptChangedSigningIdentity: false
+                case .notNotarized, .dryRun, .prerelease, .acceptChangedSigningIdentity: false
             }
         }
     }
@@ -83,13 +94,32 @@ struct BuildOptions: Equatable {
 struct PublishOptions: Equatable {
     var notes: String
     var codesignIdentity: String
-    var notaryProfile: String
+    var notarization: Notarization
     var publication: Publication
     var signingIdentityChange: SigningIdentityChange
 }
 
+/// Whether Apple notarizes the release, and what that asks of its signature
+enum Notarization: Equatable {
+    /// - Parameter profile: the name under which `notarytool store-credentials` put the credentials into the keychain
+    case byApple(profile: String)
+    /// For an identity that Apple notarizes nothing of, "Apple Development": macOS blocks the first launch after a download. It waives
+    /// the Developer ID certificate and the notarization, nothing else that publish checks
+    case without
+
+    var signing: Signing {
+        switch self {
+            case .byApple: .release
+            case .without: .local // As `build` signs, which is how such an app is tried before
+        }
+    }
+}
+
 enum Publication: Equatable {
     case create
+    /// On GitHub, but no installed MarSpace is offered it (`ReleaseFeed.latest`): to try the update to the file itself. `gh release edit` makes
+    /// it the latest release
+    case prerelease
     /// Everything but the release on GitHub
     case dryRun
 }
