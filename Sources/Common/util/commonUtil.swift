@@ -33,7 +33,7 @@ public func bugPrompt(_ __message: String = "", isDie: Bool = false, fileId: MyF
         axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken.prettyDescription)
         macOS version: \(ProcessInfo().operatingSystemVersionString)
         Coordinate: \(fileId.file):\(fileId.line):\(fileId.column) \(fileId.function)
-        recursionDetectorDuringTermination: \(!errorsThatEndTheProcess.isEmpty)
+        While ending because of an earlier error: \(!errorsThatEndTheProcess.isEmpty)
         cli: \(isCli)
         die: \(isDie)
         Monitor count: \(NSScreen.screens.count)
