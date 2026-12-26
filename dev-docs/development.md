@@ -37,10 +37,10 @@ swift run -c release ReleaseTool publish --notes <file> --codesign-identity <id>
 ```
 
 `build` makes the signed `.release/MarSpace.app`, with the `marspace` CLI in `Contents/Helpers`, and checks what is in
-it. It needs what `generate.sh` needs, and a committed tree. `publish` builds and makes the GitHub release with the disk
+it. The app has the hardened runtime, with every identity: no debugger can attach to it, use a debug build. It needs what `generate.sh` needs, and a committed tree. `publish` builds and makes the GitHub release with the disk
 image: only of `origin/main`, only a newer version (`MARKETING_VERSION` in `xcode/project.yml`), and only signed so that
-the latest release accepts it as its update. The identity must be a Developer ID Application certificate: the release has
-the hardened runtime and is notarized. `--dry-run` does everything but create the release.
+the latest release accepts it as its update. The identity must be a Developer ID Application certificate: the release
+is notarized. `--dry-run` does everything but create the release.
 `--not-notarized` is for an identity without Developer ID, as for 0.0.8 (`dev-docs/auto-update.md`, decision 4): macOS then blocks the first launch
 after a download. `--prerelease` publishes the file without offering it to anybody, to try the update to it first.
 

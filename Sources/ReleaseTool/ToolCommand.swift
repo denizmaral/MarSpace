@@ -110,7 +110,7 @@ enum Notarization: Equatable {
     var signing: Signing {
         switch self {
             case .byApple: .release
-            case .without: .local // As `build` signs, which is how such an app is tried before
+            case .without: .local // Apple's server may not serve such an identity
         }
     }
 }

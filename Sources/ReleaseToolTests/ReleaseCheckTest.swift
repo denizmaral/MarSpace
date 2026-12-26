@@ -62,6 +62,14 @@ struct ReleaseCheckTest {
         try checkSigningIdentity(of: app, updating: previous, .refuse)
     }
 
+    /// 0.0.8 and the releases before it: the runtime is no part of what an app requires of its updates
+    @Test func aReleaseWithoutTheHardenedRuntimeAcceptsTheBuild() throws {
+        let (fixture, previous, app) = try apps(update: "test.app")
+        defer { fixture.remove() }
+        try run(["codesign", "--force", "--sign", "-", "--identifier", "test.app", "--requirements", "=designated => identifier \"test.app\"", previous.path])
+        try checkSigningIdentity(of: app, updating: previous, .refuse)
+    }
+
     @Test func refusesABuildThatTheLatestReleaseDoesNotAccept() throws {
         let (fixture, previous, app) = try apps(update: "test.other")
         defer { fixture.remove() }

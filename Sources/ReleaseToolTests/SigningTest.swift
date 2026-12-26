@@ -46,25 +46,27 @@ struct SigningTest {
         return app
     }
 
-    @Test func aReleaseHasTheHardenedRuntime() throws {
+    /// Without it every program of the user could load its code into MarSpace, which may control every app
+    @Test(arguments: Signing.allCases)
+    func everyBuildHasTheHardenedRuntime(_ signing: Signing) throws {
         let fixture = try Fixture()
         defer { fixture.remove() }
-        let app = try signed(fixture, .release)
+        let app = try signed(fixture, signing)
         for code in [app, app.appending(path: cliPathInBundle)] {
             #expect(try describe(code, ["--verbose=2"]).contains("(adhoc,runtime)"))
         }
     }
 
-    @Test func aLocalBuildHasNot() throws {
-        let fixture = try Fixture()
-        defer { fixture.remove() }
-        #expect(!(try describe(try signed(fixture, .local), ["--verbose=2"]).contains("runtime")))
+    /// Apple's server may refuse the identity of a local build. An ad hoc signature gets no timestamp, so the options are asked
+    @Test func onlyAReleaseAsksForATimestamp() {
+        #expect(Signing.allCases.filter { $0.options.contains("--timestamp") } == [.release])
     }
 
-    @Test func theEntitlementsOfTheRepository() throws {
+    @Test(arguments: Signing.allCases)
+    func theEntitlementsOfTheRepository(_ signing: Signing) throws {
         let fixture = try Fixture()
         defer { fixture.remove() }
-        let app = try signed(fixture, .release)
+        let app = try signed(fixture, signing)
         let entitlements = try describe(app, ["--entitlements", "-", "--xml"])
         #expect(entitlements.contains("com.apple.security.automation.apple-events"))
         #expect(!entitlements.contains("get-task-allow"))

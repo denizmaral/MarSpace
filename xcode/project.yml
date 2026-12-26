@@ -55,6 +55,6 @@ targets:
       properties:
         # Accessibility API doesn't work in sandboxed apps
         com.apple.security.app-sandbox: false
-        # exec-and-forget runs the user's scripts, and macOS holds MarSpace responsible for their Apple events. A release
-        # has the hardened runtime, which refuses them without this
+        # exec-and-forget runs the user's scripts, and macOS holds MarSpace responsible for their Apple events. What
+        # ReleaseTool builds has the hardened runtime, which refuses them without this
         com.apple.security.automation.apple-events: true
