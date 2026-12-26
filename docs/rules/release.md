@@ -20,3 +20,5 @@ paths:
   app without `Symbols.framework`; `CGDisplayCreateUUIDFromDisplayID` came with the way back of the workspaces, and it refused the app with `ColorSync.framework`.
 - What macOS lends (an attached disk image) is given back by what names it in every state, its device, by force if it has to be, and also after a failure. Evidence: an image
   that is unmounted but still attached isn't found by its folder, `hdiutil` fails, and macOS has it until the Mac restarts (`DiskImageTest`).
+- Every refusal of `Validation.swift` has a test that gets as far as it, and says what is wrong in its own words. Evidence: the check of the link `aerospace` came after the check of the
+  layout, which every test failed first, and for a copy of the tool in its place it gave an error of Foundation (`BuildTest`).

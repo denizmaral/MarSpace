@@ -5,13 +5,13 @@ private let appExecutable = "Contents/MacOS/MarSpace"
 
 /// What a release is made of. For older versions of macOS the compiler adds libraries of its own: this list and the ones below are those of
 /// `MACOS_MIN_DEPLOYMENT_TARGET`
-private let bundleLayout: Set<String> = [
+let bundleLayout: Set<String> = [
     "Contents",
     "Contents/_CodeSignature",
     "Contents/_CodeSignature/CodeResources",
     "Contents/MacOS",
     appExecutable,
-    "Contents/Helpers",
+    cliFolderInBundle,
     cliPathInBundle,
     formerCliPathInBundle,
     "Contents/Resources",
@@ -83,8 +83,8 @@ func validateLayout(_ app: URL) throws {
     // Paths relative to the bundle, links not followed
     let found = Set(try FileManager.default.subpathsOfDirectory(atPath: app.path))
     try require(found, equals: bundleLayout, "the content of \(app.lastPathComponent)")
-    let formerCli = app.appending(path: formerCliPathInBundle).path
-    guard try FileManager.default.destinationOfSymbolicLink(atPath: formerCli) == cliName else {
+    // An error of the function: it isn't a link at all, e.g. a copy of the tool
+    guard (try? FileManager.default.destinationOfSymbolicLink(atPath: app.appending(path: formerCliPathInBundle).path)) == cliName else {
         throw ReleaseError.invalidBuild("\(formerCliPathInBundle) isn't a link to \(cliName)")
     }
 }
