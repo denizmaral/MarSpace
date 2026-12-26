@@ -58,29 +58,13 @@ func startUnixSocketServer(at path: String = socketPath) -> NWListener {
 func toggleReleaseServerIfDebug(_ state: EnableCmdArgs.State) async {
     if serverArgs.options.isReadOnly { return }
     if !isDebug { return }
-    let socketFile = "/tmp/\(stableAeroSpaceAppId)-\(unixUserName).sock"
-    let connection = NWConnection(to: NWEndpoint.unix(path: socketFile), using: .tcp)
-    defer { connection.cancel() }
-    if await connection.initConnection().error != nil { // Can't connect, AeroSpace.app is not running
-        return
-    }
-
-    let req = ClientRequest(args: ["enable", state.rawValue], stdin: "", windowId: nil, workspace: nil)
-    _ = await connection.writeAtomic(req)
-    _ = await connection.readNonAtomic()
+    // Can't connect: MarSpace.app isn't running
+    guard case .success(let connection) = await ServerConnection.open(at: serverSocketPath(app: stableAeroSpaceAppId)) else { return }
+    defer { connection.close() }
+    _ = await connection.answer(to: ClientRequest(args: ["enable", state.rawValue], stdin: "", windowId: nil, workspace: nil))
 }
 
-private let serverVersionAndHash = "\(aeroSpaceAppVersion) \(gitHash)"
-
 private func newConnection(_ connection: NWConnection) async { // todo add exit codes
-    func answerToClient(exitCode: Int32, stdout: String = "", stderr: String = "") async {
-        let ans = ServerAnswer(exitCode: exitCode, stdout: stdout, stderr: stderr, serverVersionAndHash: serverVersionAndHash)
-        await answerToClient(ans)
-    }
-    func answerToClient(_ ans: ServerAnswer) async {
-        _ = await connection.writeAtomic(ans)
-    }
-
     guard let clientVersion = await connection.readUInt32().getIgnoringErrorsOrNil() else { return }
     // The server unconditionally answers with the only version it supports
     if await connection.writeUInt32(SOCKET_PROTOCOL_VERSION).error != nil { return }
@@ -88,69 +72,72 @@ private func newConnection(_ connection: NWConnection) async { // todo add exit 
 
     while true {
         guard let rawRequest = await connection.readNonAtomic().getOrNil(onFailure: { err in
-            await answerToClient(exitCode: EXIT_CODE_TWO, stderr: "Error: \(err)")
+            _ = await connection.writeAtomic(ServerAnswer.refusal("Error: \(err)"))
         }) else { return }
         guard let request = await ClientRequest.decodeJson(rawRequest).getOrNil(onFailure: { err in
-            let msg = """
+            _ = await connection.writeAtomic(ServerAnswer.refusal(
+                """
                 Can't parse request \(String(describing: String(data: rawRequest, encoding: .utf8)).singleQuoted).
                 Error: \(err)
-                """
-            return await answerToClient(exitCode: EXIT_CODE_TWO, stderr: msg)
+                """,
+            ))
         }) else { continue }
-        // Handle subscribe before parseCommand (subscribe doesn't have a Command impl)
-        if request.args.first == "subscribe" {
-            switch parseSubscribeCmdArgs(request.args.slice(1...).orDie()) {
-                case .cmd(let subscribeArgs): await handleSubscribeAndWaitTillError(connection, subscribeArgs)
-                case .help(let help): await answerToClient(exitCode: EXIT_CODE_ZERO, stdout: help)
-                case .failure(let err): await answerToClient(exitCode: err.exitCode, stderr: err.msg)
-            }
-            continue
-        }
-        let parsedCmd = parseCommand(request.args)
-        guard let token: RunSessionGuard = await .isServerEnabled(orIsEnableCommand: parsedCmd.cmdOrNil) else {
-            await answerToClient(
-                exitCode: EXIT_CODE_TWO,
-                stderr: "\(aeroSpaceAppName) server is disabled and doesn't accept commands. " +
-                    "You can use '\(cliName) enable on' to enable the server",
-            )
-            continue
-        }
-        switch parsedCmd {
-            case .help(let help):
-                await answerToClient(exitCode: EXIT_CODE_ZERO, stdout: help)
-                continue
-            case .failure(let err):
-                await answerToClient(exitCode: err.exitCode, stderr: err.msg)
-                continue
-            case .cmd(let command):
-                var answer: ServerAnswer =
-                    await Result {
-                        try await runLightSession(.socketServer(command.args), token, readOnly: command.isReadOnly) { () throws in
-                            let env = CmdEnv.init(
-                                windowId: request.windowId.flattenOptional(),
-                                workspaceName: request.workspace.flattenOptional(),
-                            )
-                            let cmdResult = await command.run(env, CmdStdin(request.stdin))
-                            return ServerAnswer(
-                                exitCode: cmdResult.exitCode.rawValue,
-                                stdout: cmdResult.stdout.joined(separator: "\n"),
-                                stderr: cmdResult.stderr.joined(separator: "\n"),
-                                serverVersionAndHash: serverVersionAndHash,
-                            )
-                        }
-                    }
-                    .get { err in
-                        ServerAnswer(
-                            exitCode: command.args.failExitCode,
-                            stderr: "Fail to await main thread. \(err.localizedDescription)",
-                            serverVersionAndHash: serverVersionAndHash,
-                        )
-                    }
-                if request.windowId == nil || request.workspace == nil {
-                    answer.stderr += "\n\nThe client has sent an incomplete JSON request. 'windowId' or/and 'workspace' fields are missing. Please forward your AEROSPACE_WINDOW_ID and AEROSPACE_WORKSPACE environment variables to these JSON fields. If the appropriate environment variables are empty, pass explicit 'null' in the JSON."
-                }
-                await answerToClient(answer)
-                continue
+        switch await reply(to: request) {
+            case .answer(let answer): _ = await connection.writeAtomic(answer)
+            case .events(let args): await handleSubscribeAndWaitTillError(connection, args)
         }
     }
+}
+
+enum ServerReply {
+    case answer(ServerAnswer)
+    /// One message after the other, until the client goes
+    case events(SubscribeCmdArgs)
+}
+
+extension ServerAnswer {
+    fileprivate init(_ exitCode: Int32, stdout: String = "", stderr: String = "") {
+        self.init(exitCode: exitCode, stdout: stdout, stderr: stderr, serverVersionAndHash: versionAndHash)
+    }
+
+    fileprivate static func refusal(_ reason: String) -> Self { Self(EXIT_CODE_TWO, stderr: reason) }
+}
+
+/// Everything between a request and its answer, without the socket
+func reply(to request: ClientRequest) async -> ServerReply {
+    // Handle subscribe before parseCommand (subscribe doesn't have a Command impl)
+    if request.args.first == "subscribe" {
+        return switch parseSubscribeCmdArgs(request.args.slice(1...).orDie()) {
+            case .cmd(let args): .events(args)
+            case .help(let help): .answer(ServerAnswer(EXIT_CODE_ZERO, stdout: help))
+            case .failure(let err): .answer(ServerAnswer(err.exitCode, stderr: err.msg))
+        }
+    }
+    let parsedCmd = parseCommand(request.args)
+    guard let token: RunSessionGuard = await .isServerEnabled(orIsEnableCommand: parsedCmd.cmdOrNil) else {
+        return .answer(.refusal(
+            "\(aeroSpaceAppName) server is disabled and doesn't accept commands. You can use '\(cliName) enable on' to enable the server",
+        ))
+    }
+    switch parsedCmd {
+        case .help(let help): return .answer(ServerAnswer(EXIT_CODE_ZERO, stdout: help))
+        case .failure(let err): return .answer(ServerAnswer(err.exitCode, stderr: err.msg))
+        case .cmd(let command):
+            var answer = await run(command, request, token)
+            if request.windowId == nil || request.workspace == nil {
+                answer.stderr += "\n\nThe client has sent an incomplete JSON request. 'windowId' or/and 'workspace' fields are missing. Please forward your AEROSPACE_WINDOW_ID and AEROSPACE_WORKSPACE environment variables to these JSON fields. If the appropriate environment variables are empty, pass explicit 'null' in the JSON."
+            }
+            return .answer(answer)
+    }
+}
+
+private func run(_ command: any Command, _ request: ClientRequest, _ token: RunSessionGuard) async -> ServerAnswer {
+    await Result {
+        try await runLightSession(.socketServer(command.args), token, readOnly: command.isReadOnly) { () throws in
+            let env = CmdEnv.init(windowId: request.windowId.flattenOptional(), workspaceName: request.workspace.flattenOptional())
+            let result = await command.run(env, CmdStdin(request.stdin))
+            return ServerAnswer(result.exitCode.rawValue, stdout: result.stdout.joined(separator: "\n"), stderr: result.stderr.joined(separator: "\n"))
+        }
+    }
+    .get { err in ServerAnswer(command.args.failExitCode, stderr: "Fail to await main thread. \(err.localizedDescription)") }
 }

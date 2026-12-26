@@ -1,7 +1,6 @@
 import Common
 import Darwin
 import Foundation
-import Network
 
 let usage =
     """
@@ -25,25 +24,24 @@ struct Main {
         }
 
         if args.first == "--version" || args.first == "-v" {
-            let connection = NWConnection(to: NWEndpoint.unix(path: socketPath), using: .tcp)
             let serverVersionAndHash: String?
-            switch await connection.initConnection().error {
-                case nil:
-                    let ans = await run(connection, [], stdin: "", windowId: nil, workspace: nil, failExitCode: EXIT_CODE_TWO)
+            switch await ServerConnection.open() {
+                case .success(let connection):
+                    let ans = await run(connection, ClientRequest(args: [], stdin: "", windowId: nil, workspace: nil), failExitCode: EXIT_CODE_TWO)
                     serverVersionAndHash = ans.serverVersionAndHash
-                case .nwError(let e):
+                case .failure(.nwError(let e)):
                     eprint(e.localizedDescription)
                     serverVersionAndHash = nil
-                case .customError(let msg):
+                case .failure(.customError(let msg)):
                     exit(EXIT_CODE_TWO, err: msg)
             }
             print(
                 """
-                \(cliName) CLI client version: \(cliClientVersionAndHash)
+                \(cliName) CLI client version: \(versionAndHash)
                 MarSpace.app server version: \(serverVersionAndHash ?? "Unknown. The server is not responding")
                 """,
             )
-            if serverVersionAndHash != nil && cliClientVersionAndHash != serverVersionAndHash {
+            if serverVersionAndHash != nil && versionAndHash != serverVersionAndHash {
                 eprint(withCliLinkAdvice(
                     """
                     Warning: the versions of the \(cliName) client and the MarSpace server don't match. Possible fixes:
@@ -70,13 +68,12 @@ struct Main {
 
         let failExitCode = parsedArgs.failExitCode
 
-        let connection = NWConnection(to: NWEndpoint.unix(path: socketPath), using: .tcp)
-
-        switch await connection.initConnection().error {
-            case nil: break
-            case .customError(let msg):
+        let connection: ServerConnection
+        switch await ServerConnection.open() {
+            case .success(let opened): connection = opened
+            case .failure(.customError(let msg)):
                 exit(failExitCode, err: msg)
-            case .nwError(let e):
+            case .failure(.nwError(let e)):
                 exit(failExitCode, err: "Can't connect to MarSpace server. Is MarSpace.app running?\n\(e.localizedDescription)")
         }
 
@@ -111,21 +108,23 @@ struct Main {
         let windowId = ProcessInfo.processInfo.environment[AEROSPACE_WINDOW_ID].flatMap(UInt64.init).map(OpaqueWindowId.init)
         let workspace = ProcessInfo.processInfo.environment[AEROSPACE_WORKSPACE]
 
+        let request = ClientRequest(args: args.toArray(), stdin: stdin, windowId: windowId, workspace: workspace)
+
         // Handle subscribe command specially
         if parsedArgs is SubscribeCmdArgs {
-            await runSubscribe(connection, args, windowId: windowId, workspace: workspace, failExitCode: parsedArgs.failExitCode)
+            await runSubscribe(connection, request, failExitCode: parsedArgs.failExitCode)
             exit(EXIT_CODE_ZERO) // Should not reach here
         }
 
-        let ans = await run(connection, args, stdin: stdin, windowId: windowId, workspace: workspace, failExitCode: failExitCode)
+        let ans = await run(connection, request, failExitCode: failExitCode)
 
         if !ans.stdout.isEmpty { print(ans.stdout.readable(on: STDOUT_FILENO)) }
         if !ans.stderr.isEmpty { eprint(ans.stderr.readable(on: STDERR_FILENO)) }
-        if ans.exitCode != EXIT_CODE_ZERO && ans.serverVersionAndHash != cliClientVersionAndHash {
+        if ans.exitCode != EXIT_CODE_ZERO && ans.serverVersionAndHash != versionAndHash {
             eprint(withCliLinkAdvice(
                 """
                 Warning: the versions of the \(cliName) client and the MarSpace server don't match
-                  - \(cliName) CLI client version: \(cliClientVersionAndHash)
+                  - \(cliName) CLI client version: \(versionAndHash)
                   - MarSpace.app server version: \(ans.serverVersionAndHash)
                   Possible fixes:
                   - Restart MarSpace.app (server restart is required after each update)
@@ -139,13 +138,11 @@ struct Main {
     }
 }
 
-func runSubscribe(_ connection: NWConnection, _ args: StrArrSlice, windowId: OpaqueWindowId?, workspace: String?, failExitCode: Int32) async {
-    if let e = await connection.writeAtomic(ClientRequest(args: args.toArray(), stdin: "", windowId: windowId, workspace: workspace)).error {
-        exit(failExitCode, err: "Failed to write to server socket: \(e)")
-    }
+func runSubscribe(_ connection: ServerConnection, _ request: ClientRequest, failExitCode: Int32) async {
+    if let error = await connection.send(request).error { exit(failExitCode, err: error.message) }
 
     while true {
-        switch await connection.readNonAtomic() {
+        switch await connection.nextMessage() {
             case .success(let data):
                 if let str = String(data: data, encoding: .utf8) {
                     print(str.readable(on: STDOUT_FILENO))
@@ -159,15 +156,13 @@ func runSubscribe(_ connection: NWConnection, _ args: StrArrSlice, windowId: Opa
     }
 }
 
-func run(_ connection: NWConnection, _ args: StrArrSlice, stdin: String, windowId: OpaqueWindowId?, workspace: String?, failExitCode: Int32) async -> ServerAnswer {
-    if let e = await connection.writeAtomic(ClientRequest(args: args.toArray(), stdin: stdin, windowId: windowId, workspace: workspace)).error {
-        exit(failExitCode, err: "Failed to write to server socket: \(e)")
-    }
-
-    switch await connection.readNonAtomic() {
-        case .success(let answer):
-            return (try? JSONDecoder().decode(ServerAnswer.self, from: answer)) ?? exitT(EXIT_CODE_TWO, err: "Failed to parse server response: \(String(data: answer, encoding: .utf8).prettyDescription)")
+func run(_ connection: ServerConnection, _ request: ClientRequest, failExitCode: Int32) async -> ServerAnswer {
+    switch await connection.answer(to: request) {
+        case .success(let answer): answer
         case .failure(let error):
-            exit(failExitCode, err: "Failed to read from server socket: \(error)")
+            switch error {
+                case .notSent, .notReceived: exit(failExitCode, err: error.message)
+                case .notAnAnswer: exit(EXIT_CODE_TWO, err: error.message)
+            }
     }
 }

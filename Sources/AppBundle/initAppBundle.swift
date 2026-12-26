@@ -80,7 +80,7 @@ struct ServerArgs: Equatable, Sendable {
             let current = args[index]
             index += 1
             switch current {
-                case "--version", "-v": return .print("\(aeroSpaceAppVersion) \(gitHash)")
+                case "--version", "-v": return .print(versionAndHash)
                 case LaunchOptions.readOnlyFlag: result.options.isReadOnly = true
                 case failedUpdateFlag:
                     guard let version = args.getOrNil(atIndex: index).flatMap({ ReleaseVersion($0) }) else { return .refused("\(failedUpdateFlag) needs a version") }

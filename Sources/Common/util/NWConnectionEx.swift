@@ -69,7 +69,7 @@ extension NWConnection {
         }
     }
 
-    public enum InitConnectionError: Sendable {
+    public enum InitConnectionError: Error {
         case nwError(NWError)
         case customError(String)
     }
