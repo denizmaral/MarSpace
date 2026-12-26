@@ -6,8 +6,12 @@ import CoreGraphics
 /// have. The periods of it are counted (an epoch): what one complete refresh session saw is comparable to what another
 /// one saw only if both saw the same epoch, not blind (see `FullSweeps`).
 ///
-/// The one owner of it. The truth is the window server (`isWindowServerBlind`), read by the full sweeps, the only
-/// sessions that decide something with it. Between two full sweeps, the notifications start a period: sleep and the
+/// The one owner of it. The truth is the window server (`isWindowServerBlind`). Two readers decide something with it:
+/// - the full sweeps: whether the changes that no session noticed are told (`FullSweeps`);
+/// - every session that finds a window gone which the user asked to close: whether it was closed because of that, or is one that may be back
+///   (`Window.wentOnRequest`). Only one that may be back gets into `closedWindowsCache`.
+///
+/// Between two readings, the notifications start a period: sleep and the
 /// session leaving the console (public), and the lock (`screenIsLocked`, undocumented). A lock that doesn't sleep the
 /// displays (Ctrl-Cmd-Q) and ends before the next full sweep is seen only through that undocumented notification. The
 /// notifications of the unlock and of the wake read the truth again (awake isn't unlocked). The frontmost app isn't it:
