@@ -257,7 +257,7 @@ struct TileFitting: Sendable, Equatable {
     /// What the window made of this tile the last time, nil if it's not known
     let known: SizeFit?
     /// The window is asked for less if it rounds the tile up. Not a window that answers the whole frame otherwise than
-    /// the asks for less, every time (see `Window.searchesFit(inTile:)`): every layout would ask again
+    /// the asks for less, every time (see `Window.searchesFit(inTile:)`): it would be asked again whenever its frame is sent again
     var searches = true
 
     /// Where the window goes with `fit`

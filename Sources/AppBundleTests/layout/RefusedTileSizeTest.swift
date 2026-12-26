@@ -1,4 +1,5 @@
 @testable import AppBundle
+import AppKit
 import Common
 import CoreGraphics
 import Testing
@@ -612,9 +613,10 @@ struct RefusedTileSizeTest {
         assertEquals(terminal.observedFrame, rect(7, 7, 951, 1065))
     }
 
-    /// A window that answers the whole frame otherwise than the asks (a line more) is asked again by every layout: the
-    /// known fit doesn't come back, the fits alternate. The asks move it, its notifications lay it out again. After three
-    /// fittings in a row that asked again, it's placed for what it makes of the frame, and nothing more is asked
+    /// A window that answers the whole frame otherwise than the asks (a line more) is asked again whenever its frame is sent
+    /// again: the known fit doesn't come back, the fits alternate. The asks alone don't lay it out again, macOS reports a
+    /// frame of MarSpace. After three fittings in a row that asked again, it's placed for what it makes of the frame, and
+    /// nothing more is asked
     @Test func testWindowThatAnswersTheFrameOtherwiseIsntAskedForever() async throws {
         setGaps(inner: 10, outer: (10, 10, 10, 13))
         let workspace = Workspace.get(byName: name)
@@ -624,9 +626,15 @@ struct RefusedTileSizeTest {
 
         try await workspace.layoutWorkspace()
         assertEquals(terminal.observedFrame?.height, 1050) // 1064 for the frame, 1050 for 1048 alone: nearer
-        for _ in 1 ... 5 { // The notifications of the asks
+        for _ in 1 ... 5 { // Its app is activated
             terminal.invalidateSentFrame()
             try await workspace.layoutWorkspace()
+            let reports = terminal.takeFrameReportsForTest()
+            #expect(reports.allSatisfy { terminal.followReport(.ax(kAXResizedNotification), at: $0) == .ownFrame })
+            try await workspace.layoutWorkspace() // The limit is reached: it's placed once more, for what it makes of the frame
+            let sent = terminal.sentFrames.count
+            try await workspace.layoutWorkspace()
+            assertEquals(terminal.sentFrames.count, sent)
         }
         let asks = terminal.sizeAsksForTest.count
         for _ in 1 ... 3 {
