@@ -21,6 +21,6 @@ struct ReportTest {
     }
 
     @Test func testItIsInTheHomeOfTheUser() {
-        #expect(reportFolder.path.hasPrefix(URL.homeDirectory.path + "/"))
+        #expect(cachesFolder.path.hasPrefix(URL.homeDirectory.path + "/"))
     }
 }

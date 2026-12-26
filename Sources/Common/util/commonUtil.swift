@@ -4,6 +4,8 @@ import Foundation
 
 public let socketPath = "/tmp/\(aeroSpaceAppId)-\(unixUserName).sock"
 public let unixUserName = NSUserName()
+/// What MarSpace writes for itself. Of the user, unlike /tmp: another user can have made a folder there before, and reads what is written into it
+public let cachesFolder = URL.cachesDirectory.appending(path: aeroSpaceAppId, directoryHint: .isDirectory)
 public let mainModeId = "main"
 
 @TaskLocal
