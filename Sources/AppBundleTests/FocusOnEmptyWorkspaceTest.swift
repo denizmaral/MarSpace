@@ -222,6 +222,20 @@ struct FocusOnEmptyWorkspaceTest {
         #expect(appForTests === terminal.app)
     }
 
+    /// Over the window, on its Space
+    @Test func testADialogOfAWindowInMacosFullscreenKeepsTheKeyboardOfItsMonitor() async throws {
+        try goFullscreen(terminal)
+        try await beAtTerminal()
+        let dialog = TestWindow.new(id: 3, parent: Workspace.get(byName: "t").floatingWindowsContainer)
+        dialog.dialogLink = DialogLink(of: 3, isModal: false, mainWindow: terminal.windowId, lastFocused: nil)
+        dialog.landNativeFocusForTest()
+        try await heavySession()
+        assertEquals(globalFocus.windowOrNil, dialog)
+        try await press("a")
+        assertEquals(workspace, "a")
+        #expect(appForTests === dialog.app)
+    }
+
     private func goFullscreen(_ window: TestWindow) throws {
         window.isMacosFullscreenForTest = true
         window.bind(to: try #require(window.nodeWorkspace).macOsNativeFullscreenWindowsContainer, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)

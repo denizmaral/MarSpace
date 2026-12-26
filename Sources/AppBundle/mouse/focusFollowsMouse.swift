@@ -216,8 +216,9 @@ struct FocusFollowsMouseTracker {
             areBack = wasDesktopAway && desktop == .shown
             wasDesktopAway = desktop != .shown || wasDesktopAway && windows.isEmpty
             if isBaselineNeeded {
-                // The next windows are those that come back: a shortcut left the Space of a window in macOS fullscreen, which takes a moment
-                isBaselineNeeded = desktop == .withoutItsWindows
+                // The next windows are those that come back: a shortcut left the Space of a window in macOS fullscreen, which takes a moment. Only until
+                // the mouse is over one: where the user keeps every tile on another Space, the desktop stays like that
+                isBaselineNeeded = desktop == .withoutItsWindows && windows.isEmpty
                 if isBaselineNeeded { wasDesktopAway = false }
                 let isWaiting = isBaselineNeeded && isOver(windows)
                 take(windows, frontmost)
