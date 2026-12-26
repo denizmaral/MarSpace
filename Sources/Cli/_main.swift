@@ -119,8 +119,8 @@ struct Main {
 
         let ans = await run(connection, args, stdin: stdin, windowId: windowId, workspace: workspace, failExitCode: failExitCode)
 
-        if !ans.stdout.isEmpty { print(ans.stdout) }
-        if !ans.stderr.isEmpty { eprint(ans.stderr) }
+        if !ans.stdout.isEmpty { print(ans.stdout.readable(on: STDOUT_FILENO)) }
+        if !ans.stderr.isEmpty { eprint(ans.stderr.readable(on: STDERR_FILENO)) }
         if ans.exitCode != EXIT_CODE_ZERO && ans.serverVersionAndHash != cliClientVersionAndHash {
             eprint(withCliLinkAdvice(
                 """
@@ -148,7 +148,7 @@ func runSubscribe(_ connection: NWConnection, _ args: StrArrSlice, windowId: Opa
         switch await connection.readNonAtomic() {
             case .success(let data):
                 if let str = String(data: data, encoding: .utf8) {
-                    print(str)
+                    print(str.readable(on: STDOUT_FILENO))
                     unsafe fflush(stdout)
                 } else {
                     exit(failExitCode, err: "Can't convert bytes to utf8 String")
