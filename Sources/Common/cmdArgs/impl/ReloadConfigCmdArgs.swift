@@ -4,12 +4,11 @@ public struct ReloadConfigCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: .reloadConfig,
         help: reload_config_help_generated,
-        flags: [
-            "--no-gui": trueBoolFlag(\.noGui),
-            "--dry-run": trueBoolFlag(\.dryRun),
-            "--warnings-as-errors": trueBoolFlag(\.warningsAsErrors),
+        arguments: [
+            .flag(.noGui, \.noGui),
+            .flag(.dryRun, \.dryRun),
+            .flag(.warningsAsErrors, \.warningsAsErrors),
         ],
-        posArgs: [],
     )
 
     public var noGui: Bool = false

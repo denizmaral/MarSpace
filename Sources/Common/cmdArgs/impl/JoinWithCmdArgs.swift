@@ -10,10 +10,10 @@ public struct JoinWithCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: .joinWith,
         help: join_with_help_generated,
-        flags: [
-            "--window-id": windowIdSubArgParser(),
+        arguments: [
+            .position(\.direction, .value(.direction, .word(CardinalDirection.self))),
+            .windowId,
         ],
-        posArgs: [newMandatoryPosArgParser(\.direction, parseCardinalDirectionArg, placeholder: CardinalDirection.unionLiteral)],
     )
 
     public var direction: Lateinit<CardinalDirection> = .uninitialized

@@ -3,8 +3,6 @@ public struct ExecAndForgetCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: .execAndForget,
         help: exec_and_forget_help_generated,
-        flags: [:],
-        posArgs: [],
     )
 
     public init(bashScript: String) {

@@ -29,12 +29,12 @@ struct WorkspaceLayoutCommandTest {
         )
         testParseCommandFail(
             "workspace-layout tiles",
-            msg: "ERROR: Can't parse 'tiles'\n       Possible values: (tiling|scrolling|floating)",
+            msg: "ERROR: Can't parse 'tiles'.\n       Possible values: (tiling|scrolling|floating)",
             exitCode: 2,
         )
         testParseCommandFail(
             "workspace-layout --fail-if-noop tiling floating",
-            msg: "--fail-if-noop allows only one <layout> argument",
+            msg: "ERROR: --fail-if-noop allows only one value of (tiling|scrolling|floating)...",
             exitCode: 2,
         )
     }

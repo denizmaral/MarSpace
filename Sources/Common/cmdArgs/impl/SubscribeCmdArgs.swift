@@ -6,11 +6,15 @@ public struct SubscribeCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: .subscribe,
         help: subscribe_help_generated,
-        flags: [
-            "--all": trueBoolFlag(\.allAlias),
-            "--no-send-initial": falseBoolFlag(\.sendInitial),
+        arguments: [
+            .optionalPosition(\.events, .value(.events, .list(of: .word(ServerEventType.self), distinct: true)) { Set($0) }),
+            .flag(.all, \.allAlias),
+            .flag(.noSendInitial, \.sendInitial, sets: false),
         ],
-        posArgs: [ArgParser(\.events, parseEventTypes)],
+        rules: [
+            .atLeastOne([.all, .events]),
+            .atMostOne([.all, .events]),
+        ],
     )
 
     fileprivate var allAlias: Bool = false
@@ -20,37 +24,9 @@ public struct SubscribeCmdArgs: CmdArgs {
 
 public func parseSubscribeCmdArgs(_ args: StrArrSlice) -> ParsedCmd<SubscribeCmdArgs> {
     parseSpecificCmdArgs(SubscribeCmdArgs(rawArgs: args), args)
-        .filter("Either --all or at least one <event> must be specified") { raw in
-            raw.allAlias || !raw.events.isEmpty
-        }
-        .filter("--all conflicts with specifying individual events") { raw in
-            raw.allAlias.implies(raw.events.isEmpty)
-        }
         .map { raw in
             raw.allAlias ? raw.with(\.events, Set(ServerEventType.allCases)).with(\.allAlias, false) : raw
         }
-}
-
-private func parseEventTypes(_ input: ArgParserInput) -> ParsedCliArgs<Set<ServerEventType>> {
-    let args = input.nonFlagArgs()
-    var events: Set<ServerEventType> = []
-    var errorMsg: String? = nil
-    for arg in args {
-        switch parseEnum(arg, ServerEventType.self) {
-            case .success(let event):
-                if events.contains(event) {
-                    errorMsg = "Duplicate event '\(arg)'"
-                }
-                events.insert(event)
-            case .failure(let errorMsg):
-                return .fail(errorMsg, advanceBy: events.count + 1)
-        }
-    }
-    if let errorMsg {
-        return .fail(errorMsg, advanceBy: args.count)
-    } else {
-        return .succ(events, advanceBy: args.count)
-    }
 }
 
 public enum ServerEventType: String, Codable, CaseIterable, Sendable {

@@ -37,11 +37,21 @@ shortcut, a window rule or an automation does; `.custom` is the escape hatch for
 
 ## Commands
 
-- `CmdKind` (`Common/cmdArgs/cmdArgsManifest.swift`) lists all commands. Their arguments are parsed in
-  `Common/cmdArgs/impl/`, they run in `AppBundle/command/impl/`
+- `CmdKind` (`Common/cmdArgs/cmdArgsManifest.swift`) lists all commands. They run in `AppBundle/command/impl/`
+- The arguments of a command declare themselves in `Common/cmdArgs/impl/`, there is no other place that knows them:
+  - an `Argument` has a name (`ArgName`) and is a `flag`, a `flagOrNo` (`--visible [no]`), an `option` with a value, or a
+    `position` with one or more kinds of value. `Dashes` says whether such a value is written behind `--`
+  - an `ArgValue` reads the words and says what can be written, so the two can't differ
+  - what the arguments need of each other are `ArgRule`s, not code: `atLeastOne`, `atMostOne`, `needs`, `excludes`, `single`
+  - `parseSpecificCmdArgs` reads all commands by these declarations, checks the rules and writes the texts of the refusals
+  - `ParsedArgumentsRecordingTest` compares the answers to several thousand command lines with
+    `test-fixtures/parsed-arguments.txt`
 - Checklist for a new command:
   - its documentation in `docs/marspace-<command>.adoc` (the CLI help is generated from it: run `generate.sh`)
   - do `--window-id` and `--workspace` make sense for it?
+  - what its arguments need of each other as `rules`, not as code behind the parser
+  - values for its new flags and positions in `ParsedArgumentsRecordingTest`. The next run fails once and records the new command lines
+    with their answers: check them, the lines that are there must not change
   - an `Action` case, if it should be pickable in the window, else its reason in `ActionKindTest`
 
 ## Tree, layout, focus

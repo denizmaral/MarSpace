@@ -10,25 +10,17 @@ public struct MoveMouseCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: .moveMouse,
         help: move_mouse_help_generated,
-        flags: [
-            "--fail-if-noop": trueBoolFlag(\.failIfNoop),
+        arguments: [
+            .position(\.mouseTarget, .value(.mouseTarget, .word(MouseTarget.self))),
+            .flag(.failIfNoop, \.failIfNoop),
         ],
-        posArgs: [newMandatoryPosArgParser(\.mouseTarget, parseMouseTarget, placeholder: "<mouse-position>")],
+        rules: [
+            .needs(.failIfNoop, .mouseTarget, in: [MouseTarget.windowLazyCenter, .monitorLazyCenter]),
+        ],
     )
 
     public var failIfNoop: Bool = false
     public var mouseTarget: Lateinit<MouseTarget> = .uninitialized
-}
-
-func parseMouseTarget(i: PosArgParserInput) -> ParsedCliArgs<MouseTarget> {
-    .init(parseEnum(i.arg, MouseTarget.self), advanceBy: 1)
-}
-
-func parseMoveMouseCmdArgs(_ args: StrArrSlice) -> ParsedCmd<MoveMouseCmdArgs> {
-    parseSpecificCmdArgs(MoveMouseCmdArgs(rawArgs: args), args)
-        .filter("--fail-if-noop is only compatible with window-lazy-center or monitor-lazy-center") {
-            $0.failIfNoop.implies($0.mouseTarget.val == .windowLazyCenter || $0.mouseTarget.val == .monitorLazyCenter)
-        }
 }
 
 public enum MouseTarget: String, CaseIterable, Sendable, Codable {

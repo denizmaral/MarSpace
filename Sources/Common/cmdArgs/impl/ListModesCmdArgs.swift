@@ -6,23 +6,18 @@ public struct ListModesCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: .listModes,
         help: list_modes_help_generated,
-        flags: [
-            "--count": trueBoolFlag(\.outputOnlyCount),
-            "--current": trueBoolFlag(\.current),
-            "--json": trueBoolFlag(\.json),
+        arguments: [
+            .flag(.current, \.current),
+            .flag(.count, \.outputOnlyCount),
+            .flag(.json, \.json),
         ],
-        posArgs: [],
-        conflictingFlags: [
-            ["--count", "--current"],
-            ["--count", "--json"],
+        rules: [
+            .atMostOne([.count, .current]),
+            .atMostOne([.count, .json]),
         ],
     )
 
     public var current: Bool = false
     public var json: Bool = false
     public var outputOnlyCount: Bool = false
-}
-
-func parseListModesCmdArgs(_ args: StrArrSlice) -> ParsedCmd<ListModesCmdArgs> {
-    parseSpecificCmdArgs(ListModesCmdArgs(rawArgs: args), args)
 }

@@ -1,71 +1,63 @@
-func parseSpecificCmdArgs<T: CmdArgs>(_ raw: T, _ args: StrArrSlice) -> ParsedCmd<T> {
+/// - Parameter rules: those of the command, unless a former name of it did without them
+func parseSpecificCmdArgs<T: CmdArgs>(_ raw: T, _ args: StrArrSlice, rules: [ArgRule] = T.parser.rules) -> ParsedCmd<T> {
+    let parser = T.parser
     var raw = raw
     var errors: [String] = []
-
-    var posArgumentParserIndex = 0
-    var encounteredFlags: Set<String> = Set()
+    var given: GivenArgs = [:]
+    var positions = parser.positions.slice
     var index = 0
-    var positionalOnly = false
+    var isBehindDashes = false
+
+    func read(_ name: ArgName, _ read: ArgReader<T>, from start: Int) {
+        let result = read(&raw, args.slice(start...).orDie())
+        index = start + result.advanceBy
+        given[name] = args.slice(start ..< index).orDie().toArray()
+        if case .failure(let message) = result.value { errors.append(message) }
+    }
 
     loop: while index < args.count {
         let arg = args[index]
+        let position = positions.first
+        let alternatives = position?.alternatives(isBehindDashes: isBehindDashes) ?? []
 
-        switch (positionalOnly, arg) {
-            case (false, "-h"), (false, "--help"):
-                return .help(T.info.help)
-            case (false, _) where arg.isCliDashFlag && !isResizeNegativeUnitsArg(raw, arg: arg):
-                if let optionParser = T.parser.flags[arg] {
-                    index += 1
-                    if !encounteredFlags.insert(arg).inserted {
-                        errors.append("Duplicated flag \(arg.singleQuoted)")
-                    }
-                    raw = optionParser.transformRaw(raw, &index, SubArgParserInput(superArg: arg, index: index, args: args), &errors)
-                } else {
-                    errors.append("Unknown flag \(arg.singleQuoted)")
-                    break loop
-                }
-            default:
-                if arg == "--" {
-                    positionalOnly = true
-                }
-                if let parser = T.parser.positionalArgs.getOrNil(atIndex: posArgumentParserIndex) {
-                    let input = PosArgParserInput(index: index, args: args, sawDoubleDash: positionalOnly)
-                    raw = parser.transformRaw(raw, &index, input, &errors)
-                    posArgumentParserIndex += 1
-                } else {
-                    errors.append("Unknown argument \(arg.singleQuoted)")
-                    break loop
-                }
-        }
-    }
-
-    for arg in T.parser.positionalArgs[posArgumentParserIndex...] {
-        if let placeholder = arg.context.argPlaceholderIfMandatory {
-            errors.append("Argument \(placeholder.singleQuoted) is mandatory")
-        }
-    }
-
-    for conflictSet in T.parser.conflictingFlags {
-        let mutualFlags = conflictSet.intersection(encounteredFlags)
-        if mutualFlags.count > 1 {
-            errors.append("Conflicting flags: \(mutualFlags.sorted().joined(separator: ", "))")
-            break
-        }
-    }
-
-    for flag in encounteredFlags {
-        if let allowlist = T.parser.flagAllowlist[flag] {
-            let badFlags = encounteredFlags.subtracting(allowlist).subtracting([flag])
-            if !badFlags.isEmpty {
-                let msg = "Conflicting flags. This flag: '\(flag)' conflicts with these flags: " +
-                    badFlags.sorted().joined(separator: ", ")
-                errors.append(msg)
-                break
+        if !isBehindDashes && (arg == "-h" || arg == "--help") {
+            return .help(T.info.help)
+        } else if !isBehindDashes && arg.isCliDashFlag && !(arg.isNegativeNumber && positions.contains(where: \.takesNegativeNumber)) {
+            guard let argument = parser.named(arg) else {
+                errors.append("Unknown flag \(arg.singleQuoted)")
+                break loop
             }
+            if given[argument.name] != nil { errors.append("Duplicated flag \(argument.name.rawValue.singleQuoted)") }
+            read(argument.name, argument.read, from: index + 1)
+        } else if !isBehindDashes && arg == "--" && position?.alternatives(isBehindDashes: true).isEmpty == false {
+            isBehindDashes = true
+            index += 1
+        } else if let position {
+            positions = positions.slice(1...).orDie()
+            if alternatives.isEmpty {
+                errors.append("\(position.placeholder) must be written behind '--'")
+                break loop
+            }
+            // The only value says itself what is wrong with the word
+            if let alternative = alternatives.singleOrNil() ?? alternatives.first(where: { $0.value.takes(arg) }) {
+                read(alternative.name, alternative.read, from: index)
+            } else {
+                errors.append(cantParse(arg, possibleValues: position.placeholder))
+                index += 1
+            }
+        } else {
+            errors.append("Unknown argument \(arg.singleQuoted)")
+            break loop
         }
     }
 
-    return errors.isEmpty ? .cmd(raw) : .failure(errors.joinErrors())
+    errors += positions.filter(\.isRequired).map { "Argument \($0.placeholder.singleQuoted) is mandatory" }
+    errors += parser.requiredNames.filter { given[$0] == nil }.map { "\($0.rawValue) is mandatory" }
+    // What a rule says about arguments that are wrong or missing would only confuse
+    if errors.isEmpty, let violation = rules.lazy.compactMap({ $0.violation(by: given, label: parser.label) }).first {
+        errors.append(violation)
+    }
+    return errors.isEmpty ? .cmd(raw) : .failure(errors)
 }
 
 public struct CmdParsingFailure: Sendable, Equatable {
@@ -76,20 +68,4 @@ public struct CmdParsingFailure: Sendable, Equatable {
         self.msg = msg
         self.exitCode = exitCode
     }
-}
-
-extension ArgParserProtocol where Root: Withable {
-    fileprivate func transformRaw(_ raw: consuming Root, _ index: inout Int, _ input: Input, _ errors: inout [String]) -> Root {
-        let parsedCliArgs = parse(input)
-        index += parsedCliArgs.advanceBy
-        return switch parsedCliArgs.value.getOrNil(appendErrorTo: &errors) {
-            case let value?: raw.with(keyPath, value)
-            case nil: raw
-        }
-    }
-}
-
-private func isResizeNegativeUnitsArg(_ raw: any CmdArgs, arg: String) -> Bool {
-    var iter = arg.makeIterator()
-    return raw is ResizeCmdArgs && iter.next() == "-" && iter.next()?.isNumber == true
 }

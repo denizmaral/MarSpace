@@ -9,29 +9,29 @@ struct ListWindowsTest {
     init() { setUpWorkspacesForTests() }
 
     @Test func testParse() {
-        assertEquals(parseCommand("list-windows --pid 1").errorOrNil, "Mandatory option is not specified (--focused|--all|--monitor|--workspace)")
+        assertEquals(parseCommand("list-windows --pid 1").errorOrNil, "ERROR: One of these arguments is mandatory: --all, --focused, --monitor, --workspace")
         assertNil(parseCommand("list-windows --workspace M --pid 1").errorOrNil)
-        assertEquals(parseCommand("list-windows --pid 1 --focused").errorOrNil, "--focused conflicts with other \"filtering\" flags")
-        assertEquals(parseCommand("list-windows --pid 1 --all").errorOrNil, "--all conflicts with \"filtering\" flags. Please use '--monitor all' instead of '--all' alias")
+        assertEquals(parseCommand("list-windows --pid 1 --focused").errorOrNil, "ERROR: --focused is incompatible with --pid")
+        assertEquals(parseCommand("list-windows --pid 1 --all").errorOrNil, "ERROR: --all is incompatible with --pid")
         assertNil(parseCommand("list-windows --all").errorOrNil)
-        assertEquals(parseCommand("list-windows --all --workspace M").errorOrNil, "ERROR: Conflicting flags: --all, --workspace")
-        assertEquals(parseCommand("list-windows --all --focused").errorOrNil, "ERROR: Conflicting flags: --all, --focused")
-        assertEquals(parseCommand("list-windows --all --count --format %{window-title}").errorOrNil, "ERROR: Conflicting flags: --count, --format")
+        assertEquals(parseCommand("list-windows --all --workspace M").errorOrNil, "ERROR: --all is incompatible with --workspace")
+        assertEquals(parseCommand("list-windows --all --focused").errorOrNil, "ERROR: --all is incompatible with --focused")
+        assertEquals(parseCommand("list-windows --all --count --format %{window-title}").errorOrNil, "ERROR: Conflicting arguments: --count, --format")
         assertEquals(
             parseCommand("list-windows --all --focused --monitor mouse").errorOrNil,
-            "ERROR: Conflicting flags: --all, --focused")
+            "ERROR: --all is incompatible with --focused, --monitor")
         assertEquals(
             parseCommand("list-windows --all --focused --monitor mouse --workspace focused").errorOrNil,
-            "ERROR: Conflicting flags: --all, --focused, --workspace")
+            "ERROR: --all is incompatible with --focused, --monitor, --workspace")
         assertEquals(
             parseCommand("list-windows --all --workspace focused").errorOrNil,
-            "ERROR: Conflicting flags: --all, --workspace")
+            "ERROR: --all is incompatible with --workspace")
         assertNil(parseCommand("list-windows --monitor mouse").errorOrNil)
 
         // --json
-        assertEquals(parseCommand("list-windows --all --count --json").errorOrNil, "ERROR: Conflicting flags: --count, --json")
-        assertEquals(parseCommand("list-windows --all --format '%{right-padding}' --json").errorOrNil, "%{right-padding} interpolation variable is not allowed when --json is used")
-        assertEquals(parseCommand("list-windows --all --format '%{window-title} |' --json").errorOrNil, "Only interpolation variables and spaces are allowed in \'--format\' when \'--json\' is used")
+        assertEquals(parseCommand("list-windows --all --count --json").errorOrNil, "ERROR: Conflicting arguments: --count, --json")
+        assertEquals(parseCommand("list-windows --all --format '%{right-padding}' --json").errorOrNil, "ERROR: %{right-padding} interpolation variable is not allowed when --json is used")
+        assertEquals(parseCommand("list-windows --all --format '%{window-title} |' --json").errorOrNil, "ERROR: Only interpolation variables and spaces are allowed in \'--format\' when \'--json\' is used")
         assertNil(parseCommand("list-windows --all --format '%{window-title}' --json").errorOrNil)
     }
 

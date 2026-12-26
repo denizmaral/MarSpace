@@ -1,24 +1,40 @@
 public struct FocusCmdArgs: CmdArgs {
     /*conforms*/ public var commonState: CmdArgsCommonState
-    fileprivate init(rawArgs: StrArrSlice) { self.commonState = .init(rawArgs) }
+    init(rawArgs: StrArrSlice) { self.commonState = .init(rawArgs) }
+
+    /// What a window that is named, or counted, doesn't go with
+    private static let ofNoSingleWindow: [ArgName] = [
+        .direction, .dfsStep, .ignoreFloating, .boundaries, .boundariesAction, .failIfFullscreen, .failIfMacosNativeFullscreen, .wrapAround,
+    ]
+
     public static let parser: CmdParser<Self> = .init(
         kind: .focus,
         help: focus_help_generated,
-        flags: [
-            "--ignore-floating": falseBoolFlag(\.floatingAsTiling),
-            "--window-id": windowIdSubArgParser(),
-            "--dfs-index": singleValueSubArgParser(\.dfsIndex, "<dfs-index>", parseUInt32),
-
-            "--boundaries": ArgParser(\.rawBoundaries, upcastArgParserFun(parseBoundaries)),
-            "--boundaries-action": ArgParser(\.rawBoundariesAction, upcastArgParserFun(parseBoundariesAction)),
-            "--fail-if-fullscreen": trueBoolFlag(\.failIfFullscreen),
-            "--fail-if-macos-native-fullscreen": trueBoolFlag(\.failIfMacosNativeFullscreen),
-            "--wrap-around": trueBoolFlag(\.wrapAroundAlias),
+        arguments: [
+            .optionalPosition(
+                \.cardinalOrDfsDirection,
+                .value(.direction, .word(CardinalDirection.self)) { .direction($0) },
+                .value(.dfsStep, .word(DfsNextPrev.self)) { .dfsNextPrev($0) },
+            ),
+            .windowId,
+            .option(.dfsIndex, \.dfsIndex, .integer("<dfs-index>")),
+            .flag(.ignoreFloating, \.floatingAsTiling, sets: false),
+            .option(.boundaries, \.rawBoundaries, .word(Boundaries.self)),
+            .option(.boundariesAction, \.rawBoundariesAction, .word(WhenBoundariesCrossed.self)),
+            .flag(.failIfFullscreen, \.failIfFullscreen),
+            .flag(.failIfMacosNativeFullscreen, \.failIfMacosNativeFullscreen),
+            .flag(.wrapAround, \.wrapAroundAlias),
         ],
-        posArgs: [ArgParser(\.cardinalOrDfsDirection, upcastArgParserFun(parseCardinalOrDfsDirection))],
-        conflictingFlags: [
-            ["--wrap-around", "--boundaries-action"],
-            ["--wrap-around", "--boundaries"],
+        rules: [
+            .atLeastOne([.direction, .dfsStep, .windowId, .dfsIndex]),
+            .excludes(.windowId, ofNoSingleWindow + [.dfsIndex]),
+            .excludes(.dfsIndex, ofNoSingleWindow),
+            .atMostOne([.wrapAround, .boundariesAction]),
+            .atMostOne([.wrapAround, .boundaries]),
+            .needs(.init(.boundariesAction, [WhenBoundariesCrossed.wrapAroundAllMonitors]), .init(.boundaries, [Boundaries.allMonitorsOuterFrame])),
+            .needs(.failIfFullscreen, .direction),
+            .needs(.failIfMacosNativeFullscreen, .direction),
+            .excludes(.dfsStep, .boundaries, in: [Boundaries.allMonitorsOuterFrame]),
         ],
     )
 
@@ -41,11 +57,6 @@ public struct FocusCmdArgs: CmdArgs {
         self.windowId = windowId
     }
 
-    public init(rawArgs: StrArrSlice, dfsIndex: UInt32) {
-        self.commonState = .init(rawArgs)
-        self.dfsIndex = dfsIndex
-    }
-
     public enum Boundaries: String, CaseIterable, Equatable, Sendable {
         case workspace
         case allMonitorsOuterFrame = "all-monitors-outer-frame"
@@ -63,13 +74,6 @@ public enum FocusCmdTarget {
     case windowId(OpaqueWindowId)
     case dfsIndex(UInt32)
     case dfsRelative(DfsNextPrev)
-
-    var isDfsRelative: Bool {
-        switch self {
-            case .dfsRelative: true
-            default: false
-        }
-    }
 }
 
 extension FocusCmdArgs {
@@ -92,51 +96,5 @@ extension FocusCmdArgs {
     public var boundaries: Boundaries { rawBoundaries ?? .workspace }
     public var boundariesAction: WhenBoundariesCrossed {
         wrapAroundAlias ? .wrapAroundTheWorkspace : (rawBoundariesAction ?? .stop)
-    }
-}
-
-func parseFocusCmdArgs(_ args: StrArrSlice) -> ParsedCmd<FocusCmdArgs> {
-    return parseSpecificCmdArgs(FocusCmdArgs(rawArgs: args), args)
-        .flatMap { (raw: FocusCmdArgs) -> ParsedCmd<FocusCmdArgs> in
-            raw.boundaries == .workspace && raw.boundariesAction == .wrapAroundAllMonitors
-                ? .failure("\(raw.boundaries.rawValue) and \(raw.boundariesAction.rawValue) is an invalid combination of values")
-                : .cmd(raw)
-        }
-        .filter("Mandatory argument is missing. \(CardinalOrDfsDirection.unionLiteral), --window-id or --dfs-index is required") {
-            $0.cardinalOrDfsDirection != nil || $0.windowId != nil || $0.dfsIndex != nil
-        }
-        .filter("--window-id is incompatible with other options") {
-            $0.windowId == nil || $0 == FocusCmdArgs(rawArgs: args, windowId: $0.windowId.orDie())
-        }
-        .filter("--dfs-index is incompatible with other options") {
-            $0.dfsIndex == nil || $0 == FocusCmdArgs(rawArgs: args, dfsIndex: $0.dfsIndex.orDie())
-        }
-        .filter("--fail-if-fullscreen/--fail-if-macos-native-fullscreen require using (left|down|up|right) argument") {
-            if !$0.failIfFullscreen && !$0.failIfMacosNativeFullscreen {
-                return true
-            }
-            return switch $0.target {
-                case .direction: true
-                case .dfsIndex, .dfsRelative, .windowId: false
-            }
-        }
-        .filter("(dfs-next|dfs-prev) only supports --boundaries workspace") {
-            $0.target.isDfsRelative.implies($0.boundaries == .workspace)
-        }
-}
-
-private func parseBoundariesAction(i: SubArgParserInput) -> ParsedCliArgs<FocusCmdArgs.WhenBoundariesCrossed> {
-    if let arg = i.nonFlagArgOrNil() {
-        return .init(parseEnum(arg, FocusCmdArgs.WhenBoundariesCrossed.self), advanceBy: 1)
-    } else {
-        return .fail("<action> is mandatory", advanceBy: 0)
-    }
-}
-
-private func parseBoundaries(i: SubArgParserInput) -> ParsedCliArgs<FocusCmdArgs.Boundaries> {
-    if let arg = i.nonFlagArgOrNil() {
-        return .init(parseEnum(arg, FocusCmdArgs.Boundaries.self), advanceBy: 1)
-    } else {
-        return .fail("<boundary> is mandatory", advanceBy: 0)
     }
 }

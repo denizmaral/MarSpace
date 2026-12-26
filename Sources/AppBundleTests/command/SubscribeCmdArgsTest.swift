@@ -45,7 +45,7 @@ struct SubscribeCmdArgsTest {
             case .cmd, .help:
                 Issue.record(Comment(rawValue: "Expected failure"))
             case .failure(let err):
-                assertEquals(err, .init("ERROR: Duplicate event 'focus-changed'", 2))
+                assertEquals(err, .init("ERROR: Duplicate 'focus-changed'", 2))
         }
     }
 
@@ -55,7 +55,7 @@ struct SubscribeCmdArgsTest {
             case .cmd, .help:
                 Issue.record(Comment(rawValue: "Expected failure"))
             case .failure(let err):
-                assertEquals(err, .init("Either --all or at least one <event> must be specified", 2))
+                assertEquals(err, .init("ERROR: One of these arguments is mandatory: --all, (focus-changed|focused-monitor-changed|focused-workspace-changed|mode-changed|window-detected|binding-triggered)...", 2))
         }
     }
 
@@ -65,7 +65,7 @@ struct SubscribeCmdArgsTest {
             case .cmd, .help:
                 Issue.record(Comment(rawValue: "Expected failure"))
             case .failure(let err):
-                assertEquals(err, .init("--all conflicts with specifying individual events", 2))
+                assertEquals(err, .init("ERROR: Conflicting arguments: --all, (focus-changed|focused-monitor-changed|focused-workspace-changed|mode-changed|window-detected|binding-triggered)...", 2))
         }
     }
 }

@@ -4,19 +4,12 @@ public struct SummonWorkspaceCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: .summonWorkspace,
         help: summon_workspace_help_generated,
-        flags: [
-            "--fail-if-noop": trueBoolFlag(\.failIfNoop),
-        ],
-        posArgs: [
-            doubleDashArg(mandatory: false),
-            newMandatoryPosArgParser(\.target, parseWorkspaceName, placeholder: "<workspace>"),
+        arguments: [
+            .position(\.target, .value(.workspaceName, .workspaceName, dashes: .optional)),
+            .flag(.failIfNoop, \.failIfNoop),
         ],
     )
 
     public var target: Lateinit<WorkspaceName> = .uninitialized
     public var failIfNoop: Bool = false
-}
-
-private func parseWorkspaceName(i: PosArgParserInput) -> ParsedCliArgs<WorkspaceName> {
-    .init(WorkspaceName.parse(i.arg), advanceBy: 1)
 }

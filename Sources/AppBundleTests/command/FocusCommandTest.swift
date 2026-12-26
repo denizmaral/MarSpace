@@ -36,28 +36,28 @@ struct FocusCommandTest {
         )
         assertEquals(
             parseCommand("focus --window-id 42 --ignore-floating").errorOrNil,
-            "--window-id is incompatible with other options",
+            "ERROR: --window-id is incompatible with --ignore-floating",
         )
         assertEquals(
             parseCommand("focus --boundaries all-monitors-outer-frame dfs-next").errorOrNil,
-            "(dfs-next|dfs-prev) only supports --boundaries workspace",
+            "ERROR: (dfs-next|dfs-prev) is incompatible with --boundaries all-monitors-outer-frame",
         )
 
         assertEquals(
             parseCommand("focus --window-id 42 --wrap-around").errorOrNil,
-            "--window-id is incompatible with other options",
+            "ERROR: --window-id is incompatible with --wrap-around",
         )
         assertEquals(
             parseCommand("focus left --boundaries-action wrap-around-the-workspace --wrap-around").errorOrNil,
-            "ERROR: Conflicting flags: --boundaries-action, --wrap-around",
+            "ERROR: Conflicting arguments: --wrap-around, --boundaries-action",
         )
         assertEquals(
             parseCommand("focus dfs-next --fail-if-fullscreen").errorOrNil,
-            "--fail-if-fullscreen/--fail-if-macos-native-fullscreen require using (left|down|up|right) argument",
+            "ERROR: --fail-if-fullscreen requires (left|down|up|right)",
         )
         assertEquals(
             parseCommand("focus --fail-if-macos-native-fullscreen --window-id 42").errorOrNil,
-            "--window-id is incompatible with other options",
+            "ERROR: --window-id is incompatible with --fail-if-macos-native-fullscreen",
         )
         assertNil(parseCommand("focus --fail-if-fullscreen --fail-if-macos-native-fullscreen left").errorOrNil)
     }

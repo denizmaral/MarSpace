@@ -1,33 +1,24 @@
-import OrderedCollections
-
-let onitor = "<monitor>"
-let _monitors = "\(onitor)..."
-
 public struct ListWorkspacesCmdArgs: CmdArgs {
     /*conforms*/ public var commonState: CmdArgsCommonState
     public static let parser: CmdParser<Self> = .init(
         kind: .listWorkspaces,
         help: list_workspaces_help_generated,
-        flags: [
-            // Aliases
-            "--focused": trueBoolFlag(\.focused),
-            "--all": trueBoolFlag(\.all),
-
-            // Filtering flags
-            "--visible": boolFlag(\.filteringFlags.visible),
-            "--empty": boolFlag(\.filteringFlags.empty),
-            "--monitor": ArgParser(\.filteringFlags.onMonitors, parseMonitorIds),
-
-            // Formatting flags
-            "--format": formatParser(\._format, for: .workspace),
-            "--count": trueBoolFlag(\.outputOnlyCount),
-            "--json": trueBoolFlag(\.json),
+        arguments: [
+            .flag(.all, \.all),
+            .flag(.focused, \.focused),
+            .option(.monitor, \.filteringFlags.onMonitors, .list(of: .monitorId)),
+            .flagOrNo(.visible, \.filteringFlags.visible),
+            .flagOrNo(.empty, \.filteringFlags.empty),
+            .format(\._format, for: .workspace),
+            .flag(.count, \.outputOnlyCount),
+            .flag(.json, \.json),
         ],
-        posArgs: [],
-        conflictingFlags: [
-            ["--all", "--focused", "--monitor"],
-            ["--count", "--format"],
-            ["--count", "--json"],
+        rules: [
+            .atLeastOne([.all, .focused, .monitor]),
+            .excludes(.all, [.focused, .monitor, .visible, .empty]),
+            .excludes(.focused, [.monitor, .visible, .empty]),
+            .atMostOne([.count, .format]),
+            .atMostOne([.count, .json]),
         ],
     )
 
@@ -52,15 +43,6 @@ extension ListWorkspacesCmdArgs {
 
 func parseListWorkspacesCmdArgs(_ args: StrArrSlice) -> ParsedCmd<ListWorkspacesCmdArgs> {
     parseSpecificCmdArgs(ListWorkspacesCmdArgs(commonState: .init(args)), args)
-        .filter("Mandatory option is not specified (--all|--focused|--monitor)") { raw in
-            raw.all || raw.focused || !raw.filteringFlags.onMonitors.isEmpty
-        }
-        .filter("--all conflicts with any other \"filtering\" options") { raw in
-            raw.all.implies(raw.filteringFlags == ListWorkspacesCmdArgs.FilteringFlags())
-        }
-        .filter("--focused conflicts with all other \"filtering\" options") { raw in
-            raw.focused.implies(raw.filteringFlags == ListWorkspacesCmdArgs.FilteringFlags())
-        }
         .map { raw in
             raw.all ? raw.with(\.filteringFlags.onMonitors, [.all]).with(\.all, false) : raw
         }
@@ -71,28 +53,7 @@ func parseListWorkspacesCmdArgs(_ args: StrArrSlice) -> ParsedCmd<ListWorkspaces
                     .with(\.focused, false)
                 : raw
         }
-        .flatMap { if $0.json, let msg = getErrorIfFormatIsIncompatibleWithJson($0._format) { .failure(msg) } else { .cmd($0) } }
-}
-
-func parseMonitorIds(input: SubArgParserInput) -> ParsedCliArgs<[MonitorId]> {
-    let args = input.nonFlagArgs()
-    let possibleValues = "\(onitor) possible values: (<monitor-id>|focused|mouse|all)"
-    if args.isEmpty {
-        return .fail("\(_monitors) is mandatory. \(possibleValues)", advanceBy: args.count)
-    }
-    var monitors: [MonitorId] = []
-    var i = 0
-    for monitor in args {
-        switch Int.init(monitor) {
-            case let unwrapped?: monitors.append(.index(unwrapped - 1))
-            case _ where monitor == "mouse": monitors.append(.mouse)
-            case _ where monitor == "all": monitors.append(.all)
-            case _ where monitor == "focused": monitors.append(.focused)
-            default: return .fail("Can't parse monitor ID '\(monitor)'. \(possibleValues)", advanceBy: i + 1)
-        }
-        i += 1
-    }
-    return .succ(monitors, advanceBy: monitors.count)
+        .flatMap { if $0.json, let msg = getErrorIfFormatIsIncompatibleWithJson($0._format) { .failure([msg]) } else { .cmd($0) } }
 }
 
 public enum MonitorId: Equatable, Sendable {
@@ -100,4 +61,17 @@ public enum MonitorId: Equatable, Sendable {
     case all
     case mouse
     case index(Int)
+}
+
+extension ArgValue<MonitorId> {
+    static var monitorId: Self {
+        .init(forms: ["<monitor-id>", "focused", "mouse", "all"]) { words in
+            switch words[0] {
+                case "focused": .succ(.focused, advanceBy: 1)
+                case "mouse": .succ(.mouse, advanceBy: 1)
+                case "all": .succ(.all, advanceBy: 1)
+                default: ArgValue<Int>.integer("<monitor-id>").map { .index($0 - 1) }.read(words)
+            }
+        }
+    }
 }

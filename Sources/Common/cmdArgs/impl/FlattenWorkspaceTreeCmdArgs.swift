@@ -4,9 +4,8 @@ public struct FlattenWorkspaceTreeCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: .flattenWorkspaceTree,
         help: flatten_workspace_tree_help_generated,
-        flags: [
-            "--workspace": workspaceSubArgParser(),
+        arguments: [
+            .workspace,
         ],
-        posArgs: [],
     )
 }

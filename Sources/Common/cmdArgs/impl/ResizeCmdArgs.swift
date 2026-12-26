@@ -2,16 +2,14 @@ import CoreGraphics
 
 public struct ResizeCmdArgs: CmdArgs {
     /*conforms*/ public var commonState: CmdArgsCommonState
-    fileprivate init(rawArgs: StrArrSlice) { self.commonState = .init(rawArgs) }
+    init(rawArgs: StrArrSlice) { self.commonState = .init(rawArgs) }
     public static let parser: CmdParser<Self> = .init(
         kind: .resize,
         help: resize_help_generated,
-        flags: [
-            "--window-id": windowIdSubArgParser(),
-        ],
-        posArgs: [
-            newMandatoryPosArgParser(\.dimension, parseDimension, placeholder: "(smart|smart-opposite|width|height)"),
-            newMandatoryPosArgParser(\.units, parseUnits, placeholder: "([+|-]<number>|<share>...)"),
+        arguments: [
+            .position(\.dimension, .value(.dimension, .word(Dimension.self))),
+            .position(\.units, .value(.amount, .resizeUnits)),
+            .windowId,
         ],
     )
 
@@ -64,25 +62,18 @@ public struct ResizeCmdArgs: CmdArgs {
     }
 }
 
-func parseResizeCmdArgs(_ args: StrArrSlice) -> ParsedCmd<ResizeCmdArgs> {
-    parseSpecificCmdArgs(ResizeCmdArgs(rawArgs: args), args)
-}
-
-private func parseDimension(i: PosArgParserInput) -> ParsedCliArgs<ResizeCmdArgs.Dimension> {
-    .init(parseEnum(i.arg, ResizeCmdArgs.Dimension.self), advanceBy: 1)
-}
-
-private func parseUnits(i: PosArgParserInput) -> ParsedCliArgs<ResizeCmdArgs.Units> {
-    let args = i.nonFlagArgs()
-    if i.arg.isWrittenAsShare || args.contains(where: \.isWrittenAsShare) { return parseShares(args.isEmpty ? [i.arg] : args) }
-    return if let number = UInt(i.arg.removePrefix("+").removePrefix("-")) {
-        switch true {
-            case i.arg.starts(with: "+"): .succ(.add(number), advanceBy: 1)
-            case i.arg.starts(with: "-"): .succ(.subtract(number), advanceBy: 1)
-            default: .succ(.set(number), advanceBy: 1)
+extension ArgValue<ResizeCmdArgs.Units> {
+    fileprivate static var resizeUnits: Self {
+        .init(forms: ["[+|-]<number>", "<share>..."], mayBeNegativeNumber: true) { words in
+            let shares = words.upToTheNextFlag
+            if words[0].isWrittenAsShare || shares.contains(where: \.isWrittenAsShare) { return parseShares(shares.isEmpty ? [words[0]] : shares) }
+            guard let number = UInt(words[0].removePrefix("+").removePrefix("-")) else { return .fail("<number> argument must be a number", advanceBy: 1) }
+            return switch words[0].first {
+                case "+": .succ(.add(number), advanceBy: 1)
+                case "-": .succ(.subtract(number), advanceBy: 1)
+                default: .succ(.set(number), advanceBy: 1)
+            }
         }
-    } else {
-        .fail("<number> argument must be a number", advanceBy: 1)
     }
 }
 

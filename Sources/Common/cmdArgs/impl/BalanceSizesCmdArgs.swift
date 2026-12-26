@@ -4,9 +4,8 @@ public struct BalanceSizesCmdArgs: CmdArgs {
     public static let parser: CmdParser<Self> = .init(
         kind: .balanceSizes,
         help: balance_sizes_help_generated,
-        flags: [
-            "--workspace": workspaceSubArgParser(),
+        arguments: [
+            .workspace,
         ],
-        posArgs: [],
     )
 }

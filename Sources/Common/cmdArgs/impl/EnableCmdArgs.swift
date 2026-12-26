@@ -1,13 +1,16 @@
 public struct EnableCmdArgs: CmdArgs {
     /*conforms*/ public var commonState: CmdArgsCommonState
-    fileprivate init(rawArgs: StrArrSlice) { self.commonState = .init(rawArgs) }
+    init(rawArgs: StrArrSlice) { self.commonState = .init(rawArgs) }
     public static let parser: CmdParser<Self> = .init(
         kind: .enable,
         help: enable_help_generated,
-        flags: [
-            "--fail-if-noop": trueBoolFlag(\.failIfNoop),
+        arguments: [
+            .position(\.targetState, .value(.state, .word(State.self))),
+            .flag(.failIfNoop, \.failIfNoop),
         ],
-        posArgs: [newMandatoryPosArgParser(\.targetState, parseState, placeholder: EnableCmdArgs.State.unionLiteral)],
+        rules: [
+            .needs(.failIfNoop, .state, in: [State.on, .off]),
+        ],
     )
     public var targetState: Lateinit<State> = .uninitialized
     public var failIfNoop: Bool = false
@@ -20,13 +23,4 @@ public struct EnableCmdArgs: CmdArgs {
     public enum State: String, CaseIterable, Sendable {
         case on, off, toggle
     }
-}
-
-func parseEnableCmdArgs(_ args: StrArrSlice) -> ParsedCmd<EnableCmdArgs> {
-    return parseSpecificCmdArgs(EnableCmdArgs(rawArgs: args), args)
-        .filterNot("--fail-if-noop is incompatible with 'toggle' argument") { $0.targetState.val == .toggle && $0.failIfNoop }
-}
-
-private func parseState(i: PosArgParserInput) -> ParsedCliArgs<EnableCmdArgs.State> {
-    .init(parseEnum(i.arg, EnableCmdArgs.State.self), advanceBy: 1)
 }

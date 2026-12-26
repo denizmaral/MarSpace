@@ -13,13 +13,13 @@ struct WorkspaceCommandTest {
     @Test func testParseWorkspaceCommand() {
         testParseCommandFail("workspace my mail", msg: "ERROR: Unknown argument 'mail'", exitCode: 2)
         testParseCommandFail("workspace 'my mail'", msg: "ERROR: Whitespace characters are forbidden in workspace names", exitCode: 2)
-        assertEquals(parseCommand("workspace").errorOrNil, "ERROR: Argument '(<workspace-name>|next|prev)' is mandatory")
+        assertEquals(parseCommand("workspace").errorOrNil, "ERROR: Argument '(next|prev|<workspace-name>)' is mandatory")
         testParseSingleCommandSucc("workspace next", WorkspaceCmdArgs(target: .relative(.next)))
         testParseSingleCommandSucc("workspace --auto-back-and-forth W", WorkspaceCmdArgs(target: .direct(.parse("W").getOrDie()), autoBackAndForth: true))
-        assertEquals(parseCommand("workspace --wrap-around W").errorOrNil, "--wrapAround requires using (next|prev) argument")
-        assertEquals(parseCommand("workspace --auto-back-and-forth next").errorOrNil, "--auto-back-and-forth is incompatible with (next|prev)")
+        assertEquals(parseCommand("workspace --wrap-around W").errorOrNil, "ERROR: --wrap-around requires (next|prev)")
+        assertEquals(parseCommand("workspace --auto-back-and-forth next").errorOrNil, "ERROR: Conflicting arguments: (next|prev), --auto-back-and-forth")
         testParseSingleCommandSucc("workspace next --wrap-around", WorkspaceCmdArgs(target: .relative(.next), wrapAround: true))
-        assertEquals(parseCommand("workspace --stdin foo").errorOrNil, "--stdin and --no-stdin require using (next|prev) argument")
+        assertEquals(parseCommand("workspace --stdin foo").errorOrNil, "ERROR: --stdin requires (next|prev)")
         testParseSingleCommandSucc("workspace --stdin next", WorkspaceCmdArgs(target: .relative(.next)).with(\.commonState.explicitStdinFlag, true))
         testParseSingleCommandSucc("workspace --no-stdin next", WorkspaceCmdArgs(target: .relative(.next)).with(\.commonState.explicitStdinFlag, false))
     }
@@ -27,7 +27,7 @@ struct WorkspaceCommandTest {
     @Test func testParseDoubleDash() {
         testParseSingleCommandSucc("workspace -- foo", WorkspaceCmdArgs(target: .direct(.parse("foo").getOrDie())))
         assertEquals(parseCommand("workspace -- next").errorOrNil, "ERROR: 'next' is a reserved workspace name")
-        assertEquals(parseCommand("workspace --").errorOrNil, "ERROR: Argument \'(<workspace-name>|next|prev)\' is mandatory")
+        assertEquals(parseCommand("workspace --").errorOrNil, "ERROR: Argument \'(next|prev|<workspace-name>)\' is mandatory")
         testParseSingleCommandSucc(
             "workspace --auto-back-and-forth -- foo",
             WorkspaceCmdArgs(target: .direct(.parse("foo").getOrDie()), autoBackAndForth: true),

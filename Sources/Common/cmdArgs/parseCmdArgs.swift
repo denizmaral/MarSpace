@@ -60,26 +60,34 @@ extension CmdArgs {
     }
 }
 
+/// What the command takes. The parser reads by it, there is no other place that knows it
 public struct CmdParser<Root>: Sendable {
     let info: CmdStaticInfo
-    let flags: [String: any ArgParserProtocol<SubArgParserInput, Root, ()>]
-    let positionalArgs: [any ArgParserProtocol<PosArgParserInput, Root, PosArgParserContext>]
-    let conflictingFlags: [Set<String>]
-    let flagAllowlist: [String: Set<String>]
+    let arguments: [Argument<Root>]
+    let rules: [ArgRule]
 
-    init(
-        kind: CmdKind,
-        help: String,
-        flags: [String: any ArgParserProtocol<SubArgParserInput, Root, ()>],
-        posArgs: [any ArgParserProtocol<PosArgParserInput, Root, PosArgParserContext>],
-        conflictingFlags: [Set<String>] = [],
-        flagAllowlist: [String: Set<String>] = [:],
-    ) {
+    init(kind: CmdKind, help: String, arguments: [Argument<Root>] = [], rules: [ArgRule] = []) {
         self.info = CmdStaticInfo(help: help, kind: kind)
-        self.flags = flags
-        self.positionalArgs = posArgs
-        self.conflictingFlags = conflictingFlags
-        self.flagAllowlist = flagAllowlist
+        self.arguments = arguments
+        self.rules = rules
+    }
+
+    func named(_ word: String) -> NamedArgument<Root>? {
+        for case .named(let argument) in arguments where argument.name.rawValue == word || argument.otherSpelling == word { return argument }
+        return nil
+    }
+
+    var positions: [Position<Root>] {
+        arguments.compactMap { if case .position(let position) = $0 { position } else { nil } }
+    }
+
+    var requiredNames: [ArgName] {
+        arguments.compactMap { if case .named(let argument) = $0, argument.isRequired { argument.name } else { nil } }
+    }
+
+    /// As the texts call it: a flag by its name, a positional argument by what can be written there
+    func label(of name: ArgName) -> String {
+        positions.lazy.flatMap(\.alternatives).first { $0.name == name }?.value.placeholder ?? name.rawValue
     }
 }
 

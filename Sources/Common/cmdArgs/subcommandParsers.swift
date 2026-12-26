@@ -16,7 +16,7 @@ struct SubCommandParser<T: CmdArgs>: SubCommandParserProtocol, Sendable {
         _parse = parser
     }
 
-    init(_ raw: @escaping @Sendable (StrArrSlice) -> T) {
-        _parse = { args in parseSpecificCmdArgs(raw(args), args) }
+    init(_ raw: @escaping @Sendable (StrArrSlice) -> T, rules: @escaping @Sendable @autoclosure () -> [ArgRule] = T.parser.rules) {
+        _parse = { args in parseSpecificCmdArgs(raw(args), args, rules: rules()) }
     }
 }

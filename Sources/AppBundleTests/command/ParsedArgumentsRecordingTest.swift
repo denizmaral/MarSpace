@@ -17,7 +17,7 @@ struct ParsedArgumentsRecordingTest {
         #expect(lines.count > CmdKind.allCases.count) // A file without lines would pass
         let differences = lines.compactMap { line -> String? in
             let answer = Self.record(Self.commandLine(of: line))
-            return answer == line || !line.contains(Self.separator) ? nil : "recorded: \(line)\n     now: \(answer)"
+            return Self.withoutText(answer) == Self.withoutText(line) || !line.contains(Self.separator) ? nil : "recorded: \(line)\n     now: \(answer)"
         }
         #expect(differences.isEmpty, "\(differences.count) of \(lines.count) differ:\n\(differences.prefix(40).joined(separator: "\n"))")
     }
@@ -34,8 +34,20 @@ struct ParsedArgumentsRecordingTest {
         Issue.record("Recorded \(missing.count) new command lines and \(unanswered.count) without an answer in \(Self.file.path): check them and commit them")
     }
 
+    /// The texts of the refusals change with the declarations, and are recorded anew after them
+    private static func withoutText(_ line: String) -> String { line.replacing(#/( => refused \(\d+\)).*/#) { String($0.output.1) } }
+
     private static func recordedLines() throws -> [String] { try String(contentsOf: file, encoding: .utf8).split(separator: "\n").map(String.init) }
     private static func commandLine(of line: String) -> String { line.range(of: separator).map { String(line[..<$0.lowerBound]) } ?? line }
+
+    /// The recording says nothing about a rule that no line runs into. One that names an argument which the command doesn't have is found here too: it never refuses
+    @Test func testEveryRuleRefusesARecordedLine() throws {
+        let lines = try Self.recordedLines().map { Self.commandLine(of: $0).split(separator: " ").map(String.init).slice }
+        for (name, parser) in subcommandParsers.sorted(by: { $0.key < $1.key }) {
+            let ofTheCommand = lines.filter { $0.first == name }.map { $0.slice(1...).orDie() }
+            #expect(try parser.rulesWithoutALine(ofTheCommand) == [], "\(name)")
+        }
+    }
 
     private static func record(_ commandLine: String) -> String {
         let answer = switch parseCmdArgs(commandLine.split(separator: " ").map(String.init).slice) {
@@ -85,10 +97,20 @@ private func isLeftOut(_ value: Any) -> Bool {
     }
 }
 
+extension Argument {
+    fileprivate var named: NamedArgument<Root>? {
+        switch self {
+            case .named(let argument): argument
+            case .position: nil
+        }
+    }
+}
+
 extension SubCommandParserProtocol {
     fileprivate func commandLines(_ name: String) -> [String] {
         let kind = T.info.kind
-        let flags = T.parser.flags.keys.sorted() + (kind == .listWindows ? ["--app-id"] : []) // An older spelling
+        let named = T.parser.arguments.compactMap(\.named)
+        let flags = named.map(\.name.rawValue).sorted() + named.compactMap(\.otherSpelling)
         let positions = CommandLines.positionalArgs(of: kind)
         var lines: [String] = []
         let alone: [String] = flags.flatMap { flag in CommandLines.values(of: flag).map { "\(flag) \($0)" } }
@@ -109,6 +131,13 @@ extension SubCommandParserProtocol {
         }
         var seen: Set<String> = []
         return lines.map { "\(name) \($0)".split(separator: " ").joined(separator: " ") }.filter { seen.insert($0).inserted }
+    }
+
+    fileprivate func rulesWithoutALine(_ lines: [StrArrSlice]) throws -> [String] {
+        let args = try #require(lines.lazy.compactMap { _parse($0).cmdOrNil }.first) // Which one doesn't matter, the rules look at the words
+        return T.parser.rules.filter { rule in
+            !lines.contains { parseSpecificCmdArgs(args, $0, rules: []).cmdOrNil != nil && parseSpecificCmdArgs(args, $0, rules: [rule]).cmdOrNil == nil }
+        }.map { "\($0)" }
     }
 }
 
