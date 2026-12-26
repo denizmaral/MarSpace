@@ -40,7 +40,8 @@ swift run -c release ReleaseTool publish --notes <file> --codesign-identity <id>
 it. It needs what `generate.sh` needs, and a committed tree. `publish` builds and makes the GitHub release with the disk
 image: only of `origin/main`, only a newer version (`MARKETING_VERSION` in `xcode/project.yml`), and only signed so that
 the latest release accepts it as its update. The identity must be a Developer ID Application certificate: the release has
-the hardened runtime and is notarized. `--dry-run` does everything but create the release.
+the hardened runtime and is notarized. `--dry-run` does everything but create the release. (0.0.8 was published by hand without
+them, `dev-docs/auto-update.md`, decision 4.)
 
 `--notary-profile` names credentials in the keychain, stored once with
 `xcrun notarytool store-credentials <name>`.
