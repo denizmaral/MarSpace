@@ -68,8 +68,3 @@ enum ArgName: String, Sendable {
     case variable
     case workspaceName
 }
-
-extension [ArgName] {
-    /// How the lists are printed, whatever is in them
-    static let ofTheOutput: Self = [.format, .count, .json]
-}

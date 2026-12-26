@@ -41,25 +41,12 @@ struct ListWindowsCommand: Command {
             }
         }
 
-        if args.outputOnlyCount {
-            return .succ(io.out("\(windows.count)"))
-        } else {
-            guard var _list = try? await WindowWithPrefetchedTitle.resolveWindows(windows, for: args.format) else { return .fail(io.err(bugPrompt())) }
-            _list = _list.filter { $0.window.isBound }
-            _list = _list.sortedBy([{ $0.window.app.name ?? "" }, { $0.title ?? "" }])
-
-            let list = _list.map { AeroObj.window($0) }
-            if args.json {
-                return switch list.formatToJson(args.format, ignoreRightPaddingVar: args._format.isEmpty) {
-                    case .success(let json): .succ(io.out(json))
-                    case .failure(let msg): .fail(io.err(msg))
-                }
-            } else {
-                return switch list.format(args.format) {
-                    case .success(let lines): .succ(io.out(lines))
-                    case .failure(let msg): .fail(io.err(msg.map(\.description).joinErrors()))
-                }
+        return await args.print(count: windows.count, io) {
+            guard let resolved = try? await WindowWithPrefetchedTitle.resolveWindows(windows, for: args.format) else {
+                io.err(bugPrompt())
+                return nil
             }
+            return resolved.filter { $0.window.isBound }.sortedBy([{ $0.window.app.name ?? "" }, { $0.title ?? "" }]).map(AeroObj.window)
         }
     }
 }
