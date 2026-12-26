@@ -57,6 +57,7 @@ func parseSpecificCmdArgs<T: CmdArgs>(_ raw: T, _ args: StrArrSlice, rules: [Arg
     if errors.isEmpty, let violation = rules.lazy.compactMap({ $0.violation(by: given, declared: parser.names, label: parser.label) }).first {
         errors.append(violation)
     }
+    raw.commonState.given = .init(given)
     return errors.isEmpty ? .cmd(raw) : .failure(errors)
 }
 

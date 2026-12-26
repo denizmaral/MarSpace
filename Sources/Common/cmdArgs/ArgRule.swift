@@ -1,6 +1,7 @@
 /// What the arguments of a command need of each other. Checked once all of them are read (`parseSpecificCmdArgs`)
 enum ArgRule: Equatable, Sendable {
-    case atLeastOne([ArgName])
+    /// - Parameter agentsMean: what is given for an agent that gives none of them. nil: it's refused like everybody else
+    case atLeastOne([ArgName], agentsMean: Given? = nil)
     case atMostOne([ArgName])
     /// The first one can't do without the second one
     case needs(Given, Given)
@@ -44,7 +45,7 @@ extension ArgRule {
             return argument.name.rawValue.isCliDashFlag ? "\(argument.name.rawValue) \(values)" : values
         }
         switch self {
-            case .atLeastOne(let names):
+            case .atLeastOne(let names, _):
                 return names.contains { given[$0] != nil } ? nil : "One of these arguments is mandatory: \(names.map(label).joined(separator: ", "))"
             case .atMostOne(let names):
                 let conflicting = names.filter { given[$0] != nil }

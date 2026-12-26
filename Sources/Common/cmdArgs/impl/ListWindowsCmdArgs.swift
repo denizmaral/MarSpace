@@ -10,7 +10,7 @@ public struct ListWindowsCmdArgs: ListCmdArgs {
         kind: .listWindows,
         help: list_windows_help_generated,
         arguments: [
-            .flag(.all, \.allAlias),
+            .flag(.all, \.allAlias, role: .alias),
             .flag(.focused, \.filteringFlags.focused),
             .option(.monitor, \.filteringFlags.monitors, .list(of: .monitorId)),
             .option(.workspace, \.filteringFlags.workspaces, .list(of: .workspaceFilter)),
@@ -18,7 +18,7 @@ public struct ListWindowsCmdArgs: ListCmdArgs {
             .option(.appBundleId, \.filteringFlags.appIdFilter, .text("<app-bundle-id>"), otherSpelling: "--app-id"),
         ] + Argument.output,
         rules: [
-            .atLeastOne([.all, .focused, .monitor, .workspace]),
+            .atLeastOne([.all, .focused, .monitor, .workspace], agentsMean: .allMonitors),
             .alone(.all, except: .ofTheOutput, hint: "'--monitor all' lists the same windows and goes with other filters"),
             .alone(.focused, except: .ofTheOutput),
         ] + .ofTheOutput,

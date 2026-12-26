@@ -42,9 +42,9 @@ struct TestCommand: Command {
                 Int64(rhs).toResult("Can't convert String \(rhs.singleQuoted) to Int").map { rhs in lhs == rhs }
             case (.int, .matchesRegex):
                 .failure(incompatibleLhsAndOperatorMsg)
-            case (.string(let lhs), .equals):
+            case (.string(let lhs), .equals), (.missing(let lhs), .equals):
                 .success(lhs == rhs)
-            case (.string(let lhs), .matchesRegex):
+            case (.string(let lhs), .matchesRegex), (.missing(let lhs), .matchesRegex):
                 CaseInsensitiveRegex.new(rhs).map { rhs in lhs.contains(caseInsensitiveRegex: rhs) }
         }
 

@@ -83,7 +83,7 @@ private func recordedText(of value: Any) -> String {
 }
 
 private func isLeftOut(_ value: Any) -> Bool {
-    if value is EquatableNoop<StrArrSlice> { return true } // The command line itself
+    if value is EquatableNoop<StrArrSlice> || value is EquatableNoop<GivenArgs> { return true } // The command line itself
     if let state = value as? CmdArgsCommonState { return state == CmdArgsCommonState([]) }
     if let bool = value as? Bool { return !bool && !(Mirror(reflecting: value).displayStyle == .optional) }
     let mirror = Mirror(reflecting: value)
@@ -105,7 +105,8 @@ extension Argument {
 extension ArgRule {
     fileprivate var names: [ArgName] {
         switch self {
-            case .atLeastOne(let names), .atMostOne(let names): names
+            case .atLeastOne(let names, let agentsMean): names + [agentsMean?.name].filterNotNil()
+            case .atMostOne(let names): names
             case .needs(let argument, let other), .excludes(let argument, let other): [argument.name, other.name]
             case .alone(let name, let exceptions, _): [name] + exceptions
             case .single(let name, let other): [name, other]

@@ -83,6 +83,37 @@ public enum FormatVar: RawRepresentable, Equatable, CaseIterable, Sendable {
     }
 }
 
+public enum ValueType: String, Sendable {
+    case bool = "Bool"
+    case int = "Int"
+    case string = "String"
+}
+
+extension FormatVar {
+    public var type: ValueType {
+        switch self {
+            case .window(.windowId), .window(.windowIdNative), .app(.appPid), .monitor(.monitorId_oneBased), .monitor(.monitorAppKitNsScreenScreensId): .int
+            case .window(.windowIsFullscreen), .workspace(.workspaceFocused), .workspace(.workspaceVisible), .monitor(.monitorIsMain): .bool
+            case .window(.windowTitle), .window(.windowLayout), .window(.windowParentContainerLayout), .workspace(.workspaceName),
+                 .workspace(.workspaceRootContainerLayout), .workspace(.workspaceLayout), .app(.appBundleId), .app(.appName), .app(.appExecPath), .app(.appBundlePath),
+                 .monitor(.monitorName): .string
+        }
+    }
+
+    /// Whether an object can be without it
+    public func canBeMissing(in object: AeroObjKind) -> Bool {
+        switch self {
+            case .window(.windowId), .window(.windowTitle), .window(.windowIsFullscreen), .app(.appPid): false
+            // A popup has no place in the layout
+            case .window(.windowIdNative), .window(.windowLayout), .window(.windowParentContainerLayout): true
+            case .app(.appBundleId), .app(.appName), .app(.appExecPath), .app(.appBundlePath): true
+            case .monitor(.monitorId_oneBased): true
+            // A window can be on no workspace, and so on no monitor
+            case .workspace, .monitor(.monitorAppKitNsScreenScreensId), .monitor(.monitorName), .monitor(.monitorIsMain): object == .window
+        }
+    }
+}
+
 public enum PlainInterVar: String, CaseIterable, Sendable, Equatable {
     case rightPadding = "right-padding"
     case newline = "newline"
@@ -146,7 +177,7 @@ public func getAvailableInterVars(for kind: AeroObjKind) -> [String] {
 }
 
 /// Those that a format of such an object can have: its own and those of what it belongs to
-func formatVars(of kind: AeroObjKind) -> [FormatVar] {
+public func formatVars(of kind: AeroObjKind) -> [FormatVar] {
     switch kind {
         case .app: FormatVar.AppFormatVar.allCases.map(FormatVar.app)
         case .monitor: FormatVar.MonitorFormatVar.allCases.map(FormatVar.monitor)

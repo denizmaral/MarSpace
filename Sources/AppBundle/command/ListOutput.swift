@@ -7,7 +7,7 @@ extension ListCmdArgs {
         if outputOnlyCount { return .succ(io.out("\(count)")) }
         guard let objects = await objects() else { return .fail }
         if json {
-            return switch objects.formatToJson(format, ignoreRightPaddingVar: _format.isEmpty) {
+            return switch objects.formatToJson(format, ignoreRightPaddingVar: _format.isEmpty, missingValuesAreNull: commonState.missingValuesAreNull) {
                 case .success(let json): .succ(io.out(json))
                 case .failure(let message): .fail(io.err(message))
             }

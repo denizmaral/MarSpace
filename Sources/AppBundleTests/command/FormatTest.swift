@@ -160,9 +160,9 @@ struct FormatTest {
     }
 
     @Test func testPrimitiveKindRawValues() {
-        assertEquals(Primitive.Kind.bool.rawValue, "Bool")
-        assertEquals(Primitive.Kind.int.rawValue, "Int")
-        assertEquals(Primitive.Kind.string.rawValue, "String")
+        assertEquals(ValueType.bool.rawValue, "Bool")
+        assertEquals(ValueType.int.rawValue, "Int")
+        assertEquals(ValueType.string.rawValue, "String")
     }
 
     @Test func testExpandWindowIdAndIsFullscreen() {
@@ -478,5 +478,44 @@ struct FormatTest {
             "window-is-fullscreen": Primitive.bool(false),
         ]])
         assertSucc(result, expected.orDie())
+    }
+
+    /// What the variables say about themselves is what they are, for each kind of object: agents are told it before they ask
+    @Test func testTheVariablesAreOfTheirType() {
+        let window = TestWindow.new(id: 1, parent: Workspace.get(byName: name).rootTilingContainer)
+        let objects: [AeroObj] = [.window(.forTest(window: window, title: "title")), .workspace(Workspace.get(byName: name)), .app(TestApp.shared), .monitor(mainMonitorInfo)]
+        #expect(Set(objects.map(\.kind)) == Set(AeroObjKind.allCases))
+        for object in objects {
+            for variable in formatVars(of: object.kind) where variable != .window(.windowIdNative) { // Only of a window of macOS
+                guard case .success(let value) = variable.expandFormatVar(obj: object) else {
+                    Issue.record("\(object.kind) has no \(variable.rawValue)")
+                    continue
+                }
+                #expect(value.isMissing ? variable.canBeMissing(in: object.kind) : value.kind == variable.type, "\(object.kind) \(variable.rawValue)")
+            }
+        }
+    }
+
+    @Test func testAMissingValueIsNullForAgentsOnly() {
+        let popup = TestWindow.new(id: 1, parent: macosPopupWindowsContainer)
+        let objects = [AeroObj.window(.forTest(window: popup, title: nil))]
+        let format: [InterToken<InterVar>] = [.interVar(.formatVar(.window(.windowLayout))), .interVar(.formatVar(.workspace(.workspaceName)))]
+        assertSucc(objects.format(format), ["NULL-WINDOW-LAYOUTNULL-WORKSPACE"])
+        assertSucc(objects.formatToJson(format, ignoreRightPaddingVar: true), """
+            [
+              {
+                "window-layout" : "NULL-WINDOW-LAYOUT",
+                "workspace" : "NULL-WORKSPACE"
+              }
+            ]
+            """)
+        assertSucc(objects.formatToJson(format, ignoreRightPaddingVar: true, missingValuesAreNull: true), """
+            [
+              {
+                "window-layout" : null,
+                "workspace" : null
+              }
+            ]
+            """)
     }
 }
