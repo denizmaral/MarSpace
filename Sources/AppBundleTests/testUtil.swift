@@ -58,6 +58,7 @@ func setUpWorkspacesForTests() {
     config.animatesScrolling = false // The frames are where they go right away
 
     workspaceLayoutMemories = [:]
+    resetClosedWindowsCache() // The windows of another test have the same ids
     mouseLocationForTest = .zero
 
     // Don't create any bindings and workspaces for tests

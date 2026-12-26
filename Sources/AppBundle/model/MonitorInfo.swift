@@ -33,8 +33,9 @@ protocol MonitorInfo: AeroAny {
 /// Which display it is, also after it was unplugged and plugged in again, and wherever its screen is then
 enum DisplayId: Hashable {
     case uuid(String)
-    /// Without a UUID of its own (another screen may have the same one): known as long as it's connected
-    case connection(CGDirectDisplayID)
+    /// Without a UUID of its own (another screen may have the same one): known as long as it's connected. `MonitorNodes` numbers the connections, and a
+    /// number never comes back: macOS gives its id of a display to another one, so nobody could tell them apart by that
+    case connection(Int)
 
     /// It's the same display when it's connected again
     var isLasting: Bool {
@@ -45,15 +46,16 @@ enum DisplayId: Hashable {
     }
 
     /// Asks the window server. For the nodes, when the screens change (see ``MonitorNodes``)
-    init(_ cgDisplayId: CGDirectDisplayID) {
+    /// - Returns: nil if the display has no UUID
+    init?(uuidOf cgDisplayId: CGDirectDisplayID) {
         if cgDisplayId == kCGNullDirectDisplay { // No display. macOS has a UUID for that too
-            self = .connection(cgDisplayId)
+            return nil
         } else if isUnitTest { // A test asks nothing of the Mac that it runs on
             self = .uuid("test display \(cgDisplayId)")
         } else if let uuid = unsafe CGDisplayCreateUUIDFromDisplayID(cgDisplayId)?.takeRetainedValue(), let string = CFUUIDCreateString(nil, uuid) {
             self = .uuid(string as String)
         } else {
-            self = .connection(cgDisplayId)
+            return nil
         }
     }
 }

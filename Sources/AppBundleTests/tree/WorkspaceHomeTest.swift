@@ -189,7 +189,7 @@ struct WorkspaceHomeTest {
         let name = try #require(shown(2))
         try await settle()
         assertEquals(shown(2), name)
-        assertEquals(Workspace.get(byName: name).home, DisplayId(2))
+        assertEquals(Workspace.get(byName: name).home, DisplayId(uuidOf: 2))
         assertEquals(main.home, nil)
     }
 
@@ -312,10 +312,23 @@ struct WorkspaceHomeTest {
         try await settle()
         assertEquals(display(of: "a"), unknown)
         connect(1, 2)
-        assertEquals(a.home, nil)
+        assertEquals(display(of: "a"), 1)
         connect(1, 2, unknown)
         try await settle()
         assertEquals(display(of: "a"), 1)
+    }
+
+    /// macOS has no other name for them than that there is no name: each one keeps its workspaces, also when another monitor comes
+    @Test func testTwoDisplaysWithoutAnIdentity() async throws {
+        let unknown = kCGNullDirectDisplay
+        connect(1, unknown, unknown)
+        let screens = globalSortedMonitorInfos
+        #expect(screens[1].takeWorkspace(a))
+        #expect(screens[2].takeWorkspace(b))
+        connect(1, unknown, unknown, 2)
+        try await settle()
+        assertEquals([a, b].map(\.workspaceMonitorInfo.position), [screens[1], screens[2]].map(\.position))
+        assertEquals(shown(2).map { ["a", "b"].contains($0) }, false)
     }
 
     // MARK: The lock screen
@@ -344,6 +357,26 @@ struct WorkspaceHomeTest {
         assertEquals([display(of: "a"), display(of: "b")], [2, 2])
         assertEquals(shown(2), "main") // Nobody put it anywhere, it has the focus, and this is the main monitor now
         assertEquals([1, 2, 3].map { Window.get(byId: $0)?.nodeWorkspace?.name }, ["a", "b", "main"])
+    }
+
+    /// A display without an identity goes while the screen is locked. macOS gives its id to the next one, which gets nothing of it
+    @Test(arguments: [false, true])
+    func testADisplayWithoutAnIdentityGoesWhileTheScreenIsLocked(isReplaced: Bool) async throws {
+        config.persistentWorkspaces = []
+        let unknown = kCGNullDirectDisplay
+        connect(1, unknown)
+        #expect(put(a, on: unknown))
+        #expect(main.focusWorkspace())
+        try await settle()
+        try await lock {
+            connect(1)
+            try await settle()
+            if isReplaced { connect(1, unknown) }
+        }
+        assertEquals([display(of: "a"), display(of: "b"), display(of: "main")], [1, 1, 1])
+        connect(1, unknown) // Also not later
+        try await settle()
+        assertEquals([display(of: "a"), display(of: "b"), display(of: "main")], [1, 1, 1])
     }
 
     /// While the screen is locked, MarSpace sees no window. Afterwards they are new windows for it, on the workspace that has the focus
