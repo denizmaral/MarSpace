@@ -12,7 +12,8 @@ protocol Command: AeroAny, Equatable, Sendable {
     var shouldResetClosedWindowsCache: Bool { get }
 
     /// The command only reads the model (it doesn't change the tree, the focus, windows or the config).
-    /// Read-only commands skip layout and the follow-up refresh session. See ``runLightSession(_:_:readOnly:body:)``
+    /// Read-only commands skip the refresh of the model (see ``Shell/run(_:_:)``), layout and the follow-up refresh session. See
+    /// ``runLightSession(_:_:readOnly:body:)``
     var isReadOnly: Bool { get }
 }
 
