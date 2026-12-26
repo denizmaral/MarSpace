@@ -77,10 +77,6 @@ extension TreeNode {
         }
     }
 
-    var mostRecentWindowRecursive: Window? {
-        self as? Window ?? mostRecentChild?.mostRecentWindowRecursive
-    }
-
     var anyLeafWindowRecursive: Window? {
         if let window = self as? Window {
             return window

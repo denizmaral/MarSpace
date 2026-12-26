@@ -73,6 +73,36 @@ struct FocusAfterCloseTest {
         assertEquals(TestApp.shared.focusedWindow, next)
     }
 
+    /// The only floating window closes: its container is empty, and was the last one that had the focus. The tile that was used last gets it, also in a column
+    @Test func testTheOnlyFloatingWindowGivesTheFocusToTheTileThatWasUsedLast() {
+        let workspace = Workspace.get(byName: "a")
+        TestWindow.new(id: 1, parent: workspace.rootTilingContainer)
+        let column = TilingContainer.newVTiles(parent: workspace.rootTilingContainer, adaptiveWeight: 1)
+        let last = TestWindow.new(id: 2, parent: column)
+        TestWindow.new(id: 3, parent: column)
+        let closing = TestWindow.new(id: 4, parent: workspace.floatingWindowsContainer)
+        assertEquals(last.focusWindow(), true)
+        assertEquals(closing.focusWindow(), true)
+        let parent = closing.unbindAsClosed().parent
+        moveFocusAfterClose(closedWindowParent: parent, closedWindowPid: otherAppPid, isClosedWindowAppRunning: true, frontmost: FrontmostHistory(pid: otherAppPid))
+        assertEquals(globalFocus.windowOrNil, last)
+        assertEquals(TestApp.shared.focusedWindow, last)
+    }
+
+    /// A window that opens then goes next to that tile, not to the end of the workspace
+    @Test func testANewWindowAfterTheOnlyFloatingWindowOpensNextToTheTileThatWasUsedLast() {
+        let workspace = Workspace.get(byName: "a")
+        let last = TestWindow.new(id: 1, parent: workspace.rootTilingContainer)
+        TestWindow.new(id: 2, parent: workspace.rootTilingContainer)
+        let closing = TestWindow.new(id: 3, parent: workspace.floatingWindowsContainer)
+        let new = TestWindow.new(id: 4, parent: Workspace.get(byName: "b").rootTilingContainer)
+        assertEquals(last.focusWindow(), true)
+        assertEquals(closing.focusWindow(), true)
+        _ = closing.unbindAsClosed()
+        new.bindAsNewTilingWindow(to: workspace)
+        assertEquals(workspace.rootTilingContainer.layoutDescription, .h_tiles([.window(1), .window(4), .window(2)]))
+    }
+
     /// A window of the focused workspace closed while another app is frontmost (the user switched to it, the session
     /// hasn't seen it yet): MarSpace doesn't activate the next window of the workspace, it would take the focus from that app
     @Test func testAWindowThatClosesWhileAnotherAppIsFrontmostActivatesNothing() {
