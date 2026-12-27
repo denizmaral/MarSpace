@@ -19,8 +19,8 @@ move the windows, and the second one takes the path of the socket.
 - **A lock of the kernel** (`fcntl`) on `<app id>.lock` in the folder of the settings (`AppFolder`). No question to the socket: that exists only once the permission is given, a MarSpace that hangs doesn't answer, and two that
   start together both find nobody. The kernel gives the lock back however the process ended, and names the holder (300 of 300 trials each), so nothing stale is read. With the app id, since the debug app runs beside the
   release on purpose. Not in `/tmp` or the caches, which macOS empties.
-- **One that is quitting is waited for**, 3 s: `terminationTimeout` for the windows and a second for the settings and an update (measured: 0.2 s for all of it, 1 ms to remove an update that wasn't asked for). A script that restarts
-  MarSpace doesn't wait, and one has to be there in the end.
+- **One that is quitting is waited for**, 3 s: `terminationTimeout` for the windows and a second for the settings and an update (measured once, 2026-12-27: 184 ms for a whole quit with
+  an update; 1 ms to remove an update that wasn't asked for; saving the settings isn't measured yet, it logs its time). A script that restarts MarSpace doesn't wait, and one has to be there in the end.
 - **So every refused copy waits, also when the other one isn't quitting.** The two can't be told apart safely. The one that quits could mark it with a second lock, but only once it has begun: a `kill` or a "Quit" that it hasn't
   taken yet, because it's busy, can't be seen from outside. To wait in vain costs 3 s of somebody who opens a second copy. To be wrong the other way leaves the user without MarSpace.
 - **The refused copy** (`RefusedCopy`) ends with exit code 2 and says on the standard error output which process runs.
