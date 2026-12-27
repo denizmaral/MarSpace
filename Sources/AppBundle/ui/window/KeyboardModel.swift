@@ -45,6 +45,9 @@ final class KeyboardModel {
         self.pauseHotkeys = pauseHotkeys
     }
 
+    /// The monitor belongs to the app, not to this model: without its end it would keep every key of the app, and the shortcuts would stay off
+    isolated deinit { if recording != nil { stopListening() } }
+
     /// The main one once the chosen one is gone (it was removed, or its making was undone)
     var mode: String { store.settings.modes.contains { $0.name == chosenMode } ? chosenMode : mainModeId }
 
@@ -165,9 +168,13 @@ final class KeyboardModel {
 
     func stopRecording() {
         guard recording != nil else { return }
+        recording = nil
+        stopListening()
+    }
+
+    private func stopListening() {
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil
-        recording = nil
         pauseHotkeys(false)
     }
 }
