@@ -31,7 +31,7 @@ public func askRunningApp(_ request: AgentRequest) async -> Result<ServerAnswer,
 extension AppFailure {
     init(_ error: ServerConnection.OpenError, isAppRunning: Bool) {
         switch error {
-            case .refused(let message): self.init(message, reason: "refusedToConnect")
+            case .refused(let message): self.init(Self.needsTheUser + message, reason: "refusedToConnect")
             case .system(let system) where !error.nobodyListens:
                 self.init("The connection to \(aeroSpaceAppName) failed. If it fails again, tell the user the reason", system, reason: "notConnected")
             case .system(let error):
