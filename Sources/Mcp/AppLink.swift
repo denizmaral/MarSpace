@@ -32,6 +32,8 @@ extension AppFailure {
     init(_ error: ServerConnection.OpenError, isAppRunning: Bool) {
         switch error {
             case .refused(let message): self.init(message, reason: "refusedToConnect")
+            case .system(let system) where !error.nobodyListens:
+                self.init("The connection to \(aeroSpaceAppName) failed. If it fails again, tell the user the reason", system, reason: "notConnected")
             case .system(let error):
                 let what = isAppRunning
                     ? "\(aeroSpaceAppName) isn't ready. It may be starting, or waiting for the user to allow it to control windows"

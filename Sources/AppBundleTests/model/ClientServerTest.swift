@@ -303,6 +303,20 @@ struct ClientServerTest {
         #expect(await errorOfOpening(place) == .ECONNREFUSED)
     }
 
+    /// The debug app turns the installed one off while it runs. Only that none is running needs no word
+    @Test func testWhyTheInstalledAppIsNotTurnedOff() async throws {
+        let place = try Place()
+        defer { place.remove() }
+        #expect(await whyNotTurned(.off, serverAt: place.path) == nil)
+        let server = try await place.startAndWait()
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: place.folder.path)
+        #expect(await whyNotTurned(.off, serverAt: place.path) == POSIXError(.EACCES).localizedDescription)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: place.folder.path)
+        server.cancel()
+        try await Self.wait { server.state == .cancelled }
+        #expect(await whyNotTurned(.off, serverAt: place.path) == nil)
+    }
+
     private func errorOfOpening(_ place: Place) async -> POSIXErrorCode? {
         if case .failure(.system(let error)) = await ServerConnection.open(at: place.path) { error.code } else { nil }
     }

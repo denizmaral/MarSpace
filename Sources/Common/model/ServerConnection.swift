@@ -71,6 +71,14 @@ public struct ServerConnection: Sendable {
         /// It's what `marspace` says while MarSpace isn't running
         case system(POSIXError)
         case refused(String)
+
+        /// There is no socket, or the one who made it has ended without removing it. Every other error says nothing about whether MarSpace runs
+        public var nobodyListens: Bool {
+            switch self {
+                case .system(let error): error.code == .ENOENT || error.code == .ECONNREFUSED
+                case .refused: false
+            }
+        }
     }
 
     public enum RequestError: Error {
