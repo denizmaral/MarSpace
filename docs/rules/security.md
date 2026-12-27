@@ -5,6 +5,9 @@ paths:
   - "Sources/AppBundle/command/**"
   - "Sources/AppBundle/settings/SettingsRepository.swift"
   - "Sources/Common/util/**"
+  - "Sources/Common/model/**"
+  - "Sources/AppBundle/agents/**"
+  - "Sources/Mcp/**"
   - "Sources/Cli/**"
 ---
 
@@ -13,7 +16,7 @@ paths:
 - What another app answers (the accessibility API) is checked where it's read, and is no value if it isn't what was asked for: never `check`, `die`, a range or an `Int(_:)` of it. Evidence:
   every app could end MarSpace with a size that is a string (`BatchedAxReadTest.testAFrameOfAnotherTypeIsNoFrame`).
 - Every user of the Mac can make a file in `/tmp`, before MarSpace does. Files are in a folder of the user, and what has to be in `/tmp` (the socket, which other clients know) is
-  asked for its owner. Evidence: `ClientServerTest.testTheClientSendsNothingToTheServerOfAnotherUser`, `ReportTest`.
+  asked for its owner. Evidence: `ClientServerTest.testTheClientDoesntConnectToTheServerOfAnotherUser`, `testTheClientAsksWhoIsAtTheOtherEnd`, `ReportTest`.
 - The system log isn't only the user's. The ids of windows and the names of apps, workspaces and commands may be there. The title of a window and the arguments of a command may not: a
   session is named by `SessionName`, never by its event. Evidence: `SessionQueueTest.testTheSessionThatFollowsACommandHasOnlyItsNameInTheLog`, where a second place that made such a name by itself was missed.
 - The report of an error (`bugPrompt`) asks to be posted as a public issue, and the message with which the process ends (`fatalError`) is in the system log too, the Swift runtime writes it
