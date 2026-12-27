@@ -325,7 +325,8 @@ how many, the check its HTTP status. An error above the limit of the step:
 | `.swap` | 100 ms | 0.4 to 0.6 ms measured |
 
 The relaunched app logs the time from the swap until the windows are arranged again (`RestartClock`, in the user defaults: a new version doesn't get to know it
-from its arguments, they are frozen, and so is the key); its limit comes from the live measurement.
+from its arguments, they are frozen, and so is the key). An error above 5 s (`RestartClock.limit`): 0.8 s was measured, but only once, and macOS opening the app is in it. Above it something
+held the start up, e.g. a question of macOS or the permission that is gone.
 
 ## Parts
 

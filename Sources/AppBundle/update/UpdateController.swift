@@ -221,12 +221,21 @@ extension UpdateController.System {
 /// its arguments: what an old version says to a new one is frozen. So is the key, which one version writes and the next one reads
 enum RestartClock {
     private static let key = "swappedForUpdateAt"
+    /// 0.8 s measured (once: 0.0.8, 9 windows), and macOS opens the app in it, which takes longer on a busy Mac. Later than this, something held it up: macOS had a question about
+    /// the app, or the permission to control the windows is gone
+    private static let limit: Duration = .seconds(5)
 
     fileprivate static func start() { UserDefaults.standard.set(Date.now, forKey: key) }
 
     static func stop() {
         guard let start = UserDefaults.standard.object(forKey: key) as? Date else { return }
         UserDefaults.standard.removeObject(forKey: key)
-        updateLogger.notice("back after the restart for an update: ms=\(Int(Date.now.timeIntervalSince(start) * 1000))")
+        let duration = Duration.seconds(Date.now.timeIntervalSince(start))
+        let message = "back after the restart for an update: ms=\(duration.milliseconds)"
+        if duration > limit {
+            updateLogger.error("slow: \(message, privacy: .public)")
+        } else {
+            updateLogger.notice("\(message, privacy: .public)")
+        }
     }
 }
