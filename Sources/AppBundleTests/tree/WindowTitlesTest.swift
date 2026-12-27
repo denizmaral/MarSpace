@@ -1,5 +1,6 @@
 @testable import AppBundle
 import Common
+import Darwin
 import Testing
 
 /// The title of a window is asked from its app. A list goes on without the ones that don't come in time, a decision waits
@@ -62,12 +63,21 @@ struct WindowTitlesTest {
 
     /// The deadline is about one question
     @Test func testAnAppWithManyWindowsIsNotTakenForAHungOne() async throws {
-        let app = TestApp(pid: 1)
+        let app = TestApp(pid: 1, deadline: .seconds(1)) // It doesn't hang: a busy Mac has the time between an answer and the deadline
         let workspace = Workspace.get(byName: "a")
         let windows = (1 ... 8).map { TestWindow.new(id: OpaqueWindowId($0), parent: workspace.rootTilingContainer, app: app) }
-        app.beforeATitleForTest = { try await Task.sleep(for: .milliseconds(20)) } // Together longer than the deadline
+        app.beforeATitleForTest = { try await Task.sleep(for: .milliseconds(150)) } // Together longer than the deadline
         assertEquals(try await app.titles(of: windows.map(\.windowId)).count, 8)
         assertEquals(app.answers.isDegraded, false)
+    }
+
+    /// Of the app that all tests share: the main thread is busy for longer than the deadline of an app that hangs
+    @Test func testABusyMainThreadCostsNoTitles() async {
+        TestWindow.new(id: 1, parent: Workspace.get(byName: "a").rootTilingContainer)
+        TestApp.shared.beforeATitleForTest = { usleep(300_000) }
+        defer { TestApp.shared.beforeATitleForTest = nil }
+        assertEquals(await list("%{window-title}"), ["TestWindow(1)"])
+        assertEquals(TestApp.shared.answers.isDegraded, false)
     }
 
     @Test func testAListWithoutTitlesAsksNoApp() async {

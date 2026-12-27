@@ -8,11 +8,15 @@ final class TestApp: AbstractApp {
     let execPath: String? = nil
     let name: String?
     let bundleUrl: URL?
+    private let deadline: Duration
+    /// The app of all tests that aren't about one. It answers at once, so only a busy main thread can make it late, and an app that misses its deadline once has no titles in all the tests
+    /// that come after it: it has more time than any test takes. An app that hangs is one of the test's own
     @MainActor
-    static let shared = TestApp(pid: 0)
+    static let shared = TestApp(pid: 0, deadline: .seconds(60))
 
     /// Another app than ``shared``: every pid once at a time
-    init(pid: Int32, name: String? = nil, bundleUrl: URL? = nil) {
+    init(pid: Int32, name: String? = nil, bundleUrl: URL? = nil, deadline: Duration = .milliseconds(100)) {
+        self.deadline = deadline
         self.pid = pid
         self.rawAppBundleId = "com.denizmaral.MarSpace.test-app"
         self.name = name ?? rawAppBundleId
@@ -21,7 +25,7 @@ final class TestApp: AbstractApp {
 
     /// The apps that don't answer are those of this app, not of the engine that all tests share
     @MainActor private(set) lazy var answers = AppAnswers(
-        pid: pid, engine: EngineState(), deadline: .milliseconds(100), appName: { "test" }, probe: { _ in }, didRecover: {},
+        pid: pid, engine: EngineState(), deadline: deadline, appName: { "test" }, probe: { _ in }, didRecover: {},
     )
 
     var _windows: [Window] = []
