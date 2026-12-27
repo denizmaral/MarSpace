@@ -578,6 +578,8 @@ final class MacApp: AbstractApp {
         appName: { [weak self] in self.map { $0.name ?? "pid \($0.pid)" } ?? "an app that quit" },
         probe: { [weak self] pause in self?.startProbe(after: pause) },
         didRecover: { [pid] in scheduleCancellableCompleteRefreshSession(.appAnswered, scope: .app(pid)) },
+        isAlive: { [pid] in isProcessAlive(pid) },
+        end: { [weak self] in await self?.destroy() },
     )
 
     /// The apps that launched and weren't registered within ``answerDeadline`` (their accessibility subscriptions): a
@@ -596,15 +598,7 @@ final class MacApp: AbstractApp {
         _ request: @escaping @MainActor @Sendable (MacApp) async throws -> T,
     ) async throws -> T {
         let app = MainActorRef(self)
-        return try await answers.answer(cm, orElse: { fallback(self) }) {
-            do {
-                return try await request(app.value)
-            } catch let reason as NoAnswer {
-                // It ended, and macOS didn't say so yet (`NSRunningApplication.isTerminated`): its windows go now. An app that is still ending keeps them until then
-                if !isProcessAlive(app.value.pid) { await app.value.destroy() }
-                throw reason
-            }
-        }
+        return try await answers.answer(cm, orElse: { fallback(self) }) { try await request(app.value) }
     }
 
     /// The request that missed the deadline waits behind the job that the app is busy with: a probe after it tells when

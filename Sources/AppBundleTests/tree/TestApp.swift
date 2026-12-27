@@ -72,3 +72,18 @@ final class TestApp: AbstractApp {
         return window.titleForTest ?? window.description
     }
 }
+
+extension AppAnswers {
+    /// The process of the app exists all the time
+    convenience init(
+        pid: pid_t,
+        engine: EngineState,
+        deadline: Duration,
+        appName: @escaping () -> String,
+        now: @escaping () -> ContinuousClock.Instant = { .now },
+        probe: @escaping (_ pause: Duration) -> Void,
+        didRecover: @escaping () -> Void,
+    ) {
+        self.init(pid: pid, engine: engine, deadline: deadline, appName: appName, now: now, probe: probe, didRecover: didRecover, isAlive: { true }, end: {})
+    }
+}
