@@ -123,55 +123,55 @@ enum Action: Codable, Sendable, Hashable {
         /// The window gets its own macOS Space (the green window button)
         case macOSNative
 
-        var command: String { self == .marSpace ? "fullscreen" : "macos-native-fullscreen" }
+        fileprivate var command: CmdKind { self == .marSpace ? .fullscreen : .macosNativeFullscreen }
     }
 
-    /// The command and its arguments, as the CLI takes them (not quoted). Empty for a custom command line
-    private var words: [String] {
+    /// The command and its arguments, as the CLI takes them (not quoted). nil: a custom command line
+    private var invocation: (command: CmdKind, arguments: [String])? {
         switch self {
-            case .focus(let direction): ["focus", "--boundaries", FocusCmdArgs.Boundaries.allMonitorsOuterFrame.rawValue, direction.rawValue]
-            case .cycleFocus(let step): ["focus", "--boundaries-action", "wrap-around-the-workspace", step.dfsDirection.rawValue]
-            case .focusBackAndForth: ["focus-back-and-forth"]
-            case .focusMonitor(let step): ["focus-monitor", "--wrap-around", step.rawValue]
-            case .move(let direction): ["move", "--boundaries", MoveCmdArgs.Boundaries.allMonitorsOuterFrame.rawValue, direction.rawValue]
-            case .swap(let direction): ["swap", direction.rawValue]
-            case .joinWith(let direction): ["join-with", direction.rawValue]
+            case .focus(let direction): (.focus, ["--boundaries", FocusCmdArgs.Boundaries.allMonitorsOuterFrame.rawValue, direction.rawValue])
+            case .cycleFocus(let step): (.focus, ["--boundaries-action", "wrap-around-the-workspace", step.dfsDirection.rawValue])
+            case .focusBackAndForth: (.focusBackAndForth, [])
+            case .focusMonitor(let step): (.focusMonitor, ["--wrap-around", step.rawValue])
+            case .move(let direction): (.move, ["--boundaries", MoveCmdArgs.Boundaries.allMonitorsOuterFrame.rawValue, direction.rawValue])
+            case .swap(let direction): (.swap, [direction.rawValue])
+            case .joinWith(let direction): (.joinWith, [direction.rawValue])
             case .resize(let dimension, let amount):
                 switch amount {
-                    case .add(let value): ["resize", dimension.rawValue, "+\(value)"]
-                    case .subtract(let value): ["resize", dimension.rawValue, "-\(value)"]
-                    case .set(let value): ["resize", dimension.rawValue, "\(value)"]
+                    case .add(let value): (.resize, [dimension.rawValue, "+\(value)"])
+                    case .subtract(let value): (.resize, [dimension.rawValue, "-\(value)"])
+                    case .set(let value): (.resize, [dimension.rawValue, "\(value)"])
                 }
-            case .resizeThrough(let dimension, let shares): ["resize", dimension.rawValue] + shares.map(\.share.text)
+            case .resizeThrough(let dimension, let shares): (.resize, [dimension.rawValue] + shares.map(\.share.text))
             case .moveWindowToMonitor(let step, let follows):
-                ["move-node-to-monitor", "--wrap-around"] + (follows ? ["--focus-follows-window"] : []) + [step.rawValue]
-            case .workspace(let name): ["workspace", name]
-            case .toggleWorkspace(let name): ["workspace", "--auto-back-and-forth", name]
-            case .workspaceBackAndForth: ["workspace-back-and-forth"]
-            case .moveWindowToWorkspace(let name): ["move-node-to-workspace", name]
-            case .moveWindowToWorkspaceAndFollow(let name): ["move-node-to-workspace", "--focus-follows-window", name]
-            case .summonWorkspace(let name): ["summon-workspace", name]
+                (.moveNodeToMonitor, ["--wrap-around"] + (follows ? ["--focus-follows-window"] : []) + [step.rawValue])
+            case .workspace(let name): (.workspace, [name])
+            case .toggleWorkspace(let name): (.workspace, ["--auto-back-and-forth", name])
+            case .workspaceBackAndForth: (.workspaceBackAndForth, [])
+            case .moveWindowToWorkspace(let name): (.moveNodeToWorkspace, [name])
+            case .moveWindowToWorkspaceAndFollow(let name): (.moveNodeToWorkspace, ["--focus-follows-window", name])
+            case .summonWorkspace(let name): (.summonWorkspace, [name])
             case .moveWorkspaceToMonitor(let step, let wrapAround):
-                wrapAround ? ["move-workspace-to-monitor", "--wrap-around", step.rawValue] : ["move-workspace-to-monitor", step.rawValue]
-            case .layout(let options): ["layout"] + options.map(\.rawValue)
-            case .workspaceLayout(let layouts): ["workspace-layout"] + layouts.map(\.rawValue)
-            case .fullscreen(let kind): [kind.command]
-            case .enterFullscreen(let kind): [kind.command, "on"]
-            case .exitFullscreen(let kind): [kind.command, "off"]
-            case .pin(let state): state == .toggle ? ["pin"] : ["pin", state.rawValue]
-            case .popOut(let state): state == .toggle ? ["pop-out"] : ["pop-out", state.rawValue]
-            case .flattenWorkspaceTree: ["flatten-workspace-tree"]
-            case .tileFloatingWindows: ["tile-floating-windows"]
-            case .balanceSizes: ["balance-sizes"]
-            case .minimizeWindow: ["macos-native-minimize"]
-            case .closeWindow: ["close"]
-            case .closeAllWindowsButCurrent: ["close-all-windows-but-current"]
-            case .enterMode(let name): ["mode", name]
-            case .reloadSettings: ["reload-config"]
-            case .search: ["search"]
-            case .moveMouse(let target): ["move-mouse", target.rawValue]
-            case .volume(let step): ["volume", step.rawValue]
-            case .custom: []
+                (.moveWorkspaceToMonitor, (wrapAround ? ["--wrap-around"] : []) + [step.rawValue])
+            case .layout(let options): (.layout, options.map(\.rawValue))
+            case .workspaceLayout(let layouts): (.workspaceLayout, layouts.map(\.rawValue))
+            case .fullscreen(let kind): (kind.command, [])
+            case .enterFullscreen(let kind): (kind.command, ["on"])
+            case .exitFullscreen(let kind): (kind.command, ["off"])
+            case .pin(let state): (.pin, state == .toggle ? [] : [state.rawValue])
+            case .popOut(let state): (.popOut, state == .toggle ? [] : [state.rawValue])
+            case .flattenWorkspaceTree: (.flattenWorkspaceTree, [])
+            case .tileFloatingWindows: (.tileFloatingWindows, [])
+            case .balanceSizes: (.balanceSizes, [])
+            case .minimizeWindow: (.macosNativeMinimize, [])
+            case .closeWindow: (.close, [])
+            case .closeAllWindowsButCurrent: (.closeAllWindowsButCurrent, [])
+            case .enterMode(let name): (.mode, [name])
+            case .reloadSettings: (.reloadConfig, [])
+            case .search: (.search, [])
+            case .moveMouse(let target): (.moveMouse, [target.rawValue])
+            case .volume(let step): (.volume, [step.rawValue])
+            case .custom: nil
         }
     }
 
@@ -195,11 +195,11 @@ enum Action: Codable, Sendable, Hashable {
     /// The command line of the action: shown in the window of MarSpace, and where a custom command line starts from
     var commandLine: String {
         if case .custom(let line) = self { return line }
-        let line = words.joinArgs()
+        let line = invocation.map { ([$0.command.rawValue] + $0.arguments).joinArgs() } ?? ""
         return attemptedFirst.map { "\($0.commandLine) || \(line)" } ?? line
     }
 
-    /// The engine command. A typed action builds it from its values, nothing is parsed; its words are kept for what the
+    /// The engine command. A typed action builds it from its values, nothing is parsed; its arguments are kept for what the
     /// command prints (e.g. `marspace config`). A custom command line is parsed
     @MainActor var command: ParsedCmd<Shell<any Command>> {
         guard let first = attemptedFirst?.command else { return ownCommand }
@@ -207,7 +207,7 @@ enum Action: Codable, Sendable, Hashable {
     }
 
     @MainActor private var ownCommand: ParsedCmd<Shell<any Command>> {
-        let rawArgs = Array(words.dropFirst())
+        let rawArgs = invocation?.arguments ?? []
         let args: any CmdArgs
         switch self {
             case .focus(let direction):
