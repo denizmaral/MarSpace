@@ -7,13 +7,14 @@ import Testing
 struct AppLinkTest {
     private static let notReady = "\(aeroSpaceAppName) isn't ready. It may be starting, or waiting for the user to allow it to control windows"
     private static let notConnected = "The connection to \(aeroSpaceAppName) failed. If it fails again, tell the user the reason"
+    private static let needsTheUser = "Only the user can solve this. "
     private static let refusal = "/tmp/m.sock belongs to another user of this Mac (502): it isn't the socket of your MarSpace. Nothing was sent to it"
 
     @Test(arguments: [
         (.system(POSIXError(.ENOENT)), false, "\(aeroSpaceAppName) isn't running. Ask the user to open it", "notRunning errno=2"),
         (.system(POSIXError(.ECONNREFUSED)), true, notReady, "notReady errno=61"),
         (.system(POSIXError(.EACCES)), true, notConnected, "notConnected errno=13"), (.system(POSIXError(.EACCES)), false, notConnected, "notConnected errno=13"),
-        (.refused(refusal), true, refusal, "refusedToConnect"), (.refused(refusal), false, refusal, "refusedToConnect"),
+        (.refused(refusal), true, needsTheUser + refusal, "refusedToConnect"), (.refused(refusal), false, needsTheUser + refusal, "refusedToConnect"),
     ] as [(ServerConnection.OpenError, Bool, String, String)])
     func testNoConnection(error: ServerConnection.OpenError, isAppRunning: Bool, text: String, reason: String) {
         let failure = AppFailure(error, isAppRunning: isAppRunning)
@@ -35,7 +36,7 @@ struct AppLinkTest {
         #expect(later.contains("asksTheUser"))
         let error = try #require(ServerConnection.answer(in: Data(later.utf8)).failureOrNil)
         let failure = AppFailure(error)
-        #expect(failure.text.hasPrefix("Only the user can solve this. This marspace is older than the \(aeroSpaceAppName) that runs."))
+        #expect(failure.text.hasPrefix("\(Self.needsTheUser)This marspace is older than the \(aeroSpaceAppName) that runs."))
         #expect(failure.text.contains("that program has to be restarted"))
         #expect(failure.reason == "notAnAnswer bytes=\(later.utf8.count)")
     }
