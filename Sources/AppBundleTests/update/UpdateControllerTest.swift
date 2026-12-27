@@ -360,12 +360,11 @@ struct UpdateNotificationTest {
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         var titles: [String] = []
-        var opened = 0
         func run(_ answer: Result<Bool, any Error> = .success(true)) -> UpdateNotification {
             UpdateNotification(defaults: defaults, post: { title, _ in
                 if try answer.get() { titles.append(title) }
                 return try answer.get()
-            }, open: { opened += 1 })
+            })
         }
         // macOS shows none, or the user doesn't allow it yet: it wasn't told
         await run(.failure(CocoaError(.featureUnsupported))).tell(UpdateWorld.release("1.0.1"))
@@ -375,9 +374,6 @@ struct UpdateNotificationTest {
         await run().tell(UpdateWorld.release("1.0.1"))
         await run().tell(UpdateWorld.release("1.0.2"))
         assertEquals(titles, ["\(aeroSpaceAppName) 1.0.1 is available", "\(aeroSpaceAppName) 1.0.2 is available"])
-        assertEquals(opened, 0)
-        run().wasClicked()
-        assertEquals(opened, 1)
     }
 }
 
