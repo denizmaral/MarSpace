@@ -15,12 +15,13 @@ END {
     print (count == 0 ? "" : "\n    ") "]),"
 }
 
-function read(line,    file, included) {
+function read(line,    file, included, found) {
     if (line ~ /^include::/) {
         file = line
         sub(/^include::(\.\/)?/, "", file)
         sub(/\[.*$/, "", file)
-        while ((getline included < (folder "/" file)) > 0) read(included)
+        while ((found = (getline included < (folder "/" file))) > 0) read(included)
+        if (found < 0) { print command ": can't read " folder "/" file > "/dev/stderr"; exit 1 }
         close(folder "/" file)
     } else if (line ~ /^--[a-z-]+.*::( |$)/) {
         match(line, /^--[a-z-]+/)
