@@ -34,7 +34,7 @@ struct SettingsDecodingTest {
         // Inside a value (an enum and its payload: a color, an action, a monitor), everything is the value
         let values = [
             "appearance.focusBorder.color.", "automation.afterStartup.0.", "automation.onFocusChanged.0.", "automation.onFocusedMonitorChanged.0.",
-            "automation.onModeChanged.0.", "modes.0.shortcuts.0.actions.0.", "windowRules.0.actions.0.", "workspaces.monitorAssignments.0.monitors.0.",
+            "automation.onModeChanged.0.", "general.agentAccess.", "modes.0.shortcuts.0.actions.0.", "windowRules.0.actions.0.", "workspaces.monitorAssignments.0.monitors.0.",
         ]
         assertEquals(required.filter { path in !values.contains { path.hasPrefix($0) } }, [
             "modes.0.name", "modes.0.shortcuts.0.chord", "modes.0.shortcuts.0.chord.keyCode", "modes.0.shortcuts.0.chord.modifiers",

@@ -212,7 +212,7 @@ private enum CommandLines {
             case .volume: ["up", "down", "mute-toggle", "mute-on", "mute-off", "set 0", "set 100", "set 101", "set -1", "set nothing", "set", "up down", "nothing"]
             case .workspaceLayout: ["tiling", "tiling scrolling floating", "nothing", "tiling nothing", "nothing tiling"]
             case .balanceSizes, .close, .closeAllWindowsButCurrent, .config, .debugWindows, .execAndForget, ._false, .flattenWorkspaceTree, .focusBackAndForth, .listApps,
-                 .listExecEnvVars, .listModes, .listMonitors, .listWindows, .listWorkspaces, .macosNativeMinimize, .reloadConfig, .search, .tileFloatingWindows, ._true,
+                 .listExecEnvVars, .listModes, .listMonitors, .listWindows, .listWorkspaces, .macosNativeMinimize, .mcp, .reloadConfig, .search, .tileFloatingWindows, ._true,
                  .workspaceBackAndForth:
                 ["nothing"]
         }

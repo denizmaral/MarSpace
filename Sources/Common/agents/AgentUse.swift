@@ -30,6 +30,7 @@ extension CmdKind {
             case .eval: .never("it runs other commands")
             case .execAndForget: .never("it runs any program")
             case .listExecEnvVars: .never("the variables can have secrets")
+            case .mcp: .never("it's what they use already")
             case .reloadConfig: .never("the settings apply at once")
             case .search: .never("it takes the keyboard")
             case .split: .never("the normalization of the tiles takes it back")
@@ -51,5 +52,5 @@ public enum AgentAccess: Codable, CaseIterable, Equatable, Sendable {
     }
 
     /// Whether there is a level that allows it: those are the tools, whatever the user chose. A refusal says where to choose
-    static func canAllow(_ use: AgentUse) -> Bool { allCases.contains { $0.allows(use) } }
+    public static func canAllow(_ use: AgentUse) -> Bool { allCases.contains { $0.allows(use) } }
 }

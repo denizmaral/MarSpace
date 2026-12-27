@@ -17,7 +17,7 @@ struct AgentCallTest {
         #expect(names { $0 == .shortcuts } == ["config", "list-modes", "mode", "run-callback", "trigger-binding"])
         #expect(names { $0 == .listen } == ["subscribe"])
         #expect(names { if case .never = $0 { true } else { false } } == [
-            "close-all-windows-but-current", "debug-windows", "echo", "enable", "eval", "exec-and-forget", "false", "list-exec-env-vars", "reload-config",
+            "close-all-windows-but-current", "debug-windows", "echo", "enable", "eval", "exec-and-forget", "false", "list-exec-env-vars", "mcp", "reload-config",
             "search", "split", "test", "test-not", "true",
         ])
         #expect(AgentCall.all.map(\.command.rawValue) == names { $0 == .look })

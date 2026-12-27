@@ -100,11 +100,15 @@ extension ServerAnswer {
         self.init(exitCode: exitCode, stdout: stdout, stderr: stderr, serverVersionAndHash: versionAndHash)
     }
 
-    fileprivate static func refusal(_ reason: String) -> Self { Self(EXIT_CODE_TWO, stderr: reason) }
+    static func refusal(_ reason: String) -> Self { Self(EXIT_CODE_TWO, stderr: reason) }
 }
+
+let serverIsDisabled = "\(aeroSpaceAppName) server is disabled and doesn't accept commands. You can use '\(cliName) enable on' to enable the server"
 
 /// Everything between a request and its answer, without the socket
 func reply(to request: ClientRequest) async -> ServerReply {
+    // Before everything else: what an agent asks for goes no other way
+    if let agent = request.agent { return .answer(await answer(to: agent)) }
     // Handle subscribe before parseCommand (subscribe doesn't have a Command impl)
     if request.args.first == "subscribe" {
         return switch parseSubscribeCmdArgs(request.args.slice(1...).orDie()) {
@@ -115,15 +119,14 @@ func reply(to request: ClientRequest) async -> ServerReply {
     }
     let parsedCmd = parseCommand(request.args)
     guard let token: RunSessionGuard = await .isServerEnabled(orIsEnableCommand: parsedCmd.cmdOrNil) else {
-        return .answer(.refusal(
-            "\(aeroSpaceAppName) server is disabled and doesn't accept commands. You can use '\(cliName) enable on' to enable the server",
-        ))
+        return .answer(.refusal(serverIsDisabled))
     }
     switch parsedCmd {
         case .help(let help): return .answer(ServerAnswer(EXIT_CODE_ZERO, stdout: help))
         case .failure(let err): return .answer(ServerAnswer(err.exitCode, stderr: err.msg))
         case .cmd(let command):
-            var answer = await run(command, request, token)
+            let env = CmdEnv(windowId: request.windowId.flattenOptional(), workspaceName: request.workspace.flattenOptional())
+            var answer = await run(command, env, stdin: request.stdin, token)
             if request.windowId == nil || request.workspace == nil {
                 answer.stderr += "\n\nThe client has sent an incomplete JSON request. 'windowId' or/and 'workspace' fields are missing. Please forward your AEROSPACE_WINDOW_ID and AEROSPACE_WORKSPACE environment variables to these JSON fields. If the appropriate environment variables are empty, pass explicit 'null' in the JSON."
             }
@@ -131,11 +134,10 @@ func reply(to request: ClientRequest) async -> ServerReply {
     }
 }
 
-private func run(_ command: any Command, _ request: ClientRequest, _ token: RunSessionGuard) async -> ServerAnswer {
+func run(_ command: any Command, _ env: CmdEnv, stdin: String, _ token: RunSessionGuard) async -> ServerAnswer {
     await Result {
         try await runLightSession(.socketServer(command.args), token, readOnly: command.isReadOnly) { () throws in
-            let env = CmdEnv.init(windowId: request.windowId.flattenOptional(), workspaceName: request.workspace.flattenOptional())
-            let result = await command.run(env, CmdStdin(request.stdin))
+            let result = await command.run(env, CmdStdin(stdin))
             return ServerAnswer(result.exitCode.rawValue, stdout: result.stdout.joined(separator: "\n"), stderr: result.stderr.joined(separator: "\n"))
         }
     }

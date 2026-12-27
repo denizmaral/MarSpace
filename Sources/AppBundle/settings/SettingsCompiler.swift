@@ -17,6 +17,7 @@ extension Settings {
 
         config.startAtLogin = general.startAtLogin
         config.updatePolicy = general.updates
+        config.agentAccess = general.agentAccess
         config.focusFollowsMouse = general.focusFollowsMouse
         config.newWindowPlacement = general.newWindowPlacement
         config.newDialogOnHiddenWorkspace = general.newDialogOnHiddenWorkspace

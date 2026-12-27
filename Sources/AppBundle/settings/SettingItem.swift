@@ -13,6 +13,7 @@ enum SettingItem: CaseIterable {
     case columnWidth, columnsFillTheScreen, centersFocusedColumn, animateScrolling, trackpad, trackpadModifier, trackpadDirection
     case monitorAssignments
     case startAtLogin, unhideApps, updates
+    case agents
     case shortcuts, workspaceShortcuts
     case windowRules, automation
 
@@ -46,6 +47,7 @@ enum SettingItem: CaseIterable {
             case .startAtLogin: "Open at login"
             case .unhideApps: "Unhide hidden apps"
             case .updates: "New versions"
+            case .agents: "What agents can do"
             case .shortcuts: "Shortcuts"
             case .workspaceShortcuts: "Shortcuts of the workspaces"
             case .windowRules: "When a window opens"
@@ -69,6 +71,7 @@ enum SettingItem: CaseIterable {
             case .trackpadModifier: "Without the key, the apps get the two fingers"
             case .unhideApps: "Apps hidden with ⌘H come back right away"
             case .updates: "Asks GitHub, without a word about you or your Mac. Nothing is installed without a click"
+            case .agents: "Such as Claude. They see your windows with their titles, which are often names of documents, web pages and mails"
             default: nil
         }
     }
@@ -111,6 +114,7 @@ enum SettingItem: CaseIterable {
             case .startAtLogin: .toggle(\.general.startAtLogin)
             case .unhideApps: .toggle(\.general.automaticallyUnhideMacosHiddenApps)
             case .updates: .updates(SettingChoice(\.general.updates, UpdatePolicy.allCases.map { ($0, $0.title) }))
+            case .agents: .agents(SettingChoice(\.general.agentAccess, AgentAccess.allCases.map { ($0, $0.title) }))
             case .shortcuts, .workspaceShortcuts, .windowRules, .automation: .itsPlace
         }
     }
@@ -126,6 +130,7 @@ enum SettingItem: CaseIterable {
             case .columnWidth, .columnsFillTheScreen, .centersFocusedColumn, .animateScrolling, .trackpad, .trackpadModifier, .trackpadDirection: .scrolling
             case .monitorAssignments: .monitors
             case .startAtLogin, .unhideApps, .updates: .marSpace
+            case .agents: .agents
             case .shortcuts, .workspaceShortcuts: .shortcuts
             case .windowRules, .automation: .rules
         }
@@ -150,7 +155,7 @@ enum SettingItem: CaseIterable {
 @MainActor
 enum SettingSection: CaseIterable {
     case gaps, focusedWindow
-    case newWindows, focus, dragging, workspaces, scrolling, monitors, marSpace
+    case newWindows, focus, dragging, workspaces, scrolling, monitors, agents, marSpace
     case shortcuts
     case rules
 
@@ -164,6 +169,7 @@ enum SettingSection: CaseIterable {
             case .workspaces: "Workspaces"
             case .scrolling: "Scrolling workspaces"
             case .monitors: "Monitors"
+            case .agents: "AI agents"
             case .marSpace: aeroSpaceAppName
             case .shortcuts: "Shortcuts"
             case .rules: "Rules"
@@ -173,7 +179,7 @@ enum SettingSection: CaseIterable {
     var place: WindowPlace {
         switch self {
             case .gaps, .focusedWindow: .look
-            case .newWindows, .focus, .dragging, .workspaces, .scrolling, .monitors, .marSpace: .behavior
+            case .newWindows, .focus, .dragging, .workspaces, .scrolling, .monitors, .agents, .marSpace: .behavior
             case .shortcuts: .shortcuts
             case .rules: .rules
         }
@@ -191,6 +197,8 @@ enum SettingControl {
     case choice(SettingChoice)
     /// With what is known about the next version
     case updates(SettingChoice)
+    /// With what an agent needs to connect
+    case agents(SettingChoice)
     case placement(WritableKeyPath<Settings, NewWindowPlacement>)
     case color(WritableKeyPath<Settings, BorderColor>)
     case persistentWorkspaces
@@ -276,6 +284,15 @@ extension DefaultContainerOrientation: CaseIterable {
             case .auto: "Automatic"
             case .horizontal: "Beside each other"
             case .vertical: "Above each other"
+        }
+    }
+}
+
+extension AgentAccess {
+    var title: String {
+        switch self {
+            case .off: "Nothing"
+            case .look: "Look"
         }
     }
 }
