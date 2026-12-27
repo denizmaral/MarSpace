@@ -35,6 +35,15 @@ enum AxAnswer<T> {
 
     /// For who does the same with every answer that isn't one
     var value: T? { if case .value(let value) = self { value } else { nil } }
+
+    /// What goes on being true without an answer: `known`, what MarSpace knew before. Only then: an app that has answered that there is nothing isn't contradicted
+    func value(orKnown known: () -> T?) -> T? {
+        switch self {
+            case .value(let value): value
+            case .noAnswer: known()
+            case .noValue, .gone: nil
+        }
+    }
 }
 
 extension AxAnswer: Sendable where T: Sendable {}
@@ -69,10 +78,18 @@ final class NoAnswers: Sendable {
     }
 
     /// Every answer that is read passes here
-    static func note<T>(_ answer: AxAnswer<T>) -> AxAnswer<T> {
+    /// - Parameter question: the names of the attributes. For the log: the first one without an answer ends what the whole job is about, so an app that never answers one of them can be told from one that hangs
+    static func note<T>(_ answer: AxAnswer<T>, to question: @autoclosure () -> String) -> AxAnswer<T> {
         if case .noAnswer(let reason) = answer {
             AxStats.record(.noAnswer)
-            job?.first.withLock { $0 = $0 ?? reason }
+            let isFirst = job?.first.withLock { first in
+                defer { first = first ?? reason }
+                return first == nil
+            }
+            if isFirst == true {
+                let question = question()
+                perfLogger.notice("no answer (\(String(describing: reason), privacy: .public)) to \(question, privacy: .public)")
+            }
         }
         return answer
     }

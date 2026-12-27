@@ -305,11 +305,7 @@ final class MacApp: AbstractApp {
     private func ask<T: Sendable>(
         _ windowId: OpaqueWindowId, _ cm: CancellationMode, orElse known: @MainActor (Window) -> T?, _ question: @Sendable @escaping (AXUIElement) -> AxAnswer<T>,
     ) async throws -> T? {
-        switch try await withWindow(windowId, cm, { window, _ in question(window) }) {
-            case .value(let value): value
-            case .noAnswer: Window.get(byId: windowId).flatMap(known)
-            case .noValue, .gone, nil: nil
-        }
+        try await withWindow(windowId, cm) { window, _ in question(window) }?.value(orKnown: { Window.get(byId: windowId).flatMap(known) })
     }
 
     /// What a popup is by now: a window or a dialog. nil: still a popup, also while there is no answer. It's asked again by the next session
@@ -732,7 +728,8 @@ private struct AxWindowSource: NativeWindowSource {
 
     /// The focus in a sheet is the focus of its window
     func focused() throws -> WindowIdAndAxUiElement? { try NoAnswers.none { axApp.focusedWindowOfApp.map { ($0.windowId, $0.ax.cast) } }.get() }
-    /// Also none of the ids of its windows is without an answer: a window would be missing
+    /// All or nothing: also none of the ids of its windows is without an answer, a window would be missing. So one window that never says its id puts the whole app aside, unlike a question about
+    /// one window (`MacApp.ask`). No app is known that does this; the log says which question it was (``NoAnswers/note(_:to:)``)
     func listed() throws -> [WindowIdAndAxUiElement] { try NoAnswers.none { axApp.get(Ax.windowsAttr) ?? [] }.get() }
     func exists(_ window: AxWindow) -> Bool { window.ax.isStillAWindow }
 

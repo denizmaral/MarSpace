@@ -123,6 +123,23 @@ struct BatchedAxReadTest {
         #expect(throws: NoAnswer.notReached) { if case .noAnswer(let reason) = readAxRect(of: hung) { throw reason } }
     }
 
+    /// The window stays in the Dock, or in fullscreen, while nothing is known, by the function that `MacApp` asks with. An app that has answered is believed
+    @Test func testWithoutAnAnswerAWindowStaysInItsNativeState() {
+        let workspace = Workspace.get(byName: "a")
+        let minimized = TestWindow.new(id: 1, parent: macosMinimizedWindowsContainer)
+        let fullscreen = TestWindow.new(id: 2, parent: workspace.macOsNativeFullscreenWindowsContainer)
+        let tile = TestWindow.new(id: 3, parent: workspace.rootTilingContainer)
+        for (window, known) in [(minimized, MacosWindowNativeState.nativeMinimized), (fullscreen, .nativeFullscreen), (tile, .normal)] {
+            for error in [AXError.cannotComplete, .apiDisabled] {
+                assertEquals(nativeState(of: FailingAxElement(error: error)).value(orKnown: { window.nativeStateAsKnown }), known)
+            }
+            for error in [AXError.invalidUIElement, .attributeUnsupported, .success] {
+                assertEquals(nativeState(of: FailingAxElement(error: error)).value(orKnown: { window.nativeStateAsKnown }), nil)
+            }
+            assertEquals(nativeState(of: CountingAxElement([kAXMinimizedAttribute: false])).value(orKnown: { window.nativeStateAsKnown }), .normal)
+        }
+    }
+
     /// What a closed window says was measured on macOS 27.2 on 2026-12-27: `illegalArgument`. An app that isn't reached hasn't closed its windows
     @Test(arguments: [(AXError.cannotComplete, true), (.apiDisabled, true), (.illegalArgument, false), (.invalidUIElement, false), (.success, false)])
     func testAWindowExistsUntilItsAppSaysOtherwise(_ error: AXError, _ exists: Bool) {
