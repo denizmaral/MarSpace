@@ -36,26 +36,6 @@ if test $generate_cmd_help = 1; then
     ./script/generate-cmd-help.sh
 fi
 
-entries() {
-    for file in docs/marspace-*.adoc; do
-        if grep -q 'exec-and-forget' <<< "$file"; then
-            continue
-        fi
-        subcommand=$(basename "$file" | sed 's/^marspace-//' | sed 's/\.adoc$//')
-        desc="$(grep :manpurpose: "$file" | sed -E 's/:manpurpose: //')"
-        echo "    [\"  $subcommand\", \"$desc\"],"
-    done
-}
-
-cat <<EOF > ./Sources/Cli/subcommandDescriptionsGenerated.swift
-// FILE IS GENERATED FROM docs/marspace-*.adoc files
-// TO REGENERATE THE FILE RUN generate.sh
-
-let subcommandDescriptions = [
-$(entries)
-]
-EOF
-
 if test $generate_xcodeproj = 1; then
     ./script/install-dep.sh --xcodegen
     cd xcode

@@ -7,7 +7,7 @@ let usage =
     USAGE: \(CommandLine.arguments.first ?? cliName) [-h|--help] [-v|--version] <subcommand> [<args>...]
 
     SUBCOMMANDS:
-    \(subcommandDescriptions.sortedBy { $0[0] }.toPaddingTable(columnSeparator: "   ").joined(separator: "\n"))
+    \(cmdPurposes.map { ["  \($0.command)", $0.purpose] }.toPaddingTable(columnSeparator: "   ").joined(separator: "\n"))
     """
 
 @main

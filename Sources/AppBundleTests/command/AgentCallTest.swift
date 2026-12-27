@@ -43,6 +43,20 @@ struct AgentCallTest {
         #expect(AgentCall.of(command: "no-such-command") == nil)
     }
 
+    /// Everything that an agent, and the reader of a page, has to know. A flag that a page doesn't have isn't described anywhere
+    @Test func testEveryFlagIsDescribedOnThePageOfItsCommand() throws {
+        for (name, parser) in subcommandParsers {
+            guard let texts = cmdTextsGenerated[name] else { continue } // A former name
+            #expect(!texts.purpose.isEmpty, "\(name)")
+            #expect(Set(texts.flags.keys) == Set(parser.flags), "\(name)")
+            #expect(texts.flags.values.allSatisfy { !$0.isEmpty }, "\(name)")
+        }
+        #expect(Set(cmdPurposes.map(\.command)) == Set(CmdKind.allCases.map(\.rawValue)).subtracting([CmdKind.execAndForget.rawValue]))
+        let windows = try #require(AgentCall.of(command: "list-windows"))
+        #expect(windows.purpose.hasPrefix("Print windows that satisfy conditions. Begin here: "))
+        #expect(windows.arguments.first { $0.property == "pid" }?.description.hasPrefix("Filter results") == true)
+    }
+
     @Test func testWhatIsWrittenForAnAgent() throws {
         for args in [[], ["--pid", "7"], ["--monitor", "all"]] {
             let args = try #require(parsed("list-windows", args).cmdOrNil as? ListWindowsCmdArgs)
@@ -84,4 +98,8 @@ struct AgentCallTest {
 
 extension ParsedCmd {
     fileprivate var failure: String? { if case .failure(let failure) = self { failure.msg } else { nil } }
+}
+
+extension SubCommandParserProtocol {
+    fileprivate var flags: [String] { T.parser.names.map(\.rawValue).filter(\.isCliDashFlag) }
 }
