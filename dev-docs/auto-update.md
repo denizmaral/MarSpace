@@ -72,10 +72,10 @@ enum ExitAction { case nothing, discard(StagedUpdate), swapAndRelaunch(StagedUpd
 `die()` calls `beforeTermination()` directly, so a crash never swaps. Part 4 adds `.swap` (a quit with the policy "install"), which deletes the
 swapped-out bundle itself.
 
-MarSpace starts its own binary for two jobs, dispatched on the first line of `initAppBundle()`:
+MarSpace starts its own binary for three jobs, dispatched on the first line of `initAppBundle()`. The third, the watching process, is in `start-and-restart.md`:
 
 ```swift
-enum SingleJob { case answerPermission, relaunch(RelaunchRequest) }  // SingleJob(arguments:)?.run(), which never returns
+enum SingleJob { case answerPermission, relaunch(RelaunchRequest), watch(WatchRequest) }  // SingleJob(arguments:)?.run(), which never returns
 
 struct RelaunchRequest: Codable { let parent: pid_t; let app: URL; let options: LaunchOptions; let outcome: Outcome }
 enum Outcome { case swapped(SwappedUpdate), notSwapped(ReleaseVersion) }
@@ -85,9 +85,11 @@ struct LaunchOptions { var isReadOnly: Bool }                        // a part o
 The request is JSON in one argument: the version that writes it is the one that reads it.
 
 - **The helper is old code**, started from the swapped-out bundle. A future release need not understand the arguments, and
-  a new app that macOS refuses to open doesn't take the helper with it. An app that opens and then crashes is not noticed.
+  a new app that macOS refuses to open doesn't take the helper with it. It doesn't notice an
+  app that opens and then crashes: the watching process of that app does.
+- **During an update the watching process ends last**, once the helper has started. Until then it brings back what is in the place of the app if MarSpace crashes.
 - **The old process has usually ended before the helper watches it** (seen in the test below: no exit event ever comes).
-  The helper checks `kill(pid, 0)` once its source is registered and goes on at once.
+  The question to the kernel then fails with "no such process", and the helper goes on at once (`ProcessEnd.of`).
 - **The user's launch options survive** (`--read-only` stays read-only), as the typed `LaunchOptions` of `ServerArgs`, not
   as the old process's argument list. **Their flags are frozen, like the asset name:** `initServerArgs` exits on a flag it
   doesn't know, macOS still reports such an app as opened, and the helper would delete the old bundle with nothing running.
@@ -311,7 +313,7 @@ replaced by a new certificate of the team.
 | The second verification (at exit) or the swap fails | old app stays; MarSpace comes back: the helper opens it with `--update-failed` |
 | macOS refuses to open the new app | swapped back, old app opened with `--update-failed` |
 | The helper can't be started | logged; the new app is in place and starts at the next login or launch |
-| The new app crashes after opening | install an older release by hand |
+| The new app crashes after opening | it's started again, up to the third crash within ten minutes. Then install an older release by hand |
 
 ## Instrumentation
 
@@ -361,7 +363,7 @@ given to the check.
 | 2 | `UpdateInstallerTest`, `ReleaseDownloadTest` | stages from a disk image that a test server sends; an image or an app of somebody else is refused, the image before it's mounted; older or mismatching version refused; a bundle that needs a newer macOS is a typed failure; a file of another size isn't kept; an app that was changed or removed after its check isn't swapped; nothing is left of a refused release; the image that an earlier update left is given back |
 | 2 | `UpdateSupportTest` | each reason |
 | 2 | `UpdateControllerTest` | `.manual` never asks by itself; `.notify` downloads on a click only; `.byHand` never downloads; a release for a newer macOS isn't downloaded; a check by itself leaves the state as it is while it waits and until it answers; "Check now" is `.checking` and replaces it; a failed "Check now" leaves the check by itself waiting or scheduled; a failed check is in the state and is retried; a refused release isn't fetched again |
-| 2 | `UpdateNotificationTest` | one notification per version, also after a restart; one that macOS didn't take is told again |
+| 2 | `UpdateNotificationTest`, `UserNotificationTest` | one notification per version, also after a restart; one that macOS didn't take is told again; a click leads to the updates, also on one of an earlier version |
 | 2 | `PanelMouseTest`, `WindowPagesTest` | the panel has the row only while there is something to do about a new version; clicks on its buttons check, install and restart; the window goes to the row, wherever it is on its page |
 | 2 | `DiskImageTest` | an image is unmounted while something reads it, and after a failure; one that macOS is busy with doesn't undo what was done with it, and is given back later |
 | 2 | `UpdateControllerTest`, `UpdateWordsTest` | a fullscreen Space blocks a click, the row says why, and nothing restarts later |

@@ -289,6 +289,9 @@ MarSpace quits, all windows are put back on screen.
 MarSpace runs only once. Open it again, and the window of the one that runs comes. Open another copy, e.g. a newer one from its disk image, and after about 3 seconds it tells you which one is running: quit
 that one first. (It waits that long because the other one could be quitting, and then it takes over.)
 
+If MarSpace crashes, it starts again by itself, with your windows where they were. After the third crash within ten minutes it stays closed and asks you. It also stays closed when you quit it,
+"Force Quit" included. While it runs, a second process of MarSpace is there for this: it sleeps.
+
 macOS doesn't let a window go completely off screen: a line of one pixel of the hidden windows stays visible in a
 bottom corner. Putting the Dock at the bottom (and hiding it automatically) makes it nearly invisible.
 

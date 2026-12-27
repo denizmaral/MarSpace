@@ -8,6 +8,10 @@ enum OpenedInstance {
     case running
 }
 
+/// Another process of an app, by one that waited for its end. Tests record it
+typealias OpenNew = @MainActor (_ app: URL, _ arguments: [String]) async throws -> Void
+let openNew: OpenNew = { try await openApp($0, $1, as: .new) }
+
 /// - Throws: macOS doesn't open it. It asks the user nothing about it
 @MainActor
 func openApp(_ app: URL, _ arguments: [String] = [], as instance: OpenedInstance) async throws {

@@ -112,6 +112,72 @@ struct TerminationTest {
         assertEquals(world.relaunches.count, 1)
     }
 
+    // MARK: The watching process
+
+    /// Quits, and says at each step whether a crash would bring MarSpace back
+    private func watchedSteps(_ world: UpdateWorld, _ updates: UpdateController, _ watch: CrashWatch) -> [String] {
+        var steps: [String] = []
+        func step(_ name: String) { steps.append("\(name): \(watch.isWatched)") }
+        let previous = terminationHandler
+        terminationHandler = StepsHandler { step("windows") }
+        didRunTerminationHandler = false
+        defer {
+            terminationHandler = previous
+            didRunTerminationHandler = false
+        }
+        world.beforeRelaunch = { step("relaunch") }
+        runTerminationHandlerOnce(updates, .shared, watch)
+        step("end")
+        return steps
+    }
+
+    private func sleeper() -> Process {
+        let process = Process()
+        process.executableURL = URL(filePath: "/bin/sleep")
+        process.arguments = ["60"]
+        return process
+    }
+
+    /// The user wants MarSpace to end. A crash while it does so must not bring it back
+    @Test func testAQuitEndsTheWatchingProcessFirst() throws {
+        let (world, watch, watcher) = (UpdateWorld(), CrashWatch(), sleeper())
+        try watcher.run()
+        watch.start { watcher }
+        assertEquals(watchedSteps(world, world.updates(), watch), ["windows: false", "end: false"])
+        watcher.waitUntilExit()
+        assertEquals(watcher.terminationStatus, SIGTERM)
+    }
+
+    /// Until the process of the updater has started, nobody else opens MarSpace after a crash
+    @Test func testAnUpdateEndsTheWatchingProcessLast() async throws {
+        let (world, watch, watcher) = (UpdateWorld(), CrashWatch(), sleeper())
+        try watcher.run()
+        watch.start { watcher }
+        let updates = world.updates()
+        updates.checkNow()
+        await world.answer(.success(UpdateWorld.release("1.0.1")))
+        updates.install()
+        await world.settle()
+        assertEquals(watchedSteps(world, updates, watch), ["windows: true", "relaunch: true", "end: false"])
+        watcher.waitUntilExit()
+    }
+
+    /// `killall MarSpace` ends it too. The windows, the settings and the update don't depend on it
+    @Test func testAWatchingProcessThatIsGoneHoldsUpNothing() async throws {
+        let (world, watch, watcher) = (UpdateWorld(), CrashWatch(), sleeper())
+        try watcher.run()
+        watch.start { watcher }
+        kill(watcher.processIdentifier, SIGKILL)
+        watcher.waitUntilExit()
+        let updates = world.updates()
+        updates.checkNow()
+        await world.answer(.success(UpdateWorld.release("1.0.1")))
+        updates.install()
+        await world.settle()
+        assertEquals(watchedSteps(world, updates, watch), ["windows: true", "relaunch: true", "end: false"])
+        assertEquals(world.relaunches.count, 1)
+    }
+
     // MARK: An error that ends MarSpace
 
     /// A file can't be written on a full disk, and an app can take its time to open. The windows of the hidden workspaces stayed in the corner then
