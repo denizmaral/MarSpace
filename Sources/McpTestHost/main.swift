@@ -83,7 +83,7 @@ private final class Waiting: Sendable {
 /// Two objects of each kind, by the declared variables: one with a value for each, one without those that can be missing
 @Sendable
 private func sampleAnswer(_ request: AgentRequest) async -> Result<ServerAnswer, AppFailure> {
-    guard let objects = request.args.first.flatMap(AgentCall.of(command:))?.objects else { return .failure(AppFailure("There is no sample for it")) }
+    guard let objects = request.args.first.flatMap(AgentCall.of(command:))?.objects else { return .failure(AppFailure("There is no sample for it", reason: "test")) }
     let variables = formatVars(of: objects)
     let full = variables.map { ($0.rawValue, $0.type.sample) }
     let sparse = variables.map { ($0.rawValue, $0.canBeMissing(in: objects) ? Json.null : $0.type.sample) }

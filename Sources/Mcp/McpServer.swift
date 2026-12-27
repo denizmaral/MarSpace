@@ -157,7 +157,7 @@ public final class McpServer: Sendable {
         guard let tool = Tool.named(name) else { return .now(.failure(McpError(.invalidParams, "Unknown tool: \(name)"))) }
         return switch tool.words(arguments) {
             case .success(let words): .askApp(.tool(tool, words: words), caller)
-            case .failure(let refusal): .now(.success(caller.complete(toolResult(.failure(refusal)))))
+            case .failure(let refusal): .now(.success(caller.complete(toolError(refusal.text))))
         }
     }
 
@@ -174,13 +174,17 @@ public final class McpServer: Sendable {
         let waiting = open.count - 1
         let answer = await ask(AgentRequest(client: call.caller.client, args: call.question.words))
         let output = output(of: call.question.tool, answer)
-        let result: Result<Json, McpError> = switch call.question {
-            case .tool: .success(call.caller.complete(toolResult(output)))
-            case .resource(let resource):
-                output.map { call.caller.complete(["contents": [resource.contents($0.json)]], caching: .private) }.mapError { McpError(.internalError, $0.text) }
+        let (failed, outcome) = switch output {
+            case .success: (false, "done")
+            case .failure(let failure): (true, failure.reason)
         }
-        log.end(call.question.tool.call.command, client: call.caller.client, "waiting=\(waiting) isError=\((try? output.get()) == nil)")
-        return result
+        log.end(call.question.tool.call.command, client: call.caller.client, failed: failed, "waiting=\(waiting) outcome=\(outcome)")
+        return switch (call.question, output) {
+            case (.tool, .success(let output)): .success(call.caller.complete(toolResult(output)))
+            case (.tool, .failure(let failure)): .success(call.caller.complete(toolError(failure.text)))
+            case (.resource(let resource), .success(let output)): .success(call.caller.complete(["contents": [resource.contents(output.json)]], caching: .private))
+            case (.resource, .failure(let failure)): .failure(McpError(.internalError, failure.text))
+        }
     }
 }
 
@@ -199,32 +203,33 @@ private enum ToolOutput {
     }
 }
 
-private func output(of tool: Tool, _ answer: Result<ServerAnswer, AppFailure>) -> Result<ToolOutput, Refusal> {
-    switch answer {
-        case .failure(let failure): return .failure(Refusal(failure.text))
-        case .success(let answer):
-            switch answer.agent {
-                case nil:
-                    return .failure(Refusal("The \(aeroSpaceAppName) that runs doesn't know agents: it was started before the last update. Ask the user to restart it"))
-                case .refused: return .failure(Refusal(answer.stderr))
-                case .done where answer.exitCode != EXIT_CODE_ZERO: return .failure(Refusal(answer.stderr))
-                case .done:
-                    guard let objects = tool.call.objects else { return .success(.text(answer.stdout)) }
-                    guard let list = objects.list(answer.stdout) else { return .failure(Refusal("\(aeroSpaceAppName) gave no list of \(objects.plural)")) }
-                    return .success(.list(list))
-            }
+private func output(of tool: Tool, _ answer: Result<ServerAnswer, AppFailure>) -> Result<ToolOutput, AppFailure> {
+    answer.flatMap { answer in
+        switch answer.agent {
+            case nil: return .failure(.isTooOld)
+            case .refused: return .failure(AppFailure(answer.stderr, reason: "refused"))
+            case .done where answer.exitCode != EXIT_CODE_ZERO: return .failure(AppFailure(answer.stderr, reason: "exit=\(answer.exitCode)"))
+            case .done:
+                guard let objects = tool.call.objects else { return .success(.text(answer.stdout)) }
+                guard let list = objects.list(answer.stdout) else {
+                    return .failure(AppFailure("\(aeroSpaceAppName) \(answer.serverVersionAndHash) gave no list of \(objects.plural)", reason: "noList"))
+                }
+                return .success(.list(list))
+        }
     }
 }
 
-/// An error goes to the model, as the result of the tool: it can correct itself, or tell the user
-private func toolResult(_ output: Result<ToolOutput, Refusal>) -> [String: Json] {
-    func content(_ text: String) -> Json { [["type": .string("text"), "text": .string(text)]] }
-    return switch output {
-        case .success(.list(let list)): ["content": content(list.text), "structuredContent": list, "isError": .bool(false)]
-        case .success(.text(let text)): ["content": content(text), "isError": .bool(false)]
-        case .failure(let refusal): ["content": content(refusal.text), "isError": .bool(true)]
+private func toolResult(_ output: ToolOutput) -> [String: Json] {
+    switch output {
+        case .list(let list): ["content": content(list.text), "structuredContent": list, "isError": .bool(false)]
+        case .text(let text): ["content": content(text), "isError": .bool(false)]
     }
 }
+
+/// It goes to the model, as the result of the tool: it can correct itself, or tell the user
+private func toolError(_ text: String) -> [String: Json] { ["content": content(text), "isError": .bool(true)] }
+
+private func content(_ text: String) -> Json { [["type": .string("text"), "text": .string(text)]] }
 
 /// So a call has to cost more than the measurement itself varies: the first call of a process took 7.9 to 15.2 ms in 12 series of `./measure-mcp.sh` (40 windows,
 /// macOS 27.2.1, 2026-12-27), so the highest plus the distance to the lowest. The calls after it take 0.1 to 2.7 ms

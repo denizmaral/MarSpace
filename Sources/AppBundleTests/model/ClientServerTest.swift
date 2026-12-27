@@ -253,6 +253,29 @@ struct ClientServerTest {
         #expect(message.contains("belongs to another user"))
     }
 
+    /// The older one has to be restarted: MarSpace after its update, or a `marspace mcp` that was there before it
+    @Test(arguments: [(SOCKET_PROTOCOL_VERSION + 1, ServerConnection.clientIsOlder), (SOCKET_PROTOCOL_VERSION - 1, ServerConnection.serverIsOlder)])
+    func testTheClientSaysWhichOneIsOlder(serverVersion: UInt32, text: String) async throws {
+        let place = try Place()
+        defer { place.remove() }
+        let server = try await place.startAndWait()
+        server.newConnectionHandler = { connection in
+            Task.startUnstructured {
+                defer { connection.cancel() }
+                connection.start(queue: .global())
+                #expect((try? await connection.readUInt32().get()) == SOCKET_PROTOCOL_VERSION)
+                #expect(await connection.writeUInt32(serverVersion).error == nil)
+            }
+        }
+        let refused = await ServerConnection.open(at: place.path)
+        guard case .failure(.refused(let message)) = refused else {
+            Issue.record("not refused: \(refused)")
+            return
+        }
+        #expect(message.contains("Server SOCKET_PROTOCOL_VERSION: \(serverVersion)"))
+        #expect(message.contains(text))
+    }
+
     /// Another user can make it a moment after the look. The error is the one of macOS: it's what `marspace` says while MarSpace isn't running
     @Test func testTheClientDoesntConnectWhereNoFileIs() async throws {
         let place = try Place()
