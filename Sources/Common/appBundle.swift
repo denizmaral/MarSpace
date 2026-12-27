@@ -31,11 +31,11 @@ public func withCliLinkAdvice(_ message: String, executable: URL?, app: URL?) ->
     return """
         \(message)
           - If this \(executable.lastPathComponent) is a copy, replace it by a link to the one in the app, which is updated with the app:
-            ln -sf \(shellQuoted(cli.path)) \(shellQuoted(executable.path))
+            ln -sf \(cli.path.quotedForShell) \(executable.path.quotedForShell)
         """
 }
 
-/// One word for a shell, whatever is in it
-private func shellQuoted(_ string: String) -> String {
-    "'" + string.replacing("'", with: "'\\''") + "'"
+extension String {
+    /// One word for a shell, whatever is in it
+    public var quotedForShell: String { "'" + replacing("'", with: "'\\''") + "'" }
 }

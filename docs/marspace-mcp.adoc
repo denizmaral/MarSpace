@@ -1,0 +1,35 @@
+= marspace-mcp(1)
+include::util/man-attributes.adoc[]
+// tag::purpose[]
+:manpurpose: Let an AI agent use MarSpace through the Model Context Protocol
+// end::purpose[]
+:manname: marspace-mcp
+
+// =========================================================== Synopsis
+== Synopsis
+[verse]
+// tag::synopsis[]
+marspace mcp [-h|--help]
+
+// end::synopsis[]
+
+// =========================================================== Description
+== Description
+
+// tag::body[]
+{manpurpose}
+
+The program of the agent starts this command and talks to it through its standard input and output (https://modelcontextprotocol.io[MCP] over stdio). It isn't meant for a terminal.
+See the section "AI agents" of the guide for how to set it up.
+
+Agents can do nothing until the user lets them, in the window of MarSpace: Behavior > AI agents.
+
+// =========================================================== Options
+include::util/conditional-options-header.adoc[]
+
+-h, --help:: Print help
+
+// end::body[]
+
+// =========================================================== Footer
+include::util/man-footer.adoc[]

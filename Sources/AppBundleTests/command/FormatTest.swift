@@ -486,7 +486,7 @@ struct FormatTest {
         let objects: [AeroObj] = [.window(.forTest(window: window, title: "title")), .workspace(Workspace.get(byName: name)), .app(TestApp.shared), .monitor(mainMonitorInfo)]
         #expect(Set(objects.map(\.kind)) == Set(AeroObjKind.allCases))
         for object in objects {
-            for variable in formatVars(of: object.kind) where variable != .window(.windowIdNative) { // Only of a window of macOS
+            for variable in formatVars(of: object.kind) {
                 guard case .success(let value) = variable.expandFormatVar(obj: object) else {
                     Issue.record("\(object.kind) has no \(variable.rawValue)")
                     continue

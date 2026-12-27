@@ -26,6 +26,7 @@ struct ActionKindTest {
             .reloadConfig, // Settings apply right away
             .split, // The normalization takes it back
             .config, .debugWindows, .echo, .listApps, .listExecEnvVars, .listModes, .listMonitors, .listWindows, .listWorkspaces, .subscribe, // They answer a script
+            .mcp, // The client runs it for an agent
             .eval, .runCallback, .test, .testNot, .triggerBinding, ._true, ._false, // Parts of a script
         ]
         var commands: Set<CmdKind> = []

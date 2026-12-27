@@ -105,6 +105,7 @@ persistent workspaces: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "
 monitors: []
 start at login: true
 new versions: notify
+agents: off
 focus follows mouse: true
 new window placement: dwindle
 new dialog on hidden workspace: goToIt

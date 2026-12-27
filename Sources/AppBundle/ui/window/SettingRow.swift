@@ -72,6 +72,11 @@ struct SettingRow: View {
                     ChoiceRow(item: item, choice: choice)
                     UpdateRow().paneRow()
                 }
+            case .agents(let choice):
+                VStack(spacing: 0) {
+                    ChoiceRow(item: item, choice: choice)
+                    if store.settings.general.agentAccess != .off { AgentRow().paneRow() }
+                }
             case .placement(let placement): PlacementChoices(placement: $store.settings[dynamicMember: placement])
             case .color(let color): BorderColorRow(title: item.title, color: $store.settings[dynamicMember: color])
             case .persistentWorkspaces: PersistentWorkspacesRow(title: item.title, note: item.note)
@@ -91,6 +96,21 @@ private struct ChoiceRow: View {
             Choice(title: item.title, options: choice.titles.enumerated().map { ($0.offset, $0.element) }, selection: Binding(
                 get: { choice.chosen(store.settings) ?? -1 }, set: { index in store.update { choice.choose(index, &$0) } },
             ))
+        }
+    }
+}
+
+private struct AgentRow: View {
+    @State private var isCopied = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            RowTitle(title: "Connect Claude Code", note: "Run the command once in a terminal")
+            Spacer(minLength: 0)
+            QuietButton(title: isCopied ? "Copied" : "Copy the Command", symbol: isCopied ? "checkmark" : "doc.on.doc") {
+                NSPasteboard.general.clearContents()
+                isCopied = NSPasteboard.general.setString(AgentSetup.claudeCodeCommand(app: Bundle.main.bundleURL), forType: .string)
+            }
         }
     }
 }
