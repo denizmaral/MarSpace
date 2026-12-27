@@ -180,7 +180,7 @@ private struct AppInfo {
 
 private func swapPlaces(_ one: URL, _ other: URL) throws(InstallFailure) {
     let result = unsafe renamex_np(one.path, other.path, UInt32(RENAME_SWAP))
-    if result != 0 { throw .swap(POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO).localizedDescription) }
+    if result != 0 { throw .swap(lastPosixError()) }
 }
 
 private func remove(_ url: URL) {
