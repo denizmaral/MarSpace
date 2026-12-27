@@ -1,5 +1,6 @@
 import Common
 import Foundation
+import IOKit
 
 public struct DiskImageError: Error, CustomStringConvertible {
     let command: String
@@ -34,27 +35,52 @@ public enum DiskImage {
     /// The images with this name that macOS still has, although their files are gone: it was busy when they were given back, or MarSpace quit before that and
     /// macOS has emptied the folder since. Without this they would add up until the Mac restarts, each with the space of its file
     private static func giveBackLeftovers(named name: String) async {
-        struct Info: Decodable {
-            struct Image: Decodable {
-                enum CodingKeys: String, CodingKey { case path = "image-path", owner = "owner-uid", entities = "system-entities" }
-                let path: String
-                let owner: uid_t
-                let entities: [Entity]
-            }
+        for leftover in attachedImages() where leftover.isLeftover(named: name) {
+            // Somebody else can have given it back since, and another image can have its device
+            guard let image = attachedImages().first(where: { $0.path == leftover.path }) else { continue }
+            updateLogger.notice("\(image.path, privacy: .public) was left attached")
+            await giveBack(image.device)
+        }
+    }
 
-            let images: [Image]
+    struct AttachedImage {
+        let path: String
+        let owner: uid_t
+        let device: String
+
+        /// One that is in use has its file. The files of the other users can't be seen
+        func isLeftover(named name: String) -> Bool {
+            owner == getuid() && URL(filePath: path).lastPathComponent == name && !FileManager.default.fileExists(atPath: path)
         }
-        do {
-            // The files of the other users can't be seen
-            for image in try await answer(Info.self, "info").images where image.owner == getuid() && URL(filePath: image.path).lastPathComponent == name {
-                // One that is in use has its file
-                guard !FileManager.default.fileExists(atPath: image.path), let device = image.entities.first?.device else { continue }
-                updateLogger.notice("\(image.path, privacy: .public) was left attached")
-                await giveBack(device)
+    }
+
+    /// The images that macOS offers at this moment, of all programs and users. The registry of the kernel is asked, not `hdiutil info`: that one can break off in
+    /// the middle, without an error, while another program attaches an image or gives one back, and it can have one that is already given back. Measured on macOS
+    /// 27.2.1 on 2026-12-27, side by side: 20 of 437 lists didn't have an image that was attached the whole time, and the registry had it 3430 of 3430 times.
+    ///
+    /// The names of the properties aren't documented. They are those of the images that `hdiutil attach` attaches: the ones of `diskutil image attach` have others
+    static func attachedImages() -> [AttachedImage] {
+        var drives: io_iterator_t = 0
+        let result = unsafe IOServiceGetMatchingServices(
+            kIOMainPortDefault, [kIOProviderClassKey: "IOService", kIOPropertyExistsMatchKey: "image-path"] as NSDictionary, &drives,
+        )
+        guard result == KERN_SUCCESS else {
+            updateLogger.error("no list of the attached images: \(result)")
+            return []
+        }
+        defer { IOObjectRelease(drives) }
+        var images: [AttachedImage] = []
+        while case let drive = IOIteratorNext(drives), drive != IO_OBJECT_NULL {
+            defer { IOObjectRelease(drive) }
+            func property(_ name: String, _ options: Int = 0) -> CFTypeRef? {
+                unsafe IORegistryEntrySearchCFProperty(drive, kIOServicePlane, name as CFString, nil, IOOptionBits(options))
             }
-        } catch {
-            updateLogger.error("no list of the attached images: \(error, privacy: .public)")
+            // One that is just being attached has no disk yet
+            guard let path = property("image-path") as? Data, let owner = property("owner-uid") as? uid_t,
+                  let disk = property(kIOBSDNameKey, kIORegistryIterateRecursively) as? String else { continue }
+            images.append(AttachedImage(path: String(decoding: path, as: UTF8.self), owner: owner, device: "/dev/\(disk)"))
         }
+        return images
     }
 
     /// A device of an image

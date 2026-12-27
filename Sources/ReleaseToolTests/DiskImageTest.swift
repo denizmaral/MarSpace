@@ -17,7 +17,7 @@ import Testing
         }
     }
 
-    static func isAttached(_ image: URL) throws -> Bool { try output(["hdiutil", "info"]).contains(image.path) }
+    static func isAttached(_ image: URL) -> Bool { DiskImage.attachedImages().contains { $0.path == image.path } }
 }
 
 extension DiskImages {
@@ -55,7 +55,7 @@ extension DiskImages {
                 #expect(bodyFails && (error as? CocoaError)?.code == .fileWriteOutOfSpace, "\(error)")
             }
             #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == [])
-            #expect(try !DiskImages.isAttached(image))
+            #expect(!DiskImages.isAttached(image))
         }
 
         /// Another program unmounted it, or macOS did only the half of it
@@ -66,7 +66,7 @@ extension DiskImages {
             let image = try await makeDiskImage(of: app, version: try #require(ReleaseVersion("1.2.3")), "-", .local, into: fixture.folder)
             let folder = try fixture.newFolder()
             try await DiskImage.withMounted(image, at: folder) { _ = try output(["diskutil", "unmount", "force", $0.path]) }
-            #expect(try !DiskImages.isAttached(image))
+            #expect(!DiskImages.isAttached(image))
         }
 
         /// A program that has the device open keeps the image, whatever is tried. What the body did counts all the same, and who mounts the next image with this
@@ -80,13 +80,27 @@ extension DiskImages {
             let (image, next) = (try fixture.newFolder().appending(path: name), try fixture.newFolder().appending(path: name))
             for copy in [image, next] { try FileManager.default.copyItem(at: made, to: copy) }
             try await DiskImages.leaveAttached(image, in: fixture).close()
-            #expect(try DiskImages.isAttached(image))
+            #expect(DiskImages.isAttached(image))
 
             try await DiskImage.withMounted(next, at: try fixture.newFolder()) { _ in }
-            #expect(try DiskImages.isAttached(image))
+            #expect(DiskImages.isAttached(image))
             try FileManager.default.removeItem(at: image)
             try await DiskImage.withMounted(next, at: try fixture.newFolder()) { _ in }
-            #expect(try !DiskImages.isAttached(image))
+            #expect(!DiskImages.isAttached(image))
+        }
+
+        @Test func onlyWhatWasLeftUnderTheNameIsGivenBack() throws {
+            let fixture = try Fixture()
+            defer { fixture.remove() }
+            let name = "\(UUID().uuidString).dmg"
+            try fixture.write("", name)
+            func isLeftover(_ path: String, owner: uid_t = getuid()) -> Bool {
+                DiskImage.AttachedImage(path: path, owner: owner, device: "/dev/disk7").isLeftover(named: name)
+            }
+            #expect(isLeftover("/gone/\(name)"))
+            #expect(!isLeftover("/gone/another.dmg"))
+            #expect(!isLeftover("/gone/\(name)", owner: getuid() + 1))
+            #expect(!isLeftover(fixture.folder.appending(path: name).path)) // In use
         }
 
         @Test func theAppInTheZipOfTheFirstReleases() async throws {
