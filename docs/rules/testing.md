@@ -41,8 +41,8 @@ paths:
   times in one evening the keys of the owner went nowhere. Only the log of the window server tells it ("key thief").
 - What a test asks for in the background can be answered during the next one, which has windows with the same ids. A test of the answers has ids of its own.
   Evidence: `DeskTitlesTest` got the titles of windows 1 and 2 of the search tests, in 8 of 20 runs on a busy Mac.
-- What listens for the whole process (a key monitor, an observer) ends with the object that started it, not only with its last step: a test ends anywhere, and all the others are in the same process.
-  Evidence: `testHeldKeysDontChangeWhatIsOpen` ended while it recorded. Its monitor kept the keys of `testAnActionGetsTheKeysThatArePressed` in half of the runs after it, since AppKit asks the monitors in any order.
+- A test can end anywhere, and all the others are in the same process: what it leaves listening there works on in them. Evidence: `testHeldKeysDontChangeWhatIsOpen` ended while
+  it recorded. The key monitor kept the keys of `testAnActionGetsTheKeysThatArePressed` in half of the runs after it, since AppKit asks the monitors in any order (`docs/rules/window.md`).
 - A test asks nothing of the Mac that it runs on: no mouse, no keyboard, no screens. The exception is a test of the agreement with
   macOS (`RunningAppsTest`), which takes both answers at the same moment. Evidence: `isLeftMouseButtonDown` asked the real
   mouse, and `WindowDragTest` failed while somebody held the button.

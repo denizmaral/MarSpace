@@ -64,13 +64,7 @@ struct WindowMouse {
         try await release(at: point)
     }
 
-    /// Through the app, as the keyboard does it: what listens to the keys of the app gets it too
-    func press(_ key: Key, _ modifiers: NSEvent.ModifierFlags) throws {
-        NSApplication.shared.sendEvent(try #require(NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-            context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: UInt16(key.carbonKeyCode),
-        )))
-    }
+    func press(_ key: Key, _ modifiers: NSEvent.ModifierFlags) throws { try pressKey(key, modifiers, in: window) }
 
     /// The button stays down
     func drag(from start: CGPoint, to end: CGPoint) async throws {
@@ -89,4 +83,14 @@ extension NSObject {
     fileprivate func accessibilityFact(_ key: String) -> Any? {
         responds(to: NSSelectorFromString(key)) ? value(forKey: key) : nil
     }
+}
+
+/// Through the app, as the keyboard does it: what listens to the keys of the app gets it too
+/// - Parameter window: nil: the key is for none
+@MainActor
+func pressKey(_ key: Key, _ modifiers: NSEvent.ModifierFlags, in window: NSWindow? = nil) throws {
+    NSApplication.shared.sendEvent(try #require(NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window?.windowNumber ?? 0,
+        context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: UInt16(key.carbonKeyCode),
+    )))
 }

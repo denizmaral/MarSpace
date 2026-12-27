@@ -33,6 +33,8 @@ paths:
   has the name. Evidence: "Add Shortcut" beside an open column, when it was a menu (`WindowPagesTest.testAFreeKeyGetsAShortcut`).
 - What waits for keys ends when the window loses the keyboard (`loseTheKeyboard`): the keys may have opened something of macOS, and nobody tells the window that
   they were let go. Evidence: a recording kept MarSpace's shortcuts off while the user was in another app.
+- What keeps events of the whole app from the others, or changes something for it (a local key monitor, the paused shortcuts), ends with the object that started it too, not only
+  with its last step. What only watches may end later. Evidence: a recording whose model was gone kept every key, and the shortcuts stayed off (`KeyboardModelTest.testARecordingEndsWithItsModel`).
 - A page that shows a part of what there is says which part, and never comes to an empty one by itself. Evidence: after fn Space the keyboard showed the keys
   without a modifier, and the owner took all shortcuts for deleted.
 - A view that takes the mouse is tried in a window that isn't in front (`WindowMouse` does): a scroll view refuses the first click there unless
