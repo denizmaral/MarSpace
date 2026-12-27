@@ -1,5 +1,5 @@
 /// What an agent can write into the call of a command, and what is written for it. All of it comes from the declarations of the arguments: the tools show it
-/// (`ToolCatalog`), and the app goes by it, whoever sends the call (`AgentGate`)
+/// (`Tool` in `Mcp`), and the app goes by it, whoever sends the call (`AgentGate`)
 public struct AgentCall: Sendable {
     public let command: CmdKind
     /// What it does

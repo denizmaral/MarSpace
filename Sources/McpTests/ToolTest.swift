@@ -7,8 +7,19 @@ struct ToolTest {
     /// Seen by every agent of every user: a change is deliberate
     @Test func testTheTools() {
         #expect(Tool.all.map(\.name) == ["list_apps", "list_monitors", "list_windows", "list_workspaces"])
-        #expect(Set(Tool.all.map(\.name)).count == Tool.all.count)
-        #expect(Tool.all.map { $0.json.line } == Tool.all.map { $0.json.line }) // The same each time, or no client could cache it
+    }
+
+    /// As a client gets it: the same line each time, or it couldn't keep it
+    @Test func testAToolIsOneLine() throws {
+        #expect(try #require(Tool.named("list_apps")).json.text == #"""
+            {"annotations":{"destructiveHint":false,"idempotentHint":true,"openWorldHint":false,"readOnlyHint":true},\#
+            "description":"Print the list of running applications that appears in the Dock and may have a user interface.",\#
+            "inputSchema":{"additionalProperties":false,"properties":{"macos_native_hidden":{\#
+            "description":"Filter results to only print hidden applications. `[no]` inverts the condition","type":"boolean"}},"type":"object"},"name":"list_apps",\#
+            "outputSchema":{"properties":{"apps":{"items":{"properties":{"app-bundle-id":{"type":["string","null"]},"app-bundle-path":{"type":["string","null"]},\#
+            "app-exec-path":{"type":["string","null"]},"app-name":{"type":["string","null"]},"app-pid":{"type":"integer"}},\#
+            "required":["app-bundle-id","app-name","app-pid","app-exec-path","app-bundle-path"],"type":"object"},"type":"array"}},"required":["apps"],"type":"object"}}
+            """#)
     }
 
     @Test func testTheSchemaOfATool() throws {
