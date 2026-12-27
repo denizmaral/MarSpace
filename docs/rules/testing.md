@@ -51,6 +51,8 @@ paths:
 - What macOS or an app does later, a test double can do later too. One that answers at once hides what happens in between: the user has gone
   on, and the answer to the request before arrives. Evidence: `TestWindow.nativeFocusForTest`, an app that came to the front late took
   the user off an empty workspace.
+- An order that a test needs doesn't come from times: on a busy Mac two sleeps end in the other order. What has to be over before a request ends is done in the request itself, or the
+  test holds the request back. Evidence: `AppAnswersTest.testAMissFromBeforeARecoveryDoesntDegradeAgain` had deadlines of 100 ms and a sleep of 50 ms, and failed once in a run of all tests.
 - A check that looked at nothing must not pass for a clean one: read how many files it saw. Evidence: `format.sh` said "0 files formatted, 1 file skipped"
   in every worktree below `.claude`, and four places went unnoticed.
 - That one step comes before another ("checked before it's mounted") is shown with an input on which the second one fails: with one that both take, the test is green in
