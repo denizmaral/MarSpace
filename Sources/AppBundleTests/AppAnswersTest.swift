@@ -85,43 +85,23 @@ struct AppAnswersTest {
         #expect(events.probes == 0)
     }
 
-    /// A request that was asked before the app answered again, and missed its deadline after it, doesn't degrade the app
-    /// again
-    @Test func testAMissFromBeforeARecoveryDoesntDegradeAgain() async throws {
-        let thread = startRunLoopThread()
-        defer { stop(thread) }
+    /// A request that was asked before the app missed the deadline of another one and answered again, and that gets no answer after it, doesn't degrade the app again.
+    /// The other one and the recovery are in the request itself: they are over before it ends, however busy the Mac is
+    @Test(arguments: [CancellationMode.cancellable, .nonCancellable])
+    func testAMissFromBeforeARecoveryDoesntDegradeAgain(_ cm: CancellationMode) async throws {
         let events = Events()
-        let answers = AppAnswers(pid: 1, engine: EngineState(), deadline: .milliseconds(100), appName: { "test" }, probe: { events.pauses.append($0) }, didRecover: { events.recoveries += 1 })
-        let busy = DispatchSemaphore(value: 0)
-        thread.runInLoopAsync(job: RunLoopJob(.nonCancellable)) { _ in busy.wait() }
-        defer { busy.signal() }
-        let first = Task.startUnstructured { @MainActor () throws in
-            _ = try await answers.answer(.cancellable, orElse: { -1 }) { try await thread.runInLoop(.cancellable) { _ -> Int in 1 } }
+        let answers = AppAnswers(pid: 1, engine: EngineState(), deadline: .milliseconds(1), appName: { "test" }, probe: { events.pauses.append($0) }, didRecover: { events.recoveries += 1 })
+        let answer = try await answers.answer(cm, orElse: { -1 }) {
+            _ = try await answers.answer(.nonCancellable, orElse: { -2 }) { throw NoAnswer.notReached }
+            #expect(answers.isDegraded)
+            answers.didAnswerProbe(in: .zero) // As if the probe got its answer
+            if cm == .nonCancellable { throw NoAnswer.notReached }
+            while true { try await Task.sleep(for: .seconds(60)) } // Until the deadline
         }
-        try await Task.sleep(for: .milliseconds(50))
-        // Asked before the app answers again, misses its deadline after it
-        let lateIsAsked = Mutex(false), lateIsAnswered = Mutex(false)
-        let late = Task.startUnstructured { @MainActor () throws in
-            _ = try await answers.answer(.cancellable, orElse: { -1 }) {
-                lateIsAsked.withLock { $0 = true }
-                return try await thread.runInLoop(.cancellable) { _ -> Int in 1 }
-            }
-            lateIsAnswered.withLock { $0 = true }
-        }
-        for _ in 0 ..< 1000 where !lateIsAsked.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(1)) }
-        // Asked while the app wasn't degraded yet: else it would get the fallback, and nothing here would be tested
-        #expect(lateIsAsked.withLock { $0 })
-        #expect(events.probes == 0)
-        try await first.value // Missed: degraded
-        #expect(answers.isDegraded)
-        // Still waiting when the app answers again: else it missed before the recovery (the main actor was held up)
-        #expect(!lateIsAnswered.withLock { $0 })
-        answers.didAnswerProbe(in: .milliseconds(1)) // As if the probe got its answer
+        assertEquals(answer, -1)
         #expect(!answers.isDegraded)
-        try await late.value
-        #expect(!answers.isDegraded)
-        #expect(events.probes == 1)
-        #expect(events.recoveries == 1)
+        assertEquals(events.probes, 1)
+        assertEquals(events.recoveries, 1)
     }
 
     /// An app that misses the deadline again and again holds up the sessions each time (Terminal, Mail and Calendar did it 38
