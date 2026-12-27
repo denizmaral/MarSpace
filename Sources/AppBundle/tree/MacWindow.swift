@@ -188,6 +188,8 @@ extension Window {
         } else {
             let (macApp, level) = (asMacWindow().macApp, try await asMacWindow().getWindowLevel(cm))
             let type = try await macApp.getAxUiElementWindowType(windowId, level, cm)
+            // Without an answer it's placed as a new one once there is one, with the window rules. That's right here: a window comes this far only when it's not known anymore what it was (it went from
+            // one native state to another, or was taken for a popup) and its tile is gone. Else it goes back to its place, or to the floating ones, without a question
             if type == nil { schedulePopupRecheck() }
             data = unbindAndGetBindingDataForNewWindow(type ?? .popup, workspace, window: self)
         }
