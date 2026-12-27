@@ -494,11 +494,13 @@ open class Window: TreeNode, Hashable {
     /// The next layout sends the frame again. Not if another one was sent meanwhile. A report that was put off for the frame is followed now.
     ///
     /// No layout has the frame of a floating window: it waits again (``floatingFrameToApply``), e.g. until the window has left macOS fullscreen, where macOS refuses
-    /// it. Once: a window that can't be moved would get it from every layout, also after the user has moved it
+    /// it. A session is asked for, which finds that out, or sends the frame right away: if it waited for whichever session comes next, the user could have moved the
+    /// window meanwhile. Once: a window that can't be moved would get it from every layout, also after the user has moved it
     @MainActor
     private func frameWasNotApplied(generation: UInt) {
         guard let sentFrame, sentFrame.generation == generation else { return }
         invalidateSentFrame()
+        var event = sentFrame.putOffReport
         if let frame = sentFrame.floating, isOneOfTheFloatingWindows, floatingFrameToApply == nil {
             if frame == failedFloatingFrame {
                 failedFloatingFrame = nil
@@ -506,9 +508,10 @@ open class Window: TreeNode, Hashable {
             } else {
                 failedFloatingFrame = frame
                 floatingFrameToApply = frame
+                event = event ?? .frameNotApplied
             }
         }
-        if let event = sentFrame.putOffReport { scheduleCancellableCompleteRefreshSession(event, scope: .app(app.pid)) }
+        if let event { scheduleCancellableCompleteRefreshSession(event, scope: .app(app.pid)) }
     }
 
     /// - Parameter generation: the send that the frame was read back for

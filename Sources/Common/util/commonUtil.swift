@@ -110,6 +110,8 @@ public enum RefreshSessionEvent: Sendable, CustomStringConvertible {
     case focusFollowsMouse
     case popupRecheck
     case frameReadBack
+    /// The job that gave a floating window its frame failed
+    case frameNotApplied
     case trackpadScroll
     /// An app that didn't answer in time answers again, see `MacApp.answerDeadline`
     case appAnswered
@@ -145,6 +147,7 @@ public enum RefreshSessionEvent: Sendable, CustomStringConvertible {
             case .focusFollowsMouse: "focusFollowsMouse"
             case .popupRecheck: "popupRecheck"
             case .frameReadBack: "frameReadBack"
+            case .frameNotApplied: "frameNotApplied"
             case .trackpadScroll: "trackpadScroll"
             case .appAnswered: "appAnswered"
         }
