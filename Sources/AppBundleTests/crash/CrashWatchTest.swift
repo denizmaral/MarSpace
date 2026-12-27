@@ -128,6 +128,11 @@ struct CrashWatchTest {
         assertEquals(file.read(), CrashRecord())
     }
 
+    /// The debug app has the same folder, and must not take the mark of the release
+    @Test func testEachAppHasARecordOfItsOwn() {
+        assertEquals(CrashRecordFile.applicationSupport.url.lastPathComponent, "com.denizmaral.MarSpace.debug.crashes.json")
+    }
+
     // MARK: After the restart
 
     private func notices(minutes: Double = 0) async -> [String] {

@@ -48,8 +48,7 @@ import Synchronization
         }
         defer {
             RestartClock.stop()
-            // The debug app isn't watched, and the record in their common folder is that of the release
-            if !isDebug { Task.startUnstructured { @MainActor in await CrashWatch.tellAboutTheRestart() } }
+            Task.startUnstructured { @MainActor in await CrashWatch.tellAboutTheRestart() }
         }
         try await runLightSession(.startup, .forceRun) {
             _ = await config.afterStartupCommand.run(.defaultEnv, .emptyStdin)
