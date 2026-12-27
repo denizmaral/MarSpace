@@ -7,7 +7,6 @@ import Testing
 struct WorkspaceCommandTest {
     init() {
         setUpWorkspacesForTests()
-        _prevFocusedWorkspaceName = nil
     }
 
     @Test func testParseWorkspaceCommand() {
@@ -70,7 +69,7 @@ struct WorkspaceCommandTest {
         // Make "b" alive so it can be focused as the back-and-forth target.
         _ = Workspace.get(byName: "b")
         assertTrue(Workspace.get(byName: "a").focusWorkspace())
-        _prevFocusedWorkspaceName = "b"
+        lastWorkspaceThatLostTheFocus = .init(name: "b", windowId: nil, isByMacOs: false, at: .now)
 
         let result = await parseCommand("workspace --auto-back-and-forth a").cmdOrDie.run(.defaultEnv, .emptyStdin)
         assertEquals(result.exitCode.rawValue, 0)
@@ -79,7 +78,7 @@ struct WorkspaceCommandTest {
 
     @Test func testAutoBackAndForth_alreadyFocused_noPrev_fails() async {
         assertTrue(Workspace.get(byName: "a").focusWorkspace())
-        // _prevFocusedWorkspaceName is nil from setUp — WorkspaceBackAndForthCommand has nothing to focus.
+        // lastWorkspaceThatLostTheFocus is nil from setUp — WorkspaceBackAndForthCommand has nothing to focus.
 
         let result = await parseCommand("workspace --auto-back-and-forth a").cmdOrDie.run(.defaultEnv, .emptyStdin)
         assertEquals(result.exitCode.rawValue, 2)
@@ -91,7 +90,7 @@ struct WorkspaceCommandTest {
         assertTrue(Workspace.get(byName: "a").focusWorkspace())
         // --auto-back-and-forth only kicks in when the target equals the focused workspace.
         // Otherwise it's a regular direct focus.
-        _prevFocusedWorkspaceName = "c" // should be ignored
+        lastWorkspaceThatLostTheFocus = .init(name: "c", windowId: nil, isByMacOs: false, at: .now) // should be ignored
 
         let result = await parseCommand("workspace --auto-back-and-forth b").cmdOrDie.run(.defaultEnv, .emptyStdin)
         assertEquals(result.exitCode.rawValue, 0)

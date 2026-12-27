@@ -89,6 +89,7 @@ func setUpWorkspacesForTests() {
     check(mainMonitorInfo.setVisibleWorkspace(globalFocus.workspace))
 
     macosFocus = MacosFocus()
+    lastWorkspaceThatLostTheFocus = nil
     TestApp.shared.focusedWindow = nil
     TestApp.shared.windows = []
 

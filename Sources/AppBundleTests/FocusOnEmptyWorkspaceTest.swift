@@ -54,9 +54,9 @@ struct FocusOnEmptyWorkspaceTest {
 
         terminal.landNativeFocusForTest() // ChatGPT quits: macOS activates the next app
         try await heavySession {
-            let parent = chat.unbindAsClosed().parent
+            let left = WindowThatLeft(id: chat.windowId, pid: chat.app.pid, parent: chat.unbindAsClosed().parent)
             moveFocusAfterItsWindowLeft(
-                parent, chat.app.pid, isAppRunning: false, frontmost: FrontmostHistory(pid: chat.app.pid).changed(to: terminal.app.pid, at: .now), .window(terminal),
+                left, isAppRunning: false, frontmost: FrontmostHistory(pid: chat.app.pid).changed(to: terminal.app.pid, at: .now), .window(terminal),
             )
         }
         assertEquals(workspace, "a")
