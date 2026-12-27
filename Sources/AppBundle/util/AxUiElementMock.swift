@@ -14,18 +14,31 @@ protocol AxUiElementMock {
 }
 
 extension AxUiElementMock {
-    func read<Attr: ReadableAttr>(_ attr: Attr) -> AxAnswer<Attr.T> { AxStats.note(ask(attr)) }
+    func read<Attr: ReadableAttr>(_ attr: Attr) -> AxAnswer<Attr.T> { NoAnswers.note(ask(attr)) }
 
     /// nil: also if there was no answer
     func get<Attr: ReadableAttr>(_ attr: Attr) -> Attr.T? { read(attr).value }
 
+    func readAll<First: ReadableAttr, each Rest: ReadableAttr>(_ first: First, _ rest: repeat each Rest) -> AxAnswer<(First.T?, repeat (each Rest).T?)> {
+        NoAnswers.note(askAll(first, repeat each rest))
+    }
+
     /// See ``askAll(_:_:)``. All nil: also if there was no answer
     func getAll<First: ReadableAttr, each Rest: ReadableAttr>(_ first: First, _ rest: repeat each Rest) -> (First.T?, repeat (each Rest).T?) {
-        AxStats.note(askAll(first, repeat each rest)).value ?? (nil, repeat Optional<(each Rest).T>.none)
+        readAll(first, repeat each rest).value ?? (nil, repeat Optional<(each Rest).T>.none)
     }
 
     /// nil: also if there was no answer
-    func containingNativeWindowId() -> CGWindowID? { AxStats.note(askWindowId()).value }
+    func containingNativeWindowId() -> CGWindowID? { readWindowId().value }
+    private func readWindowId() -> AxAnswer<CGWindowID> { NoAnswers.note(askWindowId()) }
+
+    /// The element was a window: whether it still is one, as far as is known. A busy app hasn't closed it
+    var isStillAWindow: Bool {
+        switch readWindowId() {
+            case .value, .noAnswer: true
+            case .noValue, .gone: false
+        }
+    }
 
     var cast: AXUIElement { self as! AXUIElement }
 

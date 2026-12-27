@@ -53,8 +53,9 @@ import AppKit
 @MainActor private var popupRecheckTask: Task<(), any Error>? = nil
 
 /// Some apps create windows that look like popups for a moment (e.g. a new Terminal window doesn't have its buttons
-/// and the standard subrole yet). validateStillPopups runs in every complete refresh session, but nothing triggers the
-/// next session until the user interacts with something, so the window stays untiled. Recheck shortly after
+/// and the standard subrole yet), and a window whose app didn't answer is taken for one (``typeOfNewWindow(_:wasFloating:)``).
+/// validateStillPopups runs in every complete refresh session, but nothing triggers the next session until the user interacts
+/// with something, so the window stays untiled. Recheck shortly after
 @MainActor func schedulePopupRecheck() {
     popupRecheckTask?.cancel() // Restart. Every new popup gets the whole schedule
     popupRecheckTask = Task.startUnstructured { @MainActor in
@@ -71,9 +72,9 @@ import AppKit
     for popup in macosPopupWindowsContainer.children.filterIsInstance(of: MacWindow.self) {
         if let pids, !pids.contains(popup.macApp.pid) { continue }
         let windowLevel = try await popup.getWindowLevel(.cancellable)
-        if try await popup.macApp.isPopupAWindowByNow(popup.windowId, windowLevel, .cancellable) {
-            let dwindleSplit = try await popup.relayoutWindowDeferringDwindleSplit(on: globalFocus.workspace, .cancellable)
-            await popup.runWindowRules(thenSplitting: dwindleSplit)
+        if let recognized = try await popup.macApp.askPopup(popup.windowId, windowLevel, .cancellable) {
+            windowsLogger.notice("popup \(popup.windowId, privacy: .public) is a \(recognized.type.rawValue, privacy: .public) now")
+            await popup.placeAsNewWindow(recognized)
         }
     }
 }

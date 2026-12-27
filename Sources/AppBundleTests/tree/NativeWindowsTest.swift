@@ -40,6 +40,8 @@ struct NativeWindowsTest {
         var withoutAWindow: Set<UInt32> = []
         var isMouseDown = false
         var isCanceled = false
+        /// It hangs, or it's ending
+        var isReached = true
         let asked = Asked()
 
         final class Asked {
@@ -51,8 +53,8 @@ struct NativeWindowsTest {
 
         init(_ frames: [UInt32: CGRect], tabsCounts: [UInt32: Int] = [:]) { (self.frames, self.tabsCounts) = (frames, tabsCounts) }
 
-        func focused() -> (windowId: UInt32, ax: UInt32)? { focusedId.map { ($0, $0) } }
-        func listed() -> [(windowId: UInt32, ax: UInt32)] { listedIds.map { ($0, $0) } }
+        func focused() throws -> (windowId: UInt32, ax: UInt32)? { if !isReached { throw NoAnswer.notReached }; return focusedId.map { ($0, $0) } }
+        func listed() throws -> [(windowId: UInt32, ax: UInt32)] { if !isReached { throw NoAnswer.notReached }; return listedIds.map { ($0, $0) } }
         func exists(_ window: UInt32) -> Bool {
             asked.existence.append(window)
             return behind.contains(window)
@@ -112,6 +114,30 @@ struct NativeWindowsTest {
         func status(_ nativeId: UInt32) -> WindowLifeStatus? {
             windows.window(of: nativeId).flatMap { windows.nativeId(of: $0) == nativeId ? windows.windows[$0] : nil }
         }
+    }
+
+    // MARK: No answer
+
+    /// It read as an app without windows: they were collected as closed, and came back as new ones
+    @Test func testAnAppThatIsNotReachedKeepsItsWindows() throws {
+        var app = App([1: left, 2: right])
+        try app.lists([1, 2])
+        let (windows, kept) = (app.windows.windows, app.kept)
+        app.isReached = false
+        #expect(throws: NoAnswer.notReached) { try app.lists([]) }
+        #expect(throws: NoAnswer.notReached) { try app.focuses(1) }
+        assertEquals(app.windows.windows, windows)
+        assertEquals(app.kept, kept)
+        app.isReached = true
+        try app.lists([1])
+        assertEquals(app.windows.windows.count, 1)
+    }
+
+    /// It leaves the job as a value: an error in a job that can't be canceled ends MarSpace. A canceled one isn't a missing answer
+    @Test func testNoAnswerLeavesAJobAsAValue() throws {
+        #expect(throws: NoAnswer.notAllowed) { try NoAnswer.ofJob { throw NoAnswer.notAllowed }.get() }
+        #expect(throws: CancellationError.self) { _ = try NoAnswer.ofJob { throw CancellationError() } }
+        assertEquals(try NoAnswer.ofJob { 1 }.get(), 1)
     }
 
     // MARK: Tabs

@@ -9,6 +9,34 @@ struct AxWindowKindTest {
     @Test func test() throws {
         try checkAxDumpsRecursive(projectRoot.appending(path: "./axDumps"))
     }
+
+    /// Every attribute of a window and of its buttons, one after the other, isn't answered: MarSpace says so, or it didn't need it. It never takes the window for something else
+    @Test(arguments: ["finder", "calculator", "ghostty_check_for_updates_2_alert", "xcode_settings", "intellij_native_open_window"])
+    func testWithoutAnAnswerAWindowIsNotTakenForSomethingElse(_ name: String) throws {
+        let dump = try AxDump(projectRoot.appending(path: "axDumps/\(name).json5"))
+        func facts(_ window: [String: Json]) -> Result<NewWindowFacts, NoAnswer> {
+            NoAnswers.none { window.newWindowFacts(axApp: dump.app, dump.appBundleId, dump.activationPolicy, dump.windowLevel) }
+        }
+        let expected = try facts(dump.window).get()
+        var unknown: [String] = []
+        for (key, value) in dump.window where !key.hasPrefix("Aero.") {
+            var silent = [(key, dump.window.merging([key: .noAnswer]) { $1 })]
+            if case .object(var button) = value, button[kAXEnabledAttribute] != nil {
+                button[kAXEnabledAttribute] = .noAnswer
+                silent.append(("\(key).\(kAXEnabledAttribute)", dump.window.merging([key: .object(button)]) { $1 }))
+            }
+            for (key, window) in silent {
+                switch facts(window) {
+                    case .success(let facts):
+                        assertEquals(facts.type, expected.type, additionalMsg: key)
+                        assertEquals(facts.dialog, expected.dialog, additionalMsg: key)
+                    case .failure: unknown.append(key)
+                }
+            }
+        }
+        #expect(unknown.contains(kAXSubroleAttribute))
+        if name == "finder" { #expect(unknown.contains("\(kAXFullScreenButtonAttribute).\(kAXEnabledAttribute)")) }
+    }
 }
 
 func checkAxDumpsRecursive(_ dir: URL) throws {
@@ -52,22 +80,38 @@ struct AxDump {
     }
 }
 
+extension Json {
+    /// The app isn't reached when it's asked for this one
+    static let noAnswer = Json.string("no answer")
+}
+
 extension [String: Json]: AxUiElementMock {
     public func ask<Attr: ReadableAttr>(_ attr: Attr) -> AxAnswer<Attr.T> {
         guard let value = self[attr.key] else {
             return isSynthetic ? dieT("\(self) doesn't contain \(attr.key)") : .noValue
         }
-        guard let value = value.rawValue else { return .noValue }
-        return .value(attr.getter(value as AnyObject) ?? dieT("Value \(value) (of type \(Swift.type(of: value))) isn't convertible to \(attr.key)"))
+        if value == .noAnswer { return .noAnswer(.notReached) }
+        guard let raw = value.rawValue else { return .noValue }
+        if let answer = attr.getter(raw as AnyObject) { return .value(answer) }
+        if case .object(["Aero.windowId_native": .noAnswer]) = value { return .noValue } // The getter asked for the id
+        return dieT("Value \(value) (of type \(Swift.type(of: value))) isn't convertible to \(attr.key)")
     }
 
     public func askAll<First: ReadableAttr, each Rest: ReadableAttr>(_ first: First, _ rest: repeat each Rest) -> AxAnswer<(First.T?, repeat (each Rest).T?)> {
-        .value((ask(first).value, repeat ask(each rest).value))
+        var reason: NoAnswer? = nil
+        func part<Attr: ReadableAttr>(_ attr: Attr) -> Attr.T? {
+            let answer = ask(attr)
+            if case .noAnswer(let why) = answer { reason = why }
+            return answer.value
+        }
+        let parts = (part(first), repeat part(each rest))
+        return reason.map(AxAnswer.noAnswer) ?? .value(parts)
     }
 
     private var isSynthetic: Bool { self[kAXAeroSynthetic] != nil }
 
     public func askWindowId() -> AxAnswer<CGWindowID> {
+        if self["Aero.windowId_native"] == .noAnswer { return .noAnswer(.notReached) }
         let windowId = self["Aero.windowId_native"]?.asInt64OrNil ?? dieT()
         return .value(UInt32(exactly: windowId).orDie())
     }

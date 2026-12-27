@@ -1,7 +1,7 @@
 import Common
 import Foundation
 
-/// Whether an app answers the requests that the sessions wait for in time (`deadline`). An app that misses it is
+/// Whether an app answers the requests that the sessions wait for in time (`deadline`). An app that misses it, or that isn't reached (``NoAnswer``), is
 /// degraded: a hung or very busy app doesn't hold up the sessions. It isn't asked, and the answers are what MarSpace
 /// knows without asking (the fallbacks of ``answer(_:orElse:_:)``), until it answers a probe in time
 ///
@@ -40,8 +40,8 @@ final class AppAnswers {
     private let appName: () -> String
     private let now: () -> ContinuousClock.Instant
     /// Asks the app after the pause what a session asks it, without a session that waits for it: tells how long the app took
-    /// with ``didAnswerProbe(in:)``, once it answers. Sent when the app misses the deadline, and again when it answers the
-    /// probe too late
+    /// with ``didAnswerProbe(in:)``, or that there was no answer with ``didNotAnswerProbe(after:)``. Sent when the app misses the deadline, and
+    /// again when it answers the probe too late or not at all
     private let probe: (_ pause: Duration) -> Void
     /// The app answers in time again: e.g. its windows are refreshed
     private let didRecover: () -> Void
@@ -66,6 +66,8 @@ final class AppAnswers {
 
     /// The answer to `request` within `deadline`, else `fallback`, also while the app is degraded
     ///
+    /// A `request` that throws ``NoAnswer`` is a miss too, with or without a deadline
+    ///
     /// No deadline in the startup session (the apps that launch with the login are slow, and their windows find their
     /// places of the previous run only while it runs), and for requests that can't be canceled
     func answer<T: Sendable>(
@@ -74,14 +76,22 @@ final class AppAnswers {
         _ request: @escaping @MainActor @Sendable () async throws -> T,
     ) async throws -> T {
         if isDegraded { return fallback() }
-        if cm == .nonCancellable || isStartup { return try await request() }
         let recoveriesBefore = recoveries
-        switch try await withDeadline(deadline, request) {
-            case .answered(let value): return value
-            case .deadlinePassed:
-                if recoveries == recoveriesBefore { didMissDeadline() }
-                return fallback()
-        }
+        let miss: Miss
+        do {
+            if cm == .nonCancellable || isStartup { return try await request() }
+            switch try await withDeadline(deadline, request) {
+                case .answered(let value): return value
+                case .deadlinePassed: miss = .tooLate
+            }
+        } catch let reason as NoAnswer { miss = .noAnswer(reason) }
+        if recoveries == recoveriesBefore { didNotAnswer(miss) }
+        return fallback()
+    }
+
+    private enum Miss {
+        case tooLate
+        case noAnswer(NoAnswer)
     }
 
     /// What `ask` says to each of the questions, one after the other. The first one that isn't answered in time ends it, without
@@ -105,12 +115,12 @@ final class AppAnswers {
         isDegraded = false
     }
 
-    private func didMissDeadline() {
+    private func didNotAnswer(_ miss: Miss) {
         if isDegraded || hasEnded { return }
         isDegraded = true
         pause = pauseAfterMiss()
-        perfLogger.error("\(self.appName(), privacy: .public) doesn't answer within \(String(describing: self.deadline), privacy: .public): the sessions go on without it until it answers, it's asked again in \(self.pause.milliseconds) ms")
-        startProbe()
+        perfLogger.error("\(self.appName(), privacy: .public) doesn't answer (\(String(describing: miss), privacy: .public)): the sessions go on without it until it answers, it's asked again in \(self.pause.milliseconds) ms")
+        startProbe(after: pause)
     }
 
     /// None for an app that was fine: it may be busy for a moment, its windows are refreshed as soon as it answers. One that
@@ -124,8 +134,19 @@ final class AppAnswers {
 
     /// Not a part of the session that missed the deadline: the session is logged when it's over, not when the app answers
     /// again (see SessionAxCost), and the probe doesn't count towards it
-    private func startProbe() {
+    private func startProbe(after pause: Duration) {
         AxStats.$session.withValue(nil) { $refreshSessionEvent.withValue(nil) { probe(pause) } }
+    }
+
+    /// - Parameter duration: how long it took until there was no answer. An app that hangs is asked again at once: the question waits by itself until the accessibility API
+    ///   gives up (1.5 s, longer than the deadline), and the app is noticed as soon as it goes on. One that can't be reached at all fails right away, it's left alone longer
+    ///   every time
+    func didNotAnswerProbe(after duration: Duration) {
+        guard isDegraded else { return }
+        if duration > deadline { return startProbe(after: .zero) }
+        pause = longerPause
+        perfLogger.error("\(self.appName(), privacy: .public) still can't be reached: ms=\(duration.milliseconds), it's asked again in \(self.pause.milliseconds) ms")
+        startProbe(after: pause)
     }
 
     /// - Parameter duration: how long the app took for what a session asks it. Longer than the deadline: the next session
@@ -135,7 +156,7 @@ final class AppAnswers {
         if duration > deadline {
             pause = longerPause
             perfLogger.error("\(self.appName(), privacy: .public) answers too late for the sessions: ms=\(duration.milliseconds), it's asked again in \(self.pause.milliseconds) ms")
-            startProbe()
+            startProbe(after: pause)
             return
         }
         isDegraded = false
@@ -151,9 +172,9 @@ final class AppAnswers {
 func timeToAnswer(
     deadline: Duration,
     now: @escaping () -> ContinuousClock.Instant = { .now },
-    _ ask: (_ isInTime: () -> Bool) -> Void,
-) -> Duration {
+    _ ask: (_ isInTime: () -> Bool) throws -> Void,
+) rethrows -> Duration {
     let start = now()
-    ask { now() - start <= deadline }
+    try ask { now() - start <= deadline }
     return now() - start
 }

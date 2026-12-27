@@ -195,7 +195,7 @@ struct DwindleTest {
         assertEquals(root.children.map { $0.getWeight(.h) }, [420, 1500, 1])
     }
 
-    @Test func testPopupPromotedToWindow_splitIsAppliedAfterCallbacks() async throws {
+    @Test func testPopupPromotedToWindow_splitIsAppliedAfterCallbacks() async {
         var settings = Settings()
         settings.windowRules = [Settings.WindowRule(condition: .init(appBundleId: "com.denizmaral.MarSpace.test-app"), actions: [.moveWindowToWorkspace("B")])]
         config.onWindowDetected = settings.compile().config.onWindowDetected
@@ -204,12 +204,9 @@ struct DwindleTest {
             TestWindow.new(id: 1, parent: $0, adaptiveWeight: 420)
             TestWindow.new(id: 2, parent: $0, adaptiveWeight: 1500)
         }
-        let popup = TestWindow.new(id: 3, parent: workspace.floatingWindowsContainer)
-
-        // The same steps as in validateStillPopups
-        let split = try await popup.relayoutWindowDeferringDwindleSplit(on: workspace, .nonCancellable, forceTile: true)
-        await runOnWindowDetected(ifConventional: popup)
-        popup.applyDwindleSplit(split)
+        #expect(workspace.focusWorkspace())
+        let popup = TestWindow.new(id: 3, parent: macosPopupWindowsContainer)
+        await popup.placeAsNewWindow(RecognizedWindow(type: .window, dialogLink: nil))
 
         assertEquals(popup.nodeWorkspace?.name, "B")
         workspace.normalizeContainers()

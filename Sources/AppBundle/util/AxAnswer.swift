@@ -1,4 +1,5 @@
 import ApplicationServices
+import Synchronization
 
 /// What an app says to one question of the accessibility API. An error is not an empty answer: a busy app that isn't reached hasn't closed its windows
 enum AxAnswer<T> {
@@ -36,10 +37,43 @@ enum AxAnswer<T> {
     var value: T? { if case .value(let value) = self { value } else { nil } }
 }
 
-/// Why nothing is known
+extension AxAnswer: Sendable where T: Sendable {}
+
+/// Why nothing is known. Thrown where the whole question of a session depends on it: ``AppAnswers`` goes on with what is known then. It leaves a job on the thread of an
+/// app as a value (``ofJob(_:)``)
 enum NoAnswer: Error {
     /// The app hangs, is busy, or is ending
     case notReached
     /// MarSpace hasn't the permission. As the header says it, not seen yet
     case notAllowed
+}
+
+extension NoAnswer {
+    /// A job that can't be canceled mustn't throw (`Thread.runInLoop`)
+    static func ofJob<T>(_ job: () throws -> T) throws -> Result<T, NoAnswer> {
+        do { return .success(try job()) } catch let reason as NoAnswer { return .failure(reason) }
+    }
+}
+
+/// The questions of one job that got no answer, whoever asked them: a heuristic asks for many attributes, also of a button that the window hands out, and the getter of the
+/// windows of an app asks every one for its id. All of them take it for "no value"
+final class NoAnswers: Sendable {
+    @TaskLocal fileprivate static var job: NoAnswers? = nil
+    private let first = Mutex<NoAnswer?>(nil)
+
+    /// What `job` found out. Nothing, if one of its questions had no answer: it can have drawn the wrong conclusion
+    static func none<T>(in job: () throws -> T) rethrows -> Result<T, NoAnswer> {
+        let noAnswers = NoAnswers()
+        let result = try $job.withValue(noAnswers) { try job() }
+        return noAnswers.first.withLock { $0 }.map { .failure($0) } ?? .success(result)
+    }
+
+    /// Every answer that is read passes here
+    static func note<T>(_ answer: AxAnswer<T>) -> AxAnswer<T> {
+        if case .noAnswer(let reason) = answer {
+            AxStats.record(.noAnswer)
+            job?.first.withLock { $0 = $0 ?? reason }
+        }
+        return answer
+    }
 }

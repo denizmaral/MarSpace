@@ -8,9 +8,11 @@ protocol NativeWindowSource {
     /// A window that MarSpace keeps, and whose notifications it gets
     associatedtype Kept
 
-    func focused() -> (windowId: UInt32, ax: Element)?
-    func listed() -> [(windowId: UInt32, ax: Element)]
-    /// Not asked for a listed window
+    /// Throws ``NoAnswer``: nothing is known. nil: no window has the focus
+    func focused() throws -> (windowId: UInt32, ax: Element)?
+    /// Throws ``NoAnswer``: nothing is known. Not an empty list: the app would have closed its windows
+    func listed() throws -> [(windowId: UInt32, ax: Element)]
+    /// Not asked for a listed window. true: also if there is no answer
     func exists(_ window: Kept) -> Bool
     func keep(_ window: Element) throws -> KeptNativeWindow<Kept>
     func frame(of window: Element) -> CGRect?
@@ -67,12 +69,12 @@ extension NativeWindows {
     static func list<Source: NativeWindowSource>(
         _ source: Source, _ kept: [UInt32: Source.Kept], checkGoesOn: () throws -> Void,
     ) throws -> (listed: [(windowId: UInt32, ax: Source.Element)], existing: [UInt32: Source.Kept]) {
-        let listed = source.listed()
+        let listed = try source.listed()
         let existing = try kept.filterExisting(listed: Set(listed.map(\.windowId)), checkGoesOn: checkGoesOn, isWindow: source.exists)
         return (listed, existing)
     }
 
-    /// - Parameter kept: gets the windows that the app opened meanwhile, and loses the ones that are gone
+    /// - Parameter kept: gets the windows that the app opened meanwhile, and loses the ones that are gone. Unchanged if the app doesn't answer
     func read<Source: NativeWindowSource>(_ source: Source, _ kept: inout [UInt32: Source.Kept], isLocked: Bool) throws -> Reading {
         // Nobody asks a tab that isn't shown whether it still exists: that would be a call per tab in every session
         var windows = kept.filter { !isOnlyATab($0.key) }
@@ -102,7 +104,7 @@ extension NativeWindows {
     func readFocused<Source: NativeWindowSource>(
         _ source: Source, _ kept: inout [UInt32: Source.Kept], isLocked: Bool,
     ) throws -> (nativeId: UInt32, reading: Reading?)? {
-        guard let (id, window) = source.focused() else { return nil }
+        guard let (id, window) = try source.focused() else { return nil }
         let reading = isSettled(id) ? nil : try read(source, &kept, isLocked: isLocked)
         if kept[id] == nil {
             guard case .kept(let new) = try source.keep(window) else { return nil }

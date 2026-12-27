@@ -122,6 +122,26 @@ struct DialogWindowTest {
         assertEquals(workspaceOfNewWindow(previous: nil, link: link) { b }, b)
     }
 
+    /// The app was busy, or it hadn't finished the dialog: it was taken for a popup, and floated where the user was, without its window
+    @Test func testAPopupThatTurnsOutToBeADialogGoesToItsWindow() async {
+        #expect(b.focusWorkspace())
+        let window = TestWindow.new(id: 1, parent: a.rootTilingContainer)
+        let popup = TestWindow.new(id: 2, parent: macosPopupWindowsContainer)
+        await popup.placeAsNewWindow(RecognizedWindow(type: .dialog, dialogLink: DialogLink(of: 2, isModal: true, mainWindow: 1, lastFocused: nil)))
+        #expect(popup.parent === a.floatingWindowsContainer)
+        assertEquals(popup.dialogWindow, window)
+        assertEquals(globalFocus.windowOrNil, popup) // The user goes there, as for one that opened just now
+    }
+
+    /// Without an answer, the window isn't tiled or left alone by what is missing. In the previous run it had its place, whatever it is
+    @Test func testAWindowWithoutAnAnswerIsAPopupForNow() {
+        assertEquals(typeOfNewWindow(nil, wasFloating: nil), .popup)
+        assertEquals(typeOfNewWindow(nil, wasFloating: true), .dialog)
+        assertEquals(typeOfNewWindow(nil, wasFloating: false), .window)
+        assertEquals(typeOfNewWindow(RecognizedWindow(type: .popup, dialogLink: nil), wasFloating: false), .popup) // What the app says counts
+        assertEquals(typeOfNewWindow(RecognizedWindow(type: .dialog, dialogLink: nil), wasFloating: false), .dialog)
+    }
+
     /// Registers a dialog (or a window, without a link) like MacWindow does, the user is on workspace b
     private func register(_ id: OpaqueWindowId, dialogOf window: OpaqueWindowId? = nil, previous: String? = nil) -> TestWindow {
         let link = window.flatMap { DialogLink(of: id, isModal: true, mainWindow: $0, lastFocused: nil) }

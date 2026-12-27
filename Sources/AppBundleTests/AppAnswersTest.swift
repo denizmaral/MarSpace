@@ -200,6 +200,52 @@ struct AppAnswersTest {
         #expect(asked == 4)
     }
 
+    /// It read as an empty answer. Also where there is no deadline: when MarSpace starts, and for a request that can't be canceled
+    @Test(arguments: [CancellationMode.cancellable, .nonCancellable], [false, true])
+    func testNoAnswerIsAMiss(_ cm: CancellationMode, isStartup: Bool) async throws {
+        let events = Events()
+        let answers = AppAnswers(pid: 1, engine: EngineState(), deadline: .seconds(1), appName: { "test" }, probe: { events.pauses.append($0) }, didRecover: { events.recoveries += 1 })
+        try await $refreshSessionEvent.withValue(isStartup ? .startup : nil) {
+            assertEquals(try await answers.answer(cm, orElse: { -1 }) { throw NoAnswer.notReached }, -1)
+            #expect(answers.isDegraded)
+            assertEquals(try await answers.answer(cm, orElse: { -2 }) { 1 }, -2)
+        }
+        assertEquals(events.pauses, [.zero])
+        answers.didAnswerProbe(in: .milliseconds(1))
+        assertEquals(events.recoveries, 1)
+        assertEquals(try await answers.answer(cm, orElse: { -3 }) { 1 }, 1)
+    }
+
+    /// An app that ended while it was asked
+    @Test func testAnAppThatEndedIsNotAskedAgain() async throws {
+        let events = Events()
+        let answers = AppAnswers(pid: 1, engine: EngineState(), deadline: .seconds(1), appName: { "test" }, probe: { events.pauses.append($0) }, didRecover: {})
+        assertEquals(try await answers.answer(.cancellable, orElse: { -1 }) {
+            answers.appDidEnd()
+            throw NoAnswer.notReached
+        }, -1)
+        #expect(!answers.isDegraded)
+        assertEquals(events.probes, 0)
+    }
+
+    /// One that can't be reached fails right away: it was asked again 4 times a second, without an end. One that hangs is asked again at once, the question waits by itself
+    @Test func testAProbeThatFailsAtOnceIsRepeatedAfterLongerAndLongerPauses() async throws {
+        let events = Events()
+        let deadline = Duration.milliseconds(10)
+        let answers = AppAnswers(pid: 1, engine: EngineState(), deadline: deadline, appName: { "test" }, probe: { events.pauses.append($0) }, didRecover: { events.recoveries += 1 })
+        try await miss(answers)
+        for _ in 0 ..< 5 { answers.didNotAnswerProbe(after: .zero) }
+        assertEquals(events.pauses, [.zero, deadline, deadline * 2, deadline * 4, deadline * 8, deadline * 8])
+        answers.didNotAnswerProbe(after: deadline * 3 / 2)
+        answers.didNotAnswerProbe(after: .zero)
+        assertEquals(events.pauses.suffix(2), [.zero, deadline * 8])
+        #expect(answers.isDegraded)
+        answers.didAnswerProbe(in: .zero)
+        answers.didNotAnswerProbe(after: .zero) // Too late
+        assertEquals(events.probes, 8)
+        assertEquals(events.recoveries, 1)
+    }
+
     /// The numbers of the log of 2026-12-14: an app that misses the deadline of every session, each one right after a recovery,
     /// holds them up 9 times in 52 seconds, not 17 times
     @Test func testAnAppThatMissesEveryDeadlineHoldsUpTheSessionsAFewTimes() async throws {
