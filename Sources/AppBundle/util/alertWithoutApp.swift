@@ -6,6 +6,9 @@ struct AlertNotShown: LocalizedError {
     var errorDescription: String? { "macOS shows no alert (\(status))" }
 }
 
+/// The bits of the answer that say which button was clicked: CFUserNotification.h has the numbers 0 to 3 for them, and other flags above
+private let clickedButton: CFOptionFlags = 0b11
+
 /// An alert of a process that is no app, so it can't show one of AppKit. It waits for the click
 ///
 /// - Parameter offer: a button for what can be done, beside "Not Now". nil: only "OK"
@@ -21,5 +24,5 @@ func alertWithoutApp(_ title: String, _ text: String, offer: String? = nil) thro
         0, kCFUserNotificationNoteAlertLevel, icon as CFURL?, nil, nil, title as CFString, text as CFString, offer as CFString?, notNow as CFString?, nil, &answer,
     )
     if status != 0 { throw AlertNotShown(status: status) }
-    return offer != nil && answer & 0b11 == kCFUserNotificationDefaultResponse
+    return offer != nil && answer & clickedButton == kCFUserNotificationDefaultResponse
 }
