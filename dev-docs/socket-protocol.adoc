@@ -100,6 +100,12 @@ MarSpace sets this variable when it runs actions (window rules, automation), so 
 | `workspace`
 | string or `null`
 | The value of the `AEROSPACE_WORKSPACE` environment variable as the client saw it, or `null` if unset. Same rationale as `windowId`.
+
+| `agent`
+| object, optional
+| Only in the request of an AI agent, which `marspace mcp` sends: `{"client": "<name of its program>", "args": ["list-windows"]}`.
+The command is in here, and the `args` beside it are empty: a MarSpace that doesn't know the field finds an empty command and refuses it.
+MarSpace decides by its settings whether the command runs, and how its output looks (JSON with all variables). `stdin`, `windowId` and `workspace` don't count.
 |===
 
 [#socket-server-answer]
@@ -136,6 +142,11 @@ The reply to a one-shot command is a JSON object:
 | `serverVersionAndHash`
 | string
 | Free-form `"<version> <git-hash>"` identifying the running server. Useful for compatibility checks; compare against the equivalent string from your own client and warn the user on mismatch.
+
+| `agent`
+| string, optional
+| Only in the answer to a request with `agent`: `"done"` if the command ran, whatever its exit code, or `"refused"`, with the reason in `stderr`.
+If it's missing there, MarSpace is older than agents.
 |===
 
 [#socket-subscribe]

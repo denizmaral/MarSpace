@@ -1,6 +1,7 @@
 import Common
 import Darwin
 import Foundation
+import Mcp
 
 let usage =
     """
@@ -60,6 +61,10 @@ struct Main {
             // Optimizations
             case .cmd(_ as TrueCmdArgs): exit(ConditionalExitCode._true.rawValue)
             case .cmd(_ as FalseCmdArgs): exit(ConditionalExitCode._false.rawValue)
+
+            case .cmd(_ as McpCmdArgs):
+                await serveStdio(askRunningApp)
+                exit(EXIT_CODE_ZERO)
 
             case .cmd(let _parsedArgs): parsedArgs = _parsedArgs
             case .help(let help): exit(EXIT_CODE_ZERO, out: help)

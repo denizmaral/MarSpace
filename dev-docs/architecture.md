@@ -7,11 +7,13 @@
   build app bundles). The Xcode project is generated from `xcode/project.yml`
 - `Sources/Cli`: the `marspace` CLI client, built with SPM only
 - `Sources/Common`: shared by the client and the server, mostly the parsing of command arguments
+- `Sources/Mcp`: the MCP server for AI agents, `marspace mcp`
 - `Sources/PrivateApi`: the one private call, `_AXUIElementGetWindow`
 - `Sources/AppUpdate`: what the app and the release tool know about releases: where they are, versions, which code may
   replace which ([auto-update.md](./auto-update.md))
 - `Sources/ReleaseTool`: builds and publishes the releases
-- `Sources/AppBundleTests`, `Sources/ReleaseToolTests` (also `AppUpdate`): the tests
+- `Sources/AppBundleTests`, `Sources/McpTests`, `Sources/ReleaseToolTests` (also `AppUpdate`): the tests
+- `Sources/McpTestHost`: serves `Mcp` over HTTP for the official conformance suite. Only `test-mcp.sh` starts it
 
 ## Client and server
 
@@ -21,6 +23,18 @@
 1. The client parses the arguments, reports errors, and prints `--help` itself
 1. The arguments are sent to the server, which parses them again and runs the command
 1. The server returns stdout, stderr and the exit code, and the client ends with them
+
+## AI agents
+
+`marspace mcp` is an MCP server over stdio ([rules](../docs/rules/mcp.md)). The program of an agent starts it, and it asks the app through the same socket as every command.
+
+- `Common/agents/AgentUse.swift` decides about each command, in a `switch` without a default: is it for looking, arranging, closing …, or never for agents, and why. `AgentAccess` is
+  what the user allows
+- `AgentCall` (`Common`) derives from the declared arguments what an agent can write into a command. An `ArgRole` keeps an argument from agents (`alias`), or says how the output is made
+  for them (`output`). Texts come from the pages in `docs/`, with a line `:foragents:` for what only agents need
+- `Mcp` makes the tools and resources from it. It has no list of commands
+- `AgentGate` (`AppBundle/agents`) decides about every request of an agent, in the app: the command against the setting, the arguments, and that the workspaces in them exist. It trusts
+  nothing that the client did. The request has a field of its own ([socket-protocol.adoc](./socket-protocol.adoc)), so an app that doesn't know agents runs nothing
 
 ## Settings
 
@@ -54,6 +68,7 @@ shortcut, a window rule or an automation does; `.custom` is the escape hatch for
   - its documentation in `docs/marspace-<command>.adoc` (the CLI help is generated from it: run `generate.sh`)
   - do `--window-id` and `--workspace` make sense for it?
   - what its arguments need of each other as `rules`, not as code behind the parser
+  - what it is for agents (`CmdKind.agentUse`), and the `ArgRole` of a flag that isn't for them
   - values for its new flags and positions in `ParsedArgumentsRecordingTest`. The next run fails once and records the new command lines
     with their answers: check them, the lines that are there must not change
   - an `Action` case, if it should be pickable in the window, else its reason in `ActionKindTest`

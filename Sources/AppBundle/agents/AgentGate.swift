@@ -2,17 +2,26 @@ import Common
 
 /// Everything between the request of an agent and its answer
 func answer(to request: AgentRequest) async -> ServerAnswer {
+    let log = AgentCallLog(cpuLimit: cpuLimit)
+    var answer: ServerAnswer
     switch await AgentGate.decide(request.args) {
         case .run(let command, let token):
-            var answer = await run(command, .defaultEnv, stdin: "", token)
+            answer = await run(command, .defaultEnv, stdin: "", token)
             answer.agent = .done
-            return answer
         case .refused(let reason):
-            var answer = ServerAnswer.refusal(reason)
+            answer = .refusal(reason)
             answer.agent = .refused
-            return answer
     }
+    log.end(
+        request.args.first.flatMap(AgentCall.of(command:))?.command, client: request.client,
+        "outcome=\(answer.agent?.rawValue ?? "none") exit=\(answer.exitCode) bytes=\(answer.stdout.utf8.count)",
+    )
+    return answer
 }
+
+/// So a call has to cost more than the measurement itself varies: a list of 40 windows took 3.2 to 10.5 ms, the highest in the first call of the app, in 12 series of
+/// `./measure-mcp.sh` (macOS 27.2.1, 2026-12-27), so the highest plus the distance to the lowest. It's the time of the whole process, whatever else it does meanwhile
+private let cpuLimit: Duration = .milliseconds(18)
 
 /// The one place that decides whether an agent's call runs. It depends on nothing that the client did or left out: every process of the user can send a request
 @MainActor
