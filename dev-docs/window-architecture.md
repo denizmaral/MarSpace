@@ -515,6 +515,9 @@ quiet one. The old and the new window were measured side by side, five times eac
 
   These are the times of one search, and a key needs one (`SearchModelTest.testAKeySearchesOnce`; until then a typed letter and an arrow
   searched twice). So the slowest key is at a bit more than half of the limit, and the entries are still made for every key.
+
+  The table was taken before each choice of a command had its entry (31 more, 2026-12-27). Both lists beside each other, 35 workspaces without windows, debug build, the median of 60: 10 to 14 % more
+  instructions, the most for something that isn't there. With the numbers of the table that is about 2.3 ms for the slowest key: an estimate, not measured in a release build.
 - **The zoom**, 74 motions: the main thread worked at most 13 to 36 ms for a frame, and on many of them longer than the 10 ms of the display. That was under
   a load of 800, mostly on the slower cores. A frame takes about 58 million instructions, whatever the load. From that, about 6 ms
   on a quiet Mac: an estimate, still to be measured there. The dots, the shadows and the labels together are at most a tenth of it (switched off one by one and all together, debug build), the rest

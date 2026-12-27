@@ -93,7 +93,8 @@ struct ActionSearchTest {
     @Test func testTheDefaultShortcutsHaveTheirKeys() {
         let keys = Settings.defaults.compile().shortcuts.chords(ofActionsInMode: mainModeId)
         let sizes = ActionKind.resize.offeredActions(modes: [], workspaces: [], context: .shortcut)
-        assertEquals(sizes.map { keys[$0] }, [KeyChord([.control, .option], .equal), KeyChord([.control, .option], .minus)])
+        assertEquals(sizes.prefix(2), [.resize(.smart, .add(Action.step)), .resize(.smart, .subtract(Action.step))])
+        assertEquals(sizes.prefix(2).map { keys[$0] }, [KeyChord([.control, .option], .equal), KeyChord([.control, .option], .minus)])
     }
 
     /// One of each kind, in sections, to look through
@@ -278,6 +279,45 @@ struct CommandSearchTest {
             }
         })
         assertEquals(Set(ActionKind.allCases).subtracting(kinds), [.workspace, .search]) // On the desk, and where one is
+    }
+
+    /// Not only the first one: who looked for "float" found how to pin a floating window, and nothing that makes one float
+    @Test func testEveryChoiceOfACommandIsThere() {
+        let targets = Set(search().found(by: "", limit: .max, prices: FullDesk.prices).map(\.target))
+        let layouts = Action.LayoutOption.allCases.filter { $0 != .floating && $0 != .tiling } // One for both, below
+        let choices: [Action] = [.layout([.floating, .tiling])] + layouts.map { .layout([$0]) } + WorkspaceLayout.allCases.map { .workspaceLayout([$0]) }
+            + MouseTarget.allCases.map(Action.moveMouse) + [.width, .height].flatMap { side in Action.SizeShare.allCases.map { .resizeThrough(side, [$0]) } }
+            + ResizeCmdArgs.Dimension.allCases.flatMap { [.resize($0, .add(Action.step)), .resize($0, .subtract(Action.step))] }
+        assertEquals(choices.filter { !targets.contains(.run($0)) }, [])
+    }
+
+    /// ↩ does the first one. Who wants a window to float doesn't mean the workspace, or all the others
+    @Test(arguments: [
+        ("float", Action.layout([.floating, .tiling])), ("floating", .layout([.floating, .tiling])), ("floating window", .layout([.floating, .tiling])),
+        ("float window", .layout([.floating, .tiling])), ("window floating", .layout([.floating, .tiling])), ("tile the window", .layout([.floating, .tiling])),
+        ("workspace layout floating", .workspaceLayout([.floating])), ("floating workspace", .workspaceLayout([.floating])), ("scrolling", .workspaceLayout([.scrolling])),
+        ("tile all", .tileFloatingWindows), ("pin", .pin(.toggle)), ("pop out", .popOut(.toggle)),
+        ("fullscreen", .fullscreen(.marSpace)), ("full screen", .fullscreen(.marSpace)), ("macos fullscreen", .fullscreen(.macOSNative)),
+        ("accordion", .layout([.accordion])), ("horizontal", .layout([.horizontal])), ("tiles accordion", .layout([.tiles, .accordion])),
+        ("width half", .resizeThrough(.width, [.half])), ("height two thirds", .resizeThrough(.height, [.twoThirds])), ("width full", .resizeThrough(.width, [.full])),
+        ("grow the width", .resize(.width, .add(Action.step))), ("mouse monitor", .moveMouse(.monitorLazyCenter)), ("balance", .balanceSizes), ("focus left", .focus(.left)),
+    ]) func testTheFirstOneIsWhatIsMeant(query: String, action: Action) {
+        let picture = DeskPicture(workspaces: ["1", "T"].map { WorkspacePicture(name: $0, isFocused: $0 == "1", isEffectivelyEmpty: true) })
+        let search = Search(picture, titles: [:], recent: [], Settings().compile().shortcuts, modes: [mainModeId], mode: mainModeId, windowsAboveTheCommands: 7)
+        assertEquals(search.found(by: query, limit: 1, prices: FullDesk.prices).map(\.target), [.run(action)])
+    }
+
+    /// The one that has the focus, not its workspace. And back
+    @Test func testOnlyTheWindowFloats() async throws {
+        let window = try #require(globalFocus.windowOrNil)
+        let tiled = workspace.rootTilingContainer.allLeafWindowsRecursive.map(\.windowId)
+        try choose("float", .defaults)
+        try await wait { window.isFloating }
+        assertEquals(workspace.rootTilingContainer.allLeafWindowsRecursive.map(\.windowId), tiled.filter { $0 != window.windowId })
+        assertEquals(workspace.workspaceLayout, .tiling)
+        try choose("float", .defaults)
+        try await wait { !window.isFloating }
+        assertEquals(Set(workspace.rootTilingContainer.allLeafWindowsRecursive.map(\.windowId)), Set(tiled))
     }
 
     /// ↩ on the first one that is found, over all apps

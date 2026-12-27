@@ -47,6 +47,22 @@ struct ActionKindTest {
         assertEquals(Set(offered.map(\.summary)).count, offered.count)
     }
 
+    /// It may run again for the same window: a second time, a switch would take back what the first one did. Neither before anything is typed, nor after it
+    @Test func testAnEventDoesNotSwitch() {
+        let standard = ActionKind.allCases.map { $0.standardAction(previous: nil, mode: mainModeId, workspace: "1", context: .event) }
+        for action in offered(.event) + standard {
+            switch action {
+                case .layout(let options): assertEquals(options.count, 1, additionalMsg: action.commandLine)
+                case .workspaceLayout(let layouts): assertEquals(layouts.count, 1, additionalMsg: action.commandLine)
+                case .resizeThrough(_, let shares): assertEquals(shares.count, 1, additionalMsg: action.commandLine)
+                case .fullscreen, .pin(.toggle), .popOut(.toggle), .toggleWorkspace: Issue.record("\(action.commandLine) switches")
+                default: break
+            }
+        }
+        let previous = Action.layout([.tiles, .accordion]) // What a rule has already stays as it is
+        assertEquals(ActionKind.layout.standardAction(previous: previous, mode: mainModeId, workspace: "1", context: .event), previous)
+    }
+
     /// The window was moved without the user
     @Test func testARuleLeavesTheFocusWhereItIs() {
         let follows = offered(.event).filter { $0.commandLine.contains("--focus-follows-window") }

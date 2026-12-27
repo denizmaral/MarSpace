@@ -58,7 +58,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
         ("Focus", [.focus, .cycleFocus, .focusBackAndForth, .focusMonitor]),
         ("Move and resize", [.move, .swap, .joinWith, .resize, .resizeThrough, .balanceSizes, .moveWindowToMonitor]),
         ("Workspaces", [.workspace, .workspaceBackAndForth, .moveWindowToWorkspace, .summonWorkspace, .moveWorkspaceToMonitor]),
-        ("Layout", [.workspaceLayout, .layout, .fullscreen, .pin, .popOut, .tileFloatingWindows, .flattenWorkspaceTree]),
+        ("Layout", [.layout, .workspaceLayout, .fullscreen, .pin, .popOut, .tileFloatingWindows, .flattenWorkspaceTree]),
         ("Minimize and close", [.minimizeWindow, .closeWindow, .closeAllWindowsButCurrent]),
         ("More", [.search, .enterMode, .moveMouse, .volume, .custom]),
     ]
@@ -130,15 +130,15 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .swap: .swap(.left)
             case .joinWith: .joinWith(.left)
             case .resize: .resize(.smart, .add(Action.step))
-            case .resizeThrough: .resizeThrough(.width, [.third, .half, .twoThirds]) // The ones that niri begins with
+            case .resizeThrough: .resizeThrough(.width, context == .shortcut ? Action.sharesOfNiri : [.half])
             case .moveWindowToMonitor: .moveWindowToMonitor(.next, follows: context == .shortcut) // A rule moves a window without the user
             case .workspace: .workspace(workspace)
             case .workspaceBackAndForth: .workspaceBackAndForth
             case .moveWindowToWorkspace: .moveWindowToWorkspace(workspace)
             case .summonWorkspace: .summonWorkspace(workspace)
             case .moveWorkspaceToMonitor: .moveWorkspaceToMonitor(.next, wrapAround: true)
-            case .workspaceLayout: .workspaceLayout(WorkspaceLayout.allCases)
-            case .layout: .layout([.tiles, .accordion])
+            case .workspaceLayout: .workspaceLayout(context == .shortcut ? WorkspaceLayout.allCases : [.tiling])
+            case .layout: .layout(context == .shortcut ? [.tiles, .accordion] : [.floating])
             case .fullscreen: context == .shortcut ? .fullscreen(.marSpace) : .enterFullscreen(.marSpace)
             case .pin: context == .shortcut ? .pin(.toggle) : .pin(.on) // A rule pins the window that has just appeared
             case .popOut: context == .shortcut ? .popOut(.toggle) : .popOut(.on)
@@ -159,6 +159,11 @@ enum ActionKind: String, CaseIterable, Identifiable {
 
     /// One for each value that has a name of its own ("Focus left", "Go to workspace T"), so that it's found by that name. nil: there is only the
     /// default one, what can be set is set once it's chosen
+    ///
+    /// - A shortcut switches. What only goes on and off is one action for it, which stands for both: floating, pinned, popped out, fullscreen. Else who types "pop the window out" for a shortcut would get
+    ///   one that never pops it in again
+    /// - An event says how it has to be, it doesn't switch: it may run again for the same window
+    /// - The switches beside a name (``Action/withoutSwitches``) are no values
     private func namedActions(modes: [String], workspaces: [String], context: ActionContext) -> [Action]? {
         switch self {
             case .focus: CardinalDirection.allCases.map(Action.focus)
@@ -167,7 +172,11 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .move: CardinalDirection.allCases.map(Action.move)
             case .swap: CardinalDirection.allCases.map(Action.swap)
             case .joinWith: CardinalDirection.allCases.map(Action.joinWith)
-            case .resize: [.resize(.smart, .add(Action.step)), .resize(.smart, .subtract(Action.step))]
+            case .resize: [ResizeCmdArgs.Dimension.smart, .smartOpposite, .width, .height].flatMap { [.resize($0, .add(Action.step)), .resize($0, .subtract(Action.step))] }
+            case .resizeThrough:
+                [ResizeCmdArgs.Dimension.width, .height].flatMap { dimension in
+                    (context == .shortcut ? [.resizeThrough(dimension, Action.sharesOfNiri)] : []) + Action.SizeShare.allCases.map { .resizeThrough(dimension, [$0]) }
+                }
             case .moveWindowToMonitor: Action.MonitorStep.allCases.map { .moveWindowToMonitor($0, follows: context == .shortcut) }
             case .workspace: workspaces.map(Action.workspace)
             case .moveWindowToWorkspace: workspaces.map(Action.moveWindowToWorkspace)
@@ -176,8 +185,19 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .fullscreen: Action.FullscreenKind.allCases.map(context == .shortcut ? Action.fullscreen : Action.enterFullscreen)
             case .enterMode: modes.map(Action.enterMode)
             case .volume: Action.VolumeStep.allCases.map(Action.volume)
-            case .resizeThrough, .focusBackAndForth, .workspaceBackAndForth, .workspaceLayout, .layout, .pin, .popOut, .tileFloatingWindows, .flattenWorkspaceTree, .balanceSizes,
-                 .minimizeWindow, .closeWindow, .closeAllWindowsButCurrent, .search, .reloadSettings, .moveMouse, .custom: nil
+            // Who types the name of a layout means that one, before what switches through several
+            case .layout:
+                switch context {
+                    case .shortcut:
+                        [.layout([.floating, .tiling])] + [.tiles, .accordion, .horizontal, .vertical].map { .layout([$0]) }
+                            + [.layout([.tiles, .accordion]), .layout([.horizontal, .vertical])]
+                    case .event: Action.LayoutOption.allCases.map { .layout([$0]) }
+                }
+            case .workspaceLayout:
+                WorkspaceLayout.allCases.map { .workspaceLayout([$0]) } + (context == .shortcut ? [.workspaceLayout(WorkspaceLayout.allCases)] : [])
+            case .moveMouse: MouseTarget.allCases.map(Action.moveMouse)
+            case .focusBackAndForth, .workspaceBackAndForth, .pin, .popOut, .tileFloatingWindows, .flattenWorkspaceTree, .balanceSizes,
+                 .minimizeWindow, .closeWindow, .closeAllWindowsButCurrent, .search, .reloadSettings, .custom: nil
         }
     }
 }
@@ -207,6 +227,7 @@ extension Action {
             case .resize(let dimension, .add(let value)): "Grow \(dimension.words) by \(value)"
             case .resize(let dimension, .subtract(let value)): "Shrink \(dimension.words) by \(value)"
             case .resize(let dimension, .set(let value)): "Set \(dimension.words) to \(value)"
+            case .resizeThrough(let dimension, let shares) where shares.count == 1: "Set \(dimension.words) to \(shares[0].words)"
             case .resizeThrough(let dimension, let shares):
                 "Switch \(dimension.words) through " + Action.SizeShare.allCases.filter(shares.contains).map(\.title).joined(separator: " / ")
             case .moveWindowToMonitor(let step, let follows): "Move the window to the \(step.word) monitor" + (follows ? " and go there" : "")
@@ -217,6 +238,9 @@ extension Action {
             case .moveWindowToWorkspaceAndFollow(let name): "Move the window to workspace \(name) and go there"
             case .summonWorkspace(let name): "Bring workspace \(name) to this monitor"
             case .moveWorkspaceToMonitor(let step, _): "Move the workspace to the \(step.word) monitor"
+            case .layout([.floating, .tiling]), .layout([.tiling, .floating]): "Make the window floating, or tile it again"
+            case .layout([.floating]): "Make the window floating"
+            case .layout([.tiling]): "Tile the window"
             case .layout(let options): "Layout: " + options.map(\.rawValue).joined(separator: " / ")
             case .workspaceLayout(let layouts): "Workspace layout: " + layouts.map(\.rawValue).joined(separator: " / ")
             case .fullscreen(.marSpace): "Fullscreen"
@@ -240,7 +264,7 @@ extension Action {
             case .search: "Search for windows, workspaces and commands"
             case .enterMode(let name): "Switch to the \(name) mode"
             case .reloadSettings: "Reload the settings"
-            case .moveMouse: "Move the mouse"
+            case .moveMouse(let target): "Move the mouse to the center of \(target.title)"
             case .volume(.up): "Turn the volume up"
             case .volume(.down): "Turn the volume down"
             case .volume(.toggleMute): "Mute the sound, or turn it on again"
@@ -264,6 +288,18 @@ extension Action.SizeShare {
             case .full: "Full"
         }
     }
+
+    /// To be typed: nobody finds a ½. Of the container that the window is in, which is the whole screen only without columns (`docs/marspace-resize.adoc`)
+    fileprivate var words: String {
+        switch self {
+            case .quarter: "a quarter"
+            case .third: "a third"
+            case .half: "a half"
+            case .twoThirds: "two thirds"
+            case .threeQuarters: "three quarters"
+            case .full: "full"
+        }
+    }
 }
 
 extension ResizeCmdArgs.Dimension {
@@ -278,7 +314,22 @@ extension ResizeCmdArgs.Dimension {
     }
 }
 
+extension MouseTarget {
+    /// The center of what
+    var title: String {
+        switch self {
+            case .windowLazyCenter: "the window, if it's outside"
+            case .windowForceCenter: "the window"
+            case .monitorLazyCenter: "the monitor, if it's outside"
+            case .monitorForceCenter: "the monitor"
+        }
+    }
+}
+
 extension Action {
+    /// The ones that niri begins with
+    fileprivate static let sharesOfNiri: [SizeShare] = [.third, .half, .twoThirds]
+
     /// The workspace that it goes to, or moves the window to
     var workspace: String? {
         switch self {
