@@ -147,6 +147,19 @@ struct FocusAfterCloseTest {
         assertEquals(TestApp.shared.focusedWindow, nil)
     }
 
+    /// The focus of MarSpace is on the next window from then on, not on the one that opens next without the focus (`open -g`)
+    @Test func testAWindowThatOpensAfterwardsDoesntGetTheFocusOfTheOneThatClosedBehindAnotherApp() {
+        let root = Workspace.get(byName: "a").rootTilingContainer
+        let next = TestWindow.new(id: 1, parent: root)
+        let closing = TestWindow.new(id: 2, parent: root)
+        assertEquals(next.focusWindow(), true)
+        assertEquals(closing.focusWindow(), true)
+        moveFocusAfterItsWindowLeft(close(closing, of: otherAppPid), isAppRunning: true, frontmost: activated(2, after: otherAppPid), .noWindow)
+        TestWindow.new(id: 3, parent: root).markAsMostRecentChild() // Like a new window
+        assertEquals(globalFocus.windowOrNil, next)
+        assertEquals(TestApp.shared.focusedWindow, nil) // Nothing activated
+    }
+
     /// An app that didn't have the focus quit (it was activated a while ago, then the user went to another app): the focus
     /// stays with the app that has it. MarSpace activated Finder on the workspace of the window of the app that quit
     @Test func testAnAppThatQuitInTheBackgroundActivatesNothing() {
