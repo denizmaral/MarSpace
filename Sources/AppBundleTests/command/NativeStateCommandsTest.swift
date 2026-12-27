@@ -307,6 +307,32 @@ struct NativeStateCommandsTest {
         assertEquals(window.floatingFrameToApply, newer)
     }
 
+    /// `fullscreen` gives a floating window a frame once, and no layout has it
+    @Test(arguments: ["asked for a macOS state", "busy"])
+    func aFloatingWindowThatFillsTheScreenGetsItsFrameLater(_ what: String) async throws {
+        let window = try await floatingWindow()
+        window.nativeStateForTest = .refused
+        if what == "busy" {
+            window.isBusyForTest = true
+            try await run("fullscreen")
+            window.frameTimesOutForTest()
+            window.isBusyForTest = false
+            window.axRectForTest = floatingFrame // The app didn't do it later either
+        } else {
+            window.holdsNativeStateRequestsForTest = true
+            try await run("macos-native-fullscreen")
+            try await run("fullscreen")
+            assertEquals(window.axRectForTest, floatingFrame)
+            window.answerNativeStateRequestsForTest()
+        }
+        try await session()
+        assertEquals(window.axRectForTest, workspace.workspaceMonitorInfo.visibleRect)
+        window.axRectForTest = floatingFrame // The user moves it back
+        _ = window.followReport(.ax("test"), at: floatingFrame)
+        try await session()
+        assertEquals(window.axRectForTest, floatingFrame) // Once
+    }
+
     // MARK: The focus
 
     /// macOS gives the focus to the next window of the app, wherever it is: on another workspace it waits in the corner, and the keys went there
