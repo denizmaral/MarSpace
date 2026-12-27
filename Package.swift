@@ -116,6 +116,15 @@ let package = Package(
             path: "Sources/ReleaseToolTests",
             swiftSettings: swiftSettings,
         ),
+        // For ./test-mcp.sh, no part of the app
+        .executableTarget(
+            name: "McpTestHost",
+            dependencies: [
+                .target(name: "Common"),
+                .target(name: "Mcp"),
+            ],
+            swiftSettings: swiftSettings,
+        ),
         .testTarget(
             name: "McpTests",
             dependencies: [

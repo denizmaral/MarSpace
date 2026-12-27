@@ -4,3 +4,4 @@ xcode/AeroSpace.xcodeproj/project.pbxproj linguist-generated=true
 # Treat generated files as binary files so that they don't show up in `git diff` (can be overridden by `git diff --text`)
 Sources/Common/cmdTextsGenerated.swift -diff
 Sources/Common/cmdHelpGenerated.swift -diff
+script/mcp-test-tools/package-lock.json -diff

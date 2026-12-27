@@ -1,0 +1,33 @@
+# What the official conformance suite can't find in `marspace mcp`, for ./test-mcp.sh. Single checks, never a whole scenario: that all our messages fit the
+# official schema is checked in each of them, and must stay so. An entry that passes is an error of the test: it's removed with the step that brings it
+server:
+  # The suite calls tools and resources of a sample server, with these names and contents. Ours are the commands of MarSpace
+  - resources-read-binary:resources-read-binary
+  - resources-read-text:resources-read-text
+  - tools-call-audio:tools-call-audio
+  - tools-call-embedded-resource:tools-call-embedded-resource
+  - tools-call-error:tools-call-error
+  - tools-call-image:tools-call-image
+  - tools-call-mixed-content:tools-call-mixed-content
+  - tools-call-simple-text:tools-call-simple-text
+  # We send no progress: a call takes milliseconds
+  - tools-call-with-progress:tools-call-with-progress
+  # Prompts, templates and completion: not offered yet, and not declared
+  - completion-complete:completion-complete
+  - prompts-get-embedded-resource:prompts-get-embedded-resource
+  - prompts-get-simple:prompts-get-simple
+  - prompts-get-with-args:prompts-get-with-args
+  - prompts-get-with-image:prompts-get-with-image
+  - prompts-list:prompts-list
+  - resources-templates-read:resources-templates-read
+  # Subscriptions: not offered yet, and not declared
+  - resources-subscribe:resources-subscribe
+  - resources-unsubscribe:resources-unsubscribe
+  # Questions to the user: not offered yet. Only clients of the newer revision will get them
+  - elicitation-sep1034-defaults:elicitation-sep1034-general
+  - elicitation-sep1330-enums:elicitation-sep1330-general
+  - tools-call-elicitation:tools-call-elicitation
+  # Deprecated by 2026-07-28: logs for the client, and sampling
+  - logging-set-level:logging-set-level
+  - tools-call-sampling:tools-call-sampling
+  - tools-call-with-logging:tools-call-with-logging
