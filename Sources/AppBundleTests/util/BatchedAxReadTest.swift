@@ -2,7 +2,7 @@
 import AppKit
 import Testing
 
-/// Several attributes in one round trip to the app (see `AxUiElementMock.getAll(_:_:)`)
+/// Several attributes in one round trip to the app (see `AxUiElementMock.askAll(_:_:)`)
 @MainActor
 @Suite(.serializedGlobally)
 struct BatchedAxReadTest {
@@ -51,23 +51,46 @@ struct BatchedAxReadTest {
     @Test func testTheValuesAreOnePerAttributeOrNone() throws {
         var error = AXError.noValue
         let errorValue = try #require(unsafe AXValueCreate(.axError, &error))
-        let values = try Ax.batchedValues(.success, [kCFBooleanTrue, errorValue], count: 2).get()
+        let values = try #require(Ax.batchedValues(.success, [kCFBooleanTrue, errorValue], count: 2).value)
         assertEquals(values.map { $0 == nil }, [false, true])
-        func failure(_ error: AXError, _ values: [AnyObject]?) -> BatchedReadFailure? {
-            if case .failure(let failure) = Ax.batchedValues(error, values, count: 2) { failure } else { nil }
+        func answer(_ error: AXError, _ values: [AnyObject]?) -> String { "\(Ax.batchedValues(error, values, count: 2))" }
+        assertEquals(answer(.success, [kCFBooleanTrue]), "noValue")
+        assertEquals(answer(.success, nil), "noValue")
+        assertEquals(answer(.invalidUIElement, nil), "gone")
+        assertEquals(answer(.cannotComplete, [kCFBooleanTrue, kCFBooleanTrue]), "noAnswer(AppBundle.NoAnswer.notReached)")
+    }
+
+    /// Only an app that isn't reached, and a missing permission, leave the question open
+    @Test(arguments: [
+        (AXError.success, "value(1)"), (.invalidUIElement, "gone"),
+        (.cannotComplete, "noAnswer(AppBundle.NoAnswer.notReached)"), (.apiDisabled, "noAnswer(AppBundle.NoAnswer.notAllowed)"),
+        (.failure, "noValue"), (.illegalArgument, "noValue"), (.attributeUnsupported, "noValue"), (.noValue, "noValue"), (.notImplemented, "noValue"),
+    ])
+    func testWhatTheErrorsMean(_ error: AXError, _ expected: String) {
+        assertEquals("\(AxAnswer(error) { 1 })", expected)
+        assertEquals("\(AxAnswer<String>(AxAnswer(error) { 1 }))", error == .success ? "noValue" : expected)
+        assertEquals("\(AxAnswer(error) { Int?.none })", error == .success ? "noValue" : expected)
+    }
+
+    /// Whoever reads it, and also if they take it for "no value"
+    @Test func testEveryReadWithoutAnAnswerIsCounted() {
+        let cost = SessionAxCost(.sidewaysSwipe)
+        AxStats.$session.withValue(cost) {
+            let hung = SilentAxElement(noAnswer: .notReached)
+            assertEquals(hung.get(Ax.titleAttr), nil)
+            assertEquals(axRect(of: hung), nil)
+            assertEquals(hung.containingNativeWindowId(), nil)
+            assertEquals(CountingAxElement([:]).get(Ax.titleAttr), nil)
         }
-        assertEquals(failure(.success, [kCFBooleanTrue]), .wrongCount(1))
-        assertEquals(failure(.success, nil), .wrongCount(0))
-        assertEquals(failure(.invalidUIElement, nil), .elementGone)
-        assertEquals(failure(.cannotComplete, [kCFBooleanTrue, kCFBooleanTrue]), .other(.cannotComplete))
+        assertEquals(cost.counters.noAnswers, 3)
     }
 
     @Test func testABatchedReadIsOneRead() {
         var counters = AxStats.Counters()
         counters.record(.batchedRead(additionalAttributes: 1))
         counters.record(.read)
-        counters.record(.batchedReadFailure(.elementGone))
-        counters.record(.batchedReadFailure(.other(.cannotComplete)))
+        counters.record(.batchedReadFailure(.invalidUIElement))
+        counters.record(.batchedReadFailure(.cannotComplete))
         assertEquals(counters.reads, 2)
         assertEquals(counters.attributesCoalesced, 1)
         assertEquals(counters.batchedReadsOfGoneElements, 1)
@@ -100,14 +123,14 @@ private final class CountingAxElement: AxUiElementMock {
 
     init(_ attributes: [String: Any]) { self.attributes = attributes }
 
-    func get<Attr: ReadableAttr>(_ attr: Attr) -> Attr.T? {
+    func ask<Attr: ReadableAttr>(_ attr: Attr) -> AxAnswer<Attr.T> {
         roundTrips += 1
-        return value(attr)
+        return value(attr).map(AxAnswer.value) ?? .noValue
     }
 
-    func getAll<First: ReadableAttr, each Rest: ReadableAttr>(_ first: First, _ rest: repeat each Rest) -> (First.T?, repeat (each Rest).T?) {
+    func askAll<First: ReadableAttr, each Rest: ReadableAttr>(_ first: First, _ rest: repeat each Rest) -> AxAnswer<(First.T?, repeat (each Rest).T?)> {
         roundTrips += 1
-        return (value(first), repeat value(each rest))
+        return .value((value(first), repeat value(each rest)))
     }
 
     private func value<Attr: ReadableAttr>(_ attr: Attr) -> Attr.T? {
@@ -119,6 +142,16 @@ private final class CountingAxElement: AxUiElementMock {
         }
     }
 
-    func containingNativeWindowId() -> CGWindowID? { nil }
+    func askWindowId() -> AxAnswer<CGWindowID> { .noValue }
+    func actionNames() -> [String] { [] }
+}
+
+/// An app that isn't reached
+struct SilentAxElement: AxUiElementMock {
+    let noAnswer: NoAnswer
+
+    func ask<Attr: ReadableAttr>(_ attr: Attr) -> AxAnswer<Attr.T> { .noAnswer(noAnswer) }
+    func askAll<First: ReadableAttr, each Rest: ReadableAttr>(_ first: First, _ rest: repeat each Rest) -> AxAnswer<(First.T?, repeat (each Rest).T?)> { .noAnswer(noAnswer) }
+    func askWindowId() -> AxAnswer<CGWindowID> { .noAnswer(noAnswer) }
     func actionNames() -> [String] { [] }
 }

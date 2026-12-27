@@ -351,21 +351,17 @@ private func windowOrNil(_ any: Any?) -> WindowIdAndAxUiElementMock? {
 }
 
 extension AXUIElement: AxUiElementMock {
-    func get<Attr: ReadableAttr>(_ attr: Attr) -> Attr.T? {
+    func ask<Attr: ReadableAttr>(_ attr: Attr) -> AxAnswer<Attr.T> {
         let state = signposter.beginInterval(#function, "attr: \(attr.key) axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken?.idForDebug)")
         defer { signposter.endInterval(#function, state) }
         AxStats.record(.read)
         var raw: AnyObject?
-        return unsafe AXUIElementCopyAttributeValue(self, attr.key as CFString, &raw) == .success
-            ? raw.flatMap(attr.getter)
-            : nil
+        let error = unsafe AXUIElementCopyAttributeValue(self, attr.key as CFString, &raw)
+        return AxAnswer(error) { raw.flatMap(attr.getter) }
     }
 
     /// One round trip to the app (`AXUIElementCopyMultipleAttributeValues`), instead of one per attribute
-    func getAll<First: ReadableAttr, each Rest: ReadableAttr>(
-        _ first: First,
-        _ rest: repeat each Rest,
-    ) -> (First.T?, repeat (each Rest).T?) {
+    func askAll<First: ReadableAttr, each Rest: ReadableAttr>(_ first: First, _ rest: repeat each Rest) -> AxAnswer<(First.T?, repeat (each Rest).T?)> {
         var keys = [first.key]
         for attr in repeat each rest { keys.append(attr.key) }
         let state = signposter.beginInterval(#function, "attrs: \(keys) axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken?.idForDebug)")
@@ -373,19 +369,17 @@ extension AXUIElement: AxUiElementMock {
         AxStats.record(.batchedRead(additionalAttributes: keys.count - 1))
         var raw: CFArray?
         let error = unsafe AXUIElementCopyMultipleAttributeValues(self, keys as CFArray, [], &raw)
-        let values: [AnyObject?]
-        switch Ax.batchedValues(error, raw as [AnyObject]?, count: keys.count) {
-            case .success(let answered): values = answered
-            case .failure(let failure):
-                AxStats.recordBatchedReadFailure(failure, attributes: keys)
-                values = Array(repeating: nil, count: keys.count)
+        let answer = Ax.batchedValues(error, raw as [AnyObject]?, count: keys.count)
+        guard case .value(let values) = answer else {
+            AxStats.recordBatchedReadFailure(error, values: raw.map(CFArrayGetCount), attributes: keys)
+            return AxAnswer(answer)
         }
         var index = 0
         func value<A: ReadableAttr>(_ attr: A) -> A.T? {
             defer { index += 1 }
             return values[index].flatMap(attr.getter)
         }
-        return (value(first), repeat value(each rest))
+        return .value((value(first), repeat value(each rest)))
     }
 
     @discardableResult func set<Attr: WritableAttr>(_ attr: Attr, _ value: Attr.T) -> Bool {
@@ -406,14 +400,13 @@ extension AXUIElement: AxUiElementMock {
         return unsafe AXUIElementIsAttributeSettable(self, attr.key as CFString, &isSettable) == .success && isSettable.boolValue
     }
 
-    func containingNativeWindowId() -> CGWindowID? {
+    func askWindowId() -> AxAnswer<CGWindowID> {
         let state = signposter.beginInterval(#function, "axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken?.idForDebug)")
         defer { signposter.endInterval(#function, state) }
         AxStats.record(.read)
         var cgWindowId = CGWindowID()
-        return unsafe _AXUIElementGetWindow(self, &cgWindowId) == .success && cgWindowId != kCGNullWindowID
-            ? cgWindowId
-            : nil
+        let error = unsafe _AXUIElementGetWindow(self, &cgWindowId)
+        return AxAnswer(error) { cgWindowId == kCGNullWindowID ? nil : cgWindowId }
     }
 
     func actionNames() -> [String] {
@@ -447,27 +440,11 @@ extension AXUIElement: AxUiElementMock {
     }
 }
 
-/// Why a batched read has no values (see `AXUIElement.getAll(_:_:)`)
-enum BatchedReadFailure: Error, Equatable {
-    /// The element is gone: a window that was closed. Normal
-    case elementGone
-    /// The app answered something else than one value per attribute
-    case wrongCount(Int)
-    /// Another error: an app that doesn't support batched reads would lose the frames and the native states of its windows
-    case other(AXError)
-}
-
 extension Ax {
-    /// The values of `AXUIElementCopyMultipleAttributeValues`, one per attribute (nil: the element doesn't have it), or
-    /// why there are none. Values that aren't one per attribute aren't taken: they could land on the wrong attributes
-    static func batchedValues(_ error: AXError, _ values: [AnyObject]?, count: Int) -> Result<[AnyObject?], BatchedReadFailure> {
-        switch error {
-            case .success: break
-            case .invalidUIElement: return .failure(.elementGone)
-            default: return .failure(.other(error))
-        }
-        guard let values, values.count == count else { return .failure(.wrongCount(values?.count ?? 0)) }
-        return .success(values.map(batchedValue))
+    /// The values of `AXUIElementCopyMultipleAttributeValues`, one per attribute (nil: the element doesn't have it). Values that aren't one per attribute aren't
+    /// taken: they could land on the wrong attributes
+    static func batchedValues(_ error: AXError, _ values: [AnyObject]?, count: Int) -> AxAnswer<[AnyObject?]> {
+        AxAnswer(error) { values.flatMap { $0.count == count ? $0.map(batchedValue) : nil } }
     }
 
     /// A value of `AXUIElementCopyMultipleAttributeValues`: an attribute that the element doesn't have is an error value
