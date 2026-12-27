@@ -17,7 +17,10 @@ struct WindowThatLeft {
         }
     }
 
-    /// macOS took the focus from this very window to another workspace, just now
+    /// macOS took the focus from this very window to another workspace, just now.
+    ///
+    /// A click on a window there is macOS too (``WorkspaceThatLostTheFocus/isByMacOs``): who minimizes a window and, before it's in the Dock (half a second), clicks
+    /// a window of the same app on another monitor is brought back. macOS reports its own choice and the one of the user alike
     @MainActor
     fileprivate var lostTheFocusToAnotherWorkspace: Bool {
         guard let last = lastWorkspaceThatLostTheFocus else { return false }
@@ -37,7 +40,7 @@ struct WindowThatLeft {
 ///   command: a window is minimized only half a second after it was asked, and one that is closed can ask back first. macOS tells of the new focus and of the window that
 ///   left at the same moment (within 1 ms when it's minimized, measured on macOS 27.2 on 2026-12-27), so what it did longer ago wasn't because of the window
 ///
-/// Otherwise the focus stays where it is:
+/// Otherwise the focus of macOS stays where it is, and the one of MarSpace on its workspace:
 /// - another app is frontmost while the app of the window runs on: the user or an app activated it (cmd-tab, the
 ///   Dock, an app that closes its window and activates another app). A screen sharing app activated a browser and closed
 ///   its window: MarSpace went back to the previous workspace and activated Finder there, twice during a presentation
@@ -48,17 +51,17 @@ struct WindowThatLeft {
 func moveFocusAfterItsWindowLeft(_ left: WindowThatLeft, isAppRunning: Bool, frontmost: FrontmostHistory, _ nativeFocus: NativeFocus) {
     // Its app quit with the window: the app that had the focus passed it on right now
     let mayHaveMovedTheFocus = frontmost.pid == left.pid || !isAppRunning && frontmost.passedTheFocusOn(left.pid, within: MacosFocus.longestHandover)
-    guard mayHaveMovedTheFocus, left.wasOnItsWorkspace, let workspace = left.parent.nodeWorkspace else { return }
+    guard left.wasOnItsWorkspace, let workspace = left.parent.nodeWorkspace else { return }
     let next: LiveFocus
     if workspace == globalFocus.workspace {
-        next = globalFocus // The window that was used last, if the one that left had the focus
-    } else if left.lostTheFocusToAnotherWorkspace {
+        next = globalFocus // The window that was used last, if the one that left had the focus. Whoever is in front: else the next window that opens there had it
+    } else if mayHaveMovedTheFocus, left.lostTheFocusToAnotherWorkspace {
         next = workspace.toLiveFocus()
     } else {
         return
     }
     _ = setFocus(to: next)
-    if let window = next.windowOrNil, nativeFocus.hasToGo(to: window, afterAWindowOf: left.pid) { window.nativeFocus() }
+    if mayHaveMovedTheFocus, let window = next.windowOrNil, nativeFocus.hasToGo(to: window, afterAWindowOf: left.pid) { window.nativeFocus() }
 }
 
 extension NativeFocus {
