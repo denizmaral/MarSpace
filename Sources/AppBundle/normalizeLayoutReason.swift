@@ -82,6 +82,7 @@ import AppKit
 @MainActor private func _normalizeLayoutReason(workspace: Workspace, windows: [Window], missed: MissedChanges, _ nativeFocus: NativeFocus) async throws {
     let states = try await windows.mapConcurrently { try await $0.getMacosWindowNativeState(.cancellable) }
     var minimized: [WindowThatLeft] = []
+    var broughtBack: (window: Window, askedAt: ContinuousClock.Instant)? = nil
     for (window, state) in zip(windows, states) {
         let isMacosFullscreen = state == .nativeFullscreen
         let isMacosMinimized = state == .nativeMinimized
@@ -124,11 +125,13 @@ import AppKit
             case .macos(let prevParentKind):
                 if !isMacosFullscreen && !isMacosMinimized && !isMacosWindowOfHiddenApp {
                     try await exitMacOsNativeUnconventionalState(window: window, prevParentKind: prevParentKind, workspace: workspace, .cancellable)
+                    if let askedAt = window.askedToComeBackFromTheDockAt.take(), broughtBack.map({ $0.askedAt < askedAt }) ?? true { broughtBack = (window, askedAt) }
                 }
         }
     }
     // Once all of them are in the Dock: the next window that gets the focus isn't one of them
     for left in minimized { moveFocusAfterItsWindowLeft(left, isAppRunning: true, frontmost: frontmostHistory, nativeFocus) }
+    if let window = broughtBack?.window, window.focusWindow() { window.nativeFocus() }
 }
 
 @MainActor func exitMacOsNativeUnconventionalState(

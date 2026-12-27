@@ -19,8 +19,8 @@ extension CmdKind {
         switch self {
             case .listApps, .listMonitors, .listWindows, .listWorkspaces: .look
             case .balanceSizes, .flattenWorkspaceTree, .focus, .focusBackAndForth, .focusMonitor, .fullscreen, .joinWith, .layout, .macosNativeFullscreen,
-                 .macosNativeMinimize, .move, .moveMouse, .moveNodeToMonitor, .moveNodeToWorkspace, .moveWorkspaceToMonitor, .pin, .popOut, .resize,
-                 .summonWorkspace, .swap, .tileFloatingWindows, .volume, .workspace, .workspaceBackAndForth, .workspaceLayout: .arrange
+                 .macosNativeMinimize, .macosNativeUnminimize, .move, .moveMouse, .moveNodeToMonitor, .moveNodeToWorkspace, .moveWorkspaceToMonitor, .pin,
+                 .popOut, .resize, .summonWorkspace, .swap, .tileFloatingWindows, .volume, .workspace, .workspaceBackAndForth, .workspaceLayout: .arrange
             case .close: .close
             case .config, .listModes, .mode, .runCallback, .triggerBinding: .shortcuts
             case .subscribe: .listen

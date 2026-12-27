@@ -19,6 +19,9 @@ marspace macos-native-minimize [-h|--help] [--window-id <window-id>]
 // tag::body[]
 {manpurpose}
 
+The command returns before the window has changed, also if the app refuses.
+`macos-native-unminimize` brings back the window that was minimized last.
+
 // =========================================================== Options
 include::./util/conditional-options-header.adoc[]
 

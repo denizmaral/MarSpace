@@ -1,0 +1,35 @@
+= marspace-macos-native-unminimize(1)
+include::util/man-attributes.adoc[]
+:manname: marspace-macos-native-unminimize
+// tag::purpose[]
+:manpurpose: Bring back the window that was minimized last
+// end::purpose[]
+
+// =========================================================== Synopsis
+== Synopsis
+[verse]
+// tag::synopsis[]
+marspace macos-native-unminimize [-h|--help]
+
+// end::synopsis[]
+
+// =========================================================== Description
+== Description
+
+// tag::body[]
+{manpurpose}
+
+It goes back to its tile and gets the focus. If another workspace is focused by then, the window comes there.
+Run again, the command brings back the window that was minimized before it.
+
+The command returns before the window has changed, also if the app refuses.
+
+// =========================================================== Options
+include::./util/conditional-options-header.adoc[]
+
+-h, --help:: Print help
+
+// end::body[]
+
+// =========================================================== Footer
+include::util/man-footer.adoc[]

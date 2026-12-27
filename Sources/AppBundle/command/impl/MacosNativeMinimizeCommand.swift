@@ -12,7 +12,7 @@ struct MacosNativeMinimizeCommand: Command {
         guard let window = target.windowOrNil else {
             return .fail(io.err(noWindowIsFocused))
         }
-        window.askForNativeState(.minimize)
+        window.askForNativeState(.minimized(true))
         return .succ
     }
 }

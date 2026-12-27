@@ -114,6 +114,7 @@ let cmdTextsGenerated: [String: CmdTexts] = [
     "macos-native-minimize": CmdTexts(purpose: "Minimize focused window", forAgents: nil, flags: [
         "--window-id": "Act on the specified window instead of the focused window. The flag takes precedence over `AEROSPACE_WINDOW_ID` and `AEROSPACE_WORKSPACE` environment variables.",
     ]),
+    "macos-native-unminimize": CmdTexts(purpose: "Bring back the window that was minimized last", forAgents: nil, flags: [:]),
     "mcp": CmdTexts(purpose: "Let an AI agent use MarSpace through the Model Context Protocol", forAgents: nil, flags: [:]),
     "mode": CmdTexts(purpose: "Activate the specified binding mode", forAgents: nil, flags: [:]),
     "move-mouse": CmdTexts(purpose: "Move mouse to the requested position", forAgents: nil, flags: [

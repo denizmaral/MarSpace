@@ -111,6 +111,7 @@ struct ActionSearchTest {
         assertEquals(actions("focus left").first, .focus(.left))
         assertEquals(actions("workspace t").prefix(3), [.workspace("T"), .moveWindowToWorkspace("T"), .summonWorkspace("T")]) // Before all that begins with t: "to"
         assertEquals(actions("minimize").first, .minimizeWindow)
+        assertEquals(actions("bring back").first, .unminimizeWindow)
         assertEquals(actions("louder"), []) // Nobody calls it that here
         assertEquals(actions("volume").filter { ActionKind($0) == .volume }, [.volume(.up), .volume(.down), .volume(.toggleMute)])
         assertEquals(actions("resize").prefix(2), [.resize(.smart, .add(50)), .resize(.smart, .subtract(50))]) // By its kind
