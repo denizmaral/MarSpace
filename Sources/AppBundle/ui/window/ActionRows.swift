@@ -133,7 +133,7 @@ private struct ActionParameters: View {
             case .enterMode(let name):
                 let modes = store.settings.modes.map(\.name)
                 line("Mode") { Choice(title: "Mode", options: (modes.contains(name) ? modes : modes + [name]).map { ($0, $0.capitalized) }, selection: binding(name) { .enterMode($0) }) }
-            case .moveMouse(let target): line("To the center of") { Choice(title: "To the center of", options: Self.mouseTargets, selection: binding(target) { .moveMouse($0) }) }
+            case .moveMouse(let target): line("To the center of") { Choice(title: "To the center of", options: MouseTarget.allCases.map { ($0, $0.title) }, selection: binding(target) { .moveMouse($0) }) }
             case .volume(let step): segments("Volume", [(.up, "Up"), (.down, "Down"), (.toggleMute, "Mute")], step) { .volume($0) }
             case .custom(let line): Field(title: "Command", text: binding(line) { .custom($0) }, prompt: "exec-and-forget open -a Terminal", font: .body14.monospaced())
             case .focusBackAndForth, .workspaceBackAndForth, .tileFloatingWindows, .flattenWorkspaceTree, .balanceSizes, .minimizeWindow, .closeWindow,
@@ -237,11 +237,6 @@ private struct ActionParameters: View {
         segments("Fullscreen", [(.toggle, "Toggle"), (.on, "Enter"), (.off, "Leave")], change) { .init(kind, $0) }
         segments("Kind of fullscreen", [(.marSpace, "On its workspace"), (.macOSNative, "Of macOS")], kind) { .init($0, change) }
     }
-
-    private static let mouseTargets: [(value: MouseTarget, label: String)] = [
-        (.windowLazyCenter, "The window, if outside"), (.windowForceCenter, "The window"),
-        (.monitorLazyCenter, "The monitor, if outside"), (.monitorForceCenter, "The monitor"),
-    ]
 }
 
 /// A workspace that is there, or the name of a new one

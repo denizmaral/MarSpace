@@ -10,6 +10,8 @@ paths:
   twice. Evidence: `Search.Target.shortcut` had the keys as its id, and the arrow keys got stuck between two of them.
 - Who gives a kind of hit a place in the order of the search tries it with everything that is offered, not with a few examples. Evidence: a typed command line was put
   before what has the letters inside a word, where the actions were found by their own lines (`ActionSearchTest.testEachIsFoundByItsWholeCommandLine`).
+- The name of an action is tried with the words that somebody types who wants it, in their other forms and orders too, and what comes first has to be meant: ↩ does it at once. Evidence: with "float" the
+  window floated, with "floating" the whole workspace, and "full screen" made a window wide (`CommandSearchTest.testTheFirstOneIsWhatIsMeant`).
 - Whether something is saved, applied or sent is a state of its owner. A timer or a task that is gone says nothing about it. Evidence:
   `SettingsStore.hasUnsavedChange`; `load` asked the timer, and a change whose save had failed was lost.
 - What answers an action of the user is shown where the user is, not where the first such action was built. Evidence:
