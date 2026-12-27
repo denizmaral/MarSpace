@@ -54,7 +54,7 @@ private struct AppServerTerminationHandler: TerminationHandler {
         let done = leaveOnTheScreen(MacWindow.allWindows)
         // The apps are asked at the same time, each one on its thread, the windows of an app one by one. An app that
         // doesn't answer doesn't hold up the quit (logging out, a restart of MarSpace): its windows stay where they are
-        _ = done.wait(timeout: .now() + terminationTimeout)
+        _ = done.wait(timeout: .now() + .milliseconds(Int(terminationTimeout.milliseconds)))
         if isDebug {
             let semaphore = DispatchSemaphore(value: 0)
             // Use Task.detached to avoid inheriting @MainActor.
@@ -68,7 +68,8 @@ private struct AppServerTerminationHandler: TerminationHandler {
     }
 }
 
-private let terminationTimeout: DispatchTimeInterval = .seconds(2)
+/// How long the apps have to put their windows back
+let terminationTimeout: Duration = .seconds(2)
 
 @MainActor
 func terminateApp() -> Never {

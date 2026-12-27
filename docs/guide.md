@@ -286,6 +286,8 @@ one), and a window in the full screen of macOS, as long as its monitor shows it.
 Use a single macOS Space (one per monitor if "Displays have separate Spaces" is on) and let MarSpace do the rest. When
 MarSpace quits, all windows are put back on screen.
 
+MarSpace runs only once. Open it again, and the window of the one that runs comes. Open another copy, e.g. a newer one from its disk image, and it tells you which one is running: quit that one first.
+
 macOS doesn't let a window go completely off screen: a line of one pixel of the hidden windows stays visible in a
 bottom corner. Putting the Dock at the bottom (and hiding it automatically) makes it nearly invisible.
 
