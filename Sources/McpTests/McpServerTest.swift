@@ -150,7 +150,7 @@ struct McpServerTest {
     /// What isn't in the schema can't even be written: MarSpace isn't asked
     @Test(arguments: [
         #"{"nothing":1}"#, #"{"json":true}"#, #"{"format":"%{window-title}"}"#, #"{"focused":"yes"}"#, #"{"pid":"7"}"#, #"{"pid":1.5}"#, #"{"workspace":"1"}"#,
-        #"{"workspace":[]}"#, #"{"workspace":["--count"]}"#, #"{"app_bundle_id":"--count"}"#, #"{"focused":null}"#,
+        #"{"workspace":[]}"#, #"{"focused":null}"#,
     ])
     func testAnArgumentThatDoesntFit(arguments: String) async {
         let all = await answers(modern("tools/call", #""name":"list_windows","arguments":\#(arguments)"#)) { _ in
@@ -158,6 +158,16 @@ struct McpServerTest {
             return .success(done("[]"))
         }
         #expect(all.map { $0["result"]?["isError"] } == [true])
+    }
+
+    /// It fits the schema, so the text has to say what is wrong
+    @Test(arguments: [(#"{"workspace":["1","--count"]}"#, "workspace", "--count"), (#"{"app_bundle_id":"-x"}"#, "app_bundle_id", "-x")])
+    func testAValueThatBeginsWithADash(arguments: String, name: String, value: String) async {
+        let all = await answers(modern("tools/call", #""name":"list_windows","arguments":\#(arguments)"#)) { _ in
+            Issue.record("asked")
+            return .success(done("[]"))
+        }
+        #expect(all.map { $0["result"]?["content"] } == [[["type": "text", "text": .string("\(name) can't have the value '\(value)': no value can begin with a dash")]]])
     }
 
     // MARK: - Several calls

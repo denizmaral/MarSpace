@@ -45,6 +45,9 @@ struct Tool {
         var words = [call.command.rawValue]
         for argument in call.arguments {
             guard let value = given[argument.property] else { continue }
+            if let flag = value.everyString.first(where: \.isCliDashFlag) { // The parser would take it for one
+                return .failure(Refusal("\(argument.property) can't have the value \(flag.singleQuoted): no value can begin with a dash"))
+            }
             guard let written = argument.form.words(argument.word, value) else {
                 return .failure(Refusal("\(argument.property) can't be \(value.text). It has to fit \(argument.form.schema.text)"))
             }
@@ -74,6 +77,18 @@ extension AgentUse {
 
     private func hints(readOnly: Bool, destructive: Bool, idempotent: Bool, openWorld: Bool) -> Json {
         ["readOnlyHint": .bool(readOnly), "destructiveHint": .bool(destructive), "idempotentHint": .bool(idempotent), "openWorldHint": .bool(openWorld)]
+    }
+}
+
+extension Json {
+    /// Those in a list or an object too
+    fileprivate var everyString: [String] {
+        switch self {
+            case .string(let text): [text]
+            case .array(let values): values.flatMap(\.everyString)
+            case .object(let fields): fields.sorted { $0.key < $1.key }.flatMap { $0.value.everyString }
+            case .null, .bool, .int, .double: []
+        }
     }
 }
 
@@ -113,8 +128,6 @@ extension ValueForm {
     /// - Returns: nil if the value doesn't fit the schema
     func words(_ value: Json) -> [String]? {
         switch (self, value) {
-            // The parser would take it for a flag
-            case (_, .string(let text)) where text.isCliDashFlag: nil
             case (.text, .string(let text)), (.workspaceName, .string(let text)): [text]
             case (.integer(let range), .int(let number)): Int(exactly: number).flatMap { range?.contains($0) ?? true ? [String($0)] : nil }
             case (.oneOf(let words, let other), _): value.string.flatMap { words.contains($0) ? [$0] : nil } ?? other?.words(value)
