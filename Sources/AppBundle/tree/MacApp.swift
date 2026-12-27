@@ -211,7 +211,7 @@ final class MacApp: AbstractApp {
     @MainActor
     private func activate(for windowId: OpaqueWindowId) {
         macosFocus.macosIsTold(of: windowId, of: pid)
-        nsApp.activate(options: []) // .activateIgnoringOtherApps has no effect since macOS 14
+        nsApp.bringToTheFront()
     }
 
     /// See ``Window/sendAxFrame(_:_:generation:readBack:fitting:)``

@@ -54,6 +54,15 @@ struct RunningAppsTest {
         assertEquals(RunningApps.frontmost?.pid, expected) // From the observation
     }
 
+    /// With a window of MarSpace open, macOS ignores that an app takes over from MarSpace: a shortcut showed another workspace, and the keys still went to
+    /// the app of the one before
+    @Test func testAnAppDoesNotTakeOverFromMarSpace() throws {
+        let app = try #require(NSWorkspace.shared.runningApplications.first { $0.processIdentifier > 0 && $0.processIdentifier != myPid })
+        var asked: [[pid_t]] = []
+        app.bringToTheFront { asked.append([$0.processIdentifier, $1.processIdentifier]) }
+        assertEquals(asked, [[app.processIdentifier, app.processIdentifier]])
+    }
+
     /// Its accessibility requests would be sent from the thread of the app, and those crash if you send them to yourself
     @Test func testMarSpaceItselfIsNotAnApp() {
         assertEquals(myPid, getpid()) // Also if it was read before macOS knew this process as an app
