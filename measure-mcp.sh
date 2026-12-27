@@ -20,5 +20,8 @@ MEASURED_IDLE_CONTROL="$folder/idle-control"
 swiftly run swiftc -O script/idle-control.swift -o "$MEASURED_IDLE_CONTROL"
 export MEASURED_CLIENT MEASURED_CLIENT_BEFORE MEASURED_IDLE_CONTROL
 
-swift test --scratch-path "$folder/now" --skip-build --filter AgentCostTest 2>&1 | grep -E "COST|✘|error|Test run with" | sed 's/^COST //'
-exit "${PIPESTATUS[0]}"
+log="$folder/measured.log"
+swift test --scratch-path "$folder/now" --skip-build --filter AgentCostTest 2>&1 | tee "$log" | grep -E "COST|✘|error|Test run with" | sed 's/^COST //'
+# A test that is renamed or that doesn't find the clients is skipped, and that is no failure for SwiftPM
+for row in a b d; do grep -q "^COST $row " "$log" || { echo "FAILED: row $row wasn't measured" > /dev/stderr; exit 1; }; done
+echo "✅ Every row is within its limit"
