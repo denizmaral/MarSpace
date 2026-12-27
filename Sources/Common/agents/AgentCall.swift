@@ -2,6 +2,8 @@
 /// (`ToolCatalog`), and the app goes by it, whoever sends the call (`AgentGate`)
 public struct AgentCall: Sendable {
     public let command: CmdKind
+    /// What it does
+    public let purpose: String
     /// Those that an agent can give
     public let arguments: [AgentArgument]
     /// What they need of each other
@@ -43,6 +45,7 @@ public struct AgentArgument: Sendable {
     let name: ArgName
     public let form: ArgForm
     public let isRequired: Bool
+    public let description: String
 
     public var word: String { name.rawValue }
     public var property: String { name.property }
@@ -71,14 +74,16 @@ extension CmdArgs {
 
 extension SubCommandParserProtocol {
     fileprivate var agentCall: AgentCall {
+        let texts = cmdTextsGenerated[T.info.kind.rawValue]
         let named = T.parser.arguments.compactMap { if case .named(let argument) = $0 { argument } else { nil } }
         let offered = named.compactMap { argument -> AgentArgument? in
             guard case .ordinary = argument.role else { return nil }
-            return AgentArgument(name: argument.name, form: argument.form, isRequired: argument.isRequired)
+            return AgentArgument(name: argument.name, form: argument.form, isRequired: argument.isRequired, description: texts?.flags[argument.name.rawValue] ?? "")
         }
         let names = Set(offered.map(\.name))
         return AgentCall(
             command: T.info.kind,
+            purpose: [texts?.purpose.appending("."), texts?.forAgents].filterNotNil().joined(separator: " "),
             arguments: offered,
             rules: rules.compactMap { $0.sentence(for: names) },
             objects: (T.self as? any ListCmdArgs.Type)?.objects,

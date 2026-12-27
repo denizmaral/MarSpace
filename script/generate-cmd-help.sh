@@ -30,3 +30,15 @@ for file in docs/marspace-*.adoc; do
         sed "\$ s/$/\n${triple_quote}/" | \
         sed '2,$ s/^/    /' >> $out_file
 done
+
+texts_file='./Sources/Common/cmdTextsGenerated.swift'
+cat << EOF > $texts_file
+// FILE IS GENERATED FROM docs/marspace-*.adoc files
+// TO REGENERATE THE FILE RUN generate.sh
+
+let cmdTextsGenerated: [String: CmdTexts] = [
+EOF
+for file in docs/marspace-*.adoc; do
+    awk -v command="$(basename "$file" .adoc | sed 's/^marspace-//')" -v folder=docs -f script/cmd-texts.awk "$file" >> $texts_file
+done
+echo ']' >> $texts_file
