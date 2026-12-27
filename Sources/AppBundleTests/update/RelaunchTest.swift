@@ -87,13 +87,42 @@ struct RelaunchTest {
         try marSpace.run()
         var isOpen = false
         let job = Task.startUnstructured { @MainActor in
-            await RelaunchRequest(parent: marSpace.processIdentifier, app: apps.installed, options: LaunchOptions(), outcome: .swapped(apps.update)).run { _, _ in isOpen = true }
+            await RelaunchRequest(parent: marSpace.processIdentifier, app: apps.installed, options: LaunchOptions(), outcome: .swapped(apps.update))
+                .run(open: { _, _ in isOpen = true }, isRunning: { kill(marSpace.processIdentifier, 0) == 0 })
         }
         try await Task.sleep(for: .milliseconds(100))
         #expect(!isOpen)
         marSpace.terminate()
         await job.value
         #expect(isOpen)
+    }
+
+    /// Its lock refuses a new one, and in the end there would be none
+    @Test func testAQuestionThatFailsIsntTheEndOfMarSpace() async throws {
+        let apps = try Apps()
+        defer { apps.remove() }
+        var asked = 0, askedBefore: [Int] = []
+        // Nobody but the system may ask about launchd
+        await RelaunchRequest(parent: 1, app: apps.installed, options: LaunchOptions(), outcome: .swapped(apps.update)).run(
+            open: { _, _ in askedBefore.append(asked) },
+            isRunning: {
+                asked += 1
+                return asked < 3
+            },
+        )
+        assertEquals(askedBefore, [3])
+    }
+
+    /// MarSpace has ended, and its number is that of another process
+    @Test func testAnotherProcessIsntWaitedFor() async throws {
+        let apps = try Apps()
+        defer { apps.remove() }
+        let other = try Script("read")
+        defer { other.end() }
+        var isOther: [Bool] = []
+        await RelaunchRequest(parent: other.pid, app: apps.installed, options: LaunchOptions(), outcome: .swapped(apps.update))
+            .run { _, _ in isOther.append(other.isRunning) }
+        assertEquals(isOther, [true])
     }
 
     /// What the old process says is what the helper reads, whatever is in the path

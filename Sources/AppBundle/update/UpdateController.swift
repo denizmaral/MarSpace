@@ -214,7 +214,7 @@ extension UpdateController.System {
             return swapped
         },
         discard: { $0.discard($1) },
-        relaunch: { _ = try $0.start(from: $1) },
+        relaunch: { try $0.process(from: $1).run() },
         quit: { NSApplication.shared.terminate(nil) },
         notify: { release in Task.startUnstructured { @MainActor in await UpdateNotification.shared.tell(release) } },
         showsFullscreenSpace: { globalUnsortedMonitorInfos.contains { $0.space != .desktop } },

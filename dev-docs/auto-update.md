@@ -89,7 +89,7 @@ The request is JSON in one argument: the version that writes it is the one that 
   app that opens and then crashes: the watching process of that app does.
 - **During an update the watching process ends last**, once the helper has started. Until then it brings back what is in the place of the app if MarSpace crashes.
 - **The old process has usually ended before the helper watches it** (seen in the test below: no exit event ever comes).
-  The question to the kernel then fails with "no such process", and the helper goes on at once (`ProcessEnd.of`).
+  The kernel then answers "no such process", and the helper goes on at once (`ProcessEnd.of`). After any other error it looks itself until MarSpace has ended.
 - **The user's launch options survive** (`--read-only` stays read-only), as the typed `LaunchOptions` of `ServerArgs`, not
   as the old process's argument list. **Their flags are frozen, like the asset name:** `initServerArgs` exits on a flag it
   doesn't know, macOS still reports such an app as opened, and the helper would delete the old bundle with nothing running.

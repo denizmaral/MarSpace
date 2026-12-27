@@ -10,18 +10,28 @@ final class CrashWatch {
     static let shared = CrashWatch()
 
     private var watcher: Process? = nil
+    private let ended: @Sendable (ProcessEnd) -> Void
+
+    /// - Parameter ended: gets the end of the watching process when it happens, on any thread
+    init(ended: @escaping @Sendable (ProcessEnd) -> Void = { CrashWatch.log($0) }) { self.ended = ended }
+
     /// 15 times the longest of 30 starts (median 0.4 ms, longest 3.3 ms, debug build, 2026-12-27)
     private static let slowStart: Duration = .milliseconds(50)
 
     func start(_ options: LaunchOptions) {
-        start { try WatchRequest(parent: myPid, app: Bundle.main.bundleURL, options: options, record: CrashRecordFile.applicationSupport.url).start(from: Bundle.main.bundleURL) }
+        start { try WatchRequest(parent: myPid, app: Bundle.main.bundleURL, options: options, record: CrashRecordFile.applicationSupport.url).process(from: Bundle.main.bundleURL) }
     }
 
     /// MarSpace goes on without it
-    func start(_ watcher: () throws -> Process) {
+    ///
+    /// - Parameter process: isn't started yet
+    func start(_ process: () throws -> Process) {
         let start = ContinuousClock.now
         do {
-            self.watcher = try watcher()
+            let process = try process()
+            process.terminationHandler = { [ended] in ended($0.end) }
+            try process.run()
+            watcher = process
         } catch {
             crashLogger.error("a crash won't be noticed, the watching process doesn't start: \(error.localizedDescription, privacy: .public)")
             return
@@ -35,14 +45,23 @@ final class CrashWatch {
         }
     }
 
-    var isWatched: Bool { watcher != nil }
+    var isWatched: Bool { watcher?.isRunning == true }
 
     /// The end of MarSpace is wanted. A signal and no message: one that is gone, or that hangs, can't hold up the quit
     func end() {
-        guard let watcher else { return }
-        if !watcher.isRunning { crashLogger.error("the watching process had ended before: a crash wouldn't have been noticed") }
-        watcher.terminate()
-        self.watcher = nil
+        watcher?.terminate()
+        watcher = nil
+    }
+
+    /// While MarSpace runs it ends by itself only if it can't do its job, or breaks
+    nonisolated static func isWanted(_ end: ProcessEnd) -> Bool { end == .signaled(SIGTERM) } // ``end()``, and `killall MarSpace`, which quits MarSpace too
+
+    nonisolated private static func log(_ end: ProcessEnd) {
+        if isWanted(end) {
+            crashLogger.notice("the watching process was ended")
+        } else {
+            crashLogger.error("the watching process ended by itself, a crash won't be noticed: \(String(describing: end), privacy: .public)")
+        }
     }
 
     /// - Returns: whether the user allows it
