@@ -1,6 +1,6 @@
-import AppKit
 import AppUpdate
 import Common
+import Foundation
 
 /// What the user started MarSpace with, and what a restart keeps
 ///
@@ -48,7 +48,7 @@ struct RelaunchRequest: Codable, Equatable {
 
     /// Ends when MarSpace is open again, or can't be
     @MainActor
-    func run(open: Open = Self.open) async {
+    func run(open: Open = { try await openApp($0, $1, as: .new) }) async {
         await waitForTheEnd(of: parent)
         switch outcome {
             case .notSwapped(let version): await openTheOld(app, insteadOf: version, open)
@@ -76,17 +76,6 @@ struct RelaunchRequest: Codable, Equatable {
         } catch {
             updateLogger.error("macOS doesn't open \(app.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
         }
-    }
-
-    @MainActor
-    private static func open(_ app: URL, _ arguments: [String]) async throws {
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.arguments = arguments
-        configuration.activates = false // The user is in another app
-        configuration.addsToRecentItems = false
-        configuration.promptsUserIfNeeded = false // An app that macOS has a question about isn't open: the old one comes back
-        configuration.createsNewApplicationInstance = true // macOS may still know the one that just ended
-        _ = try await NSWorkspace.shared.openApplication(at: app, configuration: configuration)
     }
 }
 
