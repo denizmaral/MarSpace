@@ -28,11 +28,17 @@ enum SingleJob: Equatable {
         switch self {
             case .answerPermission: WindowControlPermission.exitWithAnswer()
             case .relaunch(let request):
-                Task.startUnstructured { @MainActor in
-                    await request.run()
-                    exit(EXIT_SUCCESS)
-                }
-                dispatchMain()
+                onlyDo(endingWith: EXIT_SUCCESS) { await request.run() }
         }
     }
+}
+
+/// For a process that never becomes an app
+@MainActor
+func onlyDo(endingWith exitCode: Int32, _ job: @escaping @MainActor () async -> Void) -> Never {
+    Task.startUnstructured { @MainActor in
+        await job()
+        exit(exitCode)
+    }
+    dispatchMain()
 }

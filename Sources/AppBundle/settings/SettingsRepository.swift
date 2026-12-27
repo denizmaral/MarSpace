@@ -25,9 +25,7 @@ import Foundation
 struct SettingsRepository: Sendable {
     let directory: URL
 
-    static let applicationSupport = SettingsRepository(
-        directory: URL.applicationSupportDirectory.appending(path: "MarSpace", directoryHint: .isDirectory),
-    )
+    static let applicationSupport = SettingsRepository(directory: AppFolder.applicationSupport.url)
 
     var fileUrl: URL { directory.appending(path: "Settings.marspace") }
     var backupUrl: URL { directory.appending(path: "Settings.backup.marspace") }
@@ -69,7 +67,7 @@ struct SettingsRepository: Sendable {
 
     func save(_ settings: Settings) throws {
         let manager = FileManager.default
-        try manager.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try AppFolder(url: directory).make()
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
         let data = Self.header(for: try encoder.encode(settings))

@@ -55,9 +55,6 @@ func startUnixSocketServer(at path: String = socketPath) -> NWListener {
     return listener
 }
 
-/// Of the call just before
-private func lastPosixError() -> String { POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO).localizedDescription }
-
 func toggleReleaseServerIfDebug(_ state: EnableCmdArgs.State) async {
     if serverArgs.options.isReadOnly { return }
     if !isDebug { return }

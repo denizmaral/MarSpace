@@ -60,7 +60,7 @@ migration of AeroSpace's configuration, no TOML, defaults written in Swift.
 
 ## Who can change the file
 
-Only programs of the user: the file is `0600` in a folder that is `0700`. But any of them can write settings that MarSpace takes. The SHA-256 in the header finds damage, not a forger:
+Only programs of the user: the file is `0600` in a folder that is `0700` (`AppFolder`). But any of them can write settings that MarSpace takes. The SHA-256 in the header finds damage, not a forger:
 whoever writes the file writes the sum too. What such a program gains: over the socket it has every command but `exec-and-forget`, in the settings it can have that one too. It needs neither a
 restart nor the user for it: `reload-config` over the socket loads the changed file at once, and an automation, a window rule or `trigger-binding` then runs the command line, without a key.
 macOS holds MarSpace responsible for what is started like that, so it has MarSpace's permission to control other apps.
