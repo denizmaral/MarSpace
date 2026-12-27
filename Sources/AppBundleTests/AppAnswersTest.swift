@@ -208,6 +208,26 @@ struct AppAnswersTest {
         assertEquals(events.probes, 0)
     }
 
+    /// macOS says a moment later that an app ended. Its windows go at once, before the session gets what MarSpace knows of them. An app that doesn't answer keeps them
+    @Test(arguments: [true, false])
+    func testNoAnswerOfAProcessThatIsGoneEndsTheApp(isAlive: Bool) async throws {
+        let events = Events()
+        var windows = 2
+        var answers: AppAnswers? = nil
+        let new = AppAnswers(
+            pid: 1, engine: EngineState(), deadline: .seconds(1), appName: { "test" }, now: { .now }, probe: { events.pauses.append($0) }, didRecover: {},
+            isAlive: { isAlive },
+            end: {
+                windows = 0
+                answers?.appDidEnd()
+            },
+        )
+        answers = new
+        assertEquals(try await new.answer(.cancellable, orElse: { windows }) { throw NoAnswer.notReached }, isAlive ? 2 : 0)
+        assertEquals(new.isDegraded, isAlive)
+        assertEquals(events.probes, isAlive ? 1 : 0)
+    }
+
     /// One that can't be reached fails right away: it was asked again 4 times a second, without an end. One that hangs is asked again at once, the question waits by itself
     @Test func testAProbeThatFailsAtOnceIsRepeatedAfterLongerAndLongerPauses() async throws {
         let events = Events()

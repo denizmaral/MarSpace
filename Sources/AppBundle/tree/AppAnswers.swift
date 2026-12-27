@@ -45,6 +45,10 @@ final class AppAnswers {
     private let probe: (_ pause: Duration) -> Void
     /// The app answers in time again: e.g. its windows are refreshed
     private let didRecover: () -> Void
+    /// The process of the app exists
+    private let isAlive: () -> Bool
+    /// The app is gone, and so are its windows. It ends with ``appDidEnd()``
+    private let end: () async -> Void
 
     init(
         pid: pid_t,
@@ -54,6 +58,8 @@ final class AppAnswers {
         now: @escaping () -> ContinuousClock.Instant = { .now },
         probe: @escaping (_ pause: Duration) -> Void,
         didRecover: @escaping () -> Void,
+        isAlive: @escaping () -> Bool,
+        end: @escaping () async -> Void,
     ) {
         self.pid = pid
         self.engine = engine
@@ -62,11 +68,14 @@ final class AppAnswers {
         self.now = now
         self.probe = probe
         self.didRecover = didRecover
+        self.isAlive = isAlive
+        self.end = end
     }
 
     /// The answer to `request` within `deadline`, else `fallback`, also while the app is degraded
     ///
-    /// A `request` that throws ``NoAnswer`` is a miss too, with or without a deadline
+    /// A `request` that throws ``NoAnswer`` is a miss too, with or without a deadline. Unless the process is gone: the app ended, and macOS didn't say so yet
+    /// (`NSRunningApplication.isTerminated`). Its windows go now. An app that is still ending keeps them until then
     ///
     /// No deadline in the startup session (the apps that launch with the login are slow, and their windows find their
     /// places of the previous run only while it runs), and for requests that can't be canceled
@@ -84,7 +93,10 @@ final class AppAnswers {
                 case .answered(let value): return value
                 case .deadlinePassed: miss = .tooLate
             }
-        } catch let reason as NoAnswer { miss = .noAnswer(reason) }
+        } catch let reason as NoAnswer {
+            if !isAlive() { await end() }
+            miss = .noAnswer(reason)
+        }
         if recoveries == recoveriesBefore { didNotAnswer(miss) }
         return fallback()
     }
