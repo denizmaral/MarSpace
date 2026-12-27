@@ -1,3 +1,4 @@
+import Common
 import Foundation
 
 /// A message of the client, by JSON-RPC 2.0

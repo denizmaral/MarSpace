@@ -60,7 +60,7 @@ private func prettyValue(_ value: Any?, recursionDepth: Int) -> Json {
     if let value {
         guard let ax = axElementOrNil(value as AnyObject) else { return .string(String(describing: value)) }
         if ax.get(Ax.roleAttr) == kAXButtonRole {
-            return .dict(dumpAxRecursive(ax, .button, recursionDepth: recursionDepth))
+            return .object(dumpAxRecursive(ax, .button, recursionDepth: recursionDepth))
         }
         if let windowId = ax.containingNativeWindowId() {
             let title = ax.get(Ax.titleAttr)?.doubleQuoted ?? "nil"
