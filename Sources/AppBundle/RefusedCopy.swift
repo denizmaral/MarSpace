@@ -2,7 +2,7 @@ import AppKit
 import Common
 
 /// A MarSpace that ends because another one runs. It never becomes an app with an item in the menu bar: it leads to the one that runs
-struct RefusedCopy {
+struct RefusedCopy: Equatable {
     struct Copy: Equatable {
         let app: URL
         let version: String?
@@ -29,19 +29,56 @@ struct RefusedCopy {
         )
     }
 
+    enum Outcome: Equatable {
+        case unknownToMacOS
+        case shown(Duration)
+        case refused(String, Duration)
+        /// - Parameter limit: how long it was waited for
+        case noAnswer(Duration)
+        case told
+        case notTold(String)
+
+        /// The user isn't led to the one that runs
+        var isFailure: Bool {
+            switch self {
+                case .shown, .told: false
+                case .unknownToMacOS, .refused, .noAnswer, .notTold: true
+            }
+        }
+
+        var description: String {
+            switch self {
+                case .unknownToMacOS: "macOS doesn't know the one that runs as an app"
+                case .shown(let duration): "macOS has opened the one that runs: ms=\(duration.milliseconds)"
+                case .refused(let reason, let duration): "macOS doesn't open the one that runs: ms=\(duration.milliseconds) \(reason)"
+                case .noAnswer(let limit): "macOS doesn't say whether it opened the one that runs: ms=\(limit.milliseconds)"
+                case .told: "the user knows that another copy runs"
+                case .notTold(let reason): "the user doesn't know that another copy runs: \(reason)"
+            }
+        }
+    }
+
     typealias Open = @MainActor (_ app: URL) async throws -> Void
-    typealias Tell = @MainActor (_ title: String, _ text: String) -> Void
+    typealias Tell = @MainActor (_ title: String, _ text: String) throws -> Void
 
     @MainActor
-    func run(open: Open = { try await openApp($0, as: .running) }, tell: Tell = alertWithoutApp) async {
+    func run(open: Open = { try await openApp($0, as: .running) }, tell: Tell = alertWithoutApp) async -> Outcome {
         switch answer {
-            case .nothing: return
-            case .tell(let title, let text): tell(title, text)
+            case .nothing: return .unknownToMacOS
+            case .tell(let title, let text):
+                do {
+                    try tell(title, text)
+                    return .told
+                } catch {
+                    return .notTold(error.localizedDescription)
+                }
             case .show(let app):
+                let start = ContinuousClock.now
                 do {
                     try await open(app)
+                    return .shown(ContinuousClock.now - start)
                 } catch {
-                    eprint("macOS doesn't open it: \(error.localizedDescription)")
+                    return .refused(error.localizedDescription, ContinuousClock.now - start)
                 }
         }
     }
@@ -50,7 +87,7 @@ struct RefusedCopy {
 extension RefusedCopy {
     init(besides running: pid_t) {
         self.init(
-            own: Copy(app: Bundle.main.bundleURL, version: aeroSpaceAppVersion),
+            own: Copy(app: Bundle.main.bundleURL),
             running: NSRunningApplication(processIdentifier: running)?.bundleURL.map(Copy.init(app:)),
         )
     }
