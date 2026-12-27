@@ -180,7 +180,7 @@ The tests use Swift Testing. Patterns to follow:
 ## Rules by area
 
 Read the file of the area before working in it:
-- `docs/rules/testing.md`: `Sources/AppBundleTests`, `Sources/ReleaseToolTests`.
+- `docs/rules/testing.md`: `Sources/AppBundleTests`, `Sources/ReleaseToolTests`, `Sources/McpTests`.
 - `docs/rules/release.md`: `Sources/ReleaseTool`, `Sources/AppUpdate`, `generate.sh`, messages that tell the user what to run.
 - `docs/rules/mcp.md`: `Sources/Mcp`, `Sources/McpTests`, `Sources/McpTestHost`, `Sources/Common/agents`, `Sources/AppBundle/agents`, `test-mcp.sh`, `measure-mcp.sh`.
 - `docs/rules/performance.md`: new code paths in `Sources/AppBundle`.
