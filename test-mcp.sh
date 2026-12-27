@@ -63,6 +63,17 @@ meta='"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.mod
 not JSON
 EOF
 
+expect_failure() { # what, how its message on stderr begins, the message, the exit code
+    if [[ $4 != 2 || $3 != "$2"* ]]; then echo "FAILED: $1 ended with $4: $3" > /dev/stderr; exit 1; fi
+    echo "passed: $1"
+}
+
+# With 0 and no word, whoever set it up wrongly looks for the reason elsewhere
+code=0; message=$("$bin/marspace" mcp 2>&1 <&-) || code=$?
+expect_failure "stdio: a closed input" "Can't read from the client: " "$message" $code
+code=0; message=$("$bin/marspace" mcp 2>&1 >&- <<< "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"server/discover\", \"params\": {$meta}}") || code=$?
+expect_failure "stdio: a closed output" "Can't write to the client: " "$message" $code
+
 for era in legacy modern; do
     stdio() { inspector $era "$@" -- "$bin/marspace" mcp; }
     stdio --method tools/list --strict | expect "$era, stdio: the tools, without a problem in their schemas" '[.. | .tools? // empty | .[].name] | index("list_windows")'
