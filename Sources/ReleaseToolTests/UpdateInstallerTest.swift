@@ -206,11 +206,11 @@ extension DiskImages {
             #expect(image.lastPathComponent == "com.denizmaral.MarSpace.update.dmg") // Frozen: an older version gave it to its image
             try await DiskImages.leaveAttached(image, in: desk.fixture).close()
             try FileManager.default.removeItem(at: image)
-            #expect(DiskImages.isAttached(image))
+            #expect(try DiskImages.isAttached(image))
 
             let next = try await desk.release("1.0.1")
             _ = try await desk.installer.stage(next.0, next.1)
-            #expect(!DiskImages.isAttached(image))
+            #expect(try !DiskImages.isAttached(image))
         }
     }
 }

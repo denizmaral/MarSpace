@@ -22,8 +22,12 @@ paths:
   that is unmounted but still attached isn't found by its folder, `hdiutil` fails, and macOS has it until the Mac restarts (`DiskImageTest`).
 - macOS can refuse it all the same, for as long as another program has the device open. That's no failure of the work that is done, and nothing waits for it: `DiskImage.withMounted`
   first gives back what was left under the name of its file, so that name is the caller's own, never the one that the release gives it. Evidence: an update that was copied and checked was given up because `hdiutil detach -force` ended with 16 (`anImageThatMacOSIsBusyWithIsGivenBackLater`).
-- What is attached is asked of `DiskImage.attachedImages()`, never of `hdiutil info`, and a device is looked up right before it's detached: its number goes to the next image at once. Evidence:
-  while other programs attached images, 58 of 1283 lists of `hdiutil info` ended early, without an error, and one had an image that was already given back. Two tests failed now and then.
+- What is attached is asked of `DiskImage.attachedImages()`, never of `hdiutil info`. Evidence: while other programs attached images, 58 of 1283 lists of `hdiutil info` ended early, without
+  an error, and one had an image that was already given back.
+- A device is looked up before each detach, the forced one too, by the id that the image has in the registry: the number of the device goes to the next image at once, and a detach that
+  is refused takes a while. Evidence: a leftover was gone by the first detach, and the forced one ran for the same device all the same (`theImageIsLookedUpBeforeEachDetach`).
+- What isn't documented is tried on something that is known to be there, and an error in the log says when it isn't found: an empty answer looks the same as "nothing there". Evidence:
+  `DiskImage.justAttached`.
 - Every refusal of `validateLayout` has a test that gets as far as it, and says what is wrong in its own words. Those of `validate(_:commit:)` (architectures, libraries, the commit, the
   signature) are reached by a whole release build only. Evidence: the check of the link `aerospace` came after the check of the
   layout, which every test failed first, and for a copy of the tool in its place it gave an error of Foundation (`BuildTest`).
