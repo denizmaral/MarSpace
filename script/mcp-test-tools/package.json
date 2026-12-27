@@ -1,0 +1,9 @@
+{
+  "name": "mcp-test-tools",
+  "private": true,
+  "description": "The two official tools that ./test-mcp.sh runs. The versions of everything that they need are in package-lock.json",
+  "dependencies": {
+    "@modelcontextprotocol/conformance": "0.2.0",
+    "@modelcontextprotocol/inspector": "2.21.0"
+  }
+}

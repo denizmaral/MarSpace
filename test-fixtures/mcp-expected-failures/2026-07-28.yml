@@ -1,0 +1,43 @@
+# What the official conformance suite can't find in `marspace mcp`, for ./test-mcp.sh. Single checks, never a whole scenario: that all our messages fit the
+# official schema is checked in each of them, and must stay so. An entry that passes is an error of the test: it's removed with the step that brings it
+server:
+  # The suite calls tools and resources of a sample server, with these names and contents. Ours are the commands of MarSpace
+  - resources-read-binary:resources-read-binary
+  - resources-read-text:resources-read-text
+  - tools-call-audio:tools-call-audio
+  - tools-call-embedded-resource:tools-call-embedded-resource
+  - tools-call-error:tools-call-error
+  - tools-call-image:tools-call-image
+  - tools-call-mixed-content:tools-call-mixed-content
+  - tools-call-simple-text:tools-call-simple-text
+  # We send no progress: a call takes milliseconds
+  - tools-call-with-progress:tools-call-with-progress
+  # Prompts, templates and completion: not offered yet, and not declared
+  - caching:sep-2549-prompts-list-caching-hints
+  - completion-complete:completion-complete
+  - prompts-get-embedded-resource:prompts-get-embedded-resource
+  - prompts-get-simple:prompts-get-simple
+  - prompts-get-with-args:prompts-get-with-args
+  - prompts-get-with-image:prompts-get-with-image
+  - prompts-list:prompts-list
+  - resources-templates-read:resources-templates-read
+  # Questions to the user (`input_required`): not offered yet. The suite calls tools of its sample server for them
+  - input-required-result-basic-elicitation:sep-2322-elicitation-incomplete
+  - input-required-result-basic-list-roots:sep-2322-list-roots-incomplete
+  - input-required-result-basic-sampling:sep-2322-sampling-incomplete
+  - input-required-result-capability-check:sep-2322-respect-client-capabilities
+  - input-required-result-ignore-extra-params:sep-2322-ignore-unexpected-params
+  - input-required-result-missing-input-response:sep-2322-missing-response-rerequests
+  - input-required-result-multi-round:sep-2322-multi-round-r1
+  - input-required-result-multiple-input-requests:sep-2322-multiple-inputs-incomplete
+  - input-required-result-non-tool-request:sep-2322-non-tool-incomplete
+  - input-required-result-request-state:sep-2322-request-state-incomplete
+  - input-required-result-result-type:sep-2322-result-type-included
+  - input-required-result-tampered-state:sep-2322-reject-tampered-state
+  # Not testable without three more tools of the sample server
+  - server-stateless:sep-2575-server-rejects-undeclared-capability
+  - server-stateless:sep-2575-missing-capability-http-400
+  - server-stateless:sep-2575-http-server-no-independent-requests-on-stream
+  - server-stateless:sep-2575-server-no-log-without-loglevel
+  # A header of HTTP, which only McpTestHost speaks
+  - server-stateless:sep-2575-http-server-header-mismatch-400

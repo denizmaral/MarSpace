@@ -1,6 +1,7 @@
 ---
 paths:
   - "Sources/AppBundleTests/**"
+  - "Sources/McpTests/**"
   - "Sources/ReleaseToolTests/**"
 ---
 
