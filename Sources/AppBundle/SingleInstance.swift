@@ -37,8 +37,8 @@ enum SingleInstance {
     /// One that is quitting has the lock until its end, and a script that restarts MarSpace doesn't wait for that: one has to be there after both. Nobody can see from outside
     /// whether the other one is about to quit, so every refused copy waits
     private static let longestEnd = terminationTimeout + longestSaveAndUpdate
-    /// After the windows are back. 0.2 s were measured from the click on "Update and Restart" to the end of the swap, with the windows, the settings and the check of the new app in
-    /// it (2026-12-27). To remove an update that wasn't asked for takes 1 ms. Five times as much, for a busy Mac
+    /// After the windows are back. A whole quit with an update took 184 ms, with the windows, the check of the new app and the swap (once, 2026-12-27), and to remove an update that wasn't asked for
+    /// takes 1 ms. No settings had to be saved in it: that writes one file, and logs its time. Five times as much, for a busy Mac
     private static let longestSaveAndUpdate: Duration = .seconds(1)
     /// macOS answered after 12 to 22 ms (7 trials with stand-ins, 2026-12-27). A busy Mac takes many times as long, and it costs the user nothing: they see the window, not the answer. After it no answer comes
     /// anymore, and a process that nobody sees would stay
