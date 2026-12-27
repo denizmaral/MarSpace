@@ -4,6 +4,12 @@ import Darwin
 import Foundation
 import Testing
 
+/// How much more instructions a start of `marspace` may need than before, as a part of what it needed: nothing, beyond what two series of the same client differ by. That was at most
+/// 0.16 % in 12 comparisons, so twice as much (macOS 27.2.1, load 6 to 32, 2026-12-27). 15 symbols that dyld looks up are more than that
+private let spread = 0.0032
+/// Once, for the branch that brings the server and everything that `marspace` links for it. Not decided yet: the owner's
+private let acceptedForTheServer = 0.0
+
 /// What an agent costs, against the same commands from a script (docs/rules/mcp.md). Only `./measure-mcp.sh` runs it: it needs an optimized build, and a minute without calls
 @MainActor
 @Suite(.serializedGlobally, .enabled(if: Clients.measured != nil))
@@ -11,7 +17,8 @@ struct AgentCostTest {
     init() { setUpWorkspacesForTests() }
 
     /// The commands that an agent begins with, and one that it may not use
-    private let series = [["list-windows"], ["list-workspaces"], ["list-monitors"], ["list-apps"], ["list-windows"], ["close"]]
+    private var series: [[String]] { [["list-windows"], ["list-workspaces"], ["list-monitors"], ["list-apps"], ["list-windows"], refused] }
+    private let refused = ["close"]
     private let rounds = 3
 
     @Test func testCosts() async throws {
@@ -35,33 +42,60 @@ struct AgentCostTest {
             let script = try await seriesOfAScript(clients.new)
             print("COST b round \(round): agent \(agent), script \(script)")
             #expect(agent.client.instructions + agent.app.instructions <= script.client.instructions + script.app.instructions)
-            for command in [["list-windows", "--all", "--count"], ["list-workspaces", "--focused"], ["workspace", "--help"]] {
-                let (before, after) = try await (oneCommand(clients.base, command), oneCommand(clients.new, command))
-                print("COST d round \(round): \(command.joined(separator: " ")): \(before) before, \(after) now")
-            }
+        }
+        let bringsTheServer = try await Child(clients.base, ["mcp", "--help"]).end().exitCode != EXIT_CODE_ZERO
+        for command in [["list-windows", "--all", "--count"], ["list-workspaces", "--focused"], ["workspace", "--help"]] {
+            try await expectThatItCostsNoMore(clients, command, accepted: bringsTheServer ? acceptedForTheServer : 0)
         }
         try await expectThatItWaitsWithoutDoingAnything(clients)
     }
 
-    /// Beside a program that only waits. In an interval without anything for that one, there is nothing for ours either
+    /// The least of many starts, by turns: whatever the Mac does meanwhile only adds to one
+    private func expectThatItCostsNoMore(_ clients: Clients, _ command: [String], accepted: Double) async throws {
+        var least = (before: UInt64.max, now: UInt64.max)
+        for _ in 1 ... 25 {
+            least.before = min(least.before, try await instructions(clients.base, command))
+            least.now = min(least.now, try await instructions(clients.new, command))
+        }
+        let more = Double(least.now) / Double(least.before) - 1
+        let limit = accepted + spread
+        print("COST d \(command.joined(separator: " ")): \(least.before.millions) before, \(least.now.millions) now, \(more.percent) more. The limit: \(limit.percent)")
+        #expect(more <= limit, "\(command)")
+    }
+
+    private func instructions(_ path: String, _ command: [String]) async throws -> UInt64 {
+        let end = try await Child(path, command).end()
+        try #require(end.exitCode == EXIT_CODE_ZERO && !end.output.isEmpty, "\(command) did nothing that could be measured")
+        return end.usage.instructions
+    }
+
+    /// Beside a program that only waits. In an interval without anything for that one, there is nothing for ours either. The others say nothing, so it goes on until
+    /// there were 25 s in a row that do: a timer of 20 s, which macOS may delay a little, is in them
     private func expectThatItWaitsWithoutDoingAnything(_ clients: Clients) async throws {
         let mcp = try Child(clients.new, ["mcp"])
         let control = try Child(clients.idleControl, [])
-        _ = try await mcp.ask(McpMessage.call(id: 1, ["list-windows"]))
+        #expect(try await mcp.ask(McpMessage.call(id: 1, ["list-windows"])).contains(#""isError":false"#))
         _ = try await control.ask("ready?")
         try await Task.sleep(for: .seconds(10)) // The threads of the call end, 5 s after it
         var all = (mcp: Usage.none, control: Usage.none)
-        var ownIntervals = 0
-        for _ in 1 ... 12 {
+        var (intervals, quiet, inARow, longestRow, own) = (0, 0, 0, 0, 0)
+        var isSure: Bool { intervals >= 12 && longestRow >= 5 }
+        while !isSure && intervals < 48 {
             let before = (control: control.usage, mcp: mcp.usage) // In this order, and the other way round after it: what the control's interval has holds ours
             try await Task.sleep(for: .seconds(5))
             let ofMcp = mcp.usage - before.mcp
             let ofControl = control.usage - before.control
-            if ofControl.isNothing && !ofMcp.isNothing { ownIntervals += 1 }
+            intervals += 1
+            if ofControl.isNothing { quiet += 1 }
+            inARow = ofControl.isNothing ? inARow + 1 : 0
+            longestRow = max(longestRow, inARow)
+            if ofControl.isNothing && !ofMcp.isNothing { own += 1 }
             all = (all.mcp + ofMcp, all.control + ofControl)
         }
-        print("COST a idle for 60 s: mcp \(all.mcp), open sockets: \(mcp.openSockets), control \(all.control). Intervals of 5 s with something of its own: \(ownIntervals)")
-        #expect(ownIntervals == 0)
+        print("COST a idle: mcp \(all.mcp), open sockets: \(mcp.openSockets), control \(all.control)")
+        print("COST a \(intervals) intervals of 5 s, \(quiet) of them quiet, \(longestRow) in a row. Quiet ones with something of its own: \(own)")
+        #expect(isSure, "macOS had something for every program too often: this says nothing. Again when fewer log readers start")
+        #expect(own == 0)
         #expect(mcp.openSockets == 0) // So the app can't know of it
         _ = await (mcp.end(), control.end())
     }
@@ -75,16 +109,21 @@ struct AgentCostTest {
     private func seriesOfAnAgent(_ path: String) async throws -> Cost {
         let before = Usage(of: getpid())
         let child = try Child(path, ["mcp"])
-        var calls: [String] = [] // The limits of AgentCallLog come from here
+        var calls: [String] = [] // The limit of `marspace mcp` comes from here (`AgentCallLog`)
+        var answers: [String] = []
         for (id, command) in series.enumerated() {
             let (client, app) = (child.usage, Usage(of: getpid()))
-            let answer = try await child.ask(McpMessage.call(id: id, command))
-            #expect(answer.contains(#""id":\#(id),"#))
+            answers.append(try await child.ask(McpMessage.call(id: id, command)))
             calls.append("\(command[0]) \((child.usage - client).cpu.microseconds) + app \((Usage(of: getpid()) - app).cpu.microseconds)")
         }
         print("COST b CPU time of each call in µs: \(calls.joined(separator: ", "))")
-        let client = await child.end()
-        return Cost(client: client, app: Usage(of: getpid()) - before)
+        let client = await child.end().usage
+        let cost = Cost(client: client, app: Usage(of: getpid()) - before)
+        for (id, (command, answer)) in zip(series, answers).enumerated() { // Now, since this process is the app: a search in 60 KB would count as its work
+            // What isn't a tool yet is an error of the protocol
+            #expect(answer.contains(#""id":\#(id),"#) && answer.contains(command == refused ? #""error":{"# : #""isError":false"#), "\(command)")
+        }
+        return cost
     }
 
     private func seriesOfAScript(_ path: String) async throws -> Cost {
@@ -95,16 +134,11 @@ struct AgentCostTest {
             let variables = name.objects.map { formatVars(of: $0).lazy.map { "%{\($0.rawValue)}" }.joined(separator: " ") }
             let all = ["list-windows": ["--all"], "list-workspaces": ["--all"], "close": ["--window-id", "9999"]][command[0]] ?? []
             let child = try Child(path, command + all + (variables.map { ["--json", "--format", $0] } ?? []))
-            client = await client + child.end()
+            let end = await child.end()
+            #expect((end.exitCode == EXIT_CODE_ZERO) == (command != refused))
+            client = client + end.usage
         }
         return Cost(client: client, app: Usage(of: getpid()) - before)
-    }
-
-    /// The median of several, in one go
-    private func oneCommand(_ path: String, _ command: [String]) async throws -> Usage {
-        var all: [Usage] = []
-        for _ in 0 ..< 7 { all.append(await (try Child(path, command)).end()) }
-        return all.sorted { $0.instructions < $1.instructions }[all.count / 2]
     }
 }
 
@@ -145,7 +179,15 @@ private struct Usage: CustomStringConvertible {
 
     static func - (a: Usage, b: Usage) -> Usage { Usage(instructions: a.instructions - b.instructions, wakeUps: a.wakeUps - b.wakeUps, peakMemory: a.peakMemory, cpu: a.cpu - b.cpu) }
 
-    var description: String { "\(Double(instructions / 10000) / 100) M instructions, \(wakeUps) wake-ups, \(Double(peakMemory * 10 / 1_048_576) / 10) MB" }
+    var description: String { "\(instructions.millions), \(wakeUps) wake-ups, \(Double(peakMemory * 10 / 1_048_576) / 10) MB" }
+}
+
+extension UInt64 {
+    fileprivate var millions: String { "\(Double(self / 10000) / 100) M instructions" }
+}
+
+extension Double {
+    fileprivate var percent: String { "\((self * 10000).rounded() / 100) %" }
 }
 
 extension Usage {
@@ -207,16 +249,24 @@ private final class Child: Sendable {
         return String(decoding: answer, as: UTF8.self)
     }
 
+    struct End {
+        let usage: Usage
+        /// nil: a signal ended it
+        let exitCode: Int32?
+        let output: Data
+    }
+
     /// Its input ends, and it's waited for
     @concurrent
-    func end() async -> Usage {
+    func end() async -> End {
         try? input.fileHandleForWriting.close()
-        while !output.fileHandleForReading.availableData.isEmpty {}
+        var rest = Data()
+        while case let more = output.fileHandleForReading.availableData, !more.isEmpty { rest += more }
         var info = unsafe siginfo_t()
         unsafe waitid(P_PID, id_t(pid), &info, WEXITED | WNOWAIT)
         let usage = usage
         waitpid(pid, nil, 0)
-        return usage
+        return unsafe End(usage: usage, exitCode: info.si_code == CLD_EXITED ? info.si_status : nil, output: rest)
     }
 
     var openSockets: Int {
