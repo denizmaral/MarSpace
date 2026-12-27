@@ -307,6 +307,29 @@ struct NativeStateCommandsTest {
         assertEquals(window.floatingFrameToApply, newer)
     }
 
+    /// The user moves the window after the frame has failed: the frame isn't given to it afterwards, it's there before
+    @Test func aFloatingFrameThatFailedAsksForTheSessionThatSendsItAgain() async throws {
+        let window = try await floatingWindow()
+        window.isBusyForTest = true
+        try await run("move right")
+        completeRefreshScopesAskedForInTests = []
+        window.frameTimesOutForTest()
+        assertEquals(completeRefreshScopesAskedForInTests, [.app(window.app.pid)])
+        window.isBusyForTest = false
+        try await session()
+        let there = try #require(window.axRectForTest)
+        assertEquals(there.topLeftCorner, floatingFrame.topLeftCorner + CGPoint(x: CGFloat(Action.step), y: 0))
+
+        completeRefreshScopesAskedForInTests = []
+        window.isBusyForTest = true
+        try await run("move right")
+        window.frameTimesOutForTest()
+        try await session()
+        completeRefreshScopesAskedForInTests = []
+        window.frameTimesOutForTest() // The second time: it stays where it is
+        assertEquals(completeRefreshScopesAskedForInTests, [])
+    }
+
     /// `fullscreen` gives a floating window a frame once, and no layout has it
     @Test(arguments: ["asked for a macOS state", "busy"])
     func aFloatingWindowThatFillsTheScreenGetsItsFrameLater(_ what: String) async throws {
