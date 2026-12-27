@@ -58,15 +58,22 @@ func startUnixSocketServer(at path: String = socketPath) -> NWListener {
 func toggleReleaseServerIfDebug(_ state: EnableCmdArgs.State) async {
     if serverArgs.options.isReadOnly { return }
     if !isDebug { return }
-    switch await ServerConnection.open(at: serverSocketPath(app: stableAeroSpaceAppId)) {
-        case .failure(.system): break // It isn't running
-        case .failure(.refused(let reason)): eprint("Can't turn the installed MarSpace \(state.rawValue): \(reason)")
+    if let reason = await whyNotTurned(state, serverAt: serverSocketPath(app: stableAeroSpaceAppId)) {
+        eprint("Can't turn the installed MarSpace \(state.rawValue): \(reason)")
+    }
+}
+
+/// nil: it's turned, or none is running
+func whyNotTurned(_ state: EnableCmdArgs.State, serverAt path: String) async -> String? {
+    switch await ServerConnection.open(at: path) {
+        case .failure(let error) where error.nobodyListens: return nil
+        case .failure(.system(let error)): return error.localizedDescription
+        case .failure(.refused(let reason)): return reason
         case .success(let connection):
             defer { connection.close() }
-            switch await connection.answer(to: ClientRequest(args: ["enable", state.rawValue], stdin: "", windowId: nil, workspace: nil)) {
-                case .success(let answer) where answer.exitCode == EXIT_CODE_ZERO: break
-                case .success(let answer): eprint("Can't turn the installed MarSpace \(state.rawValue): \(answer.stderr)")
-                case .failure(let error): eprint("Can't turn the installed MarSpace \(state.rawValue): \(error.message)")
+            return switch await connection.answer(to: ClientRequest(args: ["enable", state.rawValue], stdin: "", windowId: nil, workspace: nil)) {
+                case .success(let answer): answer.exitCode == EXIT_CODE_ZERO ? nil : answer.stderr
+                case .failure(let error): error.message
             }
     }
 }
