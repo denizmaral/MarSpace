@@ -7,8 +7,9 @@ import Testing
 /// How much more instructions a start of `marspace` may need than before, as a part of what it needed: nothing, beyond what two series of the same client differ by. That was at most
 /// 0.16 % in 12 comparisons, so twice as much (macOS 27.2.1, load 6 to 32, 2026-12-27). 15 symbols that dyld looks up are more than that
 private let spread = 0.0032
-/// Once, for the branch that brings the server and everything that `marspace` links for it. Not decided yet: the owner's
-private let acceptedForTheServer = 0.0
+/// Once, for the branch that brings the server and everything that `marspace` links for it: the owner accepted it for `workspace --help`, and only that, on 2026-12-27. It was +1.7 % in release
+/// builds, and +1.30 to +1.36 % in four runs of `./measure-mcp.sh` (macOS 27.2.1)
+private let acceptedForTheServer = 0.017
 
 /// What an agent costs, against the same commands from a script (docs/rules/mcp.md). Only `./measure-mcp.sh` runs it: it needs an optimized build, and a minute without calls
 @MainActor
@@ -44,9 +45,8 @@ struct AgentCostTest {
             #expect(agent.client.instructions + agent.app.instructions <= script.client.instructions + script.app.instructions)
         }
         let bringsTheServer = try await Child(clients.base, ["mcp", "--help"]).end().exitCode != EXIT_CODE_ZERO
-        for command in [["list-windows", "--all", "--count"], ["list-workspaces", "--focused"], ["workspace", "--help"]] {
-            try await expectThatItCostsNoMore(clients, command, accepted: bringsTheServer ? acceptedForTheServer : 0)
-        }
+        for command in [["list-windows", "--all", "--count"], ["list-workspaces", "--focused"]] { try await expectThatItCostsNoMore(clients, command, accepted: 0) }
+        try await expectThatItCostsNoMore(clients, ["workspace", "--help"], accepted: bringsTheServer ? acceptedForTheServer : 0)
         try await expectThatItWaitsWithoutDoingAnything(clients)
     }
 
