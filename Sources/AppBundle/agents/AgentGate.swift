@@ -13,7 +13,7 @@ func answer(to request: AgentRequest) async -> ServerAnswer {
             answer.agent = .refused
     }
     log.end(
-        request.args.first.flatMap(AgentCall.of(command:))?.command, client: request.client,
+        request.args.first.flatMap(AgentCall.of(command:))?.command, client: request.client, failed: answer.agent != .done || answer.exitCode != EXIT_CODE_ZERO,
         "outcome=\(answer.agent?.rawValue ?? "none") exit=\(answer.exitCode) bytes=\(answer.stdout.utf8.count)",
     )
     return answer

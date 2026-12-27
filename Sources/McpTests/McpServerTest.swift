@@ -134,9 +134,9 @@ struct McpServerTest {
         (.success(refused("The setting")), "The setting"),
         (.success(ServerAnswer(exitCode: 1, stderr: "No window is focused", serverVersionAndHash: "", agent: .done)), "No window is focused"),
         (.success(ServerAnswer(exitCode: 2, stderr: "empty command", serverVersionAndHash: "")),
-         "The \(aeroSpaceAppName) that runs doesn't know agents: it was started before the last update. Ask the user to restart it"),
-        (.success(done("nonsense")), "\(aeroSpaceAppName) gave no list of windows"),
-        (.failure(AppFailure("not running")), "not running"),
+         "Only the user can solve this. The \(aeroSpaceAppName) that runs is older than this marspace: it was started before the last update. \(aeroSpaceAppName) has to be restarted"),
+        (.success(done("nonsense")), "\(aeroSpaceAppName) 9.9.9 gave no list of windows"),
+        (.failure(AppFailure("not running", reason: "")), "not running"),
     ] as [(Result<ServerAnswer, AppFailure>, String)])
     func testWhatGoesWrong(answer: Result<ServerAnswer, AppFailure>, text: String) async {
         let all = await answers(modern("tools/call", #""name":"list_windows""#), modern("resources/read", #""uri":"marspace://windows""#, id: 2)) { _ in answer }
@@ -266,7 +266,7 @@ private final class Received: Sendable {
     func add(_ answer: Json) { answers.withLock { $0.append(answer) } }
 }
 
-private func answers(_ lines: String..., ask: @escaping AskApp = { _ in .failure(AppFailure("not asked")) }) async -> [Json] {
+private func answers(_ lines: String..., ask: @escaping AskApp = { _ in .failure(AppFailure("not asked", reason: "")) }) async -> [Json] {
     let client = TestClient(ask)
     for line in lines { await client.send(line) }
     await client.end()
@@ -285,7 +285,7 @@ private func modern(_ method: String, _ params: String = "", id: Int = 1) -> Str
 private let handshake =
     #"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}"#
 
-private func done(_ stdout: String) -> ServerAnswer { ServerAnswer(exitCode: 0, stdout: stdout, serverVersionAndHash: "", agent: .done) }
+private func done(_ stdout: String) -> ServerAnswer { ServerAnswer(exitCode: 0, stdout: stdout, serverVersionAndHash: "9.9.9", agent: .done) }
 private func refused(_ reason: String) -> ServerAnswer { ServerAnswer(exitCode: 2, stderr: reason, serverVersionAndHash: "", agent: .refused) }
 
 extension Json: ExpressibleByStringLiteral, ExpressibleByBooleanLiteral, ExpressibleByIntegerLiteral {

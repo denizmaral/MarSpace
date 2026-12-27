@@ -29,12 +29,14 @@ public struct ServerConnection: Sendable {
 
     public func answer(to request: ClientRequest) async -> Result<ServerAnswer, RequestError> {
         if let error = await send(request).error { return .failure(error) }
-        switch await nextMessage() {
-            case .success(let data):
-                guard let answer = try? JSONDecoder().decode(ServerAnswer.self, from: data) else { return .failure(.notAnAnswer(data)) }
-                return .success(answer)
-            case .failure(let error): return .failure(.notReceived(error))
+        return switch await nextMessage() {
+            case .success(let data): Self.answer(in: data)
+            case .failure(let error): .failure(.notReceived(error))
         }
+    }
+
+    static func answer(in message: Data) -> Result<ServerAnswer, RequestError> {
+        Result { try JSONDecoder().decode(ServerAnswer.self, from: message) }.mapError { _ in .notAnAnswer(message) } // Who gets the error shows the message
     }
 
     /// For a request that is answered with one message after the other (``nextMessage()``)
@@ -47,6 +49,22 @@ public struct ServerConnection: Sendable {
             case .success(let size): await socket.read(bytes: Int(UInt32(socketBytes: size)))
             case .failure(let error): .failure(error)
         }
+    }
+
+    /// The one that is older doesn't know what the other one says. Both can be: MarSpace runs on after its update until it's restarted, and so does a `marspace mcp`
+    public static var serverIsOlder: String {
+        withLinkAdvice("The \(aeroSpaceAppName) that runs is older than this \(cliName): it was started before the last update. \(aeroSpaceAppName) has to be restarted")
+    }
+
+    public static var clientIsOlder: String {
+        withLinkAdvice("""
+            This \(cliName) is older than the \(aeroSpaceAppName) that runs. If a program started it before the last update and uses it since then, as the program of an AI \
+            agent does, that program has to be restarted
+            """)
+    }
+
+    private static func withLinkAdvice(_ message: String) -> String {
+        withCliLinkAdvice(message, executable: Bundle.main.executableURL, app: runningAppBundle())
     }
 
     public enum OpenError: Error {
@@ -87,13 +105,12 @@ public struct ServerConnection: Sendable {
         switch await socket.read(bytes: UInt32.socketSize).map(UInt32.init(socketBytes:)) {
             case .success(SOCKET_PROTOCOL_VERSION): return nil
             case .success(let serverVersion):
-                let message = """
+                return .refused("""
                     Client SOCKET_PROTOCOL_VERSION: \(SOCKET_PROTOCOL_VERSION)
                     Server SOCKET_PROTOCOL_VERSION: \(serverVersion)
 
-                    The client and server versions are incompatible. (Potential fix: restart MarSpace)
-                    """
-                return .refused(withCliLinkAdvice(message, executable: Bundle.main.executableURL, app: runningAppBundle()))
+                    \(serverVersion > SOCKET_PROTOCOL_VERSION ? clientIsOlder : serverIsOlder)
+                    """)
             case .failure(let error): return .system(error)
         }
     }

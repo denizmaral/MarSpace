@@ -15,13 +15,16 @@ public struct AgentCallLog: Sendable {
 
     /// - Parameter command: nil: there is none with such a name. The name isn't told: it's what the agent wrote
     /// - Parameter client: it calls itself like this, so it can be anything: the log has only a hash of it, to tell two apart
-    public func end(_ command: CmdKind?, client: String, _ details: String) {
+    /// - Parameter failed: the log keeps the line then, with the reason in the details: the user asks why an agent can't do something when it's over
+    public func end(_ command: CmdKind?, client: String, failed: Bool, _ details: String) {
         let duration = ContinuousClock.now - start
         let cpu = processCpuTime() - cpuAtStart
         let ofOurOwn = cpuLimit == nil ? "" : " cpuUs=\(cpu.microseconds)"
         let line = "agent command=\(command?.rawValue ?? "unknown") ms=\(duration.milliseconds)\(ofOurOwn) \(details) footprintMB=\(MemoryFootprint.megabytes ?? -1)"
         if let cpuLimit, cpu > cpuLimit {
             agentLogger.error("slow: \(line, privacy: .public) client=\(client, privacy: .private(mask: .hash))")
+        } else if failed {
+            agentLogger.notice("failed: \(line, privacy: .public) client=\(client, privacy: .private(mask: .hash))")
         } else {
             agentLogger.debug("\(line, privacy: .public) client=\(client, privacy: .private(mask: .hash))")
         }
