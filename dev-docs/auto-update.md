@@ -319,13 +319,7 @@ replaced by a new certificate of the team.
 ## Instrumentation
 
 Log category `update`, a signpost per step (`UpdateStep`). Each step logs its duration and the footprint, also when it fails; the download also its bytes of
-how many, the check its HTTP status. An error above the limit of the step:
-
-| `UpdateStep.limit` | Value | Source |
-|---|---|---|
-| `.verification` | 1 s | 82 ms measured for the app of 0.0.7 |
-| `.staging` (give back what was left, mount, copy, detach) | 30 s | 0.8 to 9.8 s measured, the longest on a busy Mac; 10.9 s for the first mount of an image. In it: 80 ms for the list of 148 attached images, 1.1 to 1.6 s for a forced detach that is refused |
-| `.swap` | 100 ms | 0.4 to 0.6 ms measured |
+how many, the check its HTTP status. An error above the limit of the step: the limits and where they come from are at `UpdateStep.limit`.
 
 The relaunched app logs the time from the swap until the windows are arranged again (`RestartClock`, in the user defaults: a new version doesn't get to know it
 from its arguments, they are frozen, and so is the key). An error above 5 s (`RestartClock.limit`): 0.8 s was measured, but only once, and macOS opening the app is in it. Above it something
