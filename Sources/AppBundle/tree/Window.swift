@@ -295,6 +295,9 @@ open class Window: TreeNode, Hashable {
     /// activation, Space/display changes, wake, etc. Also when another native tab stands for the window: it never got the
     /// frame (see `NativeWindows.TabChange.handOver()`)
     ///
+    /// For a frame that every layout sends again: it's lost if the app is asked for a macOS state now, or if the job fails. The one that a floating window gets once goes
+    /// through ``placeFloating(_:_:)`` or ``floatingFrameToApply``
+    ///
     /// - Parameter readBack: read the frame back after it's applied, see ``observedFrame``. Not needed for a window that
     ///   is hidden in a corner of the screen
     /// - Parameter fitting: the window is a tile on the screen: the job of its app fits it into its tile (see
