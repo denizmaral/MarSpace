@@ -29,10 +29,10 @@ struct Main {
                 case .success(let connection):
                     let ans = await run(connection, ClientRequest(args: [], stdin: "", windowId: nil, workspace: nil), failExitCode: EXIT_CODE_TWO)
                     serverVersionAndHash = ans.serverVersionAndHash
-                case .failure(.nwError(let e)):
+                case .failure(.system(let e)):
                     eprint(e.localizedDescription)
                     serverVersionAndHash = nil
-                case .failure(.customError(let msg)):
+                case .failure(.refused(let msg)):
                     exit(EXIT_CODE_TWO, err: msg)
             }
             print(
@@ -71,9 +71,9 @@ struct Main {
         let connection: ServerConnection
         switch await ServerConnection.open() {
             case .success(let opened): connection = opened
-            case .failure(.customError(let msg)):
+            case .failure(.refused(let msg)):
                 exit(failExitCode, err: msg)
-            case .failure(.nwError(let e)):
+            case .failure(.system(let e)):
                 exit(failExitCode, err: "Can't connect to MarSpace server. Is MarSpace.app running?\n\(e.localizedDescription)")
         }
 
@@ -151,7 +151,7 @@ func runSubscribe(_ connection: ServerConnection, _ request: ClientRequest, fail
                     exit(failExitCode, err: "Can't convert bytes to utf8 String")
                 }
             case .failure(let e):
-                exit(failExitCode, err: "runSubscribe error: \(e)")
+                exit(failExitCode, err: "runSubscribe error: \(e.localizedDescription)")
         }
     }
 }

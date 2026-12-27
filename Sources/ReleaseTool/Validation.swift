@@ -35,6 +35,7 @@ private let appLibraries: Set<String> = cliLibraries.union([
     "/System/Library/Frameworks/CoreTransferable.framework/Versions/A/CoreTransferable",
     "/System/Library/Frameworks/CryptoKit.framework/Versions/A/CryptoKit",
     "/System/Library/Frameworks/IOKit.framework/Versions/A/IOKit",
+    "/System/Library/Frameworks/Network.framework/Versions/A/Network",
     "/System/Library/Frameworks/QuartzCore.framework/Versions/A/QuartzCore",
     "/System/Library/Frameworks/Security.framework/Versions/A/Security",
     "/System/Library/Frameworks/ServiceManagement.framework/Versions/A/ServiceManagement",
@@ -46,7 +47,6 @@ private let cliLibraries: Set<String> = [
     "/usr/lib/libobjc.A.dylib",
     "/usr/lib/libSystem.B.dylib",
     "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
-    "/System/Library/Frameworks/Network.framework/Versions/A/Network",
     "/usr/lib/libc++.1.dylib",
 ]
 
