@@ -14,10 +14,13 @@ public func serveStdio(_ ask: @escaping AskApp) async {
     let output = Output(.standardOutput)
     let server = McpServer(ask: ask) { await output.write($0) }
     var splitter = LineSplitter()
-    while let bytes = readAvailable(STDIN_FILENO) {
-        for line in splitter.add(bytes) { await server.receive(line) }
+    while true {
+        switch readAvailable(STDIN_FILENO) {
+            case .success(let bytes?): for line in splitter.add(bytes) { await server.receive(line) }
+            case .success(nil): return // The caller ends the process now. It doesn't wait for a call that is on its way: nobody is there for the answer
+            case .failure(let error): exit(EXIT_CODE_TWO, err: "Can't read from the client: \(error.localizedDescription)")
+        }
     }
-    // The caller ends the process now. It doesn't wait for a call that is on its way: nobody is there for the answer
 }
 
 /// The only one that writes to stdout: whole lines, and nothing but messages
@@ -31,18 +34,19 @@ private actor Output {
         do {
             try file.write(contentsOf: line)
         } catch {
-            exit(EXIT_CODE_ZERO) // The client is gone
+            exit(EXIT_CODE_TWO, err: "Can't write to the client: \(error.localizedDescription)") // Most often it's gone
         }
     }
 }
 
 /// - Returns: what there is, after waiting for something. nil at the end
-private func readAvailable(_ descriptor: Int32) -> Data? {
+private func readAvailable(_ descriptor: Int32) -> Result<Data?, POSIXError> {
     var bytes = Data(count: 65536) // What a pipe of macOS holds at most
     while true {
         let count = unsafe bytes.withUnsafeMutableBytes { unsafe read(descriptor, $0.baseAddress, $0.count) }
-        if count > 0 { return bytes.prefix(count) }
-        if count == 0 || errno != EINTR { return nil }
+        if count >= 0 { return .success(count == 0 ? nil : bytes.prefix(count)) }
+        let error = POSIXError.last
+        if error.code != .EINTR { return .failure(error) }
     }
 }
 
