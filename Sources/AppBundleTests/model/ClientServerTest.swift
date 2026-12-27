@@ -2,6 +2,7 @@
 @testable import Common
 import Foundation
 import Network
+import Synchronization
 import Testing
 
 @MainActor
@@ -168,11 +169,6 @@ struct ClientServerTest {
         }
     }
 
-    private func connect(_ path: String, toServerOf user: uid_t = getuid()) async -> (NWConnection, NWConnection.InitConnectionError?) {
-        let connection = NWConnection(to: .unix(path: path), using: .tcp)
-        return (connection, await connection.initConnection(toServerOf: user).error)
-    }
-
     /// The umask of who starts MarSpace doesn't decide who may send commands to it, not even for a moment
     @Test func testOnlyTheUserMayConnectFromTheBeginning() async throws {
         for _ in 0 ..< 20 {
@@ -209,9 +205,8 @@ struct ClientServerTest {
 
         old.cancel()
         try await Self.wait { old.state == .cancelled }
-        let (connection, error) = await connect(path)
-        defer { connection.cancel() }
-        #expect(error == nil)
+        let connection = try await ServerConnection.open(at: path).get()
+        connection.close()
         #expect(place.files == ["m.sock"])
     }
 
@@ -226,36 +221,43 @@ struct ClientServerTest {
     }
 
     /// Another user can be the first to make a file at the path in /tmp
-    @Test func testTheClientSendsNothingToTheServerOfAnotherUser() async throws {
+    @Test func testTheClientDoesntConnectToTheServerOfAnotherUser() async throws {
         let place = try Place()
         defer { place.remove() }
-        _ = try await place.startAndWait()
-
-        let (refused, error) = await connect(place.path, toServerOf: getuid() + 1) // For somebody else, the server here is the one of another user
-        defer { refused.cancel() }
-        guard case .customError(let message) = error else {
-            Issue.record("not refused: \(String(describing: error))")
+        let server = try await place.startAndWait()
+        let connections = Mutex(0)
+        server.newConnectionHandler = { connection in
+            connections.withLock { $0 += 1 }
+            connection.cancel()
+        }
+        let refused = await ServerConnection.open(at: place.path, ofUser: getuid() + 1) // For somebody else, the server here is the one of another user
+        guard case .failure(.refused(let message)) = refused else {
+            Issue.record("not refused: \(refused)")
             return
         }
         #expect(message.contains(place.path))
-        #expect(refused.state == .setup) // Never started
+        _ = await ServerConnection.open(at: place.path) // The connections come in their order: this one is the first
+        #expect(connections.withLock { $0 } == 1)
+    }
 
-        let (own, ownError) = await connect(place.path)
-        defer { own.cancel() }
-        #expect(ownError == nil)
+    /// The file is the user's, what listens isn't. Here it's a link of the user to a socket of macOS
+    @Test func testTheClientAsksWhoIsAtTheOtherEnd() async throws {
+        let place = try Place()
+        defer { place.remove() }
+        try FileManager.default.createSymbolicLink(atPath: place.path, withDestinationPath: "/var/run/mDNSResponder")
+        let refused = await ServerConnection.open(at: place.path)
+        guard case .failure(.refused(let message)) = refused else {
+            Issue.record("not refused: \(refused)")
+            return
+        }
+        #expect(message.contains("belongs to another user"))
     }
 
     /// Another user can make it a moment after the look. The error is the one of macOS: it's what `marspace` says while MarSpace isn't running
     @Test func testTheClientDoesntConnectWhereNoFileIs() async throws {
         let place = try Place()
         defer { place.remove() }
-        let (connection, error) = await connect(place.path)
-        defer { connection.cancel() }
-        guard case .nwError(.posix(.ENOENT)) = error else {
-            Issue.record("not refused: \(String(describing: error))")
-            return
-        }
-        #expect(connection.state == .setup)
+        #expect(await errorOfOpening(place) == .ENOENT)
     }
 
     /// Who its owner is can't be told: the folder can't be opened
@@ -265,13 +267,21 @@ struct ClientServerTest {
         _ = try await place.startAndWait()
         try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: place.folder.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: place.folder.path) }
-        let (connection, error) = await connect(place.path)
-        defer { connection.cancel() }
-        guard case .nwError(.posix(.EACCES)) = error else {
-            Issue.record("not refused: \(String(describing: error))")
-            return
-        }
-        #expect(connection.state == .setup)
+        #expect(await errorOfOpening(place) == .EACCES)
+    }
+
+    /// It ended without removing its socket
+    @Test func testNoConnectionToAServerThatIsGone() async throws {
+        let place = try Place()
+        defer { place.remove() }
+        let server = try await place.startAndWait()
+        server.cancel()
+        try await Self.wait { server.state == .cancelled }
+        #expect(await errorOfOpening(place) == .ECONNREFUSED)
+    }
+
+    private func errorOfOpening(_ place: Place) async -> POSIXErrorCode? {
+        if case .failure(.system(let error)) = await ServerConnection.open(at: place.path) { error.code } else { nil }
     }
 
     /// The whole way of a request: the client, the socket and the answer
@@ -290,15 +300,6 @@ struct ClientServerTest {
         #expect(await connection.send(request(["subscribe", "focus-changed"])).error == nil)
         let event = try await JSONDecoder().decode(ServerEvent.self, from: connection.nextMessage().get())
         #expect(event.eventType == .focusChanged)
-    }
-
-    @Test func testNoConnectionWithoutAServer() async throws {
-        let place = try Place()
-        defer { place.remove() }
-        guard case .failure(.nwError(.posix(.ENOENT))) = await ServerConnection.open(at: place.path) else {
-            Issue.record("connected, or another error")
-            return
-        }
     }
 
     private func request(_ args: [String]) -> ClientRequest { ClientRequest(args: args, stdin: "", windowId: nil, workspace: nil) }
