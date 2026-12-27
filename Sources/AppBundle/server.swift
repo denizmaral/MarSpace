@@ -58,10 +58,17 @@ func startUnixSocketServer(at path: String = socketPath) -> NWListener {
 func toggleReleaseServerIfDebug(_ state: EnableCmdArgs.State) async {
     if serverArgs.options.isReadOnly { return }
     if !isDebug { return }
-    // Can't connect: MarSpace.app isn't running
-    guard case .success(let connection) = await ServerConnection.open(at: serverSocketPath(app: stableAeroSpaceAppId)) else { return }
-    defer { connection.close() }
-    _ = await connection.answer(to: ClientRequest(args: ["enable", state.rawValue], stdin: "", windowId: nil, workspace: nil))
+    switch await ServerConnection.open(at: serverSocketPath(app: stableAeroSpaceAppId)) {
+        case .failure(.system): break // It isn't running
+        case .failure(.refused(let reason)): eprint("Can't turn the installed MarSpace \(state.rawValue): \(reason)")
+        case .success(let connection):
+            defer { connection.close() }
+            switch await connection.answer(to: ClientRequest(args: ["enable", state.rawValue], stdin: "", windowId: nil, workspace: nil)) {
+                case .success(let answer) where answer.exitCode == EXIT_CODE_ZERO: break
+                case .success(let answer): eprint("Can't turn the installed MarSpace \(state.rawValue): \(answer.stderr)")
+                case .failure(let error): eprint("Can't turn the installed MarSpace \(state.rawValue): \(error.message)")
+            }
+    }
 }
 
 private func newConnection(_ connection: NWConnection) async { // todo add exit codes
