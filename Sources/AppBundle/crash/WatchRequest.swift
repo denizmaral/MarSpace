@@ -36,9 +36,10 @@ struct WatchRequest: JobRequest, Equatable {
     @MainActor
     func run() async {
         let answer = await ProcessEnd.of(parent) {
+            let isTheOne = isParentRunning // Before it's said: whoever hears it may end the parent at once
             print(Self.ready)
             unsafe fflush(stdout)
-            return isParentRunning
+            return isTheOne
         }
         print(await act(on: answer))
     }
@@ -63,7 +64,7 @@ struct WatchRequest: JobRequest, Equatable {
             return await start(ifWanted: .notRecorded, file, open, ask)
         }
         if !record.isRestarting { return await start(ifWanted: .tooMany(record.crashes.count), file, open, ask) }
-        if await start(open) { return .opened }
+        if await start(open) == .opened { return .opened }
         // Nobody comes back: a start by hand, days later, isn't the end of this crash
         replace(file, CrashRecord(crashes: record.crashes))
         return await start(ifWanted: .notOpened, file, open, ask)
@@ -97,10 +98,10 @@ struct WatchRequest: JobRequest, Equatable {
             crashLogger.notice("the user wants MarSpace: \(isWanted)")
             if !isWanted { return .notWanted }
             replace(file, CrashRecord()) // The user starts from the beginning
-            if await start(open) { return .opened }
+            let outcome = await start(open)
             // Without the offer: macOS has refused it a moment ago, and it would go round and round
-            _ = try ask(Reason.notOpened.title, "\(Self.whatIsLost) Open it yourself.", nil)
-            return .notOpened
+            if outcome == .notOpened { _ = try ask(Reason.notOpened.title, "\(Self.whatIsLost) Open it yourself.", nil) }
+            return outcome
         } catch {
             crashLogger.error("the user doesn't know that MarSpace stays closed: \(error.localizedDescription, privacy: .public)")
             return .notAsked(error.localizedDescription)
@@ -120,21 +121,22 @@ struct WatchRequest: JobRequest, Equatable {
     /// Somebody may have removed MarSpace while it ran
     private var isAppThere: Bool { FileManager.default.fileExists(atPath: app.path) }
 
+    /// - Returns: ``Outcome/opened``, ``Outcome/notOpened`` or ``Outcome/appIsGone``
     @MainActor
-    private func start(_ open: OpenNew) async -> Bool {
+    private func start(_ open: OpenNew) async -> Outcome {
         guard isAppThere else {
             crashLogger.error("no restart, the app is gone: \(app.path, privacy: .public)")
-            return false
+            return .appIsGone
         }
         crashLogger.notice("macOS is asked to open MarSpace") // Said before: macOS may never answer
         let start = ContinuousClock.now
         do {
             try await open(app, options.arguments)
             crashLogger.notice("macOS has opened MarSpace: ms=\((ContinuousClock.now - start).milliseconds)")
-            return true
+            return .opened
         } catch {
             crashLogger.error("macOS doesn't open \(app.path, privacy: .public): ms=\((ContinuousClock.now - start).milliseconds) \(error.localizedDescription, privacy: .public)")
-            return false
+            return .notOpened
         }
     }
 }

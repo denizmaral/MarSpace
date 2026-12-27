@@ -16,7 +16,7 @@ struct CrashWatchTest {
 
     /// - Returns: what the user would see, and then what became of it
     private func act(
-        on end: ProcessEnd = .signaled(SIGSEGV), minutes: Double = 0, isRefused: Bool = false, takesTheOffer: Bool = false, isAlertShown: Bool = true, record: URL? = nil,
+        on end: ProcessEnd = .signaled(SIGSEGV), minutes: Double = 0, isRefused: Bool = false, takesTheOffer: Bool = false, isAlertShown: Bool = true, isRemovedMeanwhile: Bool = false, record: URL? = nil,
     ) async -> [String] {
         var seen: [String] = []
         let outcome = await WatchRequest(parent: 1, app: app, options: LaunchOptions(isReadOnly: true), record: record ?? file.url).act(
@@ -28,6 +28,7 @@ struct CrashWatchTest {
             ask: { title, _, offer in
                 seen.append("\(title) [\(offer ?? "OK")]")
                 if !isAlertShown { throw AlertNotShown(status: 5) }
+                if isRemovedMeanwhile { try FileManager.default.removeItem(at: app) }
                 return takesTheOffer && offer != nil
             },
         )
@@ -111,6 +112,15 @@ struct CrashWatchTest {
         assertEquals(await act(isRefused: true, takesTheOffer: true), [
             Self.opens, Self.asks("crashed, and macOS doesn't open it again"), "opens MarSpace.app --read-only, recorded: false",
             "\(aeroSpaceAppName) crashed, and macOS doesn't open it again [OK]", "notOpened",
+        ])
+    }
+
+    /// The user has removed it while the alert was open. "Open it yourself" would be no help
+    @Test func testAnAppThatIsRemovedWhileTheUserIsAskedIsGone() async throws {
+        try makeApp()
+        defer { remove() }
+        assertEquals(await act(isRefused: true, takesTheOffer: true, isRemovedMeanwhile: true), [
+            Self.opens, Self.asks("crashed, and macOS doesn't open it again"), "appIsGone",
         ])
     }
 
