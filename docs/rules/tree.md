@@ -22,3 +22,5 @@ paths:
 - A read-only command changes nothing, also not by asking: `Workspace.get(byName:)` makes the workspace. It's looked up with `Workspace.existing(byName:)`, and the target of
   the command with `resolveTargetOrReportError(…, isReadOnly:)` (`ReadOnlyCommandTest`). Still open: the session around it follows the focus of macOS first
   (`followTheFocusOfMacos`), outside of the queue. That can register a new window that has the focus, with its window rules, and moves the focus of MarSpace.
+- `RunningApps.frontmost` is nil when MarSpace is in front and when no app is, for a moment after the one in front quit. And macOS may already be bringing another one there. What
+  has to be right at once doesn't depend on it. Evidence: `NSRunningApplication.bringToTheFront(activate:)`, two requests at once failed as long as they named the app in front.

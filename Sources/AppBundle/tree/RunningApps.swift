@@ -135,6 +135,25 @@ struct FrontmostHistory: Equatable {
     }
 }
 
+extension NSRunningApplication {
+    /// The app gets the keyboard, and its main window comes to the front, not all of them. macOS does it later, and doesn't tell if it refuses.
+    ///
+    /// macOS wants to know from which app this one takes over, and `activate(options:)` says "from MarSpace". While a window of MarSpace is open and
+    /// MarSpace isn't in front anymore, macOS ignores that: the workspace of the app was shown, and the keys still went to the app before. So the app
+    /// takes over from itself, which is right whichever app is in front, also when that changes at this moment.
+    ///
+    /// Tried on macOS 27.2.1 on 2026-12-27, from an app of its own with such a window. Naming the app itself worked 22 of 22 times: with another app in front, with the
+    /// asking one in front, twice in a row to two apps, and right after the app in front had quit. `activate(options:)` worked 6 of 22 times. Naming the app in front failed
+    /// when two requests followed each other at once: it was still the asking one
+    ///
+    /// - Parameter activate: the system call
+    func bringToTheFront(
+        activate: (_ app: NSRunningApplication, _ takesOverFrom: NSRunningApplication) -> Void = { $0.activate(from: $1, options: []) },
+    ) {
+        activate(self, self)
+    }
+}
+
 /// An app that macOS runs. See ``RunningApps``
 @MainActor
 final class RunningApp {
