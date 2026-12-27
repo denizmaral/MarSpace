@@ -94,7 +94,7 @@ struct WindowControlPermissionTest {
     @Test func testOnlyAnAnswerOfTheNewProcessCounts() {
         assertEquals(WindowControlPermission.answer(of: .exited(20)), .granted)
         assertEquals(WindowControlPermission.answer(of: .exited(21)), .notGranted)
-        for end in [ProcessEnd.exited(0), .exited(2), .exited(22), .crashed(signal: 20), .notStarted("no such file"), .tookTooLong] {
+        for end in [ProcessEnd.exited(0), .exited(2), .exited(22), .signaled(20), .notStarted("no such file"), .tookTooLong] {
             guard case .unknown = WindowControlPermission.answer(of: end) else { Issue.record("\(end) is taken for an answer"); continue }
         }
     }
@@ -112,7 +112,7 @@ struct WindowControlPermissionTest {
         let deadline = Duration.seconds(30) // Never reached
         assertEquals(await Process.run(URL(filePath: "/usr/bin/true"), [], deadline: deadline), .exited(0))
         assertEquals(await Process.run(URL(filePath: "/bin/sh"), ["-c", "exit 21"], deadline: deadline), .exited(21))
-        assertEquals(await Process.run(URL(filePath: "/bin/sh"), ["-c", "kill -TERM $$"], deadline: deadline), .crashed(signal: SIGTERM))
+        assertEquals(await Process.run(URL(filePath: "/bin/sh"), ["-c", "kill -TERM $$"], deadline: deadline), .signaled(SIGTERM))
         assertEquals(await Process.run(URL(filePath: "/bin/sleep"), ["60"], deadline: .milliseconds(100)), .tookTooLong)
         guard case .notStarted = await Process.run(URL(filePath: "/no/such/file"), [], deadline: deadline) else {
             Issue.record("There is no such file, but it started")

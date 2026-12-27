@@ -58,10 +58,11 @@ Swift settings: Swift 6 language mode, `NonisolatedNonsendingByDefault`, and `st
 The CLI parses the arguments, reporting parse errors and printing `--help` itself, then sends them over a Unix socket. The server (`AppBundle/server.swift`) parses them again, runs the command, and returns stdout, stderr and the exit code.
 
 ### Launch and quit
-- `initAppBundle()` first looks whether the process has only one job (`SingleJob`): asking macOS for the permission, or opening MarSpace again after an update. Such a process manages no windows.
+- `initAppBundle()` first looks whether the process has only one job (`SingleJob`): asking macOS for the permission, opening MarSpace again after an update, or watching it (`WatchRequest`). Such a process manages no windows.
 - Then, still before AppKit can start the menu bar item: the role of the process, the arguments, and the lock of the only MarSpace per user and app id (`SingleInstance`). The one that runs wins, a second copy
-  leads to it and ends (`RefusedCopy`). One that is quitting is waited for. The design and its live checks: `dev-docs/start-and-restart.md`.
-- Every way to quit goes through `runTerminationHandlerOnce()`: the windows come back on the screen, then a new version that the user asked for takes the place of the app (`UpdateController.act(atExitWith:)`). `die` only brings the windows back.
+  leads to it and ends (`RefusedCopy`). One that is quitting is waited for.
+- `CrashWatch` starts the watching process. It sleeps until MarSpace ends, and opens it again only if the kernel says that it crashed (`ProcessEnd.isCrash`), up to the third crash within ten minutes (`CrashRecord`). The design of both, and their live checks: `dev-docs/start-and-restart.md`.
+- Every way to quit goes through `runTerminationHandlerOnce()`: the watching process ends first (with an update last), the windows come back on the screen, then a new version that the user asked for takes the place of the app (`UpdateController.act(atExitWith:)`). `die` only brings the windows back, and counts as a crash.
 - The flags of `LaunchOptions` are frozen: an old version starts a new one with them.
 
 ### Commands

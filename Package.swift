@@ -110,6 +110,7 @@ let package = Package(
         .testTarget(
             name: "AppBundleTests",
             dependencies: [
+                .target(name: "AeroSpaceApp"), // CrashWatchTest starts it for one job
                 .target(name: "AppBundle"),
                 .target(name: "Macros"),
             ],

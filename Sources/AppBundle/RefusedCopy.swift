@@ -62,7 +62,7 @@ struct RefusedCopy: Equatable {
     typealias Tell = @MainActor (_ title: String, _ text: String) throws -> Void
 
     @MainActor
-    func run(open: Open = { try await openApp($0, as: .running) }, tell: Tell = alertWithoutApp) async -> Outcome {
+    func run(open: Open = { try await openApp($0, as: .running) }, tell: Tell = { try alertWithoutApp($0, $1) }) async -> Outcome {
         switch answer {
             case .nothing: return .unknownToMacOS
             case .tell(let title, let text):

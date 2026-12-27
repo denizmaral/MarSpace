@@ -101,10 +101,11 @@ struct RelaunchTest {
         let update = SwappedUpdate(StagedUpdate(version: "1.0.1", folder: URL(filePath: "/tmp/a \"b\" 'c' ü/")), URL(filePath: "/Applications/Mar Space.app"))
         for outcome: RelaunchRequest.Outcome in [.swapped(update), .notSwapped("1.0.1")] {
             let request = RelaunchRequest(parent: 42, app: update.installed, options: LaunchOptions(isReadOnly: true), outcome: outcome)
-            let process = try request.process(from: update.oldApp, executable: "MarSpace")
-            assertEquals(process.executableURL?.path, "/tmp/a \"b\" 'c' ü/MarSpace.app/Contents/MacOS/MarSpace")
+            let process = try request.process(update.oldApp)
             assertEquals(SingleJob(arguments: try #require(process.arguments)), .relaunch(request))
         }
+        let watch = WatchRequest(parent: 42, app: update.installed, options: LaunchOptions(isReadOnly: true), record: URL(filePath: "/tmp/a \"b\"/Crashes.json"))
+        assertEquals(SingleJob(arguments: try #require(try watch.process(update.oldApp).arguments)), .watch(watch))
         assertEquals(SingleJob(arguments: SingleJob.answerPermissionArguments), .answerPermission)
         assertEquals(SingleJob(arguments: ["--read-only"]), nil)
         assertEquals(SingleJob(arguments: []), nil)
@@ -119,7 +120,7 @@ struct RelaunchTest {
         try Data("#!/bin/sh\nexec /bin/sleep 60\n".utf8).write(to: binaries.appending(path: "MarSpace"))
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binaries.appending(path: "MarSpace").path)
         let request = RelaunchRequest(parent: myPid, app: apps.installed, options: LaunchOptions(), outcome: .swapped(apps.update))
-        let process = try request.process(from: apps.update.oldApp, executable: "MarSpace")
+        let process = try request.process(binaries.appending(path: "MarSpace"))
         try process.run()
         defer { process.terminate() }
         assertEquals(getpgid(process.processIdentifier), process.processIdentifier)

@@ -2,6 +2,7 @@ import AppKit
 import AppUpdate
 import Common
 import Observation
+import os
 
 /// Looks for a new version, brings it, and lets MarSpace restart as it. The views only show its state and call it (dev-docs/auto-update.md)
 @MainActor
@@ -163,6 +164,11 @@ final class UpdateController {
         system.quit()
     }
 
+    /// Whether MarSpace comes back after this quit, by the updater
+    var restartsAtExit: Bool {
+        if case .installs = support, case .swapAndRelaunch = state.exitAction { true } else { false }
+    }
+
     /// The windows are back on the screen, MarSpace ends right after this
     func act(atExitWith options: LaunchOptions) {
         guard case .installs(let installer, _) = support else { return }
@@ -208,7 +214,7 @@ extension UpdateController.System {
             return swapped
         },
         discard: { $0.discard($1) },
-        relaunch: { try $0.start(from: $1) },
+        relaunch: { _ = try $0.start(from: $1) },
         quit: { NSApplication.shared.terminate(nil) },
         notify: { release in Task.startUnstructured { @MainActor in await UpdateNotification.shared.tell(release) } },
         showsFullscreenSpace: { globalUnsortedMonitorInfos.contains { $0.space != .desktop } },
@@ -230,12 +236,17 @@ enum RestartClock {
     static func stop() {
         guard let start = UserDefaults.standard.object(forKey: key) as? Date else { return }
         UserDefaults.standard.removeObject(forKey: key)
+        logReturn("the restart for an update", since: start, updateLogger)
+    }
+
+    /// - Parameter reason: why the user was without MarSpace
+    static func logReturn(_ reason: String, since start: Date, _ logger: Logger) {
         let duration = Duration.seconds(Date.now.timeIntervalSince(start))
-        let message = "back after the restart for an update: ms=\(duration.milliseconds)"
+        let message = "back after \(reason): ms=\(duration.milliseconds)"
         if duration > limit {
-            updateLogger.error("slow: \(message, privacy: .public)")
+            logger.error("slow: \(message, privacy: .public)")
         } else {
-            updateLogger.notice("\(message, privacy: .public)")
+            logger.notice("\(message, privacy: .public)")
         }
     }
 }

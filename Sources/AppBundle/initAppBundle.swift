@@ -11,6 +11,7 @@ import Synchronization
     processRole = .server
     initServerArgs(arguments)
     SingleInstance.claimOrEnd()
+    if !isDebug { CrashWatch.shared.start(serverArgs.options) }
     Task.startUnstructured {
         initTerminationHandler()
         if let version = serverArgs.failedUpdate { UpdateController.shared.cameBack(insteadOf: version) }
@@ -45,7 +46,11 @@ import Synchronization
                 layoutWorkspaces: false,
             )
         }
-        defer { RestartClock.stop() }
+        defer {
+            RestartClock.stop()
+            // The debug app isn't watched, and the record in their common folder is that of the release
+            if !isDebug { Task.startUnstructured { @MainActor in await CrashWatch.tellAboutTheRestart() } }
+        }
         try await runLightSession(.startup, .forceRun) {
             _ = await config.afterStartupCommand.run(.defaultEnv, .emptyStdin)
         }

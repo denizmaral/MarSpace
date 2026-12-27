@@ -16,7 +16,7 @@ struct LaunchOptions: Codable, Equatable, Sendable {
 
 /// The job of a process that outlives MarSpace: it waits for its end and opens it again. The process runs code of the version that asks for it: this
 /// isn't frozen
-struct RelaunchRequest: Codable, Equatable {
+struct RelaunchRequest: JobRequest, Equatable {
     let parent: pid_t
     let app: URL
     let options: LaunchOptions
@@ -30,26 +30,10 @@ struct RelaunchRequest: Codable, Equatable {
 
     static let flag = "--relaunch"
 
-    func start(from app: URL) throws {
-        guard let executable = Bundle.main.executableURL else { throw CocoaError(.executableNotLoadable) }
-        try process(from: app, executable: executable.lastPathComponent).run()
-    }
-
-    /// Foundation gives it a process group of its own. launchd ends the group of a MarSpace that was started at login together with it
-    func process(from app: URL, executable: String) throws -> Process {
-        let process = Process()
-        process.executableURL = app.appending(path: "Contents/MacOS/\(executable)")
-        process.arguments = [Self.flag, String(decoding: try JSONEncoder().encode(self), as: UTF8.self)]
-        (process.standardInput, process.standardOutput, process.standardError) = (FileHandle.nullDevice, FileHandle.nullDevice, FileHandle.nullDevice)
-        return process
-    }
-
-    typealias Open = @MainActor (_ app: URL, _ arguments: [String]) async throws -> Void
-
     /// Ends when MarSpace is open again, or can't be
     @MainActor
-    func run(open: Open = { try await openApp($0, $1, as: .new) }) async {
-        await waitForTheEnd(of: parent)
+    func run(open: OpenNew = openNew) async {
+        _ = await ProcessEnd.of(parent)
         switch outcome {
             case .notSwapped(let version): await openTheOld(app, insteadOf: version, open)
             case .swapped(let update):
@@ -70,23 +54,11 @@ struct RelaunchRequest: Codable, Equatable {
     }
 
     @MainActor
-    private func openTheOld(_ app: URL, insteadOf version: ReleaseVersion, _ open: Open) async {
+    private func openTheOld(_ app: URL, insteadOf version: ReleaseVersion, _ open: OpenNew) async {
         do {
             try await open(app, options.arguments + [ServerArgs.failedUpdateFlag, version.description])
         } catch {
             updateLogger.error("macOS doesn't open \(app.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
         }
-    }
-}
-
-/// It has mostly ended before anybody watches it, and macOS then never tells
-@MainActor
-func waitForTheEnd(of pid: pid_t) async {
-    await withCheckedContinuation { continuation in
-        let source = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .main)
-        source.setCancelHandler { continuation.resume() } // Once, however often it's canceled
-        source.setEventHandler { source.cancel() }
-        source.setRegistrationHandler { if kill(pid, 0) != 0, errno == ESRCH { source.cancel() } }
-        source.resume()
     }
 }
