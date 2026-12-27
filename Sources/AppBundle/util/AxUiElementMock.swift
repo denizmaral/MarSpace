@@ -2,20 +2,30 @@ import AppKit
 import Common
 
 /// Alternative name: AttrAddressibleStorage
+///
+/// An element answers the three questions. Who wants to know something reads it (`read(_:)`, `get(_:)`, …): only there an answer that isn't one is counted
 protocol AxUiElementMock {
-    func get<Attr: ReadableAttr>(_ attr: Attr) -> Attr.T?
-    /// Several attributes at once: one round trip to the app for an `AXUIElement` (see `AxStats`). Each one is nil if
-    /// the element doesn't have it, as with `get(_:)`
-    func getAll<First: ReadableAttr, each Rest: ReadableAttr>(_ first: First, _ rest: repeat each Rest) -> (First.T?, repeat (each Rest).T?)
-    func containingNativeWindowId() -> CGWindowID?
+    func ask<Attr: ReadableAttr>(_ attr: Attr) -> AxAnswer<Attr.T>
+    /// Several attributes at once: one round trip to the app for an `AXUIElement` (see `AxStats`). Each one is nil if the element doesn't have it
+    func askAll<First: ReadableAttr, each Rest: ReadableAttr>(_ first: First, _ rest: repeat each Rest) -> AxAnswer<(First.T?, repeat (each Rest).T?)>
+    func askWindowId() -> AxAnswer<CGWindowID>
     /// The actions that the element offers: the ones of the accessibility API (see `Ax.standardActionPrefix`), and custom ones
     func actionNames() -> [String]
 }
 
 extension AxUiElementMock {
+    func read<Attr: ReadableAttr>(_ attr: Attr) -> AxAnswer<Attr.T> { AxStats.note(ask(attr)) }
+
+    /// nil: also if there was no answer
+    func get<Attr: ReadableAttr>(_ attr: Attr) -> Attr.T? { read(attr).value }
+
+    /// See ``askAll(_:_:)``. All nil: also if there was no answer
     func getAll<First: ReadableAttr, each Rest: ReadableAttr>(_ first: First, _ rest: repeat each Rest) -> (First.T?, repeat (each Rest).T?) {
-        (get(first), repeat get(each rest))
+        AxStats.note(askAll(first, repeat each rest)).value ?? (nil, repeat Optional<(each Rest).T>.none)
     }
+
+    /// nil: also if there was no answer
+    func containingNativeWindowId() -> CGWindowID? { AxStats.note(askWindowId()).value }
 
     var cast: AXUIElement { self as! AXUIElement }
 

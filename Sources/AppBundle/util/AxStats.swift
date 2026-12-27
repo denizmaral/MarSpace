@@ -19,7 +19,7 @@ enum AxStats {
     enum Call {
         /// An attribute, the window of an element, the element at a position
         case read
-        /// Several attributes in one round trip (see `AXUIElement.getAll(_:_:)`): one read
+        /// Several attributes in one round trip (see `AxUiElementMock.askAll(_:_:)`): one read
         case batchedRead(additionalAttributes: Int)
         /// An attribute
         case write
@@ -28,7 +28,9 @@ enum AxStats {
         /// A notification is subscribed or unsubscribed
         case observer
         /// A batched read that failed as a whole (it's counted as a read too)
-        case batchedReadFailure(BatchedReadFailure)
+        case batchedReadFailure(AXError)
+        /// Nothing is known (see `AxAnswer.noAnswer`). The question is counted too
+        case noAnswer
     }
 
     struct Counters: Sendable, Equatable {
@@ -39,12 +41,14 @@ enum AxStats {
         /// The attributes that came along in batched reads, beyond the first of each (see `Call.batchedRead(additionalAttributes:)`):
         /// the reads that they save where the caller needs every attribute. Not in `total`
         var attributesCoalesced: Int = 0
-        /// Batched reads of windows that were closed (see `BatchedReadFailure.elementGone`). Not in `total`, they are reads
+        /// Batched reads of windows that were closed (see `AxAnswer.gone`). Not in `total`, they are reads
         var batchedReadsOfGoneElements: Int = 0
         /// Batched reads that failed otherwise than for a closed window: a busy app (`cannotComplete`), an answer that isn't one
         /// value per attribute, an app that doesn't support them. The reason is in the "batched read failed" debug line (see
-        /// `AxStats.recordBatchedReadFailure(_:attributes:)`). Not in `total`, they are reads
+        /// `AxStats.recordBatchedReadFailure(_:values:attributes:)`). Not in `total`, they are reads
         var batchedReadFailures: Int = 0
+        /// Reads that the app didn't answer, single and batched ones. Not in `total`
+        var noAnswers: Int = 0
 
         var total: Int { reads + writes + actions + observers }
 
@@ -54,8 +58,9 @@ enum AxStats {
                 case .batchedRead(let additionalAttributes):
                     reads += 1
                     attributesCoalesced += additionalAttributes
-                case .batchedReadFailure(.elementGone): batchedReadsOfGoneElements += 1
-                case .batchedReadFailure(.wrongCount), .batchedReadFailure(.other): batchedReadFailures += 1
+                case .batchedReadFailure(.invalidUIElement): batchedReadsOfGoneElements += 1
+                case .batchedReadFailure: batchedReadFailures += 1
+                case .noAnswer: noAnswers += 1
                 case .write: writes += 1
                 case .action: actions += 1
                 case .observer: observers += 1
@@ -81,9 +86,16 @@ enum AxStats {
 
     /// The app didn't answer a batched read as a whole. Logged with the error at the debug level: an app that answers single
     /// reads but not batched ones would lose the frames and the native states of its windows
-    static func recordBatchedReadFailure(_ failure: BatchedReadFailure, attributes: [String]) {
-        record(.batchedReadFailure(failure))
-        perfLogger.debug("batched read failed: \(attributes, privacy: .public) \(String(describing: failure), privacy: .public)")
+    /// - Parameter values: how many there were: `success` with another number than the attributes is a failure
+    static func recordBatchedReadFailure(_ error: AXError, values: Int?, attributes: [String]) {
+        record(.batchedReadFailure(error))
+        perfLogger.debug("batched read failed: \(attributes, privacy: .public) error=\(error.rawValue) values=\(values ?? 0)")
+    }
+
+    /// Every answer that is read passes here
+    static func note<T>(_ answer: AxAnswer<T>) -> AxAnswer<T> {
+        if case .noAnswer = answer { record(.noAnswer) }
+        return answer
     }
 
     /// A frame job fitted a window into its tile (see `TileFitting`), or placed a floating one by its size (see `FloatingFrame`): `asks` sizes after
@@ -203,7 +215,7 @@ final class SessionAxCost: Sendable {
         let refresh = (apps.map { " apps=\($0.asked)/\($0.of)" } ?? "") + (nativeStates.map { " nativeStates=\($0)" } ?? "") + missedLine
         let fitting = fittings == 0 ? "" : " sizeFittings=\(fittings) sizeFittingAsks=\(fittingAsks) sizeFittingMs=\(fittingDuration.milliseconds)"
         perfLogger.debug(
-            "session=\(self.work.description, privacy: .public) axReads=\(ax.reads) axAttrsCoalesced=\(ax.attributesCoalesced) axBatchFailures=\(ax.batchedReadFailures) axBatchesOfGone=\(ax.batchedReadsOfGoneElements) axWrites=\(ax.writes) axActions=\(ax.actions) axObservers=\(ax.observers) ms=\(duration.milliseconds) jobsMs=\(jobsDuration.milliseconds)\(queue, privacy: .public)\(refresh, privacy: .public)\(fitting, privacy: .public) footprintMB=\(footprint ?? -1) outsideOfSessions=\(outside)",
+            "session=\(self.work.description, privacy: .public) axReads=\(ax.reads) axAttrsCoalesced=\(ax.attributesCoalesced) axBatchFailures=\(ax.batchedReadFailures) axBatchesOfGone=\(ax.batchedReadsOfGoneElements) noAnswer=\(ax.noAnswers) axWrites=\(ax.writes) axActions=\(ax.actions) axObservers=\(ax.observers) ms=\(duration.milliseconds) jobsMs=\(jobsDuration.milliseconds)\(queue, privacy: .public)\(refresh, privacy: .public)\(fitting, privacy: .public) footprintMB=\(footprint ?? -1) outsideOfSessions=\(outside)",
         )
     }
 }

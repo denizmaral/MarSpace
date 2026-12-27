@@ -53,28 +53,26 @@ struct AxDump {
 }
 
 extension [String: Json]: AxUiElementMock {
-    public func get<Attr>(_ attr: Attr) -> Attr.T? where Attr: ReadableAttr {
+    public func ask<Attr: ReadableAttr>(_ attr: Attr) -> AxAnswer<Attr.T> {
         guard let value = self[attr.key] else {
-            return isSynthetic ? dieT("\(self) doesn't contain \(attr.key)") : nil
+            return isSynthetic ? dieT("\(self) doesn't contain \(attr.key)") : .noValue
         }
-        if let value = value.rawValue {
-            return attr.getter(value as AnyObject)
-                ?? dieT("Value \(value) (of type \(Swift.type(of: value))) isn't convertible to \(attr.key)")
-        } else {
-            return nil
-        }
+        guard let value = value.rawValue else { return .noValue }
+        return .value(attr.getter(value as AnyObject) ?? dieT("Value \(value) (of type \(Swift.type(of: value))) isn't convertible to \(attr.key)"))
+    }
+
+    public func askAll<First: ReadableAttr, each Rest: ReadableAttr>(_ first: First, _ rest: repeat each Rest) -> AxAnswer<(First.T?, repeat (each Rest).T?)> {
+        .value((ask(first).value, repeat ask(each rest).value))
     }
 
     private var isSynthetic: Bool { self[kAXAeroSynthetic] != nil }
 
-    public func containingNativeWindowId() -> CGWindowID? { _containingNativeWindowId() }
+    public func askWindowId() -> AxAnswer<CGWindowID> {
+        let windowId = self["Aero.windowId_native"]?.asInt64OrNil ?? dieT()
+        return .value(UInt32(exactly: windowId).orDie())
+    }
 
     public func actionNames() -> [String] { (self["Aero.actionNames"]?.rawValue as? [Json] ?? []).compactMap { $0.rawValue as? String } }
-
-    private func _containingNativeWindowId() -> CGWindowID {
-        let windowId = self["Aero.windowId_native"]?.asInt64OrNil ?? dieT()
-        return UInt32.init(exactly: windowId).orDie()
-    }
 }
 
 extension NSApplication.ActivationPolicy {
