@@ -403,6 +403,35 @@ new one. Your windows, workspaces and layouts stay. Nothing is installed without
 
 The question says nothing about you or your Mac. Choose **Only when I ask** there if MarSpace shall not ask by itself.
 
+## AI agents
+
+AI agents such as Claude can look at your windows: which there are, in which app, on which workspace and monitor. They do it through the
+[Model Context Protocol](https://modelcontextprotocol.io) (MCP), with `marspace mcp`, which their program starts itself.
+
+1. In the window, under **Behavior**, set **What agents can do** to **Look**. At first it's **Nothing**, and agents are refused.
+2. Tell the program of your agent about MarSpace. For Claude Code, **Copy the Command** beside the setting and run it once in a terminal:
+
+   ```sh
+   claude mcp add --scope user marspace -- /Applications/MarSpace.app/Contents/Helpers/marspace mcp
+   ```
+
+   Most others have a file for it:
+
+   ```json
+   {"mcpServers": {"marspace": {"command": "/Applications/MarSpace.app/Contents/Helpers/marspace", "args": ["mcp"]}}}
+   ```
+
+Then ask, for example: "Which windows are open on workspace 2?" or "Is there a terminal that I forgot on a hidden workspace?"
+
+What you should know:
+
+- An agent sees the titles of your windows, and the program that it runs in may send them to its maker. Titles are often the names of documents, web pages and mails.
+- Agents only look. They can't move, resize, focus or close anything, and they can't run commands.
+- The setting counts at once, also for an agent that is already connected.
+- The setting is about what agents do through MCP. An agent that may run commands in a terminal can run `marspace` there, like you: what it may do in the terminal is
+  up to its own program.
+- An agent that waits costs nothing: between two questions, it isn't even connected to MarSpace.
+
 ## The command line
 
 `marspace` controls MarSpace from scripts, with AeroSpace's commands: each one is documented in this folder

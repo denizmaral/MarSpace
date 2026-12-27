@@ -50,6 +50,14 @@ let package = Package(
             ],
             swiftSettings: swiftSettings,
         ),
+        // The MCP server for AI agents: marspace mcp
+        .target(
+            name: "Mcp",
+            dependencies: [
+                .target(name: "Common"),
+            ],
+            swiftSettings: swiftSettings,
+        ),
         // What the app and the release tool both know about releases
         .target(
             name: "AppUpdate",
@@ -94,6 +102,7 @@ let package = Package(
             dependencies: [
                 .target(name: "Common"),
                 .target(name: "Macros"),
+                .target(name: "Mcp"),
             ],
             swiftSettings: swiftSettings,
         ),
@@ -105,6 +114,15 @@ let package = Package(
                 .target(name: "ReleaseTool"),
             ],
             path: "Sources/ReleaseToolTests",
+            swiftSettings: swiftSettings,
+        ),
+        .testTarget(
+            name: "McpTests",
+            dependencies: [
+                .target(name: "Common"),
+                .target(name: "Mcp"),
+            ],
+            path: "Sources/McpTests",
             swiftSettings: swiftSettings,
         ),
         .testTarget(
