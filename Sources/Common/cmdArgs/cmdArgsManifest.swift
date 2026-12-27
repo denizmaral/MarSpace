@@ -28,6 +28,7 @@ public enum CmdKind: String, CaseIterable, Equatable, Sendable {
     case listWorkspaces = "list-workspaces"
     case macosNativeFullscreen = "macos-native-fullscreen"
     case macosNativeMinimize = "macos-native-minimize"
+    case macosNativeUnminimize = "macos-native-unminimize"
     case mcp
     case mode
     case move = "move"
@@ -112,6 +113,8 @@ func initSubcommands() -> [String: any SubCommandParserProtocol] {
                 result[kind.rawValue] = SubCommandParser(MacosNativeFullscreenCmdArgs.init)
             case .macosNativeMinimize:
                 result[kind.rawValue] = SubCommandParser(MacosNativeMinimizeCmdArgs.init)
+            case .macosNativeUnminimize:
+                result[kind.rawValue] = SubCommandParser(MacosNativeUnminimizeCmdArgs.init)
             case .mcp:
                 result[kind.rawValue] = SubCommandParser(McpCmdArgs.init)
             case .mode:

@@ -392,6 +392,131 @@ struct NativeStateCommandsTest {
         #expect(TestApp.shared.focusedWindow === other)
     }
 
+    // MARK: Back from the Dock
+
+    /// Minimized by the user, one after the other. macOS says so at once
+    private func minimize(_ windows: TestWindow...) async throws {
+        for window in windows {
+            window.isMacosMinimizedForTest = true
+            window.isNativeStateCheckRequested = true // `refreshObs`
+            try await session()
+        }
+    }
+
+    @Test func theWindowComesBackToItsTileAndGetsTheFocus() async throws {
+        let window = try await threeTiles()
+        try await minimize(window)
+        let next = try #require(root.allLeafWindowsRecursive.first as? TestWindow)
+        next.landNativeFocusForTest()
+        #expect(next.focusWindow())
+        window.holdsNativeStateRequestsForTest = true
+        try await run("macos-native-unminimize")
+        assertEquals(window.nativeStateRequestsForTest, [.minimized(false)])
+        try await session()
+        #expect(window.parent === macosMinimizedWindowsContainer) // Not answered yet
+        assertEquals(globalFocus.windowOrNil, next)
+
+        window.answerNativeStateRequestsForTest()
+        try await session()
+        assertEquals(root.layoutDescription, allTiles)
+        assertEquals(globalFocus.windowOrNil, window)
+        #expect(TestApp.shared.focusedWindow === window)
+    }
+
+    @Test func theOneThatWasMinimizedLastComesBackFirst() async throws {
+        let middle = try await threeTiles()
+        let first = try #require(root.allLeafWindowsRecursive.first as? TestWindow)
+        try await minimize(middle, first)
+        try await run("macos-native-unminimize")
+        try await session()
+        assertEquals(root.layoutDescription, .h_tiles([.window(1), .window(3)]))
+        try await run("macos-native-unminimize")
+        try await session()
+        assertEquals(root.layoutDescription, allTiles)
+        assertEquals(globalFocus.windowOrNil, middle)
+    }
+
+    /// The first one is still on its way, or its app refused
+    @Test func pressedAgainTheShortcutAsksForTheNextOne() async throws {
+        let middle = try await threeTiles()
+        let first = try #require(root.allLeafWindowsRecursive.first as? TestWindow)
+        try await minimize(middle, first)
+        first.nativeStateForTest = .refused
+        for _ in 1 ... 2 {
+            try await run("macos-native-unminimize")
+            try await session()
+        }
+        assertEquals([first, middle].map(\.nativeStateRequestsForTest.count), [1, 1])
+        assertEquals(root.layoutDescription, .h_tiles([.window(2), .window(3)]))
+        try await run("macos-native-unminimize") // Nothing else is left: it's asked again
+        assertEquals(first.nativeStateRequestsForTest.count, 2)
+
+        // Back by a click in the Dock and minimized again: the last one, as if nothing had been asked
+        first.isMacosMinimizedForTest = false
+        try await session()
+        try await minimize(first, middle)
+        try await run("macos-native-unminimize")
+        try await run("macos-native-unminimize")
+        assertEquals([first, middle].map(\.nativeStateRequestsForTest.count), [3, 2])
+    }
+
+    /// Whatever the order is in which they were minimized
+    @Test func ofTwoThatAreBackAtOnceTheOneThatWasAskedForLastGetsTheFocus() async throws {
+        let middle = try await threeTiles()
+        let first = try #require(root.allLeafWindowsRecursive.first as? TestWindow)
+        try await minimize(middle, first)
+        for window in [middle, first] { window.holdsNativeStateRequestsForTest = true }
+        try await run("macos-native-unminimize")
+        try await run("macos-native-unminimize")
+        for window in [middle, first] { window.answerNativeStateRequestsForTest() }
+        try await session()
+        assertEquals(root.layoutDescription, allTiles)
+        assertEquals(globalFocus.windowOrNil, middle)
+        #expect(TestApp.shared.focusedWindow === middle)
+    }
+
+    @Test func windowsWhoseAppsRefuseAreAskedInTurn() async throws {
+        let middle = try await threeTiles()
+        let first = try #require(root.allLeafWindowsRecursive.first as? TestWindow)
+        try await minimize(middle, first)
+        for window in [middle, first] { window.nativeStateForTest = .refused }
+        for expected in [[1, 0], [1, 1], [2, 1], [2, 2]] {
+            try await run("macos-native-unminimize")
+            try await session()
+            assertEquals([first, middle].map(\.nativeStateRequestsForTest.count), expected)
+        }
+    }
+
+    @Test func theWindowComesToTheWorkspaceThatTheUserIsOn() async throws {
+        let window = try await threeTiles()
+        try await minimize(window)
+        try await run("workspace other")
+        try await run("macos-native-unminimize")
+        try await session()
+        assertEquals(window.nodeWorkspace?.name, "other")
+        assertEquals(globalFocus.windowOrNil, window)
+    }
+
+    /// Only the one that was asked for: a click in the Dock lets macOS choose
+    @Test func aWindowThatComesBackByItselfMovesNoFocus() async throws {
+        let window = try await threeTiles()
+        try await minimize(window)
+        let next = try #require(root.allLeafWindowsRecursive.first as? TestWindow)
+        next.landNativeFocusForTest()
+        #expect(next.focusWindow())
+        window.isMacosMinimizedForTest = false
+        try await session()
+        assertEquals(root.layoutDescription, allTiles)
+        assertEquals(globalFocus.windowOrNil, next)
+    }
+
+    @Test func withoutAMinimizedWindowTheCommandFails() async throws {
+        _ = try await threeTiles()
+        let result = await parseCommand("macos-native-unminimize").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        assertEquals(result.exitCode.rawValue, 2)
+        assertEquals(result.stderr, ["No window is minimized"])
+    }
+
     /// An app opens with three windows, and one of them is in the Dock already: it never had the focus
     @Test func aWindowThatIsFoundInTheDockMovesNoFocus() async throws {
         let focused = TestWindow.new(id: 1, parent: root)

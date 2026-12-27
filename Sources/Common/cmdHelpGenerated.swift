@@ -105,6 +105,9 @@ let macos_native_fullscreen_help_generated = """
 let macos_native_minimize_help_generated = """
     USAGE: macos-native-minimize [-h|--help] [--window-id <window-id>]
     """
+let macos_native_unminimize_help_generated = """
+    USAGE: macos-native-unminimize [-h|--help]
+    """
 let mcp_help_generated = """
     USAGE: mcp [-h|--help]
     """

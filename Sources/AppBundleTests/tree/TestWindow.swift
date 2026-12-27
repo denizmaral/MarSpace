@@ -237,7 +237,7 @@ final class TestWindow: Window, CustomStringConvertible {
             if nativeStateForTest == .atOnce {
                 switch request {
                     case .fullscreen(let value): isMacosFullscreenForTest = value
-                    case .minimize: isMacosMinimizedForTest = true
+                    case .minimized(let value): isMacosMinimizedForTest = value
                 }
             }
             didAnswer()

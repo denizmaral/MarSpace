@@ -11,7 +11,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
     case focus, cycleFocus, focusBackAndForth, focusMonitor, move, swap, joinWith, resize, resizeThrough, moveWindowToMonitor
     case workspace, workspaceBackAndForth, moveWindowToWorkspace, summonWorkspace, moveWorkspaceToMonitor
     case workspaceLayout, layout, fullscreen, pin, popOut, tileFloatingWindows, flattenWorkspaceTree, balanceSizes
-    case minimizeWindow, closeWindow, closeAllWindowsButCurrent
+    case minimizeWindow, unminimizeWindow, closeWindow, closeAllWindowsButCurrent
     case search, enterMode, reloadSettings, moveMouse, volume, custom
 
     var id: Self { self }
@@ -42,6 +42,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .flattenWorkspaceTree: "Reset the layout of the workspace"
             case .balanceSizes: "Balance the window sizes"
             case .minimizeWindow: "Minimize the window"
+            case .unminimizeWindow: "Bring back the minimized window"
             case .closeWindow: "Close the window"
             case .closeAllWindowsButCurrent: "Close the other windows"
             case .search: "Search for windows, workspaces and commands"
@@ -59,7 +60,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
         ("Move and resize", [.move, .swap, .joinWith, .resize, .resizeThrough, .balanceSizes, .moveWindowToMonitor]),
         ("Workspaces", [.workspace, .workspaceBackAndForth, .moveWindowToWorkspace, .summonWorkspace, .moveWorkspaceToMonitor]),
         ("Layout", [.layout, .workspaceLayout, .fullscreen, .pin, .popOut, .tileFloatingWindows, .flattenWorkspaceTree]),
-        ("Minimize and close", [.minimizeWindow, .closeWindow, .closeAllWindowsButCurrent]),
+        ("Minimize and close", [.minimizeWindow, .unminimizeWindow, .closeWindow, .closeAllWindowsButCurrent]),
         ("More", [.search, .enterMode, .moveMouse, .volume, .custom]),
     ]
 
@@ -107,6 +108,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .flattenWorkspaceTree: .flattenWorkspaceTree
             case .balanceSizes: .balanceSizes
             case .minimizeWindow: .minimizeWindow
+            case .unminimizeWindow: .unminimizeWindow
             case .closeWindow: .closeWindow
             case .closeAllWindowsButCurrent: .closeAllWindowsButCurrent
             case .search: .search
@@ -146,6 +148,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
             case .flattenWorkspaceTree: .flattenWorkspaceTree
             case .balanceSizes: .balanceSizes
             case .minimizeWindow: .minimizeWindow
+            case .unminimizeWindow: .unminimizeWindow
             case .closeWindow: .closeWindow
             case .closeAllWindowsButCurrent: .closeAllWindowsButCurrent
             case .search: .search
@@ -197,7 +200,7 @@ enum ActionKind: String, CaseIterable, Identifiable {
                 WorkspaceLayout.allCases.map { .workspaceLayout([$0]) } + (context == .shortcut ? [.workspaceLayout(WorkspaceLayout.allCases)] : [])
             case .moveMouse: MouseTarget.allCases.map(Action.moveMouse)
             case .focusBackAndForth, .workspaceBackAndForth, .pin, .popOut, .tileFloatingWindows, .flattenWorkspaceTree, .balanceSizes,
-                 .minimizeWindow, .closeWindow, .closeAllWindowsButCurrent, .search, .reloadSettings, .custom: nil
+                 .minimizeWindow, .unminimizeWindow, .closeWindow, .closeAllWindowsButCurrent, .search, .reloadSettings, .custom: nil
         }
     }
 }
@@ -259,6 +262,7 @@ extension Action {
             case .flattenWorkspaceTree: "Reset the layout"
             case .balanceSizes: "Balance the sizes"
             case .minimizeWindow: "Minimize the window"
+            case .unminimizeWindow: "Bring back the minimized window"
             case .closeWindow: "Close the window"
             case .closeAllWindowsButCurrent: "Close the other windows"
             case .search: "Search for windows, workspaces and commands"
@@ -375,6 +379,7 @@ extension Action {
             case .flattenWorkspaceTree: "arrow.triangle.2.circlepath"
             case .balanceSizes: "equal"
             case .minimizeWindow: "dock.arrow.down.rectangle"
+            case .unminimizeWindow: "dock.arrow.up.rectangle"
             case .closeWindow, .closeAllWindowsButCurrent: "xmark"
             case .enterMode: "switch.2"
             case .search: "magnifyingglass"

@@ -46,6 +46,13 @@ final class MacosHiddenAppsWindowsContainer: TreeNode, NonLeafTreeNodeObject {
 @MainActor let macosMinimizedWindowsContainer = MacosMinimizedWindowsContainer()
 final class MacosMinimizedWindowsContainer: TreeNode, NonLeafTreeNodeObject {
     @MainActor fileprivate init() { super.init(parent: NilTreeNode.instance, adaptiveWeight: 1, index: INDEX_BIND_LAST) }
+
+    /// `macos-native-unminimize`: the window that was minimized last. One that was asked for already is on its way back, or its app refused: it comes after the
+    /// others, so the shortcut pressed twice brings back two windows. If there are only such ones, the one whose request is the oldest: each has its turn
+    @MainActor var nextToBringBack: Window? {
+        let windows = children.filterIsInstance(of: Window.self).filter(\.lifeStatus.isWindowOfItsOwn)
+        return windows.last { $0.askedToComeBackFromTheDockAt == nil } ?? windows.minBy { $0.askedToComeBackFromTheDockAt.orDie() }
+    }
 }
 
 @MainActor let macosPopupWindowsContainer = MacosPopupWindowsContainer()

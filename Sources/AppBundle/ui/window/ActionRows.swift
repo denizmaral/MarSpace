@@ -136,8 +136,8 @@ private struct ActionParameters: View {
             case .moveMouse(let target): line("To the center of") { Choice(title: "To the center of", options: MouseTarget.allCases.map { ($0, $0.title) }, selection: binding(target) { .moveMouse($0) }) }
             case .volume(let step): segments("Volume", [(.up, "Up"), (.down, "Down"), (.toggleMute, "Mute")], step) { .volume($0) }
             case .custom(let line): Field(title: "Command", text: binding(line) { .custom($0) }, prompt: "exec-and-forget open -a Terminal", font: .body14.monospaced())
-            case .focusBackAndForth, .workspaceBackAndForth, .tileFloatingWindows, .flattenWorkspaceTree, .balanceSizes, .minimizeWindow, .closeWindow,
-                 .closeAllWindowsButCurrent, .search, .reloadSettings:
+            case .focusBackAndForth, .workspaceBackAndForth, .tileFloatingWindows, .flattenWorkspaceTree, .balanceSizes, .minimizeWindow, .unminimizeWindow,
+                 .closeWindow, .closeAllWindowsButCurrent, .search, .reloadSettings:
                 EmptyView()
         }
     }

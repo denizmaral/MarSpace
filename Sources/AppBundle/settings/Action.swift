@@ -58,6 +58,8 @@ enum Action: Codable, Sendable, Hashable {
     case balanceSizes
     /// Into the Dock
     case minimizeWindow
+    /// The one that was minimized last
+    case unminimizeWindow
     case closeWindow
     case closeAllWindowsButCurrent
     case enterMode(String)
@@ -164,6 +166,7 @@ enum Action: Codable, Sendable, Hashable {
             case .tileFloatingWindows: (.tileFloatingWindows, [])
             case .balanceSizes: (.balanceSizes, [])
             case .minimizeWindow: (.macosNativeMinimize, [])
+            case .unminimizeWindow: (.macosNativeUnminimize, [])
             case .closeWindow: (.close, [])
             case .closeAllWindowsButCurrent: (.closeAllWindowsButCurrent, [])
             case .enterMode(let name): (.mode, [name])
@@ -269,6 +272,7 @@ enum Action: Codable, Sendable, Hashable {
             case .tileFloatingWindows: args = TileFloatingWindowsCmdArgs(rawArgs: rawArgs.slice)
             case .balanceSizes: args = BalanceSizesCmdArgs(rawArgs: rawArgs.slice)
             case .minimizeWindow: args = MacosNativeMinimizeCmdArgs(rawArgs: rawArgs.slice)
+            case .unminimizeWindow: args = MacosNativeUnminimizeCmdArgs(rawArgs: rawArgs.slice)
             case .closeWindow: args = CloseCmdArgs(rawArgs: rawArgs.slice)
             case .closeAllWindowsButCurrent: args = CloseAllWindowsButCurrentCmdArgs(rawArgs: rawArgs.slice)
             case .enterMode(let name): args = ModeCmdArgs(rawArgs: rawArgs.slice).with(\.targetMode, .initialized(name))

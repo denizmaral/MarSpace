@@ -91,6 +91,7 @@ extension Window {
     @MainActor
     func enterMacosNativeState(_ container: NonLeafTreeNodeObject, prevParentKind: WindowParentCases.Kind, adaptiveWeight: CGFloat) {
         layoutReason = .macos(prevParentKind: prevParentKind)
+        askedToComeBackFromTheDockAt = nil
         bindToMacosNativeStateContainer(container, adaptiveWeight: adaptiveWeight)
     }
 

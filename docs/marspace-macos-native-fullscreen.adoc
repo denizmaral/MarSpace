@@ -21,6 +21,8 @@ marspace macos-native-fullscreen [-h|--help] [--window-id <window-id>] [--fail-i
 // tag::body[]
 {manpurpose}
 
+The command returns before the window has changed, also if the app refuses.
+
 // =========================================================== Options
 include::./util/conditional-options-header.adoc[]
 

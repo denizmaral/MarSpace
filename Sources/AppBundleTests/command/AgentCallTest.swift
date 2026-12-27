@@ -9,7 +9,7 @@ struct AgentCallTest {
         #expect(names { $0 == .look } == ["list-apps", "list-monitors", "list-windows", "list-workspaces"])
         #expect(names { $0 == .arrange } == [
             "balance-sizes", "flatten-workspace-tree", "focus", "focus-back-and-forth", "focus-monitor", "fullscreen", "join-with", "layout",
-            "macos-native-fullscreen", "macos-native-minimize", "move", "move-mouse", "move-node-to-monitor", "move-node-to-workspace",
+            "macos-native-fullscreen", "macos-native-minimize", "macos-native-unminimize", "move", "move-mouse", "move-node-to-monitor", "move-node-to-workspace",
             "move-workspace-to-monitor", "pin", "pop-out", "resize", "summon-workspace", "swap", "tile-floating-windows", "volume", "workspace",
             "workspace-back-and-forth", "workspace-layout",
         ])

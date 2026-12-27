@@ -79,6 +79,8 @@ open class Window: TreeNode, Hashable {
     private var failedFloatingFrame: FloatingFrame? = nil
     /// The requests that the app hasn't answered yet, see ``askForNativeState(_:)``
     private var nativeStateRequestsUnderWay = 0
+    /// When the user asked for the window last, see ``askToComeBackFromTheDock()``. nil: they didn't since it was minimized
+    var askedToComeBackFromTheDockAt: ContinuousClock.Instant? = nil
     /// The period of the window server in which the user asked MarSpace to close the window. See ``wentOnRequest(_:)``
     fileprivate var closeRequestEpoch: UInt64? = nil
 
@@ -123,7 +125,7 @@ open class Window: TreeNode, Hashable {
     @MainActor
     func sendCloseRequest(_ didAnswer: @escaping @MainActor @Sendable () -> Void) { die("Not implemented") }
 
-    /// `macos-native-fullscreen`, `macos-native-minimize`. The window keeps its place until macOS says that it's in the state (`normalizeLayoutReason`): an app can
+    /// `macos-native-fullscreen`, `macos-native-minimize`, `macos-native-unminimize`. The window keeps its place until macOS says that it's in the state (`normalizeLayoutReason`): an app can
     /// refuse, also without telling, and a window is minimized only half a second later. The session after the answer finds a window that is fullscreen, or
     /// isn't anymore: macOS says so as soon as it has answered. A window that is minimized is notified (`refreshObs`). Measured on macOS 27.2 on 2026-12-27
     ///
@@ -138,6 +140,17 @@ open class Window: TreeNode, Hashable {
             isNativeStateCheckRequested = true
             scheduleCancellableCompleteRefreshSession(.ax(request.attribute.key), scope: .app(app.pid))
         }
+    }
+
+    /// `macos-native-unminimize`. The window gets the focus when macOS says that it's back (`normalizeLayoutReason`): macOS shows it, but leaves the keyboard where it
+    /// is (seen on macOS 27.2.1 on 2026-12-27, two windows of an app that wasn't in front). Of several that are back at once, the one that was asked for last gets it.
+    ///
+    /// If the app refuses, the request stays until the window is back in another way or minimized again. That takes the focus from nobody: a window that comes back by a
+    /// click in the Dock has it already
+    @MainActor
+    final func askToComeBackFromTheDock() {
+        askedToComeBackFromTheDockAt = .now
+        askForNativeState(.minimized(false))
     }
 
     /// See ``askForNativeState(_:)``
@@ -698,22 +711,21 @@ enum MacosWindowNativeState: Sendable {
     case nativeFullscreen
 }
 
-/// What the user asks MarSpace for, see `Window.askForNativeState(_:)`. Not back from the Dock: a window that is minimized isn't the target of a command
+/// What the user asks MarSpace for, see `Window.askForNativeState(_:)`
 enum NativeStateRequest: Equatable {
     case fullscreen(Bool)
-    case minimize
+    case minimized(Bool)
 
     var attribute: Ax.WritableAttrImpl<Bool> {
         switch self {
             case .fullscreen: Ax.isFullscreenAttr
-            case .minimize: Ax.minimizedAttr
+            case .minimized: Ax.minimizedAttr
         }
     }
 
     var value: Bool {
         switch self {
-            case .fullscreen(let value): value
-            case .minimize: true
+            case .fullscreen(let value), .minimized(let value): value
         }
     }
 }

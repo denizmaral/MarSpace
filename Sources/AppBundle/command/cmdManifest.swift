@@ -56,6 +56,8 @@ extension CmdArgs {
                 command = MacosNativeFullscreenCommand(args: self as! MacosNativeFullscreenCmdArgs)
             case .macosNativeMinimize:
                 command = MacosNativeMinimizeCommand(args: self as! MacosNativeMinimizeCmdArgs)
+            case .macosNativeUnminimize:
+                command = MacosNativeUnminimizeCommand(args: self as! MacosNativeUnminimizeCmdArgs)
             case .mcp:
                 return .failure("mcp isn't a command for the server: it runs in the client", EXIT_CODE_TWO)
             case .mode:

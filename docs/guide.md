@@ -134,6 +134,7 @@ Behavior › Where a new window goes:
 
 A window that leaves the layout for a while (macOS fullscreen, minimized, its app hidden) comes back to its place.
 When you minimize a window, with a shortcut or the yellow button, the focus stays on the workspace: if the app has another window there, that one gets it.
+**Bring back the minimized window** (Shortcuts, `macos-native-unminimize`) brings back the one that you minimized last, to the workspace that you are on. Press it again for the one before it.
 When MarSpace itself is restarted, the windows go back to their workspaces and to their places and sizes in the layout
 (until the Mac is restarted: macOS gives the windows new ids then). Floating windows stay where they are. A window that you
 made floating (`layout floating`, `pop-out`) still goes back to its tile afterwards.
