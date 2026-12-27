@@ -78,6 +78,10 @@ for revision in 2025-11-25 2026-07-28; do
         --expected-failures "test-fixtures/mcp-expected-failures/$revision.yml" --output-dir "$results/$revision" > "$results/$revision.log" 2>&1 \
         || { cat "$results/$revision.log" > /dev/stderr; exit 1; }
     grep "^Total" "$results/$revision.log"
-    echo "Expected to fail: $(grep -c '^  - ' "test-fixtures/mcp-expected-failures/$revision.yml") checks"
+    # The suite says nothing about an entry that it never tried, nor if it tried nothing at all
+    entries=$(grep -c '^  - ' "test-fixtures/mcp-expected-failures/$revision.yml")
+    failed=$(grep -c '^  ~ ' "$results/$revision.log") || true
+    [[ $failed == "$entries" ]] || { echo "FAILED: $entries checks are expected to fail, and $failed did" > /dev/stderr; exit 1; }
+    echo "$failed failed as expected. The others are of scenarios that the suite runs, but that the revision doesn't require (not_scored)"
 done
 echo "✅ marspace mcp conforms in what it offers"
