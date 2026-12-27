@@ -11,7 +11,7 @@ struct WindowDetectedCallback: Withable, Equatable {
     var ruleId: UUID? = nil
 
     var debugJson: Json {
-        .dict(["matcher": matcher.debugJson, "commands": .string(run.shellOfCommandsDescription)])
+        .object(["matcher": matcher.debugJson, "commands": .string(run.shellOfCommandsDescription)])
     }
 
     static func == (lhs: WindowDetectedCallback, rhs: WindowDetectedCallback) -> Bool {

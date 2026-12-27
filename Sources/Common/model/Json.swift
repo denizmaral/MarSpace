@@ -1,6 +1,6 @@
 import Foundation
 
-/// Any JSON value. The ids of requests and what a client sends along are given back as they came
+/// Any JSON value: the messages of agents, and what other apps say about their windows (`newOrDieRecursive`)
 public enum Json: Equatable, Sendable {
     case null
     case bool(Bool)
@@ -16,7 +16,7 @@ public enum Json: Equatable, Sendable {
 
     public var string: String? { if case .string(let value) = self { value } else { nil } }
 
-    static func strings(_ values: [String]) -> Json { .array(values.map(Json.string)) }
+    public static func strings(_ values: [String]) -> Json { .array(values.map(Json.string)) }
 
     public init(parsing data: Data) throws { self = try JSONDecoder().decode(Json.self, from: data) }
 
@@ -31,7 +31,7 @@ public enum Json: Equatable, Sendable {
         }
     }
 
-    var text: String { String(decoding: line, as: UTF8.self) }
+    public var text: String { String(decoding: line, as: UTF8.self) }
 }
 
 extension Json: Codable {

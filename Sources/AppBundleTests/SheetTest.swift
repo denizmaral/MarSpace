@@ -1,5 +1,6 @@
 @testable import AppBundle
 import AppKit
+import Common
 import Testing
 
 /// A sheet is a part of the window that it's attached to. Its app reports the sheet as its focused window, the focus of
