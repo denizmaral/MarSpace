@@ -397,6 +397,15 @@ extension AXUIElement: AxUiElementMock {
         return AXUIElementSetAttributeValue(self, attr.key as CFString, value) == .success
     }
 
+    /// false: also if the app doesn't answer
+    func isSettable(_ attr: some WritableAttr) -> Bool {
+        let state = signposter.beginInterval(#function, "attr: \(attr.key) axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken?.idForDebug)")
+        defer { signposter.endInterval(#function, state) }
+        AxStats.record(.read)
+        var isSettable = DarwinBoolean(false)
+        return unsafe AXUIElementIsAttributeSettable(self, attr.key as CFString, &isSettable) == .success && isSettable.boolValue
+    }
+
     func containingNativeWindowId() -> CGWindowID? {
         let state = signposter.beginInterval(#function, "axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken?.idForDebug)")
         defer { signposter.endInterval(#function, state) }

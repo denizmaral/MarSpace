@@ -92,18 +92,6 @@ final class MacWindow: Window {
         try await macApp.getWindowLevel(windowId, cm)
     }
 
-    @MainActor func setNativeFullscreen(_ value: Bool) {
-        invalidateSentFrame() // macOS changes the frame. Also, the pending frame job is canceled
-        isNativeStateCheckRequested = true
-        macApp.setNativeFullscreen(windowId, value)
-    }
-
-    @MainActor func setNativeMinimized(_ value: Bool) {
-        invalidateSentFrame() // The pending frame job is canceled
-        isNativeStateCheckRequested = true
-        macApp.setNativeMinimized(windowId, value)
-    }
-
     /// See ``Window/setAxFrame(_:_:)``
     @MainActor static func invalidateAllSentFrames() {
         for window in allWindowsMap.values { window.invalidateSentFrame() }
@@ -118,20 +106,18 @@ final class MacWindow: Window {
 
     // skipClosedWindowsCache is an optimization when it's definitely not necessary to cache closed window.
     //                        If you are unsure, it's better to pass `false`
+    /// - Parameter nativeFocus: the focus of macOS when the session began
     /// - Returns: false if the window was already garbage collected
     @MainActor
     @discardableResult
-    func garbageCollect(skipClosedWindowsCache: Bool) -> Bool {
+    func garbageCollect(skipClosedWindowsCache: Bool, _ nativeFocus: NativeFocus) -> Bool {
         if MacWindow.allWindowsMap.removeValue(forKey: windowId) == nil {
             return false
         }
         if !skipClosedWindowsCache { cacheClosedWindowIfNeeded() }
         let parent = unbindAsClosed().parent
-        moveFocusAfterClose(
-            closedWindowParent: parent,
-            closedWindowPid: app.pid,
-            isClosedWindowAppRunning: RunningApps.isRunning(pid: app.pid) && isProcessAlive(app.pid),
-            frontmost: RunningApps.frontmostHistory,
+        moveFocusAfterItsWindowLeft(
+            parent, app.pid, isAppRunning: RunningApps.isRunning(pid: app.pid) && isProcessAlive(app.pid), frontmost: frontmostHistory, nativeFocus,
         )
         return true
     }
@@ -148,7 +134,6 @@ final class MacWindow: Window {
     }
 
     override func isMacosFullscreen(_ cm: CancellationMode) async throws -> Bool { try await macApp.isMacosNativeFullscreen(windowId, cm) == true }
-    override func isMacosMinimized(_ cm: CancellationMode) async throws -> Bool { try await macApp.isMacosNativeMinimized(windowId, cm) == true }
     @MainActor override func getMacosWindowNativeState(_ cm: CancellationMode) async throws -> MacosWindowNativeState {
         try await macApp.getMacosWindowNativeState(windowId, cm) ?? .normal
     }
@@ -159,6 +144,10 @@ final class MacWindow: Window {
 
     override func sendCloseRequest(_ didAnswer: @escaping @MainActor @Sendable () -> Void) {
         macApp.pressCloseButton(windowId, didAnswer)
+    }
+
+    override func sendNativeStateRequest(_ request: NativeStateRequest, _ didAnswer: @escaping @MainActor @Sendable () -> Void) {
+        macApp.askForNativeState(windowId, request, didAnswer)
     }
 
     /// Where the top left corner of the window goes to hide it in `corner` of `visibleRect`, one pixel of it on the screen

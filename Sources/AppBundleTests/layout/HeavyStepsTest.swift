@@ -26,16 +26,16 @@ struct HeavyStepsTest {
         Desk.shared.takePicture()
         assertEquals(published, [1, 2])
         window.isMacosMinimizedForTest = true
-        try await heavySteps(.everything, missed: MissedChanges.notCollected) {}
+        try await heavySteps(.everything, missed: MissedChanges.notCollected) { _ in }
         #expect(window.parent === macosMinimizedWindowsContainer)
         assertEquals(published, [1])
     }
 
     @Test func testAWindowIsPublishedInTheSessionInWhichItComesBack() async throws {
         window.isMacosMinimizedForTest = true
-        try await heavySteps(.everything, missed: MissedChanges.notCollected) {}
+        try await heavySteps(.everything, missed: MissedChanges.notCollected) { _ in }
         window.isMacosMinimizedForTest = false
-        try await heavySteps(.everything, missed: MissedChanges.notCollected) {}
+        try await heavySteps(.everything, missed: MissedChanges.notCollected) { _ in }
         assertEquals(published, [1, 2])
     }
 
@@ -43,7 +43,7 @@ struct HeavyStepsTest {
     @Test func testALayoutSessionPublishesWithoutAsking() async throws {
         window.onNativeStateReadForTest = { Issue.record("The window was asked for its native state") }
         TestWindow.new(id: 3, parent: workspace.rootTilingContainer)
-        try await heavySteps(.layout, missed: MissedChanges.notCollected) { Issue.record("The apps were asked for their windows") }
+        try await heavySteps(.layout, missed: MissedChanges.notCollected) { _ in Issue.record("The apps were asked for their windows") }
         assertEquals(published, [1, 2, 3])
     }
 }

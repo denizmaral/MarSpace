@@ -5,7 +5,8 @@ import AppKit
 
 /// - Parameter pids: the apps of the session, nil: every app (see `RefreshScope.readsNativeState`)
 /// - Parameter missed: the changes of the apps that the session wasn't asked for (see `FullSweeps`)
-@MainActor func normalizeLayoutReason(_ pids: Set<pid_t>? = nil, missed: MissedChanges) async throws {
+/// - Parameter nativeFocus: the focus of macOS when the session began
+@MainActor func normalizeLayoutReason(_ pids: Set<pid_t>? = nil, missed: MissedChanges, _ nativeFocus: NativeFocus) async throws {
     // Windows of invisible workspaces are hidden in the corner of the screen, their native state rarely changes. Saves
     // a round trip per window per refresh session (see nativeState(of:)). They are checked:
     // - when AX notifies about a native state change (e.g. "Minimize All"), see refreshObs, or AeroSpace changes it
@@ -37,7 +38,7 @@ import AppKit
         let requested = windows.filter(\.isNativeStateCheckRequested)
         for window in requested { window.isNativeStateCheckRequested = false }
         do {
-            try await _normalizeLayoutReason(workspace: workspace, windows: windows, missed: missed)
+            try await _normalizeLayoutReason(workspace: workspace, windows: windows, missed: missed, nativeFocus)
         } catch {
             for window in requested { window.isNativeStateCheckRequested = true } // Not checked, e.g. the session is canceled
             throw error
@@ -45,7 +46,7 @@ import AppKit
     }
     let minimized = macosMinimizedWindowsContainer.children.filterIsInstance(of: Window.self)
     read += minimized.count
-    try await _normalizeLayoutReason(workspace: globalFocus.workspace, windows: minimized, missed: missed)
+    try await _normalizeLayoutReason(workspace: globalFocus.workspace, windows: minimized, missed: missed, nativeFocus)
     try await validateStillPopups(pids)
 }
 
@@ -67,8 +68,7 @@ import AppKit
 
 /// - Parameter pids: the apps of the session, nil: every app
 @MainActor private func validateStillPopups(_ pids: Set<pid_t>?) async throws {
-    for node in macosPopupWindowsContainer.children {
-        let popup = (node as! MacWindow)
+    for popup in macosPopupWindowsContainer.children.filterIsInstance(of: MacWindow.self) {
         if let pids, !pids.contains(popup.macApp.pid) { continue }
         let windowLevel = try await popup.getWindowLevel(.cancellable)
         if try await popup.macApp.isPopupAWindowByNow(popup.windowId, windowLevel, .cancellable) {
@@ -78,8 +78,9 @@ import AppKit
     }
 }
 
-@MainActor private func _normalizeLayoutReason(workspace: Workspace, windows: [Window], missed: MissedChanges) async throws {
+@MainActor private func _normalizeLayoutReason(workspace: Workspace, windows: [Window], missed: MissedChanges, _ nativeFocus: NativeFocus) async throws {
     let states = try await windows.mapConcurrently { try await $0.getMacosWindowNativeState(.cancellable) }
+    var minimized: [(parent: NonLeafTreeNodeObject, pid: pid_t)] = []
     for (window, state) in zip(windows, states) {
         let isMacosFullscreen = state == .nativeFullscreen
         let isMacosMinimized = state == .nativeMinimized
@@ -102,6 +103,8 @@ import AppKit
         defer {
             if (window.layoutReason == .standard) != wasStandard {
                 missed.note(window.app.pid, "window \(window.windowId) \(wasStandard ? "entered" : "left") a native state")
+                // With the line of the request (see MacApp.askForNativeState), it tells how long macOS took
+                windowsLogger.notice("window \(window.windowId, privacy: .public) is \(String(describing: state), privacy: .public) now")
             }
         }
         switch window.layoutReason {
@@ -111,6 +114,7 @@ import AppKit
                     case isMacosFullscreen:
                         window.enterMacosNativeState(workspace.macOsNativeFullscreenWindowsContainer, prevParentKind: parent.kind, adaptiveWeight: WEIGHT_DOESNT_MATTER)
                     case isMacosMinimized:
+                        if let parent = window.parent { minimized.append((parent, window.app.pid)) }
                         window.enterMacosNativeState(macosMinimizedWindowsContainer, prevParentKind: parent.kind, adaptiveWeight: 1)
                     case isMacosWindowOfHiddenApp:
                         window.enterMacosNativeState(workspace.macOsNativeHiddenAppsWindowsContainer, prevParentKind: parent.kind, adaptiveWeight: WEIGHT_DOESNT_MATTER)
@@ -121,6 +125,11 @@ import AppKit
                     try await exitMacOsNativeUnconventionalState(window: window, prevParentKind: prevParentKind, workspace: workspace, .cancellable)
                 }
         }
+    }
+    // Once all of them are in the Dock: the next window that gets the focus isn't one of them. The windows are of one workspace
+    let frontmost = frontmostHistory
+    if let (parent, pid) = minimized.first(where: { $0.pid == frontmost.pid }) ?? minimized.first {
+        moveFocusAfterItsWindowLeft(parent, pid, isAppRunning: true, frontmost: frontmost, nativeFocus)
     }
 }
 
@@ -142,8 +151,7 @@ import AppKit
         case .macosPopupWindowsContainer: // Since the window was minimized/fullscreened it was mistakenly detected as popup. Relayout the window
             try await window.relayoutWindow(on: workspace, cm)
         case .macosMinimizedWindowsContainer, .macosFullscreenWindowsContainer, .macosHiddenAppsWindowsContainer:
-            // E.g. the macos-native-fullscreen command bound the window to the fullscreen container before the native
-            // state was detected. The window may still have its place in the tiling tree
+            // From one state to another one. The window may still have its place in the tiling tree
             if !window.bindBackToTilingSlot(on: workspace) {
                 try await window.relayoutWindow(on: workspace, cm)
             }

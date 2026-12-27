@@ -75,6 +75,10 @@ open class Window: TreeNode, Hashable {
     var poppedOut: PoppedOutOrigin? = nil
     /// Where the window was the last time it was popped out: it pops out there again
     var lastPoppedOutFrame: Rect? = nil
+    /// The floating frame whose job failed the last time, see ``frameWasNotApplied(generation:)``
+    private var failedFloatingFrame: FloatingFrame? = nil
+    /// The requests that the app hasn't answered yet, see ``askForNativeState(_:)``
+    private var nativeStateRequestsUnderWay = 0
     /// The period of the window server in which the user asked MarSpace to close the window. See ``wentOnRequest(_:)``
     fileprivate var closeRequestEpoch: UInt64? = nil
 
@@ -119,6 +123,30 @@ open class Window: TreeNode, Hashable {
     @MainActor
     func sendCloseRequest(_ didAnswer: @escaping @MainActor @Sendable () -> Void) { die("Not implemented") }
 
+    /// `macos-native-fullscreen`, `macos-native-minimize`. The window keeps its place until macOS says that it's in the state (`normalizeLayoutReason`): an app can
+    /// refuse, also without telling, and a window is minimized only half a second later. The session after the answer finds a window that is fullscreen, or
+    /// isn't anymore: macOS says so as soon as it has answered. A window that is minimized is notified (`refreshObs`). Measured on macOS 27.2 on 2026-12-27
+    ///
+    /// No frame is sent before the answer: it would arrive while macOS animates the window. A tile gets its frame from the next layout, a floating window has it in
+    /// ``floatingFrameToApply``
+    @MainActor
+    final func askForNativeState(_ request: NativeStateRequest) {
+        nativeStateRequestsUnderWay += 1
+        sendNativeStateRequest(request) { [weak self] in
+            guard let self else { return }
+            nativeStateRequestsUnderWay -= 1
+            isNativeStateCheckRequested = true
+            scheduleCancellableCompleteRefreshSession(.ax(request.attribute.key), scope: .app(app.pid))
+        }
+    }
+
+    /// See ``askForNativeState(_:)``
+    final var isAskedForNativeState: Bool { nativeStateRequestsUnderWay > 0 }
+
+    /// - Parameter didAnswer: the app has taken the request or refused it, or it doesn't have the window anymore. Called once, whatever happens
+    @MainActor
+    func sendNativeStateRequest(_ request: NativeStateRequest, _ didAnswer: @escaping @MainActor @Sendable () -> Void) { die("Not implemented") }
+
     @MainActor
     @discardableResult
     override func bind(to newParent: NonLeafTreeNodeObject, adaptiveWeight: CGFloat, index: Int, recency: BindingRecency = .most) -> BindingData? {
@@ -152,12 +180,7 @@ open class Window: TreeNode, Hashable {
     @MainActor final func getTitle(_ cm: CancellationMode) async throws -> String { try await app.title(of: windowId, cm) ?? "" }
 
     func isMacosFullscreen(_ cm: CancellationMode) async throws -> Bool { false }
-    func isMacosMinimized(_ cm: CancellationMode) async throws -> Bool { false }
-    @MainActor func getMacosWindowNativeState(_ cm: CancellationMode) async throws -> MacosWindowNativeState {
-        if try await isMacosFullscreen(cm) { return .nativeFullscreen }
-        if try await isMacosMinimized(cm) { return .nativeMinimized }
-        return .normal
-    }
+    @MainActor func getMacosWindowNativeState(_ cm: CancellationMode) async throws -> MacosWindowNativeState { die("Not implemented") }
 
     var isHiddenInCorner: Bool { placeBeforeCorner != nil }
 
@@ -219,10 +242,10 @@ open class Window: TreeNode, Hashable {
             case .floatingWindow where floatingFrameToApply != nil:
                 break // The layout gives it that frame
             case .floatingWindow:
-                setAxFrame(floatingFrameBeforeCorner?.topLeftCorner, nil)
+                placeFloating(floatingFrameBeforeCorner?.topLeftCorner, nil)
             // It went to the corner like the others. It doesn't wait for its app: while MarSpace is off, nothing is laid out when the app is back
             case .macosNativeHiddenAppWindow:
-                if isOneOfTheFloatingWindows, !applyFloatingFrame() { setAxFrame(floatingFrameBeforeCorner?.topLeftCorner, nil) }
+                if isOneOfTheFloatingWindows, !applyFloatingFrame() { placeFloating(floatingFrameBeforeCorner?.topLeftCorner, nil) }
             case .macosNativeFullscreenWindow:
                 if isOneOfTheFloatingWindows { return } // macOS gives it no other place now: it goes there when it floats again
             case .macosNativeMinimizedWindow, .macosPopupWindow, .tiling, .rootTilingContainer, .shimContainerRelation: break
@@ -267,11 +290,33 @@ open class Window: TreeNode, Hashable {
     ///   ``TileFitting``), `size` is what it's asked for first (``request(forTile:)``)
     @MainActor
     final func setAxFrame(_ topLeft: CGPoint?, _ size: CGSize?, readBack: Bool = true, fitting: TileFitting? = nil) {
+        send(topLeft, size, readBack: readBack, fitting: fitting, floating: nil)
+    }
+
+    /// Moves or resizes a floating window by a command, or back from the corner. No layout does it again: if it can't be done now, the whole frame waits in
+    /// ``floatingFrameToApply``
+    /// - Parameter topLeft: nil: it stays where it is, or where it's going to be (``floatingFrameWhenShown``). The same for `size`
+    @MainActor
+    final func placeFloating(_ topLeft: CGPoint?, _ size: CGSize?) {
+        var whole: FloatingFrame? = nil
+        if let known = floatingFrameWhenShown, let screen = nodeMonitorInfo?.visibleRect {
+            whole = FloatingFrame(Rect(topLeft: topLeft ?? known.topLeftCorner, size: size ?? known.size), on: screen)
+        }
+        if isAskedForNativeState {
+            floatingFrameToApply = whole ?? floatingFrameToApply
+        } else {
+            send(topLeft, size, readBack: true, fitting: nil, floating: whole)
+        }
+    }
+
+    /// - Parameter floating: what the window gets if the job fails
+    @MainActor
+    private func send(_ topLeft: CGPoint?, _ size: CGSize?, readBack: Bool, fitting: TileFitting?, floating: FloatingFrame?) {
         var expected: Rect? = nil
         if let origin = topLeft ?? observedFrame?.topLeftCorner, let size = size.map(expectedSize(of:)) ?? observedFrame?.size {
             expected = Rect(topLeft: origin, size: size)
         }
-        guard isAboutToSend(FrameRequest(topLeft: topLeft, size: size), expected) else { return }
+        guard isAboutToSend(FrameRequest(topLeft: topLeft, size: size), expected, floating) else { return }
         sendAxFrame(topLeft, size, generation: frameGeneration, readBack: readBack, fitting: readBack ? fitting : nil)
     }
 
@@ -280,15 +325,16 @@ open class Window: TreeNode, Hashable {
     final func setFloatingFrame(_ frame: FloatingFrame) {
         let rect = frame.rect
         let expected = frame.rect(for: expectedFloatingSize(of: rect.size))
-        guard isAboutToSend(FrameRequest(topLeft: rect.topLeftCorner, size: rect.size), expected) else { return }
+        guard isAboutToSend(FrameRequest(topLeft: rect.topLeftCorner, size: rect.size), expected, frame) else { return }
         sendFloatingFrame(frame, generation: frameGeneration)
     }
 
-    /// The window gets the frame that waits for it
+    /// The window gets the frame that waits for it. It goes on waiting while the app is asked for a macOS state (``askForNativeState(_:)``)
     /// - Returns: false: there is none
     @MainActor
     final func applyFloatingFrame() -> Bool {
         guard let frame = floatingFrameToApply else { return false }
+        if isAskedForNativeState { return true }
         floatingFrameToApply = nil
         lastFloatingSize = frame.rect.size
         setFloatingFrame(frame)
@@ -298,16 +344,18 @@ open class Window: TreeNode, Hashable {
 
     /// - Parameter expected: what the window is expected to make of it (``observedFrame``), until it's read back: the layout runs in a refresh
     ///   session, which updates the focus border at its end. nil: it isn't known where the window is
-    /// - Returns: false if exactly the same frame was already sent
+    /// - Parameter floating: see ``SentFrame/floating``
+    /// - Returns: false if exactly the same frame was already sent, or if no frame is sent now (``askForNativeState(_:)``): then the next layout sends it
     @MainActor
-    private func isAboutToSend(_ request: FrameRequest, _ expected: Rect?) -> Bool {
+    private func isAboutToSend(_ request: FrameRequest, _ expected: Rect?, _ floating: FloatingFrame?) -> Bool {
         // Placed by something else (e.g. hidden with its workspace, made floating): a slide doesn't take it back
         if !ScrollAnimation.isWriting { ScrollAnimation.stop(self) }
         if request == sentFrame?.request { return false }
+        if isAskedForNativeState { return false } // `sentFrame` stays the last one that was sent
         frameGeneration &+= 1
         // A report that was put off for a frame that never arrived waits for the one that replaces it
         let putOff = sentFrame.flatMap { $0.isApplied ? nil : $0.putOffReport }
-        sentFrame = SentFrame(request: request, generation: frameGeneration, expected: expected, putOffReport: putOff)
+        sentFrame = SentFrame(request: request, generation: frameGeneration, expected: expected, floating: floating, putOffReport: putOff)
         if let expected { setObservedFrame(expected, updatesFocusBorder: false) }
         return true
     }
@@ -423,6 +471,7 @@ open class Window: TreeNode, Hashable {
     /// - Parameter generation: the send
     @MainActor
     final func frameJobDidEnd(_ result: FrameJobResult, generation: UInt, at now: ContinuousClock.Instant = .now) {
+        if case .notApplied = result {} else if sentFrame?.generation == generation { failedFloatingFrame = nil }
         switch result {
             case .notApplied: frameWasNotApplied(generation: generation)
             case .applied: if sentFrame?.generation == generation { sentFrame?.isApplied = true }
@@ -431,11 +480,23 @@ open class Window: TreeNode, Hashable {
         }
     }
 
-    /// The next layout sends the frame again. Not if another one was sent meanwhile. A report that was put off for the frame is followed now
+    /// The next layout sends the frame again. Not if another one was sent meanwhile. A report that was put off for the frame is followed now.
+    ///
+    /// No layout has the frame of a floating window: it waits again (``floatingFrameToApply``), e.g. until the window has left macOS fullscreen, where macOS refuses
+    /// it. Once: a window that can't be moved would get it from every layout, also after the user has moved it
     @MainActor
     private func frameWasNotApplied(generation: UInt) {
         guard let sentFrame, sentFrame.generation == generation else { return }
         invalidateSentFrame()
+        if let frame = sentFrame.floating, isOneOfTheFloatingWindows, floatingFrameToApply == nil {
+            if frame == failedFloatingFrame {
+                failedFloatingFrame = nil
+                layoutLogger.notice("window \(self.windowId, privacy: .public) of \(self.app.name ?? "?", privacy: .public) didn't take its floating frame twice: it stays where it is")
+            } else {
+                failedFloatingFrame = frame
+                floatingFrameToApply = frame
+            }
+        }
         if let event = sentFrame.putOffReport { scheduleCancellableCompleteRefreshSession(event, scope: .app(app.pid)) }
     }
 
@@ -575,6 +636,8 @@ private struct SentFrame {
     let generation: UInt
     /// Where the window is then: with the size that it's known to make of the request, corrected when the frame is read back
     var expected: Rect?
+    /// The frame of a floating window: nobody else has it
+    let floating: FloatingFrame?
     /// The job of the app is over. Until then, the window is somewhere else
     var isApplied = false
     /// The last report that came before the frame arrived, see `Window.followReport(_:at:)`
@@ -616,6 +679,26 @@ enum MacosWindowNativeState: Sendable {
     case normal
     case nativeMinimized
     case nativeFullscreen
+}
+
+/// What the user asks MarSpace for, see `Window.askForNativeState(_:)`. Not back from the Dock: a window that is minimized isn't the target of a command
+enum NativeStateRequest: Equatable {
+    case fullscreen(Bool)
+    case minimize
+
+    var attribute: Ax.WritableAttrImpl<Bool> {
+        switch self {
+            case .fullscreen: Ax.isFullscreenAttr
+            case .minimize: Ax.minimizedAttr
+        }
+    }
+
+    var value: Bool {
+        switch self {
+            case .fullscreen(let value): value
+            case .minimize: true
+        }
+    }
 }
 
 enum LayoutReason: Equatable {

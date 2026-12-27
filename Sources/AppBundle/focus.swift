@@ -93,7 +93,7 @@ extension Window {
         if let focus = toLiveFocusOrNil() {
             return setFocus(to: focus)
         } else {
-            // todo We should also exit-native-hidden/unminimize[/exit-native-fullscreen?] window if we want to fix ID-B6E178F2
+            // todo We should also exit-native-hidden/unminimize[/exit-native-fullscreen?] window
             //      and retry to focus the window. Otherwise, it's not possible to focus minimized/hidden windows
             return false
         }

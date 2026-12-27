@@ -28,7 +28,7 @@ struct FocusOnEmptyWorkspaceTest {
 
     /// It follows when macOS brings another app to the front
     private func heavySession(_ scope: RefreshScope = .everything, _ whatTheAppsTell: () -> Void = {}) async throws {
-        try await heavySteps(scope, missed: MissedChanges.notCollected) { whatTheAppsTell() }
+        try await heavySteps(scope, missed: MissedChanges.notCollected) { _ in whatTheAppsTell() }
     }
 
     /// In the Dock, or with cmd-tab. macOS brings its app to the front, unless it's there already
@@ -55,9 +55,8 @@ struct FocusOnEmptyWorkspaceTest {
         terminal.landNativeFocusForTest() // ChatGPT quits: macOS activates the next app
         try await heavySession {
             let parent = chat.unbindAsClosed().parent
-            moveFocusAfterClose(
-                closedWindowParent: parent, closedWindowPid: chat.app.pid, isClosedWindowAppRunning: false,
-                frontmost: FrontmostHistory(pid: chat.app.pid).changed(to: terminal.app.pid, at: .now),
+            moveFocusAfterItsWindowLeft(
+                parent, chat.app.pid, isAppRunning: false, frontmost: FrontmostHistory(pid: chat.app.pid).changed(to: terminal.app.pid, at: .now), .window(terminal),
             )
         }
         assertEquals(workspace, "a")

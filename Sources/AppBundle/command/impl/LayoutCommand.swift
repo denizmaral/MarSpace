@@ -91,7 +91,7 @@ struct LayoutCommand: Command {
                 let workspace = target.workspace
                 window.tiledOnFloatingWorkspace = nil
                 window.bindAsFloatingWindowRememberingTilingSlot(to: workspace)
-                if let size = window.lastFloatingSize { window.setAxFrame(nil, size) }
+                if let size = window.lastFloatingSize { window.placeFloating(nil, size) }
                 return .succ
         }
     }

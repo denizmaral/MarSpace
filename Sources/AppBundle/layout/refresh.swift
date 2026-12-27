@@ -63,7 +63,7 @@ func runHeavyCompleteRefreshSession(
         try await $refreshSessionEvent.withValue(event) { try await AxStats.$session.withValue(axCost) {
             try await heavySteps(
                 scope, missed: missed, layoutWorkspaces: shouldLayoutWorkspaces, optimisticallyPreLayoutWorkspaces: optimisticallyPreLayoutWorkspaces,
-            ) { try await refresh(scope.pids, missed: missed) }
+            ) { try await refresh(scope.pids, missed: missed, $0) }
         } }
     }
     switch res {
@@ -75,14 +75,15 @@ func runHeavyCompleteRefreshSession(
 }
 
 /// What a heavy session does, step by step
-/// - Parameter askTheApps: MarSpace gets their new windows, and loses the closed ones. Not called for `.layout`
+/// - Parameter askTheApps: MarSpace gets their new windows, and loses the closed ones. Not called for `.layout`. It gets the focus of macOS that
+///   the session read
 @MainActor
 func heavySteps(
     _ scope: RefreshScope,
     missed: MissedChanges,
     layoutWorkspaces shouldLayoutWorkspaces: Bool = true,
     optimisticallyPreLayoutWorkspaces: Bool = false,
-    askTheApps: () async throws -> Void,
+    askTheApps: (NativeFocus) async throws -> Void,
 ) async throws {
     // The focus changes with the windows and the apps
     let nativeFocus = scope == .layout ? .notAsked : try await followTheFocusOfMacos()
@@ -90,13 +91,13 @@ func heavySteps(
     if shouldLayoutWorkspaces && optimisticallyPreLayoutWorkspaces { try await layoutWorkspaces() }
 
     await refreshModel_nonCancellable()
-    if scope != .layout { try await askTheApps() }
+    if scope != .layout { try await askTheApps(nativeFocus) }
     // The windows were registered one by one, in an arbitrary order: back to their places of the previous run (when
     // the first windows of the previous run are there: the screen may be locked when MarSpace starts)
     WindowPlacementStore.restoreTilingTreesOfPreviousRunIfPending()
     gcMonitors()
 
-    try await settleModel(scope, missed: missed)
+    try await settleModel(scope, missed: missed, nativeFocus)
     SecureInputPanel.shared.refresh()
     if shouldLayoutWorkspaces { try await layoutWorkspaces() }
     giveMacosTheFocus(isFocusOfMarSpace: false, nativeFocus)
@@ -120,8 +121,8 @@ private func followTheFocusOfMacos() async throws -> NativeFocus {
 /// The last steps of the model in a heavy session, after its windows are known. Then the menu bar item and the panel get it: not
 /// before, a window that was just minimized would stay in them until the next session
 @MainActor
-private func settleModel(_ scope: RefreshScope, missed: MissedChanges) async throws {
-    if scope != .layout { try await normalizeLayoutReason(scope.pids, missed: missed) }
+private func settleModel(_ scope: RefreshScope, missed: MissedChanges, _ nativeFocus: NativeFocus) async throws {
+    if scope != .layout { try await normalizeLayoutReason(scope.pids, missed: missed, nativeFocus) }
     settleWindows() // New windows (after the window rules) and windows back from macOS native states
     Desk.shared.takePicture()
 }
@@ -231,7 +232,7 @@ func settleWindows() {
 ///   MarSpace knows of them
 /// - Parameter missed: the changes of the apps that the session wasn't asked for
 @MainActor
-private func refresh(_ pids: Set<pid_t>?, missed: MissedChanges) async throws {
+private func refresh(_ pids: Set<pid_t>?, missed: MissedChanges, _ nativeFocus: NativeFocus) async throws {
     // Garbage collect terminated apps and windows before working with all windows
     let mapping = try await MacApp
         .refreshAllAndGetAliveWindowIds(frontmostAppBundleId: RunningApps.frontmost?.bundleId, only: pids)
@@ -246,7 +247,7 @@ private func refresh(_ pids: Set<pid_t>?, missed: MissedChanges) async throws {
         for window in windows {
             missed.note(window.macApp.pid, "window \(window.windowId) closed")
             window.lifeStatus = .dead
-            if window.garbageCollect(skipClosedWindowsCache: isOnRequest || isWorldCached), !isOnRequest { isWorldCached = true }
+            if window.garbageCollect(skipClosedWindowsCache: isOnRequest || isWorldCached, nativeFocus), !isOnRequest { isWorldCached = true }
         }
     }
     for (app, windows) in mapping {

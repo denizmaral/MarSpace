@@ -346,19 +346,26 @@ final class MacApp: AbstractApp {
         } == true
     }
 
-    /// The caller forgets the sent frame, see ``setFrameJobs``
-    func setNativeFullscreen(_ windowId: OpaqueWindowId, _ value: Bool) {
-        setFrameJobs.removeValue(forKey: windowId)?.cancel()
-        setFrameJobs[windowId] = withWindowAsync(windowId, .cancellable) { window, job in
-            window.set(Ax.isFullscreenAttr, value)
-        }
-    }
-
-    /// The caller forgets the sent frame, see ``setFrameJobs``
-    func setNativeMinimized(_ windowId: OpaqueWindowId, _ value: Bool) {
-        setFrameJobs.removeValue(forKey: windowId)?.cancel()
-        setFrameJobs[windowId] = withWindowAsync(windowId, .cancellable) { window, job in
-            window.set(Ax.minimizedAttr, value)
+    /// See ``Window/askForNativeState(_:)``. A job of its own: the frame that is on its way comes before it, and neither ends the other
+    ///
+    /// The answer doesn't tell whether the window can do it: one that can't be minimized takes the request and does nothing. That the attribute can't be set does
+    /// (measured on macOS 27.2). It's in the log only: it isn't known whether every app tells the truth about it
+    func askForNativeState(_ windowId: OpaqueWindowId, _ request: NativeStateRequest, _ didAnswer: @escaping @MainActor @Sendable () -> Void) {
+        let answered = { @Sendable in _ = Task.startUnstructured { @MainActor in didAnswer() } }
+        let (attribute, value) = (request.attribute, request.value)
+        _ = withWindowAsync(windowId, .nonCancellable, orElse: answered) { window, _ in
+            defer { answered() }
+            let start = ContinuousClock.now
+            let isSettable = window.isSettable(attribute)
+            let isTaken = window.set(attribute, value)
+            let duration = ContinuousClock.now - start
+            let message = "window \(windowId) was asked for \(attribute.key)=\(value): taken=\(isTaken) settable=\(isSettable) ms=\(duration.milliseconds)"
+            // As for the close button: no session waits longer for a job of an app
+            if duration > Self.answerDeadline {
+                perfLogger.error("slow: \(message, privacy: .public)")
+            } else {
+                perfLogger.notice("\(message, privacy: .public)")
+            }
         }
     }
 
@@ -381,12 +388,6 @@ final class MacApp: AbstractApp {
     func isMacosNativeFullscreen(_ windowId: OpaqueWindowId, _ cm: CancellationMode) async throws -> Bool? {
         try await withWindow(windowId, cm) { window, job in
             window.get(Ax.isFullscreenAttr)
-        }
-    }
-
-    func isMacosNativeMinimized(_ windowId: OpaqueWindowId, _ cm: CancellationMode) async throws -> Bool? {
-        try await withWindow(windowId, cm) { window, job in
-            window.get(Ax.minimizedAttr)
         }
     }
 

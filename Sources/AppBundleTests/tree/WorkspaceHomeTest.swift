@@ -262,7 +262,7 @@ struct WorkspaceHomeTest {
         setTestMonitors([Rect(topLeftX: 0, topLeftY: 0, width: Self.size.width, height: Self.size.height)], displays: [2])
         switch session {
             case .light: try await runLightSession(.hotkeyBinding, .forceRun) {}
-            case .complete: try await heavySteps(.layout, missed: MissedChanges.notCollected) {}
+            case .complete: try await heavySteps(.layout, missed: MissedChanges.notCollected) { _ in }
         }
         assertEquals(globalFocus.workspace.name, "a")
         assertEquals(prevFocus?.workspace.name, "main")

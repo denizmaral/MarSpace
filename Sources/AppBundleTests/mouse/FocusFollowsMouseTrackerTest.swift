@@ -566,7 +566,7 @@ struct FocusFollowsMouseTrackerTest {
     }
 
     private func session(_ whatTheAppsTell: () -> Void) async throws {
-        try await heavySteps(.everything, missed: MissedChanges.notCollected) { whatTheAppsTell() }
+        try await heavySteps(.everything, missed: MissedChanges.notCollected) { _ in whatTheAppsTell() }
     }
 
     /// The mouse rested over the right window, the keyboard focused the left one. A visit of the fullscreen Space without

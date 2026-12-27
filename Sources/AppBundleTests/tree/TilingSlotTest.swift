@@ -19,12 +19,12 @@ struct TilingSlotTest {
     /// native fullscreen
     private func fullscreenRoundTrip(_ window: TestWindow, _ workspace: Workspace, meanwhile: () -> Void = {}) async throws {
         window.isMacosFullscreenForTest = true
-        try await normalizeLayoutReason(missed: MissedChanges.notCollected)
+        try await normalizeLayoutReason(missed: MissedChanges.notCollected, .noWindow)
         #expect(window.parent === workspace.macOsNativeFullscreenWindowsContainer)
         workspace.normalizeContainers()
         meanwhile()
         window.isMacosFullscreenForTest = false
-        try await normalizeLayoutReason(missed: MissedChanges.notCollected)
+        try await normalizeLayoutReason(missed: MissedChanges.notCollected, .noWindow)
         workspace.normalizeContainers()
     }
 
@@ -114,7 +114,7 @@ struct TilingSlotTest {
 
     private func setFullscreen(_ windows: [TestWindow], _ isFullscreen: Bool, _ workspace: Workspace) async throws {
         for window in windows { window.isMacosFullscreenForTest = isFullscreen }
-        try await normalizeLayoutReason(missed: MissedChanges.notCollected)
+        try await normalizeLayoutReason(missed: MissedChanges.notCollected, .noWindow)
         workspace.normalizeContainers()
     }
 
@@ -238,31 +238,6 @@ struct TilingSlotTest {
         try await setFullscreen(windows, true, workspace)
         try await setFullscreen(windows, false, workspace)
         assertEquals(root.layoutDescription, .h_tiles([.window(1), .v_tiles([.window(2), .window(3)])]))
-    }
-
-    /// The same steps as the macos-native-fullscreen command (it can't run with TestWindow): the window is bound to the
-    /// fullscreen container before the native state is detected
-    @Test func testFullscreenCommand() async throws {
-        let workspace = Workspace.get(byName: name)
-        #expect(workspace.focusWorkspace())
-        var window2: TestWindow!
-        let root = workspace.rootTilingContainer.apply {
-            TestWindow.new(id: 1, parent: $0)
-            window2 = TestWindow.new(id: 2, parent: $0)
-            TestWindow.new(id: 3, parent: $0)
-        }
-        window2.bindToMacosNativeStateContainer(workspace.macOsNativeFullscreenWindowsContainer, adaptiveWeight: 1)
-        window2.isMacosFullscreenForTest = true
-        try await normalizeLayoutReason(missed: MissedChanges.notCollected) // layoutReason = .macos(prevParentKind: .macosFullscreenWindowsContainer)
-        workspace.normalizeContainers()
-        window2.isMacosFullscreenForTest = false
-        try await normalizeLayoutReason(missed: MissedChanges.notCollected)
-        assertEquals(root.layoutDescription, .h_tiles([.window(1), .window(2), .window(3)]))
-
-        // The command exits fullscreen before the native state is detected
-        window2.bindToMacosNativeStateContainer(workspace.macOsNativeFullscreenWindowsContainer, adaptiveWeight: 1)
-        #expect(window2.bindBackToTilingSlot(on: workspace))
-        assertEquals(root.layoutDescription, .h_tiles([.window(1), .window(2), .window(3)]))
     }
 
     /// Two windows of the root leave, the root is left with a single container. The window that comes back first must

@@ -55,12 +55,12 @@ struct ColumnsAndTheMouseTest {
     }
 
     /// A complete session of something that has nothing to do with it, e.g. a new title in another app
-    private func anotherApp() async throws { try await heavySteps(.layout, missed: MissedChanges.notCollected) {} }
+    private func anotherApp() async throws { try await heavySteps(.layout, missed: MissedChanges.notCollected) { _ in } }
 
     /// The session that finds that the windows are closed: after it looked at the focus
     private func theAppsClose(_ windows: [TestWindow]) async throws {
         config.automaticallyUnhideMacosHiddenApps = true // The hidden app check needs MacApp
-        try await heavySteps(.everything, missed: MissedChanges.notCollected) {
+        try await heavySteps(.everything, missed: MissedChanges.notCollected) { _ in
             TestApp.shared.focusedWindow = nil // Until macOS focuses the next one
             for window in windows { window.unbindAsClosed() }
         }
