@@ -5,12 +5,14 @@ import Foundation
 import Synchronization
 
 @MainActor public func initAppBundle() {
+    // One after the other, and before anything else: AppKit starts the menu bar item without waiting for the task below
     let arguments = Array(CommandLine.arguments.dropFirst())
     SingleJob(arguments: arguments)?.run()
+    processRole = .server
+    initServerArgs(arguments)
+    SingleInstance.claimOrEnd()
     Task.startUnstructured {
         initTerminationHandler()
-        processRole = .server
-        initServerArgs(arguments)
         if let version = serverArgs.failedUpdate { UpdateController.shared.cameBack(insteadOf: version) }
         await WindowControlPermission.shared.waitUntilGranted_nonCancellable()
         EngineState.shared.mayControlWindows = true
