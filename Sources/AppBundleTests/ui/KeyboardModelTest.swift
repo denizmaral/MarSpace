@@ -230,17 +230,17 @@ final class KeyboardModelTest {
 
     /// The keys of the whole app went to it: AppKit asks the monitors in any order, and each of them keeps the key
     @Test func testARecordingEndsWithItsModel() throws {
-        for _ in 1 ... 20 { // Any of them would be asked before the one below, all but surely
+        for _ in 1 ... 20 {
             recorder.pauses = []
             KeyboardModel(store: store, pauseHotkeys: { [recorder] in recorder.pauses.append($0) }).record(.look)
             assertEquals(pauses, [true, false])
         }
-        model.record(.look)
-        NSApplication.shared.sendEvent(try #require(NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: [.control, .option], timestamp: 0, windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "",
-            isARepeat: false, keyCode: UInt16(Key.a.carbonKeyCode),
-        )))
-        assertEquals(model.open, .chord(a))
+        // If the monitors of those 20 were still there, the new one would be the first of 21 each time: once in 9,261 runs, if AppKit prefers none
+        for key in [Key.a, .s, .d] {
+            model.record(.look)
+            try pressKey(key, [.control, .option])
+            assertEquals(model.open, .chord(KeyChord([.control, .option], key)))
+        }
         model.stopRecording()
     }
 
