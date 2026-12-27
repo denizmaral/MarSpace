@@ -115,6 +115,10 @@ extension TreeNode {
                     window.lastAppliedLayoutVirtualRect = nil
                     window.isParkedOffTheScreen = false
                     if let windowRect { window.observeFrame(windowRect) }
+                    if window.isFullscreen { // Once: it's a frame like any other of a floating window
+                        window.floatingFrameToApply = FloatingFrame(window.fullscreenRect(context), on: context.visibleRect)
+                        window.isFullscreen = false
+                    }
                     // The size that it goes back to when it's made floating again, and when MarSpace quits
                     if !window.applyFloatingFrame() {
                         if let windowRect {
@@ -348,10 +352,6 @@ extension Window {
         let currentMonitor = windowRect?.center.monitorApproximation
         if let currentMonitor, let windowRect, workspace != currentMonitor.visibleWorkspace {
             setAxFrame(windowRect.moved(from: currentMonitor.visibleRect, to: workspace.workspaceMonitorInfo.visibleRect).topLeftCorner, nil)
-        }
-        if isFullscreen {
-            layoutFullscreen(context)
-            isFullscreen = false
         }
     }
 
