@@ -19,7 +19,7 @@ struct CloseCommandTest {
 
     /// The session that the answer of the app asks for
     private func nextSession(_ whatTheAppsTell: () -> Void = {}) async throws {
-        try await heavySteps(.everything, missed: MissedChanges.notCollected) { whatTheAppsTell() }
+        try await heavySteps(.everything, missed: MissedChanges.notCollected) { _ in whatTheAppsTell() }
     }
 
     @Test(arguments: [("close", 1), ("close --window-id 2", 2)])

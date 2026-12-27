@@ -64,7 +64,7 @@ struct FrameReportTest {
             }
             if !isSessionAskedFor { break }
             cost.sessions += 1
-            try await heavySteps(.everything, missed: MissedChanges.notCollected) {}
+            try await heavySteps(.everything, missed: MissedChanges.notCollected) { _ in }
         }
         cost.frames = sent - before
         return cost
@@ -87,7 +87,7 @@ struct FrameReportTest {
         left.axRectForTest = Rect(topLeftX: 100, topLeftY: 100, width: 300, height: 300)
         let cost = try await cost {
             for window in windows { window.invalidateSentFrame() } // MacWindow.invalidateSentFrames(pid:)
-            try await heavySteps(.everything, missed: MissedChanges.notCollected) {}
+            try await heavySteps(.everything, missed: MissedChanges.notCollected) { _ in }
         }
         assertEquals(cost, Cost(frames: 5, sessions: 0, reports: 1))
         assertEquals(left.axRectForTest, tile)
@@ -100,7 +100,7 @@ struct FrameReportTest {
         left.axRectForTest = moved
         let before = sent
         try await #expect(report(moved, of: left).session)
-        try await heavySteps(.everything, missed: MissedChanges.notCollected) {}
+        try await heavySteps(.everything, missed: MissedChanges.notCollected) { _ in }
         assertEquals(sent - before, 1)
         assertEquals(left.axRectForTest, tile)
     }
@@ -109,7 +109,7 @@ struct FrameReportTest {
         let tile = try #require(right.axRectForTest)
         right.axRectForTest = Rect(topLeftX: tile.minX, topLeftY: tile.minY, width: tile.width - 40, height: tile.height)
         try await #expect(report(right.axRectForTest, of: right).session)
-        try await heavySteps(.everything, missed: MissedChanges.notCollected) {}
+        try await heavySteps(.everything, missed: MissedChanges.notCollected) { _ in }
         assertEquals(right.axRectForTest, tile)
     }
 
@@ -145,7 +145,7 @@ struct FrameReportTest {
     @Test func anAppThatDoesNotTellWhereItsWindowIsGetsTheFrameAgain() async throws {
         let before = sent
         try await #expect(report(nil, of: left).session)
-        try await heavySteps(.everything, missed: MissedChanges.notCollected) {}
+        try await heavySteps(.everything, missed: MissedChanges.notCollected) { _ in }
         assertEquals(sent - before, 1)
     }
 
@@ -199,7 +199,7 @@ struct FrameReportTest {
         isLeftMouseButtonDownForTest.store(false, ordering: .relaxed)
         try await #expect(report(own, of: left).session)
         let before = left.sentFrames.count
-        try await heavySteps(.everything, missed: MissedChanges.notCollected) {}
+        try await heavySteps(.everything, missed: MissedChanges.notCollected) { _ in }
         assertEquals(left.sentFrames.count, before + 1)
     }
 
@@ -218,7 +218,7 @@ struct FrameReportTest {
                     #expect(!isFollowed)
                 }
             }
-            try await heavySteps(.everything, missed: MissedChanges.notCollected) {} // The one after a command
+            try await heavySteps(.everything, missed: MissedChanges.notCollected) { _ in } // The one after a command
             for window in windows { window.isBusyForTest = false }
         }
         assertEquals(cost, Cost(frames: 5, sessions: 0, reports: 5))
@@ -248,7 +248,7 @@ struct FrameReportTest {
         let next = right.generationOnItsWayForTest
         assertNotEquals(next, failed)
         right.frameJobDidEnd(.notApplied, generation: failed)
-        try await heavySteps(.everything, missed: MissedChanges.notCollected) {}
+        try await heavySteps(.everything, missed: MissedChanges.notCollected) { _ in }
         assertEquals(right.generationOnItsWayForTest, next)
         let before = right.sentFrames.count
         right.isBusyForTest = false
@@ -271,7 +271,7 @@ struct FrameReportTest {
         assertEquals(completeRefreshScopesAskedForInTests, [.app(right.app.pid)])
 
         // Nothing was reported since: nobody asks for a session
-        try await heavySteps(.everything, missed: MissedChanges.notCollected) {}
+        try await heavySteps(.everything, missed: MissedChanges.notCollected) { _ in }
         right.frameTimesOutForTest()
         assertEquals(completeRefreshSessionsAskedForInTests.count, 1)
     }

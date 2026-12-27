@@ -149,6 +149,7 @@ final class TestWindow: Window, CustomStringConvertible {
             return
         }
         sentFrames.append((frame.rect.topLeftCorner, frame.rect.size))
+        if isMacosFullscreenForTest { return frameJobDidEnd(.notApplied, generation: generation) } // It can't be moved there
         var now = axRectForTest ?? frame.rect
         let asks = frame.apply(
             resize: { size in
@@ -215,6 +216,40 @@ final class TestWindow: Window, CustomStringConvertible {
         didAnswer()
     }
 
+    /// What the app and macOS do with a request for a macOS state
+    enum NativeStateForTest {
+        /// Fullscreen: the state is there when the app answers, and macOS animates the window afterwards
+        case atOnce
+        /// Minimized: half a second after the answer. ``isMacosMinimizedForTest`` is set by the test then
+        case later
+        /// Some apps answer with an error, some take it and do nothing: MarSpace can't tell
+        case refused
+    }
+    var nativeStateForTest = NativeStateForTest.atOnce
+    private(set) var nativeStateRequestsForTest: [NativeStateRequest] = []
+    /// The app is busy: it answers with ``answerNativeStateRequestsForTest()``
+    var holdsNativeStateRequestsForTest = false
+    private var heldNativeStateRequests: [@MainActor () -> Void] = []
+
+    override func sendNativeStateRequest(_ request: NativeStateRequest, _ didAnswer: @escaping @MainActor @Sendable () -> Void) {
+        nativeStateRequestsForTest.append(request)
+        let answer: @MainActor () -> Void = { [self] in
+            if nativeStateForTest == .atOnce {
+                switch request {
+                    case .fullscreen(let value): isMacosFullscreenForTest = value
+                    case .minimize: isMacosMinimizedForTest = true
+                }
+            }
+            didAnswer()
+        }
+        if holdsNativeStateRequestsForTest { heldNativeStateRequests.append(answer) } else { answer() }
+    }
+
+    @MainActor func answerNativeStateRequestsForTest() {
+        for answer in heldNativeStateRequests { answer() }
+        heldNativeStateRequests = []
+    }
+
     /// What the app answers. nil: what tells the windows of a test apart
     var titleForTest: String? = nil
     /// The title is an accessibility round trip to the app
@@ -239,7 +274,9 @@ final class TestWindow: Window, CustomStringConvertible {
         return isMacosFullscreenForTest
     }
 
-    override func isMacosMinimized(_ cm: CancellationMode) async throws -> Bool { isMacosMinimizedForTest }
+    @MainActor override func getMacosWindowNativeState(_ cm: CancellationMode) async throws -> MacosWindowNativeState {
+        try await isMacosFullscreen(cm) ? .nativeFullscreen : isMacosMinimizedForTest ? .nativeMinimized : .normal
+    }
 }
 
 extension OpaqueWindowId: ExpressibleByIntegerLiteral {

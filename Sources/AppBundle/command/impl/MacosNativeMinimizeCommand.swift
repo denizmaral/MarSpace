@@ -1,7 +1,6 @@
-import AppKit
 import Common
 
-/// See: MacosNativeFullscreenCommand. Problem ID-B6E178F2
+/// It only asks, like ``MacosNativeFullscreenCommand``
 struct MacosNativeMinimizeCommand: Command {
     let args: MacosNativeMinimizeCmdArgs
     /*conforms*/ let shouldResetClosedWindowsCache = false
@@ -13,13 +12,7 @@ struct MacosNativeMinimizeCommand: Command {
         guard let window = target.windowOrNil else {
             return .fail(io.err(noWindowIsFocused))
         }
-        guard let newState: Bool = try? await !window.isMacosMinimized(.nonCancellable) else { return .fail(io.err(bugPrompt())) }
-        window.asMacWindow().setNativeMinimized(newState)
-        if newState { // minimize
-            window.bindToMacosNativeStateContainer(macosMinimizedWindowsContainer, adaptiveWeight: 1)
-            return .succ
-        } else { // unminimize
-            return .fail(io.err("The command is uncapable of unminimizing windows yet. Sorry")) // dead code. should never be possible, see the comment above
-        }
+        window.askForNativeState(.minimize)
+        return .succ
     }
 }

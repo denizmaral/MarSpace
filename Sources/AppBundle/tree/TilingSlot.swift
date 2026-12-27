@@ -96,15 +96,14 @@ extension Window {
 
     /// Binds the window to the container of a macOS native state. A tiling window remembers its place (``tilingSlot``)
     @MainActor
-    func bindToMacosNativeStateContainer(_ container: NonLeafTreeNodeObject, adaptiveWeight: CGFloat) {
+    private func bindToMacosNativeStateContainer(_ container: NonLeafTreeNodeObject, adaptiveWeight: CGFloat) {
         switch windowParentCases {
             case .tilingContainer(let parent):
                 let siblings = siblingsIncludingAwayNodes(parent)
                 let previous = bind(to: container, adaptiveWeight: adaptiveWeight, index: INDEX_BIND_LAST).orDie()
                 tilingSlot = TilingSlot(leaving: self, parent, previous, siblings)
             case .macosFullscreenWindowsContainer, .macosHiddenAppsWindowsContainer, .macosMinimizedWindowsContainer:
-                // From one macOS native state to another (e.g. the macos-native-fullscreen command binds the window to
-                // the fullscreen container before the native state is detected). The window keeps its place
+                // From one macOS native state to another. The window keeps its place
                 bind(to: container, adaptiveWeight: adaptiveWeight, index: INDEX_BIND_LAST)
             case .floatingWindowsContainer, .macosPopupWindowsContainer, nil:
                 tilingSlot = nil

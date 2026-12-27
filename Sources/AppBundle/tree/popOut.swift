@@ -55,7 +55,7 @@ extension Window {
         if let frame = floatingFrameToApply?.rect ?? observedFrame { lastPoppedOutFrame = frame }
         floatingFrameToApply = nil
         switch origin {
-            case .floating(let frame?): setAxFrame(frame.topLeftCorner, frame.size)
+            case .floating(let frame?): placeFloating(frame.topLeftCorner, frame.size)
             case .floating(nil), nil: break // It stays where it is
             case .tile where workspace.isFloatingLayout: floatByWorkspaceLayout(on: workspace)
             case .tile: try await tileFloatingWindow(on: workspace)

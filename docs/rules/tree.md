@@ -17,8 +17,8 @@ paths:
   - Still open, loops that bind window by window without it: the windows of an app that is hidden or shown again (`normalizeLayoutReason`), the dialogs that go along with a
     window (`Window.takeAlong`), the pinned windows that go along to another workspace (`movePinnedWindowsToVisibleWorkspaces`).
 - What an app is asked for hasn't happened: the model follows what the app has done, not the request. Evidence: `close` forgot the window at once, and one whose app asked
-  "save the changes?" came back as a new window, without its tile and its pin (`CloseCommandTest.testAWindowWhoseAppAsksBackKeepsItsPlace`). Still open:
-  `macos-native-fullscreen` and `macos-native-minimize` put the window into the container of the state that they ask for.
+  "save the changes?" came back as a new window, without its tile and its pin (`CloseCommandTest.testAWindowWhoseAppAsksBackKeepsItsPlace`). The same
+  for `macos-native-fullscreen` and `macos-native-minimize`: a window that refused never got a tile again (`NativeStateCommandsTest.aWindowWhoseAppRefusesKeepsItsTile`).
 - A read-only command changes nothing, also not by asking: `Workspace.get(byName:)` makes the workspace. It's looked up with `Workspace.existing(byName:)`, and the target of
   the command with `resolveTargetOrReportError(…, isReadOnly:)` (`ReadOnlyCommandTest`). Still open: the session around it follows the focus of macOS first
   (`followTheFocusOfMacos`), outside of the queue. That can register a new window that has the focus, with its window rules, and moves the focus of MarSpace.

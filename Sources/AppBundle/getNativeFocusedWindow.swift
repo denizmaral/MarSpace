@@ -17,6 +17,10 @@ private func focusedApp(_ cm: CancellationMode) async throws -> (any AbstractApp
     }
 }
 
+/// Which app is in front, and which one was before
+@MainActor
+var frontmostHistory: FrontmostHistory { isUnitTest ? FrontmostHistory(pid: appForTests?.pid) : RunningApps.frontmostHistory }
+
 /// Now, not when the session began: the user may have chosen another app meanwhile. Asks nobody
 @MainActor
 func isInFront(_ app: any AbstractApp) -> Bool {
