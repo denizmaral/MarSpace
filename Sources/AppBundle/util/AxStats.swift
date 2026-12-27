@@ -92,12 +92,6 @@ enum AxStats {
         perfLogger.debug("batched read failed: \(attributes, privacy: .public) error=\(error.rawValue) values=\(values ?? 0)")
     }
 
-    /// Every answer that is read passes here
-    static func note<T>(_ answer: AxAnswer<T>) -> AxAnswer<T> {
-        if case .noAnswer = answer { record(.noAnswer) }
-        return answer
-    }
-
     /// A frame job fitted a window into its tile (see `TileFitting`), or placed a floating one by its size (see `FloatingFrame`): `asks` sizes after
     /// the first one, in `duration`
     static func recordSizeFitting(asks: Int, duration: Duration) {

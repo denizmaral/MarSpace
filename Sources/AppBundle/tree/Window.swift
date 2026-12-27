@@ -179,8 +179,19 @@ open class Window: TreeNode, Hashable {
     /// See ``AbstractApp/title(of:_:)``
     @MainActor final func getTitle(_ cm: CancellationMode) async throws -> String { try await app.title(of: windowId, cm) ?? "" }
 
-    func isMacosFullscreen(_ cm: CancellationMode) async throws -> Bool { false }
+    @MainActor func isMacosFullscreen(_ cm: CancellationMode) async throws -> Bool { false }
     @MainActor func getMacosWindowNativeState(_ cm: CancellationMode) async throws -> MacosWindowNativeState { die("Not implemented") }
+
+    /// The native state that the window is in for MarSpace: the container that it's in. What `getMacosWindowNativeState`
+    /// answers while the app doesn't, so that nothing changes until it does
+    @MainActor
+    final var nativeStateAsKnown: MacosWindowNativeState {
+        switch parent {
+            case is MacosFullscreenWindowsContainer: .nativeFullscreen
+            case is MacosMinimizedWindowsContainer: .nativeMinimized
+            default: .normal
+        }
+    }
 
     var isHiddenInCorner: Bool { placeBeforeCorner != nil }
 

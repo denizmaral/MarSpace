@@ -19,6 +19,10 @@ paths:
 - What an app is asked for hasn't happened: the model follows what the app has done, not the request. Evidence: `close` forgot the window at once, and one whose app asked
   "save the changes?" came back as a new window, without its tile and its pin (`CloseCommandTest.testAWindowWhoseAppAsksBackKeepsItsPlace`). The same
   for `macos-native-fullscreen` and `macos-native-minimize`: a window that refused never got a tile again (`NativeStateCommandsTest.aWindowWhoseAppRefusesKeepsItsTile`).
+- An error of the accessibility API is no empty answer. `AxAnswer` tells them apart, and `get(_:)` is only for a question where "I don't know" and "there is none" lead to the
+  same. Else MarSpace goes on with what it knows, and asks again. A job that draws a conclusion from many attributes runs in `NoAnswers.none(in:)`. Evidence: an app that
+  wasn't reached for a moment listed no windows, so all of them were closed, and a new window was a popup or a tile by what was missing
+  (`NativeWindowsTest.testAnAppThatIsNotReachedKeepsItsWindows`, `AxWindowKindTest.testWithoutAnAnswerAWindowIsNotTakenForSomethingElse`).
 - A read-only command changes nothing, also not by asking: `Workspace.get(byName:)` makes the workspace. It's looked up with `Workspace.existing(byName:)`, and the target of
   the command with `resolveTargetOrReportError(…, isReadOnly:)` (`ReadOnlyCommandTest`). Still open: the session around it follows the focus of macOS first
   (`followTheFocusOfMacos`), outside of the queue. That can register a new window that has the focus, with its window rules, and moves the focus of MarSpace.

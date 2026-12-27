@@ -1,5 +1,6 @@
 @testable import AppBundle
 import AppKit
+import Common
 import Testing
 
 /// Several attributes in one round trip to the app (see `AxUiElementMock.askAll(_:_:)`)
@@ -76,7 +77,7 @@ struct BatchedAxReadTest {
     @Test func testEveryReadWithoutAnAnswerIsCounted() {
         let cost = SessionAxCost(.sidewaysSwipe)
         AxStats.$session.withValue(cost) {
-            let hung = SilentAxElement(noAnswer: .notReached)
+            let hung = FailingAxElement(error: .cannotComplete)
             assertEquals(hung.get(Ax.titleAttr), nil)
             assertEquals(axRect(of: hung), nil)
             assertEquals(hung.containingNativeWindowId(), nil)
@@ -109,10 +110,32 @@ struct BatchedAxReadTest {
     /// The native state is fullscreen and minimized in one round trip
     @Test func testTheNativeStateIsOneRoundTrip() {
         let fullscreen = CountingAxElement(["AXFullScreen": true, kAXMinimizedAttribute: false])
-        assertEquals(nativeState(of: fullscreen), .nativeFullscreen)
+        assertEquals(nativeState(of: fullscreen).value, .nativeFullscreen)
         assertEquals(fullscreen.roundTrips, 1)
-        assertEquals(nativeState(of: CountingAxElement([kAXMinimizedAttribute: true])), .nativeMinimized)
-        assertEquals(nativeState(of: CountingAxElement([:])), .normal)
+        assertEquals(nativeState(of: CountingAxElement([kAXMinimizedAttribute: true])).value, .nativeMinimized)
+        assertEquals(nativeState(of: CountingAxElement([:])).value, .normal)
+    }
+
+    /// It was "normal": the window would have left the Dock or macOS fullscreen. A frame of an app that isn't reached isn't known either
+    @Test func testWithoutAnAnswerNoNativeStateIsKnown() {
+        let hung = FailingAxElement(error: .cannotComplete)
+        #expect(throws: NoAnswer.notReached) { if case .noAnswer(let reason) = nativeState(of: hung) { throw reason } }
+        #expect(throws: NoAnswer.notReached) { if case .noAnswer(let reason) = readAxRect(of: hung) { throw reason } }
+    }
+
+    /// What a closed window says was measured on macOS 27.2 on 2026-12-27: `illegalArgument`. An app that isn't reached hasn't closed its windows
+    @Test(arguments: [(AXError.cannotComplete, true), (.apiDisabled, true), (.illegalArgument, false), (.invalidUIElement, false), (.success, false)])
+    func testAWindowExistsUntilItsAppSaysOtherwise(_ error: AXError, _ exists: Bool) {
+        assertEquals(FailingAxElement(error: error).isStillAWindow, exists)
+    }
+
+    /// The window ids are asked for by the getter of the attribute: nobody sees that one was missing
+    @Test func testAListWithAWindowWithoutAnAnswerIsNoList() {
+        var app: [String: Json] = [kAXFocusedWindowAttribute: .object(["Aero.windowId_native": .int(7)])]
+        #expect(throws: Never.self) { assertEquals(try NoAnswers.none { app.get(Ax.focusedWindowAttr)?.windowId }.get(), 7) }
+        app = [kAXFocusedWindowAttribute: .object(["Aero.windowId_native": .noAnswer])]
+        #expect(throws: NoAnswer.notReached) { try NoAnswers.none { app.get(Ax.focusedWindowAttr)?.windowId }.get() }
+        assertEquals(app.get(Ax.focusedWindowAttr)?.windowId, nil) // Outside of such a job, as before
     }
 }
 
@@ -146,12 +169,12 @@ private final class CountingAxElement: AxUiElementMock {
     func actionNames() -> [String] { [] }
 }
 
-/// An app that isn't reached
-struct SilentAxElement: AxUiElementMock {
-    let noAnswer: NoAnswer
+/// Every question to it ends with the error
+private struct FailingAxElement: AxUiElementMock {
+    let error: AXError
 
-    func ask<Attr: ReadableAttr>(_ attr: Attr) -> AxAnswer<Attr.T> { .noAnswer(noAnswer) }
-    func askAll<First: ReadableAttr, each Rest: ReadableAttr>(_ first: First, _ rest: repeat each Rest) -> AxAnswer<(First.T?, repeat (each Rest).T?)> { .noAnswer(noAnswer) }
-    func askWindowId() -> AxAnswer<CGWindowID> { .noAnswer(noAnswer) }
+    func ask<Attr: ReadableAttr>(_ attr: Attr) -> AxAnswer<Attr.T> { AxAnswer(error) { nil } }
+    func askAll<First: ReadableAttr, each Rest: ReadableAttr>(_ first: First, _ rest: repeat each Rest) -> AxAnswer<(First.T?, repeat (each Rest).T?)> { AxAnswer(error) { nil } }
+    func askWindowId() -> AxAnswer<CGWindowID> { AxAnswer(error) { nil } }
     func actionNames() -> [String] { [] }
 }

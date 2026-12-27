@@ -30,11 +30,12 @@ final class MacWindow: Window {
         // subrole of a window of a hidden app or a minimized window is AXDialog, e.g. when AeroSpace restarts)
         let wasTiling = previousPlacement?.isFloating == false
         let asked = try await macApp.askNewWindow(windowId, macApp.getWindowLevel(windowId, .cancellable), .cancellable)
-        let dialogLink = wasTiling ? nil : asked.dialogLink
+        let dialogLink = wasTiling ? nil : asked?.dialogLink
         let workspace = workspaceOfNewWindow(previous: previousPlacement?.workspace, link: dialogLink) {
-            isStartup ? (rect?.center.monitorApproximation ?? mainMonitorInfo).visibleWorkspace : globalFocus.workspace
+            isStartup ? ((rect ?? macApp.rectOfWindowServer(windowId))?.center.monitorApproximation ?? mainMonitorInfo).visibleWorkspace : globalFocus.workspace
         }
-        let data = unbindAndGetBindingDataForNewWindow(asked.type, workspace, window: nil, wasTiling: wasTiling)
+        let type = typeOfNewWindow(asked, wasFloating: previousPlacement?.isFloating)
+        let data = unbindAndGetBindingDataForNewWindow(type, workspace, window: nil, wasTiling: wasTiling)
 
         // atomic synchronous section
         if let existing = allWindowsMap[windowId] { return existing }
@@ -122,18 +123,7 @@ final class MacWindow: Window {
         return true
     }
 
-    /// The native state that the window is in for MarSpace: the container that it's in. What `getMacosWindowNativeState`
-    /// answers while the app doesn't, so that nothing changes until it does
-    @MainActor
-    var nativeStateAsKnown: MacosWindowNativeState {
-        switch parent {
-            case is MacosFullscreenWindowsContainer: .nativeFullscreen
-            case is MacosMinimizedWindowsContainer: .nativeMinimized
-            default: .normal
-        }
-    }
-
-    override func isMacosFullscreen(_ cm: CancellationMode) async throws -> Bool { try await macApp.isMacosNativeFullscreen(windowId, cm) == true }
+    @MainActor override func isMacosFullscreen(_ cm: CancellationMode) async throws -> Bool { try await macApp.isMacosNativeFullscreen(windowId, cm) == true }
     @MainActor override func getMacosWindowNativeState(_ cm: CancellationMode) async throws -> MacosWindowNativeState {
         try await macApp.getMacosWindowNativeState(windowId, cm) ?? .normal
     }
@@ -197,7 +187,9 @@ extension Window {
             data = unbindAndGetBindingDataForNewTilingWindow(workspace, window: self)
         } else {
             let (macApp, level) = (asMacWindow().macApp, try await asMacWindow().getWindowLevel(cm))
-            data = unbindAndGetBindingDataForNewWindow(try await macApp.getAxUiElementWindowType(windowId, level, cm), workspace, window: self)
+            let type = try await macApp.getAxUiElementWindowType(windowId, level, cm)
+            if type == nil { schedulePopupRecheck() }
+            data = unbindAndGetBindingDataForNewWindow(type ?? .popup, workspace, window: self)
         }
         bind(to: data.parent, adaptiveWeight: data.adaptiveWeight, index: data.index)
         return captureDwindleSplit()
@@ -209,6 +201,34 @@ extension Window {
         let data = unbindAndGetBindingDataForNewTilingWindow(workspace, window: self)
         bind(to: data.parent, adaptiveWeight: data.adaptiveWeight, index: data.index)
         applyDwindleSplit(captureDwindleSplit())
+    }
+}
+
+/// What an app says a window is
+struct RecognizedWindow {
+    let type: AxUiElementWindowType
+    /// Only of a dialog
+    let dialogLink: DialogLink?
+}
+
+/// - Parameter answer: nil: the app didn't answer. A popup then, for now: MarSpace leaves it alone, and it's asked again (``schedulePopupRecheck()``, and by every session of its
+///   app). What is missing without an answer would make it a window or a popup by chance, for good
+/// - Parameter wasFloating: in the previous run of MarSpace. nil: it wasn't there. It's where it was, there is nothing to find out
+func typeOfNewWindow(_ answer: RecognizedWindow?, wasFloating: Bool?) -> AxUiElementWindowType {
+    answer?.type ?? wasFloating.map { $0 ? .dialog : .window } ?? .popup
+}
+
+extension Window {
+    /// A popup turned out to be a window (its app hadn't finished it, or didn't answer): it goes where a new one goes
+    @MainActor
+    func placeAsNewWindow(_ recognized: RecognizedWindow) async {
+        let workspace = workspaceOfNewWindow(previous: nil, link: recognized.dialogLink) { globalFocus.workspace }
+        let data = unbindAndGetBindingDataForNewWindow(recognized.type, workspace, window: self)
+        bind(to: data.parent, adaptiveWeight: data.adaptiveWeight, index: data.index)
+        let dwindleSplit = captureDwindleSplit()
+        registerDialogLink(recognized.dialogLink, isPlaceKnown: false)
+        await runWindowRules(thenSplitting: dwindleSplit)
+        goToIfItOpenedOnAHiddenWorkspace(isPlaceKnown: false)
     }
 }
 
