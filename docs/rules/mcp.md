@@ -26,6 +26,7 @@ paths:
   - a series of calls: `marspace mcp` and the app together no more than the same commands from a script;
   - every other command of `marspace`: no more than before the branch, beyond what two series of the same client differ by (`spread` in `AgentCostTest`). It's one program: each symbol that `Mcp` or
     `Cli` imports from a library is looked up at every start of every command, about 15,000 instructions each (`dyld_info -imports`). Code of our own costs next to nothing. What a branch may cost all
-    the same is the owner's decision. The one for the server (`acceptedForTheServer`) holds only against a `marspace` without `mcp`, so not for the next branch.
+    the same is the owner's decision. The one for the server (`acceptedForTheServer`, 2026-12-27) is 1.7 %, for `workspace --help` only: +1.7 % in release builds, +1.30 to +1.36 % in four runs of the
+    script. It holds only against a `marspace` without `mcp`, so not for the next branch.
 - An error keeps its reason on its way to the agent and to the log, and the switch over it has no `default`. Evidence: "the socket belongs to another user" and "the versions don't
   fit" both came out as "isn't running" (`AppLinkTest`). `marspace mcp` runs for days: think of the MarSpace that was updated meanwhile, and answers what this one doesn't know.
