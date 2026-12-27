@@ -116,9 +116,9 @@ final class MacWindow: Window {
             return false
         }
         if !skipClosedWindowsCache { cacheClosedWindowIfNeeded() }
-        let parent = unbindAsClosed().parent
+        let left = WindowThatLeft(id: windowId, pid: app.pid, parent: unbindAsClosed().parent)
         moveFocusAfterItsWindowLeft(
-            parent, app.pid, isAppRunning: RunningApps.isRunning(pid: app.pid) && isProcessAlive(app.pid), frontmost: frontmostHistory, nativeFocus,
+            left, isAppRunning: RunningApps.isRunning(pid: app.pid) && isProcessAlive(app.pid), frontmost: frontmostHistory, nativeFocus,
         )
         return true
     }

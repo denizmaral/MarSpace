@@ -81,7 +81,7 @@ import AppKit
 
 @MainActor private func _normalizeLayoutReason(workspace: Workspace, windows: [Window], missed: MissedChanges, _ nativeFocus: NativeFocus) async throws {
     let states = try await windows.mapConcurrently { try await $0.getMacosWindowNativeState(.cancellable) }
-    var minimized: [(parent: NonLeafTreeNodeObject, pid: pid_t)] = []
+    var minimized: [WindowThatLeft] = []
     for (window, state) in zip(windows, states) {
         let isMacosFullscreen = state == .nativeFullscreen
         let isMacosMinimized = state == .nativeMinimized
@@ -115,7 +115,7 @@ import AppKit
                     case isMacosFullscreen:
                         window.enterMacosNativeState(workspace.macOsNativeFullscreenWindowsContainer, prevParentKind: parent.kind, adaptiveWeight: WEIGHT_DOESNT_MATTER)
                     case isMacosMinimized:
-                        if let parent = window.parent { minimized.append((parent, window.app.pid)) }
+                        if let parent = window.parent { minimized.append(WindowThatLeft(id: window.windowId, pid: window.app.pid, parent: parent)) }
                         window.enterMacosNativeState(macosMinimizedWindowsContainer, prevParentKind: parent.kind, adaptiveWeight: 1)
                     case isMacosWindowOfHiddenApp:
                         window.enterMacosNativeState(workspace.macOsNativeHiddenAppsWindowsContainer, prevParentKind: parent.kind, adaptiveWeight: WEIGHT_DOESNT_MATTER)
@@ -127,11 +127,8 @@ import AppKit
                 }
         }
     }
-    // Once all of them are in the Dock: the next window that gets the focus isn't one of them. The windows are of one workspace
-    let frontmost = frontmostHistory
-    if let (parent, pid) = minimized.first(where: { $0.pid == frontmost.pid }) ?? minimized.first {
-        moveFocusAfterItsWindowLeft(parent, pid, isAppRunning: true, frontmost: frontmost, nativeFocus)
-    }
+    // Once all of them are in the Dock: the next window that gets the focus isn't one of them
+    for left in minimized { moveFocusAfterItsWindowLeft(left, isAppRunning: true, frontmost: frontmostHistory, nativeFocus) }
 }
 
 @MainActor func exitMacOsNativeUnconventionalState(

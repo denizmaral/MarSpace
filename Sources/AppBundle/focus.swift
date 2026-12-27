@@ -158,14 +158,18 @@ extension Window {
 /// macOS moved the focus since the last check (``checkOnFocusChangedCallbacks_nonCancellable()``), not a command of MarSpace
 @MainActor private var hasMacOsMovedTheFocus = false
 
-// Used by workspace-back-and-forth
-@MainActor var _prevFocusedWorkspaceName: String? = nil {
-    didSet {
-        prevFocusedWorkspaceDate = .now
-    }
+/// The focus went from this workspace to another one
+struct WorkspaceThatLostTheFocus {
+    let name: String
+    /// The window that had the focus there
+    let windowId: OpaqueWindowId?
+    /// macOS took the focus away (an app, or a click), not a command of MarSpace
+    let isByMacOs: Bool
+    let at: ContinuousClock.Instant
 }
-@MainActor var prevFocusedWorkspaceDate: Date = .distantPast
-@MainActor var prevFocusedWorkspace: Workspace? { _prevFocusedWorkspaceName.map { Workspace.get(byName: $0) } }
+@MainActor var lastWorkspaceThatLostTheFocus: WorkspaceThatLostTheFocus? = nil
+// Used by workspace-back-and-forth
+@MainActor var prevFocusedWorkspace: Workspace? { lastWorkspaceThatLostTheFocus.map { Workspace.get(byName: $0.name) } }
 
 // Used by focus-back-and-forth
 @MainActor private var _prevFocus: FrozenFocus? = nil
@@ -193,7 +197,9 @@ extension Window {
         if !isOfTheMouse || isFocusMovedByMacOs { theUserDidMoreThanMovingTheMouse() }
     }
     if frozenFocus.workspaceName != _lastKnownFocus.workspaceName {
-        _prevFocusedWorkspaceName = _lastKnownFocus.workspaceName
+        lastWorkspaceThatLostTheFocus = WorkspaceThatLostTheFocus(
+            name: _lastKnownFocus.workspaceName, windowId: _lastKnownFocus.windowId, isByMacOs: isFocusMovedByMacOs, at: .now,
+        )
         hasFocusedWorkspaceChanged = true
         let isWindowComingBack = focus.windowOrNil?.lifeStatus == .onHiddenSpace && focus.workspace.workspaceMonitorInfo.desktop == .withoutItsWindows
         let isBackFromAnotherSpace = wasLastKnownFocusInMacosFullscreen || isWindowComingBack
@@ -222,8 +228,8 @@ extension Window {
     if hasFocusChanged {
         _ = await onFocusChanged(.defaultEnv, CmdIoImpl.emptyStdinIgnoringOut, focus)
     }
-    if let _prevFocusedWorkspaceName, hasFocusedWorkspaceChanged {
-        onWorkspaceChanged(_prevFocusedWorkspaceName, frozenFocus.workspaceName)
+    if let left = lastWorkspaceThatLostTheFocus, hasFocusedWorkspaceChanged {
+        onWorkspaceChanged(left.name, frozenFocus.workspaceName)
     }
     if hasFocusedMonitorChanged {
         _ = await onFocusedMonitorChanged(.defaultEnv, CmdIoImpl.emptyStdinIgnoringOut, focus)

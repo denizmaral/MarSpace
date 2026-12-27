@@ -326,6 +326,36 @@ struct NativeStateCommandsTest {
         #expect(TestApp.shared.focusedWindow === globalFocus.windowOrNil)
     }
 
+    /// They left the workspace within the half second that macOS takes, for a window of the same app: it pulled them back
+    @Test func theUserStaysOnTheWorkspaceThatTheyWentToMeanwhile() async throws {
+        let window = try await threeTiles()
+        let other = TestWindow.new(id: 4, parent: Workspace.get(byName: "other").rootTilingContainer)
+        window.nativeStateForTest = .later
+        try await run("macos-native-minimize")
+        try await run("workspace other")
+        assertEquals(globalFocus.windowOrNil, other)
+
+        window.isMacosMinimizedForTest = true
+        window.isNativeStateCheckRequested = true // `refreshObs`
+        try await session()
+        #expect(window.parent === macosMinimizedWindowsContainer)
+        assertEquals(globalFocus.windowOrNil, other)
+        #expect(TestApp.shared.focusedWindow === other)
+    }
+
+    /// An app opens with three windows, and one of them is in the Dock already: it never had the focus
+    @Test func aWindowThatIsFoundInTheDockMovesNoFocus() async throws {
+        let focused = TestWindow.new(id: 1, parent: root)
+        focused.landNativeFocusForTest()
+        try await session {
+            TestWindow.new(id: 2, parent: root).markAsMostRecentChild() // Like a new window
+            TestWindow.new(id: 3, parent: root).isMacosMinimizedForTest = true
+        }
+        assertEquals(macosMinimizedWindowsContainer.children.count, 1)
+        assertEquals(globalFocus.windowOrNil, focused)
+        #expect(TestApp.shared.focusedWindow === focused)
+    }
+
     /// The one that macOS chose
     @Test func theNextWindowOfTheAppOnTheWorkspaceGetsTheFocus() async throws {
         let window = try await threeTiles()

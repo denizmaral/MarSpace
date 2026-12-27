@@ -12,14 +12,19 @@ struct FocusAfterCloseTest {
     private let testAppPid: pid_t = 0
     private let otherAppPid: pid_t = 1
 
-    /// a: the last window, the window that closes. b: the window of the app that got the focus right before
-    private func setUpTheSwitchToB() async -> (last: TestWindow, closing: TestWindow, focused: TestWindow) {
+    private func close(_ window: Window, of pid: pid_t) -> WindowThatLeft {
+        WindowThatLeft(id: window.windowId, pid: pid, parent: window.unbindAsClosed().parent)
+    }
+
+    /// a: the last window, the window that closes. b: the window that macOS, or a command, gave the focus right before
+    private func setUpTheSwitchToB(byMacOs: Bool = true) async -> (last: TestWindow, closing: TestWindow, focused: TestWindow) {
         let last = TestWindow.new(id: 1, parent: Workspace.get(byName: "a").rootTilingContainer)
         let closing = TestWindow.new(id: 2, parent: Workspace.get(byName: "a").rootTilingContainer)
         let focused = TestWindow.new(id: 3, parent: Workspace.get(byName: "b").rootTilingContainer)
         assertEquals(last.focusWindow(), true)
         assertEquals(closing.focusWindow(), true)
         await checkOnFocusChangedCallbacks_nonCancellable() // What a session does: the focused workspace is known
+        if byMacOs { countFocusChangeByMacOs() } // Like `updateFocusCache`
         assertEquals(focused.focusWindow(), true) // The focus moved to b just now
         await checkOnFocusChangedCallbacks_nonCancellable()
         return (last, closing, focused)
@@ -29,8 +34,7 @@ struct FocusAfterCloseTest {
     /// activated the browser and closed its window): the focus stays. MarSpace went back and activated Finder there
     @Test func testTheFocusStaysWhenAnotherAppWasActivatedAndTheAppOfTheClosedWindowRunsOn() async {
         let (_, closing, focused) = await setUpTheSwitchToB()
-        let parent = closing.unbindAsClosed().parent
-        moveFocusAfterItsWindowLeft(parent, otherAppPid, isAppRunning: true, frontmost: activated(testAppPid, after: otherAppPid), .window(focused))
+        moveFocusAfterItsWindowLeft(close(closing, of: otherAppPid), isAppRunning: true, frontmost: activated(testAppPid, after: otherAppPid), .window(focused))
         assertEquals(globalFocus.windowOrNil, focused)
         assertEquals(TestApp.shared.focusedWindow, nil) // Nothing activated
     }
@@ -39,8 +43,7 @@ struct FocusAfterCloseTest {
     /// closed window. AeroSpace issue #1089
     @Test func testTheFocusGoesBackWhenTheAppOfTheClosedWindowQuit() async {
         let (last, closing, focused) = await setUpTheSwitchToB()
-        let parent = closing.unbindAsClosed().parent
-        moveFocusAfterItsWindowLeft(parent, otherAppPid, isAppRunning: false, frontmost: activated(testAppPid, after: otherAppPid), .window(focused))
+        moveFocusAfterItsWindowLeft(close(closing, of: otherAppPid), isAppRunning: false, frontmost: activated(testAppPid, after: otherAppPid), .window(focused))
         assertEquals(globalFocus.windowOrNil, last)
         assertEquals(TestApp.shared.focusedWindow, last)
     }
@@ -49,18 +52,48 @@ struct FocusAfterCloseTest {
     @Test func testTheFocusGoesBackWhenMacosFocusedTheNextWindowOfTheApp() async {
         let (last, closing, focused) = await setUpTheSwitchToB()
         focused.landNativeFocusForTest()
-        let parent = closing.unbindAsClosed().parent
-        moveFocusAfterItsWindowLeft(parent, testAppPid, isAppRunning: true, frontmost: FrontmostHistory(pid: testAppPid), .window(focused))
+        moveFocusAfterItsWindowLeft(close(closing, of: testAppPid), isAppRunning: true, frontmost: FrontmostHistory(pid: testAppPid), .window(focused))
         assertEquals(globalFocus.windowOrNil, last)
         assertEquals(TestApp.shared.focusedWindow, last)
     }
 
-    @Test func testAWindowOfAWorkspaceLeftLongerAgoChangesNothing() async {
+    @Test func testAWindowOfAWorkspaceLeftLongerAgoChangesNothing() async throws {
         let (_, closing, focused) = await setUpTheSwitchToB()
-        prevFocusedWorkspaceDate = .now - 2
-        let parent = closing.unbindAsClosed().parent
-        moveFocusAfterItsWindowLeft(parent, otherAppPid, isAppRunning: false, frontmost: activated(testAppPid, after: otherAppPid), .window(focused))
+        let left = try #require(lastWorkspaceThatLostTheFocus)
+        lastWorkspaceThatLostTheFocus = WorkspaceThatLostTheFocus(name: left.name, windowId: left.windowId, isByMacOs: true, at: .now - .seconds(2))
+        moveFocusAfterItsWindowLeft(close(closing, of: otherAppPid), isAppRunning: false, frontmost: activated(testAppPid, after: otherAppPid), .window(focused))
         assertEquals(globalFocus.windowOrNil, focused)
+    }
+
+    /// The window asked back before it closed, and the user went on to another workspace with a command: they stay there
+    @Test func testTheFocusStaysWhenTheUserWentToTheOtherWorkspace() async {
+        let (_, closing, focused) = await setUpTheSwitchToB(byMacOs: false)
+        focused.landNativeFocusForTest()
+        moveFocusAfterItsWindowLeft(close(closing, of: testAppPid), isAppRunning: true, frontmost: FrontmostHistory(pid: testAppPid), .window(focused))
+        assertEquals(globalFocus.windowOrNil, focused)
+        assertEquals(TestApp.shared.focusedWindow, focused)
+    }
+
+    /// macOS moved the focus to b for another reason: the window that closes hadn't the focus
+    @Test func testTheFocusStaysWhenAWindowClosesThatDidntHaveIt() async {
+        let (last, _, focused) = await setUpTheSwitchToB()
+        focused.landNativeFocusForTest()
+        moveFocusAfterItsWindowLeft(close(last, of: testAppPid), isAppRunning: true, frontmost: FrontmostHistory(pid: testAppPid), .window(focused))
+        assertEquals(globalFocus.windowOrNil, focused)
+        assertEquals(TestApp.shared.focusedWindow, focused)
+    }
+
+    /// Another window of the same app closes, and a newer one was only bound: it's the last one of the workspace, but nobody focused it
+    @Test func testAWindowThatClosesBehindTheFocusedOneChangesNothing() {
+        let root = Workspace.get(byName: "a").rootTilingContainer
+        let focused = TestWindow.new(id: 1, parent: root)
+        assertEquals(focused.focusWindow(), true)
+        focused.landNativeFocusForTest()
+        let closing = TestWindow.new(id: 2, parent: root)
+        TestWindow.new(id: 3, parent: root).markAsMostRecentChild() // Like a new window
+        moveFocusAfterItsWindowLeft(close(closing, of: testAppPid), isAppRunning: true, frontmost: FrontmostHistory(pid: testAppPid), .window(focused))
+        assertEquals(globalFocus.windowOrNil, focused)
+        assertEquals(TestApp.shared.focusedWindow, focused)
     }
 
     /// The app is left active without a window: macOS gets the next window of the workspace. AeroSpace issue #65
@@ -69,8 +102,7 @@ struct FocusAfterCloseTest {
         let closing = TestWindow.new(id: 2, parent: Workspace.get(byName: "a").rootTilingContainer)
         assertEquals(next.focusWindow(), true)
         assertEquals(closing.focusWindow(), true)
-        let parent = closing.unbindAsClosed().parent
-        moveFocusAfterItsWindowLeft(parent, otherAppPid, isAppRunning: true, frontmost: FrontmostHistory(pid: otherAppPid), .noWindow)
+        moveFocusAfterItsWindowLeft(close(closing, of: otherAppPid), isAppRunning: true, frontmost: FrontmostHistory(pid: otherAppPid), .noWindow)
         assertEquals(globalFocus.windowOrNil, next)
         assertEquals(TestApp.shared.focusedWindow, next)
     }
@@ -85,8 +117,7 @@ struct FocusAfterCloseTest {
         let closing = TestWindow.new(id: 4, parent: workspace.floatingWindowsContainer)
         assertEquals(last.focusWindow(), true)
         assertEquals(closing.focusWindow(), true)
-        let parent = closing.unbindAsClosed().parent
-        moveFocusAfterItsWindowLeft(parent, otherAppPid, isAppRunning: true, frontmost: FrontmostHistory(pid: otherAppPid), .noWindow)
+        moveFocusAfterItsWindowLeft(close(closing, of: otherAppPid), isAppRunning: true, frontmost: FrontmostHistory(pid: otherAppPid), .noWindow)
         assertEquals(globalFocus.windowOrNil, last)
         assertEquals(TestApp.shared.focusedWindow, last)
     }
@@ -112,8 +143,7 @@ struct FocusAfterCloseTest {
         let closing = TestWindow.new(id: 2, parent: Workspace.get(byName: "a").rootTilingContainer)
         assertEquals(next.focusWindow(), true)
         assertEquals(closing.focusWindow(), true)
-        let parent = closing.unbindAsClosed().parent
-        moveFocusAfterItsWindowLeft(parent, otherAppPid, isAppRunning: true, frontmost: activated(2, after: otherAppPid), .noWindow)
+        moveFocusAfterItsWindowLeft(close(closing, of: otherAppPid), isAppRunning: true, frontmost: activated(2, after: otherAppPid), .noWindow)
         assertEquals(TestApp.shared.focusedWindow, nil)
     }
 
@@ -124,8 +154,7 @@ struct FocusAfterCloseTest {
         let closing = TestWindow.new(id: 2, parent: Workspace.get(byName: "a").rootTilingContainer)
         assertEquals(next.focusWindow(), true)
         assertEquals(closing.focusWindow(), true)
-        let parent = closing.unbindAsClosed().parent
-        moveFocusAfterItsWindowLeft(parent, otherAppPid, isAppRunning: false, frontmost: activated(5, after: otherAppPid, secondsAgo: 7), .noWindow)
+        moveFocusAfterItsWindowLeft(close(closing, of: otherAppPid), isAppRunning: false, frontmost: activated(5, after: otherAppPid, secondsAgo: 7), .noWindow)
         assertEquals(TestApp.shared.focusedWindow, nil)
     }
 
@@ -135,8 +164,7 @@ struct FocusAfterCloseTest {
         let closing = TestWindow.new(id: 2, parent: Workspace.get(byName: "a").rootTilingContainer)
         assertEquals(next.focusWindow(), true)
         assertEquals(closing.focusWindow(), true)
-        let parent = closing.unbindAsClosed().parent
-        moveFocusAfterItsWindowLeft(parent, otherAppPid, isAppRunning: false, frontmost: activated(5, after: otherAppPid), .noWindow)
+        moveFocusAfterItsWindowLeft(close(closing, of: otherAppPid), isAppRunning: false, frontmost: activated(5, after: otherAppPid), .noWindow)
         assertEquals(TestApp.shared.focusedWindow, next)
     }
 
