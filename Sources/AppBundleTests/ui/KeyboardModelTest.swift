@@ -1,4 +1,5 @@
 @testable import AppBundle
+import AppKit
 import Common
 import Foundation
 import HotKey
@@ -225,6 +226,22 @@ final class KeyboardModelTest {
             assertEquals(model.recording, nil)
             assertEquals(pauses, [true, false])
         }
+    }
+
+    /// The keys of the whole app went to it: AppKit asks the monitors in any order, and each of them keeps the key
+    @Test func testARecordingEndsWithItsModel() throws {
+        for _ in 1 ... 20 { // Any of them would be asked before the one below, all but surely
+            recorder.pauses = []
+            KeyboardModel(store: store, pauseHotkeys: { [recorder] in recorder.pauses.append($0) }).record(.look)
+            assertEquals(pauses, [true, false])
+        }
+        model.record(.look)
+        NSApplication.shared.sendEvent(try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [.control, .option], timestamp: 0, windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "",
+            isARepeat: false, keyCode: UInt16(Key.a.carbonKeyCode),
+        )))
+        assertEquals(model.open, .chord(a))
+        model.stopRecording()
     }
 
     // MARK: Modes
