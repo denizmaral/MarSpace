@@ -40,13 +40,16 @@ A crash runs no code of MarSpace anymore: the windows of the workspaces that are
   the job of launchd, so it wouldn't be watched. And launchd never gives up, nor says anything.
 - **No signal handler in MarSpace:** it would run in the process that has just broken.
 - **What a crash is, the kernel says** (`ProcessEnd.of`, `NOTE_EXITSTATUS`): one of the signals for which sigaction(2) says "create core image", without SIGQUIT. Everything else leaves MarSpace closed, also `kill -9` and "Force Quit".
+- **Not to know isn't an end** (`ProcessEnd.Answer`). If the kernel refuses the question, or MarSpace had already ended, the watching process says so in the log at once and ends: it can't do its job. The updater's helper asks the
+  same question, and has to open MarSpace in any case. It looks every 100 ms then whether MarSpace is still its parent: a new one that comes too early is refused by the lock, and none would be left.
 - **A quit ends the watching process as its first step**, by a signal. A message could fail, and be the reason that the windows don't come back. With an update it ends last, once the process of the updater has started.
 - **The third crash within ten minutes is the last** (`CrashRecord`). The numbers are a choice, not measured. The known crashes had a trigger that can still be there after the restart (the mouse over a button) or come
   now and then (an app quits). The crashes are recorded before MarSpace is opened. If that fails, there is no restart, since nothing would end the restarts.
-- **When it gives up, it asks:** an alert with "Start MarSpace". Also if macOS doesn't open MarSpace. Not if the app is gone.
+- **When it gives up, it asks:** an alert with "Start MarSpace". Also if macOS doesn't open MarSpace. Not if the app is gone. If macOS refuses after the click too, a last alert says it, without the button.
+- **The record** is `<app id>.crashes.json` in the folder of the settings: the debug app has the same folder, isn't watched, and finds no record of its own.
 - **After the restart** a line in the log (category `crash`) says the signal and how long the user was without MarSpace. A notification tells it, but only if notifications are allowed already.
-- **Each outcome is in the log** (category `crash`): how MarSpace ended, that macOS was asked to open it and how long that took, what the user answered, and as an error everything that kept MarSpace closed or the crash
-  unnoticed. `/usr/bin/log show --last 30m --predicate 'subsystem == "<app id>" AND category == "crash"'` shows them.
+- **Each outcome is in the log** (category `crash`): how MarSpace ended, that macOS was asked to open it and how long that took, what the user answered, and as an error everything that kept MarSpace closed. The end of
+  the watching process is there when it happens: as a notice after SIGTERM (a quit, `killall MarSpace`), otherwise as an error, since a crash after it goes unnoticed. `/usr/bin/log show --last 30m --predicate 'subsystem == "<app id>" AND category == "crash"'` shows them.
 - **It costs** 2.5 MB of memory and no CPU time while it sleeps, and 0.4 ms at the start (3.3 ms at most, 30 starts; both of a debug build, 2026-12-27).
 
 Decided by the owner (2026-12-27): closed after "Force Quit", the numbers, the notification only if allowed, and no switch for all this in the settings.
@@ -80,4 +83,4 @@ Later, each when it comes anyway:
 | 8 | 30 | An update, together with the live checks of the updater | MarSpace comes back once, as the new version, and `pgrep` shows two numbers |
 | 9 | 10 | After a day | `footprint $(pgrep -n -x MarSpace)` and the CPU time of that process in `ps`. The user sees nothing |
 
-After each one the log has the outcome and the times (categories `start` and `crash`).
+After each one the log has the outcome and the times (categories `start` and `crash`). An error is expected there only for the crashes of 4, 5 and 7.

@@ -40,6 +40,8 @@ enum SingleJob: Equatable {
 /// A job for a process that outlives MarSpace, in one argument. It runs the code of the version that asks for it: this isn't frozen
 protocol JobRequest: Codable {
     static var flag: String { get }
+    /// The MarSpace that asks for it
+    var parent: pid_t { get }
 }
 
 extension JobRequest {
@@ -48,11 +50,13 @@ extension JobRequest {
         self = request
     }
 
-    func start(from app: URL) throws -> Process {
+    /// Once MarSpace has ended, launchd is the parent, and the number of MarSpace can be that of another process
+    var isParentRunning: Bool { getppid() == parent }
+
+    /// It isn't started yet
+    func process(from app: URL) throws -> Process {
         guard let executable = Bundle.main.executableURL else { throw CocoaError(.executableNotLoadable) }
-        let process = try process(app.appending(path: "Contents/MacOS/\(executable.lastPathComponent)"))
-        try process.run()
-        return process
+        return try process(app.appending(path: "Contents/MacOS/\(executable.lastPathComponent)"))
     }
 
     /// Foundation gives it a process group of its own. launchd ends the group of a MarSpace that was started at login together with it

@@ -55,3 +55,5 @@ paths:
 - That nothing is left behind is asked of the whole place where it would be, which the test chooses, not of the names that it expects. Evidence:
   `UpdateInstallerTest.aRefusedReleaseIsRemoved` looked for the name of the image, and stayed green while the unpacked app stayed.
 - Tests that make or mount disk images are in `DiskImages`, one after the other: all programs look at every new disk, and one that is looked at isn't let go of.
+- A real process in a test goes on when the test says so (`Script.goOn()`), not after a sleep that covers the step before, and it's ended after a while with all that it started: one that hangs fails the test, not the run.
+  Evidence: `ProcessEndTest` gave the watching 0.2 s, and `CrashWatchTest` had a loop that never ended if the binary said nothing.

@@ -31,9 +31,11 @@ struct RelaunchRequest: JobRequest, Equatable {
     static let flag = "--relaunch"
 
     /// Ends when MarSpace is open again, or can't be
+    ///
+    /// - Parameter isRunning: whether MarSpace still does. nil: it's asked by ``isParentRunning``
     @MainActor
-    func run(open: OpenNew = openNew) async {
-        _ = await ProcessEnd.of(parent)
+    func run(open: OpenNew = openNew, isRunning: (() -> Bool)? = nil) async {
+        await waitForTheEnd(isRunning ?? { isParentRunning })
         switch outcome {
             case .notSwapped(let version): await openTheOld(app, insteadOf: version, open)
             case .swapped(let update):
@@ -51,6 +53,14 @@ struct RelaunchRequest: JobRequest, Equatable {
                 }
                 update.removeTheOther()
         }
+    }
+
+    /// A new MarSpace that is opened while the old one runs is refused by its lock (``SingleInstance``), and none would be left. So what isn't known isn't taken for an end
+    @MainActor
+    private func waitForTheEnd(_ isRunning: () -> Bool) async {
+        guard case .failed(let reason) = await ProcessEnd.of(parent, isTheOne: isRunning) else { return }
+        updateLogger.error("macOS doesn't tell when MarSpace ends, it's looked for: \(reason, privacy: .public)")
+        while isRunning() { try? await Task.sleep(for: .milliseconds(100)) } // Nobody cancels it. The user doesn't notice a tenth of a second
     }
 
     @MainActor

@@ -12,26 +12,46 @@ struct WatchRequest: JobRequest, Equatable {
     /// Said once no end is missed anymore. Only tests listen
     static let ready = "watching"
 
+    /// - Parameter offer: the button that starts MarSpace. nil: there is only "OK"
     /// - Returns: whether the user wants MarSpace to be started
-    typealias Offer = @MainActor (_ title: String, _ text: String) throws -> Bool
+    typealias Ask = @MainActor (_ title: String, _ text: String, _ offer: String?) throws -> Bool
 
-    @MainActor
-    func run() async {
-        let end = await ProcessEnd.of(parent) {
-            print(Self.ready)
-            unsafe fflush(stdout)
-            return getppid() == parent // Otherwise MarSpace had already ended, and the number can be that of another process
-        }
-        print(end)
-        await act(on: end)
+    /// What became of the job
+    enum Outcome: Equatable {
+        /// Quit, or "Force Quit"
+        case staysClosed(ProcessEnd)
+        /// A crash can be missed
+        case notWatched(ProcessEnd.Answer)
+        case opened
+        /// The user was asked, and doesn't want it
+        case notWanted
+        /// The user doesn't know that MarSpace stays closed
+        case notAsked(String)
+        /// The user wants it, and macOS doesn't
+        case notOpened
+        /// Somebody has removed it while it ran
+        case appIsGone
     }
 
     @MainActor
-    func act(on end: ProcessEnd, at now: Date = .now, open: OpenNew = openNew, offer: Offer = { try alertWithoutApp($0, $1, offer: "Start \(aeroSpaceAppName)") }) async {
-        guard end.isCrash, case .signaled(let signal) = end else { // Quit, "Force Quit", or nobody knows: it stays closed
-            // Not to know can be a crash that is missed
-            crashLogger.log(level: end == .unknown ? .error : .default, "MarSpace ended: \(String(describing: end), privacy: .public)")
-            return
+    func run() async {
+        let answer = await ProcessEnd.of(parent) {
+            print(Self.ready)
+            unsafe fflush(stdout)
+            return isParentRunning
+        }
+        print(await act(on: answer))
+    }
+
+    @MainActor
+    func act(on answer: ProcessEnd.Answer, at now: Date = .now, open: OpenNew = openNew, ask: Ask = { try alertWithoutApp($0, $1, offer: $2) }) async -> Outcome {
+        guard case .ended(let end) = answer else {
+            crashLogger.error("MarSpace isn't watched, a crash can be missed: \(String(describing: answer), privacy: .public)")
+            return .notWatched(answer)
+        }
+        guard end.isCrash, case .signaled(let signal) = end else {
+            crashLogger.notice("MarSpace ended: \(String(describing: end), privacy: .public)")
+            return .staysClosed(end)
         }
         crashLogger.error("MarSpace crashed: signal=\(signal)")
         let file = CrashRecordFile(url: record)
@@ -40,14 +60,13 @@ struct WatchRequest: JobRequest, Equatable {
             try file.write(record)
         } catch {
             crashLogger.error("no restart, the crash can't be recorded: \(error.localizedDescription, privacy: .public)")
-            return await start(ifWanted: .notRecorded, file, open, offer)
+            return await start(ifWanted: .notRecorded, file, open, ask)
         }
-        if !record.isRestarting { return await start(ifWanted: .tooMany(record.crashes.count), file, open, offer) }
-        if await !start(open) {
-            // Nobody comes back: a start by hand, days later, isn't the end of this crash
-            replace(file, CrashRecord(crashes: record.crashes))
-            await start(ifWanted: .notOpened, file, open, offer)
-        }
+        if !record.isRestarting { return await start(ifWanted: .tooMany(record.crashes.count), file, open, ask) }
+        if await start(open) { return .opened }
+        // Nobody comes back: a start by hand, days later, isn't the end of this crash
+        replace(file, CrashRecord(crashes: record.crashes))
+        return await start(ifWanted: .notOpened, file, open, ask)
     }
 
     private enum Reason {
@@ -64,23 +83,28 @@ struct WatchRequest: JobRequest, Equatable {
         }
     }
 
+    private static let whatIsLost = "Windows of workspaces that weren't shown are at the edge of the screen until \(aeroSpaceAppName) runs."
+
     @MainActor
-    private func start(ifWanted reason: Reason, _ file: CrashRecordFile, _ open: OpenNew, _ offer: Offer) async {
+    private func start(ifWanted reason: Reason, _ file: CrashRecordFile, _ open: OpenNew, _ ask: Ask) async -> Outcome {
         guard isAppThere else {
             crashLogger.notice("the user isn't asked, the app is gone: \(app.path, privacy: .public)")
-            return
+            return .appIsGone
         }
         crashLogger.notice("the user is asked: \(reason.title, privacy: .public)")
         do {
-            let isWanted = try offer(reason.title, "Windows of workspaces that weren't shown are at the edge of the screen until \(aeroSpaceAppName) runs.")
+            let isWanted = try ask(reason.title, Self.whatIsLost, "Start \(aeroSpaceAppName)")
             crashLogger.notice("the user wants MarSpace: \(isWanted)")
-            if !isWanted { return }
+            if !isWanted { return .notWanted }
+            replace(file, CrashRecord()) // The user starts from the beginning
+            if await start(open) { return .opened }
+            // Without the offer: macOS has refused it a moment ago, and it would go round and round
+            _ = try ask(Reason.notOpened.title, "\(Self.whatIsLost) Open it yourself.", nil)
+            return .notOpened
         } catch {
             crashLogger.error("the user doesn't know that MarSpace stays closed: \(error.localizedDescription, privacy: .public)")
-            return
+            return .notAsked(error.localizedDescription)
         }
-        replace(file, CrashRecord()) // The user starts from the beginning
-        await start(open)
     }
 
     /// Without it the next start tells of a restart that wasn't, or the next crash is counted too high
@@ -97,7 +121,6 @@ struct WatchRequest: JobRequest, Equatable {
     private var isAppThere: Bool { FileManager.default.fileExists(atPath: app.path) }
 
     @MainActor
-    @discardableResult
     private func start(_ open: OpenNew) async -> Bool {
         guard isAppThere else {
             crashLogger.error("no restart, the app is gone: \(app.path, privacy: .public)")

@@ -14,65 +14,66 @@ struct CrashWatchTest {
     private func makeApp() throws { try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true) }
     private func remove() { try? FileManager.default.removeItem(at: root) }
 
-    /// - Returns: what the user would see
+    /// - Returns: what the user would see, and then what became of it
     private func act(
         on end: ProcessEnd = .signaled(SIGSEGV), minutes: Double = 0, isRefused: Bool = false, takesTheOffer: Bool = false, isAlertShown: Bool = true, record: URL? = nil,
     ) async -> [String] {
         var seen: [String] = []
-        await WatchRequest(parent: 1, app: app, options: LaunchOptions(isReadOnly: true), record: record ?? file.url).act(
-            on: end, at: now + minutes * 60,
+        let outcome = await WatchRequest(parent: 1, app: app, options: LaunchOptions(isReadOnly: true), record: record ?? file.url).act(
+            on: .ended(end), at: now + minutes * 60,
             open: {
                 seen.append("opens \($0.lastPathComponent) \($1.joined(separator: " ")), recorded: \(file.read().isRestarting)")
                 if isRefused { throw CocoaError(.executableNotLoadable) }
             },
-            offer: { title, _ in
-                seen.append(title)
+            ask: { title, _, offer in
+                seen.append("\(title) [\(offer ?? "OK")]")
                 if !isAlertShown { throw AlertNotShown(status: 5) }
-                return takesTheOffer
+                return takesTheOffer && offer != nil
             },
         )
-        return seen
+        return seen + ["\(outcome)"]
     }
 
     private static let opens = "opens MarSpace.app --read-only, recorded: true"
+    private static func asks(_ title: String) -> String { "\(aeroSpaceAppName) \(title) [Start \(aeroSpaceAppName)]" }
 
     // MARK: Restart or not
 
     @Test func testACrashBringsMarSpaceBackAsTheUserStartedIt() async throws {
         try makeApp()
         defer { remove() }
-        assertEquals(await act(), [Self.opens])
+        assertEquals(await act(), [Self.opens, "opened"])
         assertEquals(file.read(), CrashRecord(crashes: [.init(at: now, signal: SIGSEGV)], isRestarting: true))
     }
 
     @Test func testNoOtherEndDoes() async throws {
         try makeApp()
         defer { remove() }
-        for end: ProcessEnd in [.exited(0), .exited(2), .signaled(SIGKILL), .signaled(SIGTERM), .unknown] { assertEquals(await act(on: end), []) }
+        for end: ProcessEnd in [.exited(0), .exited(2), .signaled(SIGKILL), .signaled(SIGTERM)] { assertEquals(await act(on: end), ["\(WatchRequest.Outcome.staysClosed(end))"]) }
         #expect(!FileManager.default.fileExists(atPath: file.url.path))
     }
 
     @Test func testTheThirdCrashWithinTenMinutesIsTheLast() async throws {
         try makeApp()
         defer { remove() }
-        assertEquals(await act(), [Self.opens])
-        assertEquals(await act(minutes: 4), [Self.opens])
-        assertEquals(await act(minutes: 9), ["\(aeroSpaceAppName) crashed 3 times and isn't started again"])
+        assertEquals(await act(), [Self.opens, "opened"])
+        assertEquals(await act(minutes: 4), [Self.opens, "opened"])
+        assertEquals(await act(minutes: 9), [Self.asks("crashed 3 times and isn't started again"), "notWanted"])
         #expect(!file.read().isRestarting) // A start by hand isn't the end of a restart
     }
 
     @Test func testCrashesNowAndThenNeverEndIt() async throws {
         try makeApp()
         defer { remove() }
-        for minutes in stride(from: 0.0, to: 60, by: 6) { assertEquals(await act(minutes: minutes), [Self.opens]) }
+        for minutes in stride(from: 0.0, to: 60, by: 6) { assertEquals(await act(minutes: minutes), [Self.opens, "opened"]) }
     }
 
     /// The clock was set back by an hour: the crashes are in the future
     @Test func testAClockThatWasSetBackDoesntCountForever() async throws {
         try makeApp()
         defer { remove() }
-        for minutes in [60.0, 61] { assertEquals(await act(minutes: minutes), [Self.opens]) }
-        assertEquals(await act(minutes: 0), [Self.opens])
+        for minutes in [60.0, 61] { assertEquals(await act(minutes: minutes), [Self.opens, "opened"]) }
+        assertEquals(await act(minutes: 0), [Self.opens, "opened"])
     }
 
     @Test func testTheUserCanStartItAllTheSame() async throws {
@@ -80,7 +81,7 @@ struct CrashWatchTest {
         defer { remove() }
         for minutes in [0.0, 1] { _ = await act(minutes: minutes) }
         assertEquals(await act(minutes: 2, takesTheOffer: true), [
-            "\(aeroSpaceAppName) crashed 3 times and isn't started again", "opens MarSpace.app --read-only, recorded: false",
+            Self.asks("crashed 3 times and isn't started again"), "opens MarSpace.app --read-only, recorded: false", "opened",
         ])
         assertEquals(file.read(), CrashRecord())
     }
@@ -92,15 +93,25 @@ struct CrashWatchTest {
         try makeApp()
         defer { remove() }
         try Data().write(to: root.appending(path: "file"))
-        assertEquals(await act(record: root.appending(path: "file/Crashes.json")), ["\(aeroSpaceAppName) crashed and isn't started again"])
+        assertEquals(await act(record: root.appending(path: "file/Crashes.json")), [Self.asks("crashed and isn't started again"), "notWanted"])
     }
 
     @Test func testARefusalOfMacOSIsTold() async throws {
         try makeApp()
         defer { remove() }
-        assertEquals(await act(isRefused: true), [Self.opens, "\(aeroSpaceAppName) crashed, and macOS doesn't open it again"])
+        assertEquals(await act(isRefused: true), [Self.opens, Self.asks("crashed, and macOS doesn't open it again"), "notWanted"])
         assertEquals(file.read().crashes.count, 1)
         assertEquals(await notices(), [])
+    }
+
+    /// The user clicked, and nothing would come. Once more, and without the button: it would go round and round
+    @Test func testASecondRefusalIsToldToo() async throws {
+        try makeApp()
+        defer { remove() }
+        assertEquals(await act(isRefused: true, takesTheOffer: true), [
+            Self.opens, Self.asks("crashed, and macOS doesn't open it again"), "opens MarSpace.app --read-only, recorded: false",
+            "\(aeroSpaceAppName) crashed, and macOS doesn't open it again [OK]", "notOpened",
+        ])
     }
 
     /// Nobody was asked, so nobody said yes
@@ -108,14 +119,16 @@ struct CrashWatchTest {
         try makeApp()
         defer { remove() }
         for minutes in [0.0, 1] { _ = await act(minutes: minutes) }
-        assertEquals(await act(minutes: 2, takesTheOffer: true, isAlertShown: false), ["\(aeroSpaceAppName) crashed 3 times and isn't started again"])
+        assertEquals(await act(minutes: 2, takesTheOffer: true, isAlertShown: false), [
+            Self.asks("crashed 3 times and isn't started again"), "\(WatchRequest.Outcome.notAsked(AlertNotShown(status: 5).localizedDescription))",
+        ])
         assertEquals(file.read().crashes.count, 3)
     }
 
     /// The user has removed it while it ran
     @Test func testWithoutTheAppNothingIsSaid() async {
         defer { remove() }
-        for minutes in [0.0, 1, 2] { assertEquals(await act(minutes: minutes), []) }
+        for minutes in [0.0, 1, 2] { assertEquals(await act(minutes: minutes), ["appIsGone"]) }
         assertEquals(await notices(), [])
     }
 
@@ -172,32 +185,57 @@ struct CrashWatchTest {
         watch.end()
     }
 
+    /// When it happens: in a crash later on nobody could say it anymore
+    @Test func testTheEndOfTheWatchingProcessIsTold() async {
+        let (ends, continuation) = AsyncStream<ProcessEnd>.makeStream()
+        let watch = CrashWatch {
+            continuation.yield($0)
+            continuation.finish()
+        }
+        watch.start {
+            let process = Process()
+            process.executableURL = URL(filePath: "/usr/bin/false")
+            return process
+        }
+        let deadline = DispatchWorkItem { @Sendable in continuation.finish() } // The test fails then, and not the run
+        DispatchQueue.global().asyncAfter(deadline: .now() + 60, execute: deadline)
+        defer { deadline.cancel() }
+        var told: [ProcessEnd] = []
+        for await end in ends { told.append(end) }
+        assertEquals(told, [.exited(1)])
+    }
+
+    @Test func testOnlyAWantedEndOfItIsNoError() {
+        #expect(CrashWatch.isWanted(.signaled(SIGTERM))) // `killall MarSpace` too
+        for end: ProcessEnd in [.exited(0), .exited(2), .signaled(SIGKILL), .signaled(SIGSEGV)] { #expect(!CrashWatch.isWanted(end)) }
+    }
+
     /// The binary itself, as the child of a process that ends. By SIGKILL: of a crash macOS would write a report. There is no app that it could open
-    @Test func testTheRealProcessSeesTheEndOfItsParent() async throws {
+    @Test func testTheRealProcessActsOnTheEndOfItsParent() async throws {
         try makeApp()
         defer { remove() }
         final class InThisBundle {}
         let binary = Bundle(for: InThisBundle.self).bundleURL.deletingLastPathComponent().appending(path: "AeroSpaceApp")
-        let output = root.appending(path: "output")
-        // The parent is written as in the script of the shell
+        // The parent is written as in the script
         func watch(_ parent: String) async throws -> [String] {
             let request = WatchRequest(parent: 0, app: root.appending(path: "None.app"), options: LaunchOptions(), record: file.url)
             let job = try #require(try request.process(binary).arguments).last.orDie().replacing(#""parent":0"#, with: #""parent":PARENT"#)
             #expect(job.contains("PARENT"))
-            let shell = Process()
-            shell.executableURL = URL(filePath: "/bin/zsh")
-            // It ends once the other one is watching, however long that takes
-            shell.arguments = ["-fc", #"sleep 1 & other=$!; "$1" "$2" "${3/PARENT/"# + parent + #"}" > "$4" & until [[ -s "$4" ]]; do sleep 0.01; done; echo $! >> "$4.pid"; kill -KILL $$"#,
-                               "zsh", binary.path, WatchRequest.flag, job, output.path]
-            try shell.run()
-            shell.waitUntilExit()
-            let watcher = try #require(pid_t(String(contentsOf: output.appendingPathExtension("pid"), encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)))
-            _ = await ProcessEnd.of(watcher)
-            defer { for file in [output, output.appendingPathExtension("pid")] { try? FileManager.default.removeItem(at: file) } }
-            return try String(contentsOf: output, encoding: .utf8).split(separator: "\n").map(String.init)
+            let script = try Script(#""$1" "$2" "${3/PARENT/"# + parent + #"}" & wait"#, [binary.path, WatchRequest.flag, job])
+            defer { script.end() }
+            var lines: [String] = []
+            for try await line in script.lines {
+                lines.append(line)
+                if line == WatchRequest.ready { kill(script.pid, SIGKILL) }
+            }
+            return lines
         }
-        assertEquals(try await watch("$$"), [WatchRequest.ready, "signaled(9)"])
-        assertEquals(try await watch("$other"), [WatchRequest.ready, "unknown"]) // A process that runs, but isn't its parent
+        func told(_ outcome: WatchRequest.Outcome) -> String { "\(outcome)" }
+        assertEquals(try await watch("$$"), [WatchRequest.ready, told(.staysClosed(.signaled(SIGKILL)))])
+        // This process runs, but isn't its parent
+        assertEquals(try await watch("\(myPid)"), [WatchRequest.ready, told(.notWatched(.isAnother))])
+        // Nobody but the system may ask about launchd: it says so at once and ends
+        assertEquals(try await watch("1"), [told(.notWatched(.failed(lastPosixError(EACCES))))])
         #expect(!FileManager.default.fileExists(atPath: file.url.path))
     }
 }

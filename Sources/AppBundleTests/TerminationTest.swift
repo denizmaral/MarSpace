@@ -131,6 +131,7 @@ struct TerminationTest {
         return steps
     }
 
+    /// Isn't started yet
     private func sleeper() -> Process {
         let process = Process()
         process.executableURL = URL(filePath: "/bin/sleep")
@@ -139,9 +140,8 @@ struct TerminationTest {
     }
 
     /// The user wants MarSpace to end. A crash while it does so must not bring it back
-    @Test func testAQuitEndsTheWatchingProcessFirst() throws {
+    @Test func testAQuitEndsTheWatchingProcessFirst() {
         let (world, watch, watcher) = (UpdateWorld(), CrashWatch(), sleeper())
-        try watcher.run()
         watch.start { watcher }
         assertEquals(watchedSteps(world, world.updates(), watch), ["windows: false", "end: false"])
         watcher.waitUntilExit()
@@ -149,9 +149,8 @@ struct TerminationTest {
     }
 
     /// Until the process of the updater has started, nobody else opens MarSpace after a crash
-    @Test func testAnUpdateEndsTheWatchingProcessLast() async throws {
+    @Test func testAnUpdateEndsTheWatchingProcessLast() async {
         let (world, watch, watcher) = (UpdateWorld(), CrashWatch(), sleeper())
-        try watcher.run()
         watch.start { watcher }
         let updates = world.updates()
         updates.checkNow()
@@ -162,10 +161,9 @@ struct TerminationTest {
         watcher.waitUntilExit()
     }
 
-    /// `killall MarSpace` ends it too. The windows, the settings and the update don't depend on it
-    @Test func testAWatchingProcessThatIsGoneHoldsUpNothing() async throws {
+    /// It broke, or `killall MarSpace` ended it too. The windows, the settings and the update don't depend on it
+    @Test func testAWatchingProcessThatIsGoneHoldsUpNothing() async {
         let (world, watch, watcher) = (UpdateWorld(), CrashWatch(), sleeper())
-        try watcher.run()
         watch.start { watcher }
         kill(watcher.processIdentifier, SIGKILL)
         watcher.waitUntilExit()
@@ -174,7 +172,7 @@ struct TerminationTest {
         await world.answer(.success(UpdateWorld.release("1.0.1")))
         updates.install()
         await world.settle()
-        assertEquals(watchedSteps(world, updates, watch), ["windows: true", "relaunch: true", "end: false"])
+        assertEquals(watchedSteps(world, updates, watch), ["windows: false", "relaunch: false", "end: false"])
         assertEquals(world.relaunches.count, 1)
     }
 
