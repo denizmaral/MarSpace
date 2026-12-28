@@ -371,7 +371,7 @@ extension AXUIElement: AxUiElementMock {
         let error = unsafe AXUIElementCopyMultipleAttributeValues(self, keys as CFArray, [], &raw)
         let answer = Ax.batchedValues(error, raw as [AnyObject]?, count: keys.count)
         guard case .value(let values) = answer else {
-            AxStats.recordBatchedReadFailure(error, values: raw.map(CFArrayGetCount), attributes: keys)
+            AxStats.recordBatchedReadFailure(answer, error: error, values: raw.map(CFArrayGetCount), attributes: keys)
             return AxAnswer(answer)
         }
         var index = 0

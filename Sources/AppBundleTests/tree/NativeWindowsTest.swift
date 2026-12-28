@@ -964,5 +964,8 @@ struct NativeWindowsTest {
         assertEquals(window([content, button]).tabBar, .init(tabsCount: 0, isInMacosFullscreen: false))
         assertEquals(window([button], isFullscreen: true).tabBar, .init(tabsCount: 0, isInMacosFullscreen: true))
         assertEquals(["AXRole": Json.string(kAXWindowRole)].tabBar, .init(tabsCount: nil, isInMacosFullscreen: nil))
+        // A child that doesn't say what it is can be the tab bar: it was "no tab bar", and the tab stayed a window of its own
+        let silent: [String: Json] = ["AXChildren": .array([.object(["AXRole": .noAnswer])]), "AXFullScreen": .bool(false)]
+        assertEquals(silent.tabBar, .init(tabsCount: nil, isInMacosFullscreen: nil))
     }
 }
