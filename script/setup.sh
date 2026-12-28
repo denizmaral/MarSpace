@@ -36,6 +36,22 @@ add-swift-to-bin() {
     fi
 }
 
+# The Swift of Xcode, for what draws or tests views: SwiftUI behaves as in the SDK that the program is linked with, and the
+# program of swift.org that runs the tests is linked with the one of macOS 14 (TestHostTest)
+add-xcode-swift-to-bin() {
+    file=.deps/bin/xcode-swift
+    > "$file" /bin/cat <<'EOF'
+#!/bin/bash
+wanted="$(/bin/cat .swift-version)"
+if ! /usr/bin/swift --version 2> /dev/null | /usr/bin/grep -qF "Swift version $wanted "; then
+    echo "ERROR: the Swift of the selected Xcode has to be $wanted (.swift-version): $(/usr/bin/swift --version 2>&1 | /usr/bin/head -1)" > /dev/stderr
+    exit 1
+fi
+if ! /bin/test -t 1; then export NO_COLOR=1; fi # See add-swift-to-bin
+exec /usr/bin/swift "$@"
+EOF
+}
+
 if /bin/test -z "${NUKE_PATH:-}"; then
     /bin/rm -rf .deps/bin
     /bin/mkdir -p .deps/bin
@@ -43,11 +59,12 @@ if /bin/test -z "${NUKE_PATH:-}"; then
     add-optional-dep-to-bin bash
     add-optional-dep-to-bin git
     add-swift-to-bin
+    add-xcode-swift-to-bin
     add-optional-dep-to-bin swiftly
     add-optional-dep-to-bin node # Only for test-mcp.sh
     add-optional-dep-to-bin npm
 
-    export PATH="${PWD}/.deps/bin:/bin:/usr/bin"
+    export PATH="${PWD}/.deps/bin:/bin:/usr/bin:/usr/sbin" # diskutil is in the last one
     chmod +x .deps/bin/*
     export NUKE_PATH=1
 fi

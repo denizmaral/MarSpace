@@ -62,3 +62,6 @@ paths:
 - Tests that make or mount disk images are in `DiskImages`, one after the other: all programs look at every new disk, and one that is looked at isn't let go of.
 - A real process in a test goes on when the test says so (`Script.goOn()`), not after a sleep that covers the step before, and it's ended after a while with all that it started: one that hangs fails the test, not the run.
   Evidence: `ProcessEndTest` gave the watching 0.2 s, and `CrashWatchTest` had a loop that never ended if the binary said nothing.
+- A test of a view runs in a program that is linked with the SDK of the app (`./swift-test.sh`, `/usr/bin/swift test`): SwiftUI takes its behavior from there. Evidence: the test program of the
+  toolchain of swift.org is linked with the SDK 14. On macOS 27.3.1 a page didn't scroll to a setting in it, in four cases of `WindowPagesTest`, while the same code scrolled in a program linked with
+  15.0 or later. `TestHostTest` fails there.
