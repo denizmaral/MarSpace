@@ -63,8 +63,16 @@ extension AxUiElementMock {
         return nil
     }
 
-    /// The element is a window. One round trip to its app, one for each of its children up to the tab bar, and one for the tabs in it
+    /// The element is a window. One round trip to its app, one for each of its children up to the tab bar, and one for the tabs in it. Without an answer to one of
+    /// them nothing is known: a child that doesn't say what it is can be the tab bar
     var tabBar: NativeWindows.TabBar {
+        switch NoAnswers.none(in: { askedTabBar }) {
+            case .success(let tabBar): tabBar
+            case .failure: NativeWindows.TabBar(tabsCount: nil, isInMacosFullscreen: nil)
+        }
+    }
+
+    private var askedTabBar: NativeWindows.TabBar {
         let (children, isInMacosFullscreen) = getAll(Ax.childrenAttr, Ax.isFullscreenAttr)
         let tabsCount: Int? = if let children {
             if let tabBar = children.first(where: { $0.get(Ax.roleAttr) == kAXTabGroupRole }) { tabBar.get(Ax.tabsCountAttr) } else { 0 }

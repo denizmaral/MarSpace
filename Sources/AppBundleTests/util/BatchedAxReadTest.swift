@@ -90,13 +90,24 @@ struct BatchedAxReadTest {
         var counters = AxStats.Counters()
         counters.record(.batchedRead(additionalAttributes: 1))
         counters.record(.read)
-        counters.record(.batchedReadFailure(.invalidUIElement))
-        counters.record(.batchedReadFailure(.cannotComplete))
+        counters.record(.batchedReadOfGoneElement)
+        counters.record(.batchedReadFailure)
         assertEquals(counters.reads, 2)
         assertEquals(counters.attributesCoalesced, 1)
         assertEquals(counters.batchedReadsOfGoneElements, 1)
         assertEquals(counters.batchedReadFailures, 1)
         assertEquals(counters.total, 2)
+    }
+
+    /// The counter goes by what `AxAnswer` makes of the error, whatever that is
+    @Test(arguments: [AXError.invalidUIElement, .cannotComplete, .apiDisabled, .failure, .illegalArgument])
+    func testAFailedBatchedReadIsCountedByItsAnswer(_ error: AXError) {
+        let cost = SessionAxCost(.sidewaysSwipe)
+        let answer = Ax.batchedValues(error, nil, count: 2)
+        AxStats.$session.withValue(cost) { AxStats.recordBatchedReadFailure(answer, error: error, values: nil, attributes: []) }
+        let isGone = if case .gone = answer { true } else { false }
+        assertEquals(cost.counters.batchedReadsOfGoneElements, isGone ? 1 : 0)
+        assertEquals(cost.counters.batchedReadFailures, isGone ? 0 : 1)
     }
 
     /// The frame is the position and the size in one round trip, nil without one of them

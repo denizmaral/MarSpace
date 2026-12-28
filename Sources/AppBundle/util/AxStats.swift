@@ -27,8 +27,10 @@ enum AxStats {
         case action
         /// A notification is subscribed or unsubscribed
         case observer
-        /// A batched read that failed as a whole (it's counted as a read too)
-        case batchedReadFailure(AXError)
+        /// A batched read of a window that was closed (it's counted as a read too)
+        case batchedReadOfGoneElement
+        /// A batched read that failed as a whole for another reason (it's counted as a read too)
+        case batchedReadFailure
         /// Nothing is known (see `AxAnswer.noAnswer`). The question is counted too
         case noAnswer
     }
@@ -45,7 +47,7 @@ enum AxStats {
         var batchedReadsOfGoneElements: Int = 0
         /// Batched reads that failed otherwise than for a closed window: a busy app (`cannotComplete`), an answer that isn't one
         /// value per attribute, an app that doesn't support them. The reason is in the "batched read failed" debug line (see
-        /// `AxStats.recordBatchedReadFailure(_:values:attributes:)`). Not in `total`, they are reads
+        /// `AxStats.recordBatchedReadFailure(_:error:values:attributes:)`). Not in `total`, they are reads
         var batchedReadFailures: Int = 0
         /// Reads that the app didn't answer, single and batched ones. Not in `total`
         var noAnswers: Int = 0
@@ -58,7 +60,7 @@ enum AxStats {
                 case .batchedRead(let additionalAttributes):
                     reads += 1
                     attributesCoalesced += additionalAttributes
-                case .batchedReadFailure(.invalidUIElement): batchedReadsOfGoneElements += 1
+                case .batchedReadOfGoneElement: batchedReadsOfGoneElements += 1
                 case .batchedReadFailure: batchedReadFailures += 1
                 case .noAnswer: noAnswers += 1
                 case .write: writes += 1
@@ -86,9 +88,10 @@ enum AxStats {
 
     /// The app didn't answer a batched read as a whole. Logged with the error at the debug level: an app that answers single
     /// reads but not batched ones would lose the frames and the native states of its windows
+    /// - Parameter answer: what the error means (see ``AxAnswer/init(_:_:)``). `error` itself is only for the log
     /// - Parameter values: how many there were: `success` with another number than the attributes is a failure
-    static func recordBatchedReadFailure(_ error: AXError, values: Int?, attributes: [String]) {
-        record(.batchedReadFailure(error))
+    static func recordBatchedReadFailure(_ answer: AxAnswer<some Any>, error: AXError, values: Int?, attributes: [String]) {
+        if case .gone = answer { record(.batchedReadOfGoneElement) } else { record(.batchedReadFailure) }
         perfLogger.debug("batched read failed: \(attributes, privacy: .public) error=\(error.rawValue) values=\(values ?? 0)")
     }
 
