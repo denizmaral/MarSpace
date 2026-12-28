@@ -5,14 +5,14 @@ import Testing
 
 /// SwiftUI and AppKit behave as they did in the SDK that the program is linked with. In a test that is the program that loads the tests, and it comes with the toolchain
 struct TestHostTest {
-    @Test func testTheTestsRunWithTheBehaviorOfTheSdkOfTheApp() throws {
+    @Test func testTheTestsRunWithTheBehaviorOfAMacOsThatMarSpaceRunsOn() throws {
         let host = try #require(unsafe _dyld_get_image_header(0).flatMap { unsafe sdk(of: $0) })
         let tests = try #require(unsafe sdk(of: #dsohandle.assumingMemoryBound(to: mach_header.self)))
         // SwiftPM writes the oldest macOS that MarSpace runs on as the SDK of the tests: the program can't be older than that. It can be a little older than the SDK of the
         // selected Xcode, also the one of Apple: it's linked with the SDK before the one that it comes with
         #expect(
             host.major >= tests.major,
-            "The tests need the behavior of the SDK \(tests), and run in a program that is linked with \(host): SwiftUI isn't the one of the app. Use ./swift-test.sh or /usr/bin/swift test",
+            "MarSpace runs on macOS \(tests) or later, and the tests run in a program that is linked with the SDK \(host): SwiftUI behaves as it never does in the app. Use ./swift-test.sh or /usr/bin/swift test",
         )
     }
 

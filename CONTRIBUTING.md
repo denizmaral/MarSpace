@@ -45,8 +45,8 @@ A few principles guide what gets in:
 You need macOS and Xcode with Swift 6.4 (see `.swift-version`).
 
 ```sh
-swift build   # build everything
-swift test    # run the unit tests
+/usr/bin/swift build   # build everything
+/usr/bin/swift test    # run the unit tests
 ```
 
 The scripts in the repo root do the rest. They need [swiftly](https://github.com/swiftlang/swiftly) and bash 5
