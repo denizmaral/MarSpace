@@ -20,12 +20,12 @@ Entry point scripts are in the repo root. All of them source `script/setup.sh`, 
 | MCP conformance | `./test-mcp.sh`: the official Inspector starts `marspace mcp`, and the official conformance suite tests the same server in `McpTestHost`. Needs node and npm |
 | What agents cost | `./measure-mcp.sh`: instructions and wake-ups against the limits in `docs/rules/mcp.md`. Before each merge that touches agents or the client |
 | Unit tests only | `./swift-test.sh` |
-| Single suite / test | `swift test --filter DwindleTest` or `swift test --filter 'DwindleTest/testParseConfig'` |
+| Single suite / test | `/usr/bin/swift test --scratch-path .build/tests --filter DwindleTest` or `… --filter 'DwindleTest/testParseConfig'`. Not with the `swift` of swiftly: its test program is linked with an old SDK, and SwiftUI behaves otherwise in it (`TestHostTest`) |
 | Format / lint | `./format.sh` (swiftformat) and `./lint.sh` (format + swiftlint + periphery dead-code scan). Tools are downloaded into `.deps/` |
 | Regenerate generated files | `./generate.sh` |
 | Signed release `.app` → `.release/` | `swift run -c release ReleaseTool build [--codesign-identity <id>]` (`publish` releases it, `dev-docs/development.md`). Needs swiftly, bash 5 and a code-signing cert (default name `aerospace-codesign-certificate`) |
 
-**Without swiftly or bash 5**, plain `swift build --build-tests` and `swift test` from the repo root still work, as long as Xcode's Swift matches `.swift-version`. The generated `xcode/AeroSpace.xcodeproj` pins `TOOLCHAINS` to a swiftly toolchain id. When building the app bundle with `xcodebuild` directly (from `xcode/`, scheme `AeroSpace`):
+**Without swiftly or bash 5**, plain `/usr/bin/swift build --build-tests` and `/usr/bin/swift test` from the repo root still work, as long as Xcode's Swift matches `.swift-version`. The generated `xcode/AeroSpace.xcodeproj` pins `TOOLCHAINS` to a swiftly toolchain id. When building the app bundle with `xcodebuild` directly (from `xcode/`, scheme `AeroSpace`):
 - pass `TOOLCHAINS=com.apple.dt.toolchain.XcodeDefault`;
 - pass `AEROSPACE_CODE_SIGN_IDENTITY=<identity>`;
 - for Release, also pass `AEROSPACE_BUILD_INFO_LDFLAGS="-sectcreate __TEXT __aero_build <file>"`. See `buildApp` in `Sources/ReleaseTool/Build.swift`.

@@ -9,7 +9,7 @@
    Create a Certificate…, name `aerospace-codesign-certificate`, identity type Self-Signed Root, certificate type Code
    Signing. Or pass your own identity to the release tool with `--codesign-identity`. Not needed for debug builds.
 
-Without swiftly or bash 5, `swift build --build-tests` and `swift test` still work, as long as Xcode's Swift matches
+Without swiftly or bash 5, `/usr/bin/swift build --build-tests` and `/usr/bin/swift test` still work, as long as Xcode's Swift matches
 `.swift-version`.
 
 ## Scripts
@@ -19,7 +19,7 @@ Without swiftly or bash 5, `swift build --build-tests` and `swift test` still wo
 | `build-debug.sh` | Debug build with SPM into `.debug` |
 | `run-debug.sh` | Runs the debug build (a running MarSpace is turned off meanwhile) |
 | `run-cli.sh <args>` | Runs the `marspace` CLI against the running server |
-| `swift-test.sh` | The unit tests |
+| `swift-test.sh` | The unit tests, with the Swift of Xcode: the test program of swift.org is linked with the SDK of macOS 14, and SwiftUI behaves as in that one (`TestHostTest`) |
 | `test.sh` | What a review checks, but for the conformance test below: a build with warnings as errors, the tests, `lint.sh`, `generate.sh`, and no uncommitted generated files |
 | `test-mcp.sh` | The conformance test of the MCP server, a gate for merges (`.claude/gates.json`). GitHub doesn't enforce it: the merge hook on the maintainer's Mac does, which merges a `wip` branch only after the script passed on its last commit. A `wip` branch that doesn't have the script yet takes `main` in first. While there is no server, it says that it tested nothing |
 | `format.sh`, `lint.sh` | swiftformat; swiftformat + swiftlint + periphery (unused code). The tools are downloaded into `.deps` |
