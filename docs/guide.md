@@ -139,6 +139,10 @@ When MarSpace itself is restarted, the windows go back to their workspaces and t
 (until the Mac is restarted: macOS gives the windows new ids then). Floating windows stay where they are. A window that you
 made floating (`layout floating`, `pop-out`) still goes back to its tile afterwards.
 
+MarSpace saves the layout and the workspace of each window in `~/Library/Application Support/MarSpace/window-placement.bin`,
+beside your settings. On the first start after an update, MarSpace can still read the old file in Caches. It removes that
+copy once it has saved the new one.
+
 ### Gaps
 
 Look sets the gap between the windows and the gaps at the screen edges, and shows them on a workspace of yours while you

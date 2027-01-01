@@ -41,8 +41,8 @@
 `Sources/AppBundle/settings`. The settings are a typed, `Codable` model (`Settings`, with `Action` for everything a
 shortcut, a window rule or an automation does; `.custom` is the escape hatch for any command line).
 
-- `SettingsRepository`: a checksummed binary property list in `~/Library/Application Support/MarSpace`, written atomically,
-  with a backup. A file that can't be read is never overwritten
+- `SettingsRepository` writes `Settings.marspace` atomically in `~/Library/Application Support/MarSpace` (`AppFolder.applicationSupport`).
+  It's a checksummed binary property list with a backup (`Settings.backup.marspace`). A file that can't be read is never overwritten
 - `SettingsCompiler`: settings → the runtime `Config`. Typed actions build their commands directly, only custom command
   lines are parsed. Invalid parts are reported as problems and left out
 - `SettingsDefaults`: the settings of the first launch, written in Swift (there is no config file, and no TOML)
@@ -82,6 +82,19 @@ shortcut, a window rule or an automation does; `.custom` is the escape hatch for
 Still open: when an app quits, macOS brings the next one to the front, before or after MarSpace finds the last window of the workspace gone. Before, the user
 stays on the empty workspace (`FocusOnEmptyWorkspaceTest`). After (recorded: 0.3 s later), `updateFocusCache` takes it for a choice of the user and goes to the
 workspace of that app.
+
+### Window placements across restarts
+
+`WindowPlacementStore` keeps `window-placement.bin` in the settings folder. The debug app prefixes the name with its app id
+because it can run alongside the release. macOS can empty Caches while MarSpace runs. The windows alone can't tell us the
+tiling tree or where to put a window we haven't seen yet.
+
+`WindowPlacementFile` maps the file at startup. Only if it's missing does it read `~/Library/Caches/<app id>/window-placement.bin`.
+Either way, the snapshot must be from this boot. The first successful atomic write removes the old copy.
+
+At the end of a refresh session the store compares placements, trees and workspace layouts with the last successful write.
+If they match, one `access(path, F_OK)` checks for a missing file. Only `ENOENT` calls for a rewrite. While no windows are visible,
+MarSpace can recover the last saved layout or, before the first save, the snapshot it mapped at startup.
 
 ### Measured: the writes of a workspace switch
 

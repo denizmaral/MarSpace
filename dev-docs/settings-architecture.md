@@ -49,9 +49,10 @@ migration of AeroSpace's configuration, no TOML, defaults written in Swift.
    workspace meanwhile stays
 5. **One-way derivation, applied by diff.** Settings → an immutable engine snapshot. Services apply what changed (a
    hotkey added or removed, not all of them again). Nothing else feeds the engine
-6. **No hidden semantic state.** Where an app opens is a window rule: visible, editable, undoable. The placement
-   cache (windows back to their workspaces after a restart of MarSpace) stays a cache without meaning for the user. Only
-   moves made by the user (a shortcut, a menu) are remembered, not moves by window rules or scripts
+6. **No hidden semantic state.** A visible, editable window rule says where an app opens new windows. Moving a window
+   with a shortcut can change that rule. To restore existing windows after a restart, `WindowPlacementStore`
+   keeps [their placements](./architecture.md#window-placements-across-restarts) in `window-placement.bin` beside
+   `Settings.marspace` and `Settings.backup.marspace` in `~/Library/Application Support/MarSpace`
 7. **Old settings stay readable.** Every struct of the settings is `@DecodableWithDefaults`: a field that a newer MarSpace
    added is missing from older settings, and gets its default value, at every level. Only what identifies an item is
    required (the name of a mode, the key of a shortcut, the workspace of a monitor assignment). A test removes every key
