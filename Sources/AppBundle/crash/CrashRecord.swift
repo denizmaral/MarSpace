@@ -1,4 +1,3 @@
-import Common
 import Foundation
 
 /// The last crashes, for whoever has to decide after the next one. Versions read each other's record: what is here is frozen, and what comes later is optional
@@ -31,8 +30,7 @@ struct CrashRecord: Codable, Equatable {
 struct CrashRecordFile {
     let url: URL
 
-    /// With the app id, as the lock (``SingleInstance``): the debug app has the same folder
-    static let applicationSupport = CrashRecordFile(url: AppFolder.applicationSupport.url.appending(path: "\(aeroSpaceAppId).crashes.json"))
+    static let applicationSupport = CrashRecordFile(url: AppFolder.applicationSupport.file("crashes.json"))
 
     /// One that can't be read counts as empty. The next crash replaces it, and is counted from then on
     func read() -> CrashRecord {

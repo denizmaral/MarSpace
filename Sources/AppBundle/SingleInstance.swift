@@ -101,7 +101,7 @@ enum SingleInstance {
         } catch {
             return .unavailable(error.localizedDescription)
         }
-        let file = unsafe open(folder.url.appending(path: "\(id).lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        let file = unsafe open(folder.file("lock", appId: id).path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
         guard file >= 0 else { return .unavailable(lastPosixError()) }
         let claim = claim(file: file, lock: { lock(file, waiting: waiting) }, holder: { holder(of: file) })
         if claim != .mine(file: file) { close(file) }

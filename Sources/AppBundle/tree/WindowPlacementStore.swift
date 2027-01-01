@@ -202,31 +202,66 @@ struct WindowPlacementSnapshot: Sendable {
 
 /// The placement file for one run of MarSpace. The first snapshot stays mapped for windows that show up later.
 final class WindowPlacementFile {
+    /// Naming the file doesn't open it.
+    struct Location {
+        let url: URL
+        // 0.0.9 was the last release to write to Caches. Remove the fallback and unlink when upgrades from
+        // 0.0.9 and earlier are retired. They matter only for an update without a restart of the Mac.
+        let earlierUrl: URL
+
+        init(folder: AppFolder, caches: URL, appId: String = aeroSpaceAppId) {
+            let name = "window-placement.bin"
+            url = folder.file(name, appId: appId)
+            earlierUrl = caches.appending(path: name)
+        }
+    }
+
+    static let applicationSupport = Location(folder: .applicationSupport, caches: cachesFolder)
+
     struct Contents: Equatable {
         let placements: [WindowPlacement]
         let trees: [PersistedTilingTree]
         let layouts: [WorkspaceLayoutRecord]
+
+        fileprivate func encoded(bootSession: UInt64) -> Data {
+            WindowPlacementSnapshot.encode(placements, trees: trees, layouts: layouts, bootSession: bootSession)
+        }
     }
 
-    private let folder: AppFolder
-    private let url: URL
+    enum Event: Equatable {
+        case failed(String)
+        case recovered
+        case restoredMissingFile
+
+        func log() {
+            switch self {
+                case .failed(let reason): perfLogger.error("Can't persist window placement: \(reason, privacy: .public)")
+                case .recovered: perfLogger.notice("Window placement can be saved again")
+                case .restoredMissingFile: perfLogger.notice("Rewrote the missing window placement file")
+            }
+        }
+    }
+
+    /// Only the file in Application Support. A copy from Caches is its first write, even with no windows in sight.
+    private enum History { case unseen, read, written }
+    private var history = History.unseen
+    private let location: Location
     private let path: String
-    // Remove the fallback and the unlink once upgrades from releases that wrote to Caches are no longer supported.
-    private let oldUrl: URL
     private let bootSession: UInt64
+    private let report: (Event) -> Void
+    private var retryAt: ContinuousClock.Instant?
     let previousRun: WindowPlacementSnapshot?
     private(set) var lastPersisted: Contents?
 
-    init(folder: AppFolder, caches: URL, bootSession: UInt64, appId: String = aeroSpaceAppId) {
-        self.folder = folder
-        let name = "window-placement.bin"
-        // Debug and release share the settings folder, but had separate caches and can run side by side.
-        url = folder.url.appending(path: appId == stableAeroSpaceAppId ? name : "\(appId).\(name)")
-        path = url.path
-        oldUrl = caches.appending(path: name)
+    init(_ location: Location, bootSession: UInt64, report: @escaping (Event) -> Void = { $0.log() }) {
+        self.location = location
+        path = location.url.path
         self.bootSession = bootSession
+        self.report = report
         do {
-            let data = try Self.read(url) ?? Self.read(oldUrl)
+            let saved = try Self.read(location.url)
+            if saved != nil { history = .read }
+            let data = try saved ?? Self.read(location.earlierUrl)
             previousRun = data.flatMap(WindowPlacementSnapshot.init(data:)).flatMap { $0.bootSession == bootSession ? $0 : nil }
         } catch {
             perfLogger.error("Can't read window placement: \(error.localizedDescription, privacy: .public)")
@@ -242,26 +277,46 @@ final class WindowPlacementFile {
         }
     }
 
-    /// With no windows in sight, keep the last good file, even if only the mapping of the previous run is left.
-    func persistIfChanged(_ current: Contents?) throws {
-        let next = current ?? lastPersisted
-        if next == lastPersisted {
-            if next == nil && previousRun == nil { return }
-            // One lookup on the saved path per unchanged session. Only a missing file needs a rewrite.
-            if unsafe access(path, F_OK) == 0 { return }
-            guard errno == ENOENT else { throw POSIXError.last }
+    /// After a failure, try at most as often as the regular full sweep, even during a drag. The next session
+    /// after the pause takes the latest placements. No timer, and no clock read while writes succeed.
+    func persistIfChanged(_ current: @autoclosure () -> Contents?, now: @autoclosure () -> ContinuousClock.Instant = .now) {
+        if let retryAt, now() < retryAt { return }
+        // With no windows in sight, keep the last good file, even if only the mapping of the previous run is left.
+        let next = current() ?? lastPersisted
+        if next == nil && previousRun == nil { return }
+        do {
+            let missing = try isMissing()
+            if !missing && next == lastPersisted { return }
+            guard let data = next?.encoded(bootSession: bootSession) ?? previousRun?.data else { return }
+            try write(data)
+            lastPersisted = next
+            let restored = missing && history != .unseen
+            history = .written
+            if restored { report(.restoredMissingFile) }
+            if retryAt != nil {
+                retryAt = nil
+                report(.recovered)
+            }
+        } catch {
+            if retryAt == nil { report(.failed(error.localizedDescription)) }
+            retryAt = now() + RefreshScope.fullSweepInterval
         }
-        let data = next.map {
-            WindowPlacementSnapshot.encode($0.placements, trees: $0.trees, layouts: $0.layouts, bootSession: bootSession)
-        } ?? previousRun?.data
-        guard let data else { return }
-        try folder.make()
-        try data.write(to: url, options: .atomic)
-        if lastPersisted == nil, unsafe unlink(oldUrl.path) != 0, errno != ENOENT {
+    }
+
+    /// One lookup on the saved path. A lost file is worth reporting even when the layout changed too.
+    private func isMissing() throws -> Bool {
+        if unsafe access(path, F_OK) == 0 { return false }
+        guard errno == ENOENT else { throw POSIXError.last }
+        return true
+    }
+
+    private func write(_ data: Data) throws {
+        try AppFolder(url: location.url.deletingLastPathComponent()).make()
+        try data.write(to: location.url, options: .atomic)
+        if history != .written, unsafe unlink(location.earlierUrl.path) != 0, errno != ENOENT {
             let reason = lastPosixError()
             perfLogger.error("Can't remove the old window placement: \(reason, privacy: .public)")
         }
-        lastPersisted = next
     }
 }
 
@@ -277,7 +332,14 @@ final class WindowPlacementFile {
 /// when the placements change or the file disappears.
 @MainActor
 enum WindowPlacementStore {
-    private static let file = isUnitTest ? nil : WindowPlacementFile(folder: .applicationSupport, caches: cachesFolder, bootSession: bootSession)
+    enum Source {
+        case file(WindowPlacementFile)
+        case snapshot(WindowPlacementSnapshot?)
+    }
+
+    private static var source: Source = isUnitTest
+        ? .snapshot(nil)
+        : .file(.init(WindowPlacementFile.applicationSupport, bootSession: bootSession))
 
     /// Identifies the macOS boot session. Window ids and pids are reused after a reboot, the placements of another boot
     /// are useless. Unlike kern.boottime, the boot session uuid doesn't shift when the clock is adjusted
@@ -289,10 +351,27 @@ enum WindowPlacementStore {
     }()
 
     /// The placements of the previous run (of this boot)
-    private static var previousRun: WindowPlacementSnapshot? { file?.previousRun }
+    private static var previousRun: WindowPlacementSnapshot? {
+        switch source {
+            case .file(let file): file.previousRun
+            case .snapshot(let snapshot): snapshot
+        }
+    }
     /// Windows of the previous run that were detected in this run
     private static var restoredWindowIds: Set<UInt32> = []
     private static var didRestoreTilingTrees = false
+
+    static func startForTest(_ source: Source) {
+        check(isUnitTest)
+        self.source = source
+        restoredWindowIds = []
+        didRestoreTilingTrees = false
+    }
+
+    /// A previous run without a file to write at the end of a session.
+    static func startForTest(after previousRun: WindowPlacementSnapshot?) {
+        startForTest(.snapshot(previousRun))
+    }
 
     /// Puts the tiling windows back where they were in the layout of the previous run. Done once, when the windows that
     /// are there at the start of MarSpace are registered (in an arbitrary order, each one placed like a new window), before
@@ -372,14 +451,10 @@ enum WindowPlacementStore {
         if let nativeWindowId = macApp.nativeWindowId(of: windowId) { restoredWindowIds.insert(nativeWindowId) }
     }
 
-    /// Called at the end of refresh sessions. O(windows) in-memory comparison and one existence check if unchanged
+    /// Called at the end of refresh sessions. O(windows) in-memory comparison and one existence check.
     static func persistIfChanged() {
-        guard let file else { return }
-        do {
-            try file.persistIfChanged(currentPlacements(lastPersistedTrees: file.lastPersisted?.trees ?? []))
-        } catch {
-            perfLogger.error("Can't persist window placement: \(error.localizedDescription, privacy: .public)")
-        }
+        guard case .file(let file) = source else { return }
+        file.persistIfChanged(currentPlacements(lastPersistedTrees: file.lastPersisted?.trees ?? []))
     }
 
     private static func currentPlacements(lastPersistedTrees: [PersistedTilingTree]) -> WindowPlacementFile.Contents? {
