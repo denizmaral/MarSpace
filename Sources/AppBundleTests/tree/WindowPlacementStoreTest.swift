@@ -3,7 +3,11 @@ import Common
 import Foundation
 import Testing
 
+@MainActor
+@Suite(.serializedGlobally)
 struct WindowPlacementStoreTest {
+    init() { setUpWorkspacesForTests() }
+
     private let placements = [
         WindowPlacement(nativeWindowId: 7, pid: 100, workspace: "1", isFloating: false),
         WindowPlacement(nativeWindowId: 42, pid: 200, workspace: "T", isFloating: false),
@@ -71,11 +75,15 @@ struct WindowPlacementStoreTest {
     private var folder: AppFolder { AppFolder(url: root.appending(path: "Support")) }
     private var caches: URL { root.appending(path: "Caches") }
     private var old: URL { caches.appending(path: "window-placement.bin") }
-    private var saved: URL { folder.url.appending(path: "window-placement.bin") }
+    private var saved: URL { folder.url.appending(path: "\(stableAeroSpaceAppId).window-placement.bin") }
     private func remove() { try? FileManager.default.removeItem(at: root) }
 
+    private var location: WindowPlacementFile.Location {
+        .init(folder: folder, caches: caches, appId: stableAeroSpaceAppId)
+    }
+
     private func start(bootSession: UInt64 = 1) -> WindowPlacementFile {
-        WindowPlacementFile(folder: folder, caches: caches, bootSession: bootSession, appId: stableAeroSpaceAppId)
+        WindowPlacementFile(location, bootSession: bootSession)
     }
 
     private var current: WindowPlacementFile.Contents {
@@ -91,6 +99,12 @@ struct WindowPlacementStoreTest {
         try WindowPlacementSnapshot.encode(placements, trees: current.trees, bootSession: 1).write(to: old)
     }
 
+    @Test func testThePlacementFileIsInApplicationSupport() {
+        let location = WindowPlacementFile.applicationSupport
+        assertEquals(location.url, AppFolder.applicationSupport.url.appending(path: "\(aeroSpaceAppId).window-placement.bin"))
+        assertEquals(location.earlierUrl, cachesFolder.appending(path: "window-placement.bin"))
+    }
+
     @Test func testTheFirstSuccessfulWriteRetiresTheCache() throws {
         defer { remove() }
         try saveInCaches()
@@ -99,10 +113,12 @@ struct WindowPlacementStoreTest {
         assertEquals(file.previousRun?.all, placements)
         assertEquals(file.previousRun?.trees, current.trees)
         try Data().write(to: folder.url) // The folder can't be made
-        #expect(throws: (any Error).self) { try file.persistIfChanged(current) }
+        let now = ContinuousClock.now
+        file.persistIfChanged(current, now: now)
+        #expect(file.lastPersisted == nil)
         assertEquals(try WindowPlacementSnapshot(data: Data(contentsOf: old))?.all, placements)
         try FileManager.default.removeItem(at: folder.url)
-        try file.persistIfChanged(current)
+        file.persistIfChanged(current, now: now + RefreshScope.fullSweepInterval)
         #expect(!FileManager.default.fileExists(atPath: old.path))
         let snapshot = try #require(WindowPlacementSnapshot(data: Data(contentsOf: saved)))
         assertEquals(snapshot.all, placements)
@@ -128,56 +144,142 @@ struct WindowPlacementStoreTest {
 
     @Test func testAFailedWriteIsRetriedEvenWhenTheOlderFileIsThere() throws {
         defer { remove() }
-        let file = start()
+        var events: [WindowPlacementFile.Event] = []
+        let file = WindowPlacementFile(location, bootSession: 1) { events.append($0) }
         let before = WindowPlacementFile.Contents(placements: placements, trees: [], layouts: [])
-        try file.persistIfChanged(before)
+        file.persistIfChanged(before)
         let aside = root.appending(path: "aside")
         try FileManager.default.moveItem(at: saved, to: aside)
         try FileManager.default.createDirectory(at: saved, withIntermediateDirectories: false)
-        #expect(throws: (any Error).self) { try file.persistIfChanged(current) }
+        let now = ContinuousClock.now
+        file.persistIfChanged(current, now: now)
+        let failure = try #require(events.first)
+        guard case .failed(let reason) = failure else { Issue.record("Expected a write failure"); return }
+        #expect(!reason.isEmpty)
+        let retry = now + RefreshScope.fullSweepInterval
+        file.persistIfChanged(current, now: retry) // Still can't write
+        assertEquals(events, [failure])
         assertEquals(file.lastPersisted, before)
         try FileManager.default.removeItem(at: saved)
         try FileManager.default.moveItem(at: aside, to: saved)
-        try file.persistIfChanged(current)
+        let nextRetry = retry + RefreshScope.fullSweepInterval
+        file.persistIfChanged(current, now: nextRetry - .nanoseconds(1))
+        assertEquals(start().previousRun?.trees, [])
+        file.persistIfChanged(current, now: nextRetry)
         assertEquals(start().previousRun?.trees, current.trees)
+        assertEquals(events, [failure, .recovered])
+    }
+
+    @Test func testSessionsDuringThePauseSkipTheSnapshotAndTheRetryTakesTheLatest() throws {
+        defer { remove() }
+        let file = start()
+        try folder.make()
+        try FileManager.default.createDirectory(at: saved, withIntermediateDirectories: false)
+        let now = ContinuousClock.now
+        file.persistIfChanged(current, now: now)
+        try FileManager.default.removeItem(at: saved)
+        var collected = 0
+        func collect() -> WindowPlacementFile.Contents {
+            collected += 1
+            return .init(placements: [placements[1]], trees: [], layouts: [])
+        }
+        for _ in 0 ..< 100 { file.persistIfChanged(collect(), now: now) }
+        assertEquals(collected, 0)
+        #expect(!FileManager.default.fileExists(atPath: saved.path))
+        file.persistIfChanged(collect(), now: now + RefreshScope.fullSweepInterval)
+        assertEquals(collected, 1)
+        assertEquals(start().previousRun?.all, [placements[1]])
     }
 
     @Test func testAnUnchangedLayoutIsWrittenAgainOnlyIfTheFileIsGone() throws {
         defer { remove() }
-        let file = start()
-        try file.persistIfChanged(current)
+        var events: [WindowPlacementFile.Event] = []
+        let file = WindowPlacementFile(location, bootSession: 1) { events.append($0) }
+        file.persistIfChanged(current)
         let number = try #require(FileManager.default.attributesOfItem(atPath: saved.path)[.systemFileNumber] as? NSNumber)
-        try file.persistIfChanged(current)
+        file.persistIfChanged(current)
         assertEquals(try FileManager.default.attributesOfItem(atPath: saved.path)[.systemFileNumber] as? NSNumber, number)
+        assertEquals(events, [])
         try FileManager.default.removeItem(at: saved)
-        try file.persistIfChanged(current)
+        file.persistIfChanged(current)
+        assertEquals(events, [.restoredMissingFile])
         let snapshot = try #require(start().previousRun)
         assertEquals(snapshot.all, placements)
         assertEquals(snapshot.trees, current.trees)
         assertEquals(snapshot.workspaceLayouts, current.layouts)
     }
 
-    @Test func testWhileTheScreenIsLockedTheLastKnownPlacementSurvives() throws {
+    @Test func testOnlyALostFileIsReportedWhenTheScreenIsLockedDuringAnUpdate() throws {
+        defer {
+            WindowPlacementStore.startForTest(after: nil)
+            remove()
+        }
+        try saveInCaches()
+        var events: [WindowPlacementFile.Event] = []
+        let file = WindowPlacementFile(location, bootSession: 1) { events.append($0) }
+        WindowPlacementStore.startForTest(.file(file))
+        WindowPlacementStore.persistIfChanged() // The first copy in Application Support
+        assertEquals(events, [])
+        assertEquals(start().previousRun?.trees, current.trees)
+        #expect(!FileManager.default.fileExists(atPath: old.path))
+        try FileManager.default.removeItem(at: saved)
+        WindowPlacementStore.persistIfChanged()
+        assertEquals(events, [.restoredMissingFile])
+        assertEquals(start().previousRun?.all, placements)
+    }
+
+    @Test func testALostFileIsReportedEvenWhenTheLayoutChanged() throws {
         defer { remove() }
-        let file = start()
-        try file.persistIfChanged(nil)
-        #expect(!FileManager.default.fileExists(atPath: saved.path))
-        try file.persistIfChanged(current)
+        var events: [WindowPlacementFile.Event] = []
+        let file = WindowPlacementFile(location, bootSession: 1) { events.append($0) }
+        file.persistIfChanged(.init(placements: placements, trees: [], layouts: []))
         try FileManager.default.removeItem(at: saved)
-        try file.persistIfChanged(nil)
-        let next = start()
-        assertEquals(next.previousRun?.trees, current.trees)
-        try FileManager.default.removeItem(at: saved)
-        try next.persistIfChanged(nil) // No window seen yet since the restart
+        file.persistIfChanged(current)
+        assertEquals(events, [.restoredMissingFile])
         assertEquals(start().previousRun?.trees, current.trees)
     }
 
-    @Test func testDebugAndReleaseKeepTheirOwnPlacements() throws {
+    @Test func testWhileTheScreenIsLockedTheLastKnownPlacementSurvives() throws {
+        defer {
+            WindowPlacementStore.startForTest(after: nil)
+            remove()
+        }
+        let file = start()
+        WindowPlacementStore.startForTest(.file(file))
+        WindowPlacementStore.persistIfChanged()
+        #expect(!FileManager.default.fileExists(atPath: saved.path))
+        file.persistIfChanged(current)
+        try FileManager.default.removeItem(at: saved)
+        WindowPlacementStore.persistIfChanged()
+        let next = start()
+        assertEquals(next.previousRun?.trees, current.trees)
+        WindowPlacementStore.startForTest(.file(next))
+        try FileManager.default.removeItem(at: saved)
+        config.defaultWorkspaceLayout = .scrolling
+        WindowPlacementStore.restoreWorkspaceLayoutsOfPreviousRun()
+        assertEquals(Workspace.get(byName: "T").workspaceLayout, .tiling)
+        WindowPlacementStore.persistIfChanged() // No window seen yet since the restart
+        assertEquals(start().previousRun?.trees, current.trees)
+    }
+
+    @Test func testTheStoreCanRestoreFromASnapshotAlone() throws {
+        defer { WindowPlacementStore.startForTest(after: nil) }
+        config.defaultWorkspaceLayout = .scrolling
+        let data = WindowPlacementSnapshot.encode(placements, layouts: current.layouts, bootSession: 1)
+        let snapshot = try #require(WindowPlacementSnapshot(data: data))
+        WindowPlacementStore.startForTest(after: snapshot)
+        WindowPlacementStore.restoreWorkspaceLayoutsOfPreviousRun()
+        assertEquals(Workspace.get(byName: "T").workspaceLayout, .tiling)
+    }
+
+    @Test func testDebugAndReleaseKeepTheirOwnPlacements() {
         defer { remove() }
-        try start().persistIfChanged(current)
-        let debug = WindowPlacementFile(folder: folder, caches: root.appending(path: "DebugCaches"), bootSession: 1, appId: "debug")
+        start().persistIfChanged(current)
+        let debugLocation = WindowPlacementFile.Location(folder: folder, caches: root.appending(path: "DebugCaches"), appId: "debug")
+        let debug = WindowPlacementFile(debugLocation, bootSession: 1)
         #expect(debug.previousRun == nil)
-        try debug.persistIfChanged(.init(placements: [placements[0]], trees: [], layouts: []))
+        debug.persistIfChanged(.init(placements: [placements[0]], trees: [], layouts: []))
+        assertEquals(WindowPlacementFile(debugLocation, bootSession: 1).previousRun?.all, [placements[0]])
         assertEquals(start().previousRun?.all, placements)
     }
 }

@@ -85,16 +85,23 @@ workspace of that app.
 
 ### Window placements across restarts
 
-`WindowPlacementStore` keeps `window-placement.bin` in the settings folder. The debug app prefixes the name with its app id
-because it can run alongside the release. macOS can empty Caches while MarSpace runs. The windows alone can't tell us the
-tiling tree or where to put a window we haven't seen yet.
+`WindowPlacementStore` keeps `<app id>.window-placement.bin` in the settings folder. `AppFolder.file` gives the release and
+the debug app separate files because they can run side by side. macOS can empty Caches while MarSpace runs. The windows
+alone can't tell us the tiling tree or where to put a window we haven't seen yet.
 
 `WindowPlacementFile` maps the file at startup. Only if it's missing does it read `~/Library/Caches/<app id>/window-placement.bin`.
-Either way, the snapshot must be from this boot. The first successful atomic write removes the old copy.
+0.0.9 was the last release to write there. Only an update without a restart of the Mac needs this fallback because the
+snapshot must be from this boot. The first successful atomic write removes the old copy.
 
-At the end of a refresh session the store compares placements, trees and workspace layouts with the last successful write.
-If they match, one `access(path, F_OK)` checks for a missing file. Only `ENOENT` calls for a rewrite. While no windows are visible,
-MarSpace can recover the last saved layout or, before the first save, the snapshot it mapped at startup.
+At the end of a refresh session, if there's a placement to keep, one `access(path, F_OK)` checks for a missing file.
+Only `ENOENT` calls for a rewrite when placements, trees and workspace layouts match the last successful write. A notice
+records when MarSpace replaces a file it had read or written in Application Support, even if the layout changed too.
+While no windows are visible, MarSpace can recover the last saved layout or, before the first save, the snapshot it mapped
+at startup.
+
+After a failure the store skips collection and writing for one `RefreshScope.fullSweepInterval` so a drag can't retry
+on every move. The next session takes the latest placements. The log records the first failure and the first successful
+write afterwards.
 
 ### Measured: the writes of a workspace switch
 

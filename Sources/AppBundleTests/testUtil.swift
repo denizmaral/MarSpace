@@ -71,6 +71,7 @@ func setUpWorkspacesForTests() {
     EngineState.shared.isEnabled = true
     activeMode = mainModeId
 
+    WindowPlacementStore.startForTest(after: nil)
     for workspace in Workspace.all {
         for child in workspace.children {
             child.unbindFromParent()
